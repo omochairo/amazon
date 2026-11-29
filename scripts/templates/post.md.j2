@@ -199,6 +199,20 @@
 {% if stock_where_to_buy and stock_where_to_buy.price_history_note %}
 <p class="where-to-buy-price-history">📉 {{ stock_where_to_buy.price_history_note }}</p>
 {% endif %}
+{# 案 1 (2026-11-29): Amazon で品切れのページに、在庫のある近い商品。価格の節の後に置き、
+    在庫を探しに来た読者の次の行き先にする。計測は nav_click (slot = oos-alt)。
+    直前は HTML ブロック (価格の記録など) なので、見出しの前に空行を残す (空行でしか閉じない)。 #}
+{% if oos_alternatives %}
+
+### 🛒 Amazon で品切れのあいだに選べる近い商品
+
+内容が近く、対象年齢と種類も合う商品のうち、Amazon で今も販売中のものを近い順に並べています。
+
+<section class="related-carousel-section same-price-carousel-section oos-alt-section">
+<div class="carousel-wrapper"><div class="carousel-track same-price-grid">
+{% for s in oos_alternatives %}<a class="same-price-card" href="{{ s.internal_url }}" data-nav-slot="oos-alt">{% if s.image %}<div class="same-price-card-image"><img src="{{ s.image }}" alt="{{ s.name }}" loading="lazy">{% if s.asin %}{{ '{{< discount_badge ' ~ s.asin ~ ' >}}' }}{% endif %}</div>{% endif %}<div class="same-price-card-body"><div class="same-price-card-name">{{ s.name }}</div><div class="same-price-card-meta">{% if s.internal_ivs_score_100 %}🏆 <strong>{{ s.internal_ivs_score_100 }}</strong>点{% endif %}{% if s.price %}<span class="same-price-card-price">{% if s.internal_ivs_score_100 %}／{% endif %}￥{{ "{:,}".format(s.price) }}</span>{% endif %}</div></div></a>
+{% endfor %}</div></div></section>
+{% endif %}
 {%- endset -%}
 {#- #1980: A-7 query intent (commercial/informational) で購入 CTA (価格比較+Keepa) の
    掲載位置を切替。cta_layout 未設定 (大多数のページ) はここに従来どおり即出し、
