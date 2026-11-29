@@ -2008,12 +2008,16 @@ def _recommend_in_stock_alternatives(
             continue
         if not _rel_age_compatible(profile["age"], meta.get("age_min_months")):
             continue
-        if _rel_type_stage(profile["types"], meta.get("toy_types")) is None:
+        stage = _rel_type_stage(profile["types"], meta.get("toy_types"))
+        if stage is None:
             continue
-        candidates.append((-near, asin, meta, price))
-    candidates.sort(key=lambda c: (c[0], c[1]))
+        candidates.append((stage, -near, asin, meta, price))
+    # 種類が共通のもの (stage 1) を先に、種類不明 (stage 2) は足りないときだけ。関連のおすすめの
+    # ほかの枠 (_rel_staged_pick) と同じ順。近さだけで並べると、種類不明の別物が種類の合う
+    # 商品を押しのけた (2026-11-29 の事後確認: 品切れで枠の出る 324 ページ中 23 ページ)
+    candidates.sort(key=lambda c: (c[0], c[1], c[2]))
     cards = []
-    for _near, asin, meta, price in candidates[:limit]:
+    for _stage, _near, asin, meta, price in candidates[:limit]:
         score = meta.get("ivs_score_100")
         cards.append({"asin": asin, "name": _shrink_competitor_name(meta.get("name") or ""),
                       "image": meta.get("image") or "",
