@@ -72,6 +72,9 @@ class OutOfStockDetectTest(unittest.TestCase):
         self.assertFalse(bp._amazon_out_of_stock_now(_oos_data(), "in_stock"))
         # 日次の観測が不明なら、カードの文言で決める
         self.assertTrue(bp._amazon_out_of_stock_now(_oos_data(), "unknown"))
+        # 日次の観測が発送遅れ・予約なら、カードの古い品切れの文言より観測を採る
+        self.assertFalse(bp._amazon_out_of_stock_now(_oos_data(), "delayed"))
+        self.assertFalse(bp._amazon_out_of_stock_now(_oos_data(), "preorder"))
         self.assertFalse(bp._amazon_out_of_stock_now(_oos_data(discontinued=True), "out_of_stock"))
 
     def test_not_oos(self):
@@ -167,6 +170,16 @@ class RecommendTest(unittest.TestCase):
             "asin": "B00OK000001", "name": "商品 B00OK000001", "image": "",
             "internal_url": "/base/products/b00ok000001/", "internal_ivs_score_100": 70, "price": 4100}])
 
+    def test_shared_type_before_unknown_type(self):
+        # 種類不明 (stage 2) は近くても、種類の合うもの (stage 1) の後ろ。足りないときだけ埋める
+        idx = _index(_entry("B00UNKNOWN1", types=()), _entry("B00PUZZLE01"), _entry("B00PUZZLE02"))
+        near = {"B00UNKNOWN1": 0.99, "B00PUZZLE01": 0.80, "B00PUZZLE02": 0.85}
+        self.assertEqual(self._run(_oos_data(), idx, near), ["B00PUZZLE02", "B00PUZZLE01", "B00UNKNOWN1"])
+        # 種類の合うものだけで 4 件埋まれば、種類不明は出さない
+        idx = _index(_entry("B00UNKNOWN1", types=()), *[_entry(f"B00PUZZLE0{i}") for i in range(4)])
+        near = {"B00UNKNOWN1": 0.99, **{f"B00PUZZLE0{i}": 0.8 for i in range(4)}}  # 同じ近さは ASIN 順
+        self.assertEqual(self._run(_oos_data(), idx, near), [f"B00PUZZLE0{i}" for i in range(4)])
+
     def test_limit_four(self):
         idx = _index(*[_entry(f"B00CAND000{i}") for i in range(6)])
         near = {f"B00CAND000{i}": 0.9 - i / 100 for i in range(6)}
@@ -208,6 +221,56 @@ class TemplateTest(unittest.TestCase):
         md = _render(_data(_prices(AMZ, None, None)))
         self.assertNotIn("品切れのあいだに", md)
         self.assertNotIn("oos-alt", md)
+
+
+class MalformedInputTest(unittest.TestCase):
+    """2026-11-29 の事後確認でカバレッジが無かった、壊れた入力の分岐。"""
+
+    def _write(self, d, name, obj):
+        p = pathlib.Path(d) / name
+        p.write_text(obj if isinstance(obj, str) else json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+        return p
+
+    def test_watch_stock_tolerates_broken_rows(self):
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(bp._load_watch_stock(self._write(d, "a.json", "{broken")), ({}, {}))
+            self.assertEqual(bp._load_watch_stock(self._write(d, "b.json", {"items": []})), ({}, {}))
+            self.assertEqual(bp._load_watch_stock(self._write(d, "c.json", [])), ({}, {}))
+            p = self._write(d, "d.json", {"items": {
+                "B00BADPRICE": {"p": "abc", "avail": "在庫あり。", "ts": now},
+                "B00NOTADICT": "x",
+                " b00lower01 ": {"p": 1000, "avail": "在庫あり。", "ts": now},
+            }})
+            buyable, states = bp._load_watch_stock(p)
+        self.assertEqual(buyable, {"B00LOWER01": 1000})  # 前後の空白と小文字はそろえる
+        self.assertEqual(states["B00BADPRICE"], "in_stock")  # 価格が読めなくても状態は残す
+
+    def test_semantic_neighbors_tolerates_broken_rows(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(bp._load_semantic_neighbors(self._write(d, "a.json", "{broken")), {})
+            self.assertEqual(bp._load_semantic_neighbors(self._write(d, "b.json", [])), {})
+            got = bp._load_semantic_neighbors(self._write(d, "c.json", {
+                "b00aaaaaaa1": [{"asin": "b00aaaaaaa1", "score": 1.0},  # 自分自身
+                                {"asin": "", "score": 0.5},
+                                {"asin": "b00bbbbbbb1", "score": "x"},
+                                "row", {"asin": 1, "score": 0.5},
+                                {"asin": "b00ccccccc1", "score": 0.6}],
+                "b00ddddddd1": "not-a-list",
+            }))
+        self.assertEqual(got, {"B00AAAAAAA1": {"B00CCCCCCC1": 0.6}, "B00CCCCCCC1": {"B00AAAAAAA1": 0.6}})
+
+    def test_non_numeric_amazon_price_counts_as_no_price(self):
+        self.assertTrue(bp._amazon_out_of_stock_now(_oos_data(availability="", price="abc")))
+
+    def test_load_store_offers(self):
+        with tempfile.TemporaryDirectory() as d:
+            ok = {"items": {"B0AAAAAAAA": {"toysrus_rakuten": {"status": "found"}}}}
+            self.assertEqual(bp._load_store_offers(self._write(d, "a.json", ok)), ok["items"])
+            self.assertEqual(bp._load_store_offers(self._write(d, "b.json", "{broken")), {})
+            self.assertEqual(bp._load_store_offers(self._write(d, "c.json", {"items": []})), {})
+            self.assertEqual(bp._load_store_offers(self._write(d, "d.json", [])), {})
+            self.assertEqual(bp._load_store_offers(pathlib.Path(d) / "none.json"), {})
 
 
 if __name__ == "__main__":

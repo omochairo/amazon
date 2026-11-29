@@ -335,5 +335,73 @@ class StoreRowsTest(unittest.TestCase):
         self.assertEqual(b["rows"][3]["url"], TR_URL)
 
 
+class GapsTest(unittest.TestCase):
+    """2026-11-29 の事後確認でカバレッジが無かった分岐。"""
+
+    def _yahoo(self, resp):
+        with patch.object(rsp.requests, "get", return_value=resp), patch.object(rsp.time, "sleep"):
+            return fso.check("toysrus_yahoo", "490481012345", KEYS)
+
+    def test_yahoo_failure_is_failed_and_bad_request_is_skipped(self):
+        # 失敗を「出品なし」と取り違えると、前の found が missing に上書きされる
+        self.assertEqual(self._yahoo(_resp(503, {}))[0], fso.FAILED)
+        self.assertEqual(self._yahoo(_resp(400, {}))[0], fso.SKIPPED)
+        prev = {"status": "found", "price": 1}
+        for outcome in (fso.FAILED, fso.SKIPPED):
+            self.assertIs(fso.apply_result(prev, outcome, None, "1", NOW.isoformat()), prev)
+
+    def test_deadline_stops_and_leaves_rest(self):
+        records = {}
+        with patch.object(fso, "check", return_value=(fso.FOUND, {"price": 1, "url": TR_URL})) as c:
+            fso.run({"toysrus_rakuten": ["A", "B"]}, records, {"A": "1", "B": "2"}, KEYS,
+                    deadline=-1, dry_run=False, now_iso=NOW.isoformat(),
+                    clock=lambda: 0.0, sleep=lambda s: None)
+        c.assert_not_called()
+        self.assertEqual(records, {})
+
+    def test_missing_yahoo_key_skips_only_yahoo(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            MainTest._setup(None, root)
+            env = {"RAKUTEN_APP_ID": "a", "RAKUTEN_ACCESS_KEY": "k", "YAHOO_CLIENT_ID": ""}
+            cwd = os.getcwd()
+            os.chdir(root)
+            try:
+                with patch.dict(os.environ, env), \
+                     patch.object(fso, "check", return_value=(fso.FOUND, {"price": 7480, "url": TR_URL})) as c, \
+                     patch.object(fso.time, "sleep"):
+                    fso.main(["--write"])
+            finally:
+                os.chdir(cwd)
+            self.assertEqual({call.args[0] for call in c.call_args_list}, {"toysrus_rakuten"})
+            items = json.loads((root / "data/raw/store_offers.json").read_text(encoding="utf-8"))["items"]
+            self.assertEqual(set(items["B0AAAAAAAA"]), {"toysrus_rakuten"})
+
+    def test_unknown_store_records_are_dropped_on_write(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            MainTest._setup(None, root)
+            prev = {"items": {"B0AAAAAAAA": {"old_store": {"status": "found", "price": 1}}}}
+            (root / "data/raw/store_offers.json").write_text(json.dumps(prev), encoding="utf-8")
+            MainTest._main(None, root, ["--write"], (fso.FOUND, {"price": 7480, "url": TR_URL}))
+            items = json.loads((root / "data/raw/store_offers.json").read_text(encoding="utf-8"))["items"]
+            self.assertNotIn("old_store", items["B0AAAAAAAA"])
+
+    def test_collect_targets_skips_broken_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            arts = root / "articles"
+            arts.mkdir()
+            (arts / "x-B0AAAAAAAA.json").write_text("{broken", encoding="utf-8")
+            (arts / "no-asin-here.json").write_text("{}", encoding="utf-8")
+            self.assertEqual(fso.collect_targets(arts, root / "per_asin"), {})
+            self.assertEqual(fso.collect_targets(root / "nope", root / "per_asin"), {})
+
+    def test_store_rows_non_numeric_price_is_hidden(self):
+        rec = {"status": "found", "price": "abc", "availability": "instock", "url": TR_URL,
+               "checked_at": (NOW - timedelta(days=1)).isoformat()}
+        self.assertEqual(wtb.build_store_rows({"toysrus_rakuten": rec}, [], now=NOW), [])
+
+
 if __name__ == "__main__":
     unittest.main()
