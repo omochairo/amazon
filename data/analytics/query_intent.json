@@ -1,7 +1,7 @@
 {
   "source_range": {
-    "start": "2026-11-12",
-    "end": "2026-11-19",
+    "start": "2026-11-19",
+    "end": "2026-11-26",
     "days": 7,
     "window_days": 8,
     "delay_days": 3
@@ -17,71 +17,71 @@
       "page": "https://navi.omcha.jp/products/b0hnjcxz18/",
       "dominant_intent": "informational",
       "dominant_share": 1.0,
-      "total_impressions": 414,
+      "total_impressions": 244,
       "intent_breakdown": {
-        "informational": 414
+        "informational": 244
       },
       "cta_recommendation": "冒頭で結論/答えを先出しし、比較表・関連記事で滞在を伸ばす。購入 CTA は本文中盤以降に控えめに配置 (情報目的の離脱を防ぐ)。",
       "top_queries": [
         {
-          "query": "x ライズ スラッシャー トイザらス",
+          "query": "x ライズ スラッシャー 予約 イオン",
           "intent": "informational",
-          "impressions": 144,
-          "clicks": 5,
-          "position": 9.63888888888889
+          "impressions": 94,
+          "clicks": 3,
+          "position": 10.27659574468085
         },
         {
           "query": "x ライズ スラッシャー イオン",
           "intent": "informational",
-          "impressions": 61,
-          "clicks": 2,
-          "position": 11.704918032786885
-        },
-        {
-          "query": "x ライズ スラッシャー 予約 イオン",
-          "intent": "informational",
-          "impressions": 55,
-          "clicks": 0,
-          "position": 10.709090909090909
+          "impressions": 47,
+          "clicks": 5,
+          "position": 12.74468085106383
         },
         {
           "query": "dx x ライズ スラッシャー トイザらス",
           "intent": "informational",
-          "impressions": 48,
-          "clicks": 3,
-          "position": 8.083333333333332
-        },
-        {
-          "query": "x ライズ スラッシャー 予約 トイザらス",
-          "intent": "informational",
-          "impressions": 25,
+          "impressions": 32,
           "clicks": 1,
-          "position": 9.24
+          "position": 10.71875
         },
         {
-          "query": "xライズスラッシャー",
+          "query": "x ライズ スラッシャー トイザらス",
           "intent": "informational",
-          "impressions": 20,
-          "clicks": 0,
-          "position": 33.8
+          "impressions": 23,
+          "clicks": 1,
+          "position": 12.434782608695652
         },
         {
           "query": "ライズスラッシャー",
           "intent": "informational",
-          "impressions": 11,
+          "impressions": 6,
           "clicks": 1,
-          "position": 31.636363636363637
+          "position": 36.0
         },
         {
-          "query": "xライズスラッシャー イオン",
+          "query": "dx xライズスラッシャー イオン",
           "intent": "informational",
-          "impressions": 8,
+          "impressions": 6,
           "clicks": 0,
-          "position": 8.25
+          "position": 9.666666666666666
+        },
+        {
+          "query": "xライズスラッシャー",
+          "intent": "informational",
+          "impressions": 6,
+          "clicks": 0,
+          "position": 32.5
+        },
+        {
+          "query": "x ライズ スラッシャー コジマ",
+          "intent": "informational",
+          "impressions": 3,
+          "clicks": 0,
+          "position": 30.666666666666668
         }
       ],
       "first_detected": "2026-11-12",
-      "last_confirmed": "2026-11-19",
+      "last_confirmed": "2026-11-26",
       "weeks_since_confirmed": 0,
       "carried_forward": false
     },
@@ -89,22 +89,583 @@
       "page": "https://navi.omcha.jp/brands/merojoi/",
       "dominant_intent": "informational",
       "dominant_share": 1.0,
-      "total_impressions": 215,
+      "total_impressions": 198,
       "intent_breakdown": {
-        "informational": 215
+        "informational": 198
       },
       "cta_recommendation": "冒頭で結論/答えを先出しし、比較表・関連記事で滞在を伸ばす。購入 CTA は本文中盤以降に控えめに配置 (情報目的の離脱を防ぐ)。",
       "top_queries": [
         {
           "query": "merojoi",
           "intent": "informational",
-          "impressions": 215,
+          "impressions": 198,
           "clicks": 0,
-          "position": 9.413953488372092
+          "position": 9.651515151515152
         }
       ],
       "first_detected": "2026-11-19",
-      "last_confirmed": "2026-11-19",
+      "last_confirmed": "2026-11-26",
+      "weeks_since_confirmed": 0,
+      "carried_forward": false
+    },
+    {
+      "page": "https://navi.omcha.jp/brands/",
+      "dominant_intent": "informational",
+      "dominant_share": 0.801,
+      "total_impressions": 161,
+      "intent_breakdown": {
+        "informational": 129,
+        "commercial": 32
+      },
+      "cta_recommendation": "冒頭で結論/答えを先出しし、比較表・関連記事で滞在を伸ばす。購入 CTA は本文中盤以降に控えめに配置 (情報目的の離脱を防ぐ)。",
+      "top_queries": [
+        {
+          "query": "おもちゃ メーカー",
+          "intent": "informational",
+          "impressions": 13,
+          "clicks": 0,
+          "position": 19.692307692307693
+        },
+        {
+          "query": "子供 おもちゃ メーカー",
+          "intent": "informational",
+          "impressions": 11,
+          "clicks": 0,
+          "position": 16.727272727272727
+        },
+        {
+          "query": "知育玩具 ランキング",
+          "intent": "commercial",
+          "impressions": 11,
+          "clicks": 0,
+          "position": 4.090909090909091
+        },
+        {
+          "query": "子供向け おもちゃ メーカー",
+          "intent": "informational",
+          "impressions": 10,
+          "clicks": 0,
+          "position": 21.6
+        },
+        {
+          "query": "知育 パズル メーカー",
+          "intent": "informational",
+          "impressions": 10,
+          "clicks": 0,
+          "position": 2.9
+        },
+        {
+          "query": "おもちゃ 会社",
+          "intent": "informational",
+          "impressions": 9,
+          "clicks": 0,
+          "position": 17.11111111111111
+        },
+        {
+          "query": "子供向け おもちゃ 会社",
+          "intent": "informational",
+          "impressions": 9,
+          "clicks": 0,
+          "position": 7.777777777777778
+        },
+        {
+          "query": "玩具メーカー",
+          "intent": "informational",
+          "impressions": 8,
+          "clicks": 0,
+          "position": 22.375
+        }
+      ],
+      "first_detected": "2026-10-29",
+      "last_confirmed": "2026-11-26",
+      "weeks_since_confirmed": 0,
+      "carried_forward": false
+    },
+    {
+      "page": "https://navi.omcha.jp/math-toys/",
+      "dominant_intent": "informational",
+      "dominant_share": 0.612,
+      "total_impressions": 139,
+      "intent_breakdown": {
+        "informational": 85,
+        "commercial": 54
+      },
+      "cta_recommendation": "冒頭で結論/答えを先出しし、比較表・関連記事で滞在を伸ばす。購入 CTA は本文中盤以降に控えめに配置 (情報目的の離脱を防ぐ)。",
+      "top_queries": [
+        {
+          "query": "知育玩具 計算 人気",
+          "intent": "commercial",
+          "impressions": 16,
+          "clicks": 0,
+          "position": 11.125
+        },
+        {
+          "query": "知育玩具 計算 ランキング",
+          "intent": "commercial",
+          "impressions": 11,
+          "clicks": 0,
+          "position": 7.818181818181818
+        },
+        {
+          "query": "知育玩具 計算 中学年",
+          "intent": "informational",
+          "impressions": 10,
+          "clicks": 0,
+          "position": 3.3
+        },
+        {
+          "query": "算数 おもちゃ",
+          "intent": "informational",
+          "impressions": 10,
+          "clicks": 0,
+          "position": 14.9
+        },
+        {
+          "query": "かず おもちゃ ランキング",
+          "intent": "commercial",
+          "impressions": 9,
+          "clicks": 0,
+          "position": 9.555555555555555
+        },
+        {
+          "query": "知育玩具 計算",
+          "intent": "informational",
+          "impressions": 9,
+          "clicks": 0,
+          "position": 4.444444444444445
+        },
+        {
+          "query": "知育玩具 計算 低学年",
+          "intent": "informational",
+          "impressions": 9,
+          "clicks": 0,
+          "position": 3.7777777777777777
+        },
+        {
+          "query": "計算 おもちゃ",
+          "intent": "informational",
+          "impressions": 9,
+          "clicks": 0,
+          "position": 6.333333333333333
+        }
+      ],
+      "first_detected": "2026-10-29",
+      "last_confirmed": "2026-11-26",
+      "weeks_since_confirmed": 0,
+      "carried_forward": false
+    },
+    {
+      "page": "https://navi.omcha.jp/products/b0h4pq29js/",
+      "dominant_intent": "informational",
+      "dominant_share": 1.0,
+      "total_impressions": 86,
+      "intent_breakdown": {
+        "informational": 86
+      },
+      "cta_recommendation": "冒頭で結論/答えを先出しし、比較表・関連記事で滞在を伸ばす。購入 CTA は本文中盤以降に控えめに配置 (情報目的の離脱を防ぐ)。",
+      "top_queries": [
+        {
+          "query": "デジヴァイス 遊び方",
+          "intent": "informational",
+          "impressions": 29,
+          "clicks": 1,
+          "position": 3.586206896551724
+        },
+        {
+          "query": "デジヴァイス リバイバル ヨドバシ",
+          "intent": "informational",
+          "impressions": 17,
+          "clicks": 0,
+          "position": 8.176470588235293
+        },
+        {
+          "query": "デジヴァイス リバイバル 予約",
+          "intent": "informational",
+          "impressions": 13,
+          "clicks": 0,
+          "position": 30.53846153846154
+        },
+        {
+          "query": "デジヴァイス リバイバル 遊び方",
+          "intent": "informational",
+          "impressions": 9,
+          "clicks": 0,
+          "position": 9.333333333333334
+        },
+        {
+          "query": "デジヴァイス リバイバル",
+          "intent": "informational",
+          "impressions": 8,
+          "clicks": 0,
+          "position": 44.5
+        },
+        {
+          "query": "digivice ver.revival 予約",
+          "intent": "informational",
+          "impressions": 3,
+          "clicks": 0,
+          "position": 53.0
+        },
+        {
+          "query": "デジヴァイス 四角",
+          "intent": "informational",
+          "impressions": 2,
+          "clicks": 0,
+          "position": 11.0
+        },
+        {
+          "query": "デジヴァイス ヨドバシ",
+          "intent": "informational",
+          "impressions": 1,
+          "clicks": 0,
+          "position": 22.0
+        }
+      ],
+      "first_detected": "2026-11-26",
+      "last_confirmed": "2026-11-26",
+      "weeks_since_confirmed": 0,
+      "carried_forward": false
+    },
+    {
+      "page": "https://navi.omcha.jp/products/b0hmzpp98v/",
+      "dominant_intent": "informational",
+      "dominant_share": 0.75,
+      "total_impressions": 76,
+      "intent_breakdown": {
+        "informational": 57,
+        "commercial": 19
+      },
+      "cta_recommendation": "冒頭で結論/答えを先出しし、比較表・関連記事で滞在を伸ばす。購入 CTA は本文中盤以降に控えめに配置 (情報目的の離脱を防ぐ)。",
+      "top_queries": [
+        {
+          "query": "ボルメテウスの書",
+          "intent": "informational",
+          "impressions": 23,
+          "clicks": 1,
+          "position": 76.04347826086956
+        },
+        {
+          "query": "ボルメテウスの書 価格",
+          "intent": "commercial",
+          "impressions": 11,
+          "clicks": 0,
+          "position": 10.363636363636363
+        },
+        {
+          "query": "ボルメテウスの書 ヨドバシ",
+          "intent": "informational",
+          "impressions": 9,
+          "clicks": 1,
+          "position": 10.222222222222221
+        },
+        {
+          "query": "ボルメテウスの書買うべき",
+          "intent": "commercial",
+          "impressions": 7,
+          "clicks": 0,
+          "position": 19.571428571428573
+        },
+        {
+          "query": "ボルメテウス の 書 ヨドバシ",
+          "intent": "informational",
+          "impressions": 6,
+          "clicks": 1,
+          "position": 13.833333333333334
+        },
+        {
+          "query": "ボルメテウスの書 amazon",
+          "intent": "informational",
+          "impressions": 4,
+          "clicks": 0,
+          "position": 24.0
+        },
+        {
+          "query": "ボルメテウスの書 販売",
+          "intent": "informational",
+          "impressions": 3,
+          "clicks": 0,
+          "position": 29.0
+        },
+        {
+          "query": "ボルメテウスの書 定価",
+          "intent": "informational",
+          "impressions": 2,
+          "clicks": 0,
+          "position": 30.5
+        }
+      ],
+      "first_detected": "2026-11-26",
+      "last_confirmed": "2026-11-26",
+      "weeks_since_confirmed": 0,
+      "carried_forward": false
+    },
+    {
+      "page": "https://navi.omcha.jp/products/b0hdb6x1cn/",
+      "dominant_intent": "informational",
+      "dominant_share": 0.915,
+      "total_impressions": 71,
+      "intent_breakdown": {
+        "informational": 65,
+        "commercial": 6
+      },
+      "cta_recommendation": "冒頭で結論/答えを先出しし、比較表・関連記事で滞在を伸ばす。購入 CTA は本文中盤以降に控えめに配置 (情報目的の離脱を防ぐ)。",
+      "top_queries": [
+        {
+          "query": "シャイン アルカナ ロッド 最 安値",
+          "intent": "informational",
+          "impressions": 16,
+          "clicks": 0,
+          "position": 8.875
+        },
+        {
+          "query": "シャインアルカナロッド",
+          "intent": "informational",
+          "impressions": 14,
+          "clicks": 0,
+          "position": 38.285714285714285
+        },
+        {
+          "query": "シャインアルカナロッド 最安値",
+          "intent": "commercial",
+          "impressions": 6,
+          "clicks": 0,
+          "position": 9.833333333333334
+        },
+        {
+          "query": "シャインアルカナロッド amazon",
+          "intent": "informational",
+          "impressions": 5,
+          "clicks": 0,
+          "position": 6.6
+        },
+        {
+          "query": "シャインアルカナロッド どこで売ってる",
+          "intent": "informational",
+          "impressions": 5,
+          "clicks": 0,
+          "position": 12.0
+        },
+        {
+          "query": "シャインアルカナロッド 売ってない",
+          "intent": "informational",
+          "impressions": 5,
+          "clicks": 0,
+          "position": 10.4
+        },
+        {
+          "query": "シャインアルカナロッド ドンキ",
+          "intent": "informational",
+          "impressions": 3,
+          "clicks": 0,
+          "position": 7.333333333333333
+        },
+        {
+          "query": "シャインアルカナロッド イオン",
+          "intent": "informational",
+          "impressions": 2,
+          "clicks": 0,
+          "position": 5.0
+        }
+      ],
+      "first_detected": "2026-11-05",
+      "last_confirmed": "2026-11-26",
+      "weeks_since_confirmed": 0,
+      "carried_forward": false
+    },
+    {
+      "page": "https://navi.omcha.jp/music-toys/",
+      "dominant_intent": "commercial",
+      "dominant_share": 0.836,
+      "total_impressions": 67,
+      "intent_breakdown": {
+        "commercial": 56,
+        "informational": 11
+      },
+      "cta_recommendation": "購入 CTA (価格 + Amazon/楽天ボタン + 比較表) を above-the-fold で強調。買い手意図のクエリが主流なので、結論 (買うべき商品) を早く提示する。",
+      "top_queries": [
+        {
+          "query": "リズム おもちゃ おすすめ",
+          "intent": "commercial",
+          "impressions": 16,
+          "clicks": 0,
+          "position": 8.375
+        },
+        {
+          "query": "楽器玩具 ランキング",
+          "intent": "commercial",
+          "impressions": 7,
+          "clicks": 0,
+          "position": 1.8571428571428572
+        },
+        {
+          "query": "音楽 おもちゃ 人気",
+          "intent": "commercial",
+          "impressions": 7,
+          "clicks": 0,
+          "position": 4.142857142857142
+        },
+        {
+          "query": "楽器玩具 おすすめ",
+          "intent": "commercial",
+          "impressions": 6,
+          "clicks": 0,
+          "position": 6.0
+        },
+        {
+          "query": "楽器玩具 人気",
+          "intent": "commercial",
+          "impressions": 6,
+          "clicks": 0,
+          "position": 3.5
+        },
+        {
+          "query": "音楽 おもちゃ おすすめ",
+          "intent": "commercial",
+          "impressions": 6,
+          "clicks": 0,
+          "position": 5.5
+        },
+        {
+          "query": "音楽 おもちゃ ベストセラー",
+          "intent": "informational",
+          "impressions": 6,
+          "clicks": 0,
+          "position": 2.333333333333333
+        },
+        {
+          "query": "音楽 おもちゃ ランキング",
+          "intent": "commercial",
+          "impressions": 6,
+          "clicks": 0,
+          "position": 2.166666666666667
+        }
+      ],
+      "first_detected": "2026-11-19",
+      "last_confirmed": "2026-11-26",
+      "weeks_since_confirmed": 0,
+      "carried_forward": false
+    },
+    {
+      "page": "https://navi.omcha.jp/english-toys/",
+      "dominant_intent": "informational",
+      "dominant_share": 0.807,
+      "total_impressions": 57,
+      "intent_breakdown": {
+        "informational": 46,
+        "commercial": 11
+      },
+      "cta_recommendation": "冒頭で結論/答えを先出しし、比較表・関連記事で滞在を伸ばす。購入 CTA は本文中盤以降に控えめに配置 (情報目的の離脱を防ぐ)。",
+      "top_queries": [
+        {
+          "query": "英語 おもちゃ",
+          "intent": "informational",
+          "impressions": 18,
+          "clicks": 0,
+          "position": 9.0
+        },
+        {
+          "query": "英語 おもちゃ 人気",
+          "intent": "commercial",
+          "impressions": 7,
+          "clicks": 0,
+          "position": 8.857142857142858
+        },
+        {
+          "query": "英語 おもちゃ 子供",
+          "intent": "informational",
+          "impressions": 6,
+          "clicks": 0,
+          "position": 3.3333333333333335
+        },
+        {
+          "query": "0歳 英語 おもちゃ",
+          "intent": "informational",
+          "impressions": 5,
+          "clicks": 0,
+          "position": 6.6
+        },
+        {
+          "query": "英語 おもちゃ ベストセラー",
+          "intent": "informational",
+          "impressions": 4,
+          "clicks": 0,
+          "position": 7.0
+        },
+        {
+          "query": "0歳 知育玩具 英語",
+          "intent": "informational",
+          "impressions": 3,
+          "clicks": 0,
+          "position": 14.666666666666666
+        },
+        {
+          "query": "英語 おもちゃ 4歳",
+          "intent": "informational",
+          "impressions": 3,
+          "clicks": 0,
+          "position": 4.333333333333334
+        },
+        {
+          "query": "英語が身につくおもちゃ",
+          "intent": "informational",
+          "impressions": 2,
+          "clicks": 0,
+          "position": 14.0
+        }
+      ],
+      "first_detected": "2026-11-26",
+      "last_confirmed": "2026-11-26",
+      "weeks_since_confirmed": 0,
+      "carried_forward": false
+    },
+    {
+      "page": "https://navi.omcha.jp/products/b0h1kq5cmd/",
+      "dominant_intent": "commercial",
+      "dominant_share": 1.0,
+      "total_impressions": 55,
+      "intent_breakdown": {
+        "commercial": 55
+      },
+      "cta_recommendation": "購入 CTA (価格 + Amazon/楽天ボタン + 比較表) を above-the-fold で強調。買い手意図のクエリが主流なので、結論 (買うべき商品) を早く提示する。",
+      "top_queries": [
+        {
+          "query": "たまごっちパラダイス 最安値",
+          "intent": "commercial",
+          "impressions": 36,
+          "clicks": 0,
+          "position": 8.694444444444445
+        },
+        {
+          "query": "たまごっちパラダイス 価格ドットコム",
+          "intent": "commercial",
+          "impressions": 11,
+          "clicks": 0,
+          "position": 9.454545454545455
+        },
+        {
+          "query": "たまごっちパラダイス最安値",
+          "intent": "commercial",
+          "impressions": 6,
+          "clicks": 1,
+          "position": 10.833333333333334
+        },
+        {
+          "query": "たまごっち 最安値",
+          "intent": "commercial",
+          "impressions": 1,
+          "clicks": 0,
+          "position": 13.0
+        },
+        {
+          "query": "たまごっちパラダイス 値段",
+          "intent": "commercial",
+          "impressions": 1,
+          "clicks": 0,
+          "position": 10.0
+        }
+      ],
+      "first_detected": "2026-11-26",
+      "last_confirmed": "2026-11-26",
       "weeks_since_confirmed": 0,
       "carried_forward": false
     },
@@ -178,375 +739,8 @@
       ],
       "first_detected": "2026-10-08",
       "last_confirmed": "2026-11-19",
-      "weeks_since_confirmed": 0,
-      "carried_forward": false
-    },
-    {
-      "page": "https://navi.omcha.jp/brands/",
-      "dominant_intent": "informational",
-      "dominant_share": 0.882,
-      "total_impressions": 127,
-      "intent_breakdown": {
-        "informational": 112,
-        "commercial": 15
-      },
-      "cta_recommendation": "冒頭で結論/答えを先出しし、比較表・関連記事で滞在を伸ばす。購入 CTA は本文中盤以降に控えめに配置 (情報目的の離脱を防ぐ)。",
-      "top_queries": [
-        {
-          "query": "知育玩具 会社",
-          "intent": "informational",
-          "impressions": 12,
-          "clicks": 0,
-          "position": 17.666666666666668
-        },
-        {
-          "query": "知育玩具 ランキング",
-          "intent": "commercial",
-          "impressions": 9,
-          "clicks": 2,
-          "position": 4.0
-        },
-        {
-          "query": "子供向け おもちゃ メーカー",
-          "intent": "informational",
-          "impressions": 9,
-          "clicks": 0,
-          "position": 23.11111111111111
-        },
-        {
-          "query": "おもちゃ メーカー",
-          "intent": "informational",
-          "impressions": 8,
-          "clicks": 0,
-          "position": 23.375
-        },
-        {
-          "query": "おもちゃ 会社",
-          "intent": "informational",
-          "impressions": 8,
-          "clicks": 0,
-          "position": 11.875
-        },
-        {
-          "query": "子供 おもちゃ メーカー",
-          "intent": "informational",
-          "impressions": 8,
-          "clicks": 0,
-          "position": 14.5
-        },
-        {
-          "query": "子供 おもちゃ 企業",
-          "intent": "informational",
-          "impressions": 8,
-          "clicks": 0,
-          "position": 15.0
-        },
-        {
-          "query": "子供 おもちゃ 会社",
-          "intent": "informational",
-          "impressions": 8,
-          "clicks": 0,
-          "position": 11.25
-        }
-      ],
-      "first_detected": "2026-10-29",
-      "last_confirmed": "2026-11-19",
-      "weeks_since_confirmed": 0,
-      "carried_forward": false
-    },
-    {
-      "page": "https://navi.omcha.jp/math-toys/",
-      "dominant_intent": "informational",
-      "dominant_share": 0.64,
-      "total_impressions": 111,
-      "intent_breakdown": {
-        "informational": 71,
-        "commercial": 40
-      },
-      "cta_recommendation": "冒頭で結論/答えを先出しし、比較表・関連記事で滞在を伸ばす。購入 CTA は本文中盤以降に控えめに配置 (情報目的の離脱を防ぐ)。",
-      "top_queries": [
-        {
-          "query": "知育玩具 計算 ランキング",
-          "intent": "commercial",
-          "impressions": 12,
-          "clicks": 0,
-          "position": 7.25
-        },
-        {
-          "query": "かず おもちゃ ランキング",
-          "intent": "commercial",
-          "impressions": 11,
-          "clicks": 0,
-          "position": 10.909090909090908
-        },
-        {
-          "query": "知育玩具 計算 中学年",
-          "intent": "informational",
-          "impressions": 10,
-          "clicks": 2,
-          "position": 4.6
-        },
-        {
-          "query": "算数 おもちゃ",
-          "intent": "informational",
-          "impressions": 9,
-          "clicks": 0,
-          "position": 17.0
-        },
-        {
-          "query": "知育玩具 計算 人気",
-          "intent": "commercial",
-          "impressions": 8,
-          "clicks": 0,
-          "position": 15.375
-        },
-        {
-          "query": "知育玩具 計算 低学年",
-          "intent": "informational",
-          "impressions": 7,
-          "clicks": 1,
-          "position": 5.0
-        },
-        {
-          "query": "知育玩具 計算 小学生",
-          "intent": "informational",
-          "impressions": 6,
-          "clicks": 0,
-          "position": 3.5
-        },
-        {
-          "query": "知育玩具 計算 こども",
-          "intent": "informational",
-          "impressions": 5,
-          "clicks": 0,
-          "position": 1.6
-        }
-      ],
-      "first_detected": "2026-10-29",
-      "last_confirmed": "2026-11-19",
-      "weeks_since_confirmed": 0,
-      "carried_forward": false
-    },
-    {
-      "page": "https://navi.omcha.jp/products/b0875fv2bq/",
-      "dominant_intent": "informational",
-      "dominant_share": 1.0,
-      "total_impressions": 90,
-      "intent_breakdown": {
-        "informational": 90
-      },
-      "cta_recommendation": "冒頭で結論/答えを先出しし、比較表・関連記事で滞在を伸ばす。購入 CTA は本文中盤以降に控えめに配置 (情報目的の離脱を防ぐ)。",
-      "top_queries": [
-        {
-          "query": "ロンビー おもちゃ",
-          "intent": "informational",
-          "impressions": 46,
-          "clicks": 0,
-          "position": 11.869565217391305
-        },
-        {
-          "query": "ロンビー",
-          "intent": "informational",
-          "impressions": 39,
-          "clicks": 0,
-          "position": 11.461538461538462
-        },
-        {
-          "query": "ロンビー トイザらス",
-          "intent": "informational",
-          "impressions": 4,
-          "clicks": 0,
-          "position": 11.25
-        },
-        {
-          "query": "ロンビー 作品",
-          "intent": "informational",
-          "impressions": 1,
-          "clicks": 0,
-          "position": 27.0
-        }
-      ],
-      "first_detected": "2026-07-09",
-      "last_confirmed": "2026-11-19",
-      "weeks_since_confirmed": 0,
-      "carried_forward": false
-    },
-    {
-      "page": "https://navi.omcha.jp/products/b0hdb6x1cn/",
-      "dominant_intent": "informational",
-      "dominant_share": 0.883,
-      "total_impressions": 60,
-      "intent_breakdown": {
-        "informational": 53,
-        "commercial": 7
-      },
-      "cta_recommendation": "冒頭で結論/答えを先出しし、比較表・関連記事で滞在を伸ばす。購入 CTA は本文中盤以降に控えめに配置 (情報目的の離脱を防ぐ)。",
-      "top_queries": [
-        {
-          "query": "シャインアルカナロッド",
-          "intent": "informational",
-          "impressions": 30,
-          "clicks": 3,
-          "position": 25.6
-        },
-        {
-          "query": "シャインアルカナロッド 最安値",
-          "intent": "commercial",
-          "impressions": 7,
-          "clicks": 0,
-          "position": 10.714285714285714
-        },
-        {
-          "query": "シャイン アルカナ ロッド 最 安値",
-          "intent": "informational",
-          "impressions": 6,
-          "clicks": 0,
-          "position": 8.166666666666668
-        },
-        {
-          "query": "シャインアルカナロッド イオン",
-          "intent": "informational",
-          "impressions": 5,
-          "clicks": 0,
-          "position": 9.0
-        },
-        {
-          "query": "シャインアルカナロッド 予約",
-          "intent": "informational",
-          "impressions": 4,
-          "clicks": 0,
-          "position": 12.75
-        },
-        {
-          "query": "シャインアルカナロッド どこで売ってる",
-          "intent": "informational",
-          "impressions": 2,
-          "clicks": 0,
-          "position": 9.5
-        },
-        {
-          "query": "アルカナロッド",
-          "intent": "informational",
-          "impressions": 1,
-          "clicks": 0,
-          "position": 14.0
-        },
-        {
-          "query": "イオン シャインアルカナロッド",
-          "intent": "informational",
-          "impressions": 1,
-          "clicks": 0,
-          "position": 10.0
-        }
-      ],
-      "first_detected": "2026-11-05",
-      "last_confirmed": "2026-11-19",
-      "weeks_since_confirmed": 0,
-      "carried_forward": false
-    },
-    {
-      "page": "https://navi.omcha.jp/brands/amanoppo/",
-      "dominant_intent": "commercial",
-      "dominant_share": 0.982,
-      "total_impressions": 57,
-      "intent_breakdown": {
-        "commercial": 56,
-        "informational": 1
-      },
-      "cta_recommendation": "購入 CTA (価格 + Amazon/楽天ボタン + 比較表) を above-the-fold で強調。買い手意図のクエリが主流なので、結論 (買うべき商品) を早く提示する。",
-      "top_queries": [
-        {
-          "query": "あまのっぽ 口コミ",
-          "intent": "commercial",
-          "impressions": 56,
-          "clicks": 0,
-          "position": 8.035714285714285
-        },
-        {
-          "query": "amanoppo",
-          "intent": "informational",
-          "impressions": 1,
-          "clicks": 0,
-          "position": 50.0
-        }
-      ],
-      "first_detected": "2026-10-22",
-      "last_confirmed": "2026-11-19",
-      "weeks_since_confirmed": 0,
-      "carried_forward": false
-    },
-    {
-      "page": "https://navi.omcha.jp/music-toys/",
-      "dominant_intent": "commercial",
-      "dominant_share": 0.804,
-      "total_impressions": 51,
-      "intent_breakdown": {
-        "commercial": 41,
-        "informational": 10
-      },
-      "cta_recommendation": "購入 CTA (価格 + Amazon/楽天ボタン + 比較表) を above-the-fold で強調。買い手意図のクエリが主流なので、結論 (買うべき商品) を早く提示する。",
-      "top_queries": [
-        {
-          "query": "リズム おもちゃ おすすめ",
-          "intent": "commercial",
-          "impressions": 13,
-          "clicks": 0,
-          "position": 9.692307692307692
-        },
-        {
-          "query": "音楽 おもちゃ おすすめ",
-          "intent": "commercial",
-          "impressions": 7,
-          "clicks": 0,
-          "position": 7.857142857142857
-        },
-        {
-          "query": "楽器玩具 おすすめ",
-          "intent": "commercial",
-          "impressions": 6,
-          "clicks": 0,
-          "position": 5.833333333333333
-        },
-        {
-          "query": "楽器玩具 ベストセラー",
-          "intent": "informational",
-          "impressions": 6,
-          "clicks": 0,
-          "position": 7.0
-        },
-        {
-          "query": "楽器玩具 人気",
-          "intent": "commercial",
-          "impressions": 6,
-          "clicks": 0,
-          "position": 4.833333333333334
-        },
-        {
-          "query": "音楽 おもちゃ ベストセラー",
-          "intent": "informational",
-          "impressions": 4,
-          "clicks": 1,
-          "position": 1.75
-        },
-        {
-          "query": "楽器玩具 ランキング",
-          "intent": "commercial",
-          "impressions": 4,
-          "clicks": 0,
-          "position": 4.25
-        },
-        {
-          "query": "音楽 おもちゃ 人気",
-          "intent": "commercial",
-          "impressions": 3,
-          "clicks": 0,
-          "position": 5.666666666666667
-        }
-      ],
-      "first_detected": "2026-11-19",
-      "last_confirmed": "2026-11-19",
-      "weeks_since_confirmed": 0,
-      "carried_forward": false
+      "weeks_since_confirmed": 1,
+      "carried_forward": true
     },
     {
       "page": "https://navi.omcha.jp/products/b0h4ppv8mr/",
@@ -618,7 +812,7 @@
       ],
       "first_detected": "2026-09-10",
       "last_confirmed": "2026-10-22",
-      "weeks_since_confirmed": 4,
+      "weeks_since_confirmed": 5,
       "carried_forward": true
     },
     {
@@ -691,6 +885,50 @@
       ],
       "first_detected": "2026-11-05",
       "last_confirmed": "2026-11-12",
+      "weeks_since_confirmed": 2,
+      "carried_forward": true
+    },
+    {
+      "page": "https://navi.omcha.jp/products/b0875fv2bq/",
+      "dominant_intent": "informational",
+      "dominant_share": 1.0,
+      "total_impressions": 90,
+      "intent_breakdown": {
+        "informational": 90
+      },
+      "cta_recommendation": "冒頭で結論/答えを先出しし、比較表・関連記事で滞在を伸ばす。購入 CTA は本文中盤以降に控えめに配置 (情報目的の離脱を防ぐ)。",
+      "top_queries": [
+        {
+          "query": "ロンビー おもちゃ",
+          "intent": "informational",
+          "impressions": 46,
+          "clicks": 0,
+          "position": 11.869565217391305
+        },
+        {
+          "query": "ロンビー",
+          "intent": "informational",
+          "impressions": 39,
+          "clicks": 0,
+          "position": 11.461538461538462
+        },
+        {
+          "query": "ロンビー トイザらス",
+          "intent": "informational",
+          "impressions": 4,
+          "clicks": 0,
+          "position": 11.25
+        },
+        {
+          "query": "ロンビー 作品",
+          "intent": "informational",
+          "impressions": 1,
+          "clicks": 0,
+          "position": 27.0
+        }
+      ],
+      "first_detected": "2026-07-09",
+      "last_confirmed": "2026-11-19",
       "weeks_since_confirmed": 1,
       "carried_forward": true
     },
@@ -714,7 +952,7 @@
       ],
       "first_detected": "2026-09-24",
       "last_confirmed": "2026-10-01",
-      "weeks_since_confirmed": 7,
+      "weeks_since_confirmed": 8,
       "carried_forward": true
     },
     {
@@ -788,7 +1026,7 @@
       ],
       "first_detected": "2026-10-22",
       "last_confirmed": "2026-10-22",
-      "weeks_since_confirmed": 4,
+      "weeks_since_confirmed": 5,
       "carried_forward": true
     },
     {
@@ -861,7 +1099,7 @@
       ],
       "first_detected": "2026-10-29",
       "last_confirmed": "2026-10-29",
-      "weeks_since_confirmed": 3,
+      "weeks_since_confirmed": 4,
       "carried_forward": true
     },
     {
@@ -919,6 +1157,37 @@
       ],
       "first_detected": "2026-11-12",
       "last_confirmed": "2026-11-12",
+      "weeks_since_confirmed": 2,
+      "carried_forward": true
+    },
+    {
+      "page": "https://navi.omcha.jp/brands/amanoppo/",
+      "dominant_intent": "commercial",
+      "dominant_share": 0.982,
+      "total_impressions": 57,
+      "intent_breakdown": {
+        "commercial": 56,
+        "informational": 1
+      },
+      "cta_recommendation": "購入 CTA (価格 + Amazon/楽天ボタン + 比較表) を above-the-fold で強調。買い手意図のクエリが主流なので、結論 (買うべき商品) を早く提示する。",
+      "top_queries": [
+        {
+          "query": "あまのっぽ 口コミ",
+          "intent": "commercial",
+          "impressions": 56,
+          "clicks": 0,
+          "position": 8.035714285714285
+        },
+        {
+          "query": "amanoppo",
+          "intent": "informational",
+          "impressions": 1,
+          "clicks": 0,
+          "position": 50.0
+        }
+      ],
+      "first_detected": "2026-10-22",
+      "last_confirmed": "2026-11-19",
       "weeks_since_confirmed": 1,
       "carried_forward": true
     },
@@ -971,7 +1240,7 @@
       ],
       "first_detected": "2026-10-22",
       "last_confirmed": "2026-11-05",
-      "weeks_since_confirmed": 2,
+      "weeks_since_confirmed": 3,
       "carried_forward": true
     },
     {
@@ -1044,7 +1313,7 @@
       ],
       "first_detected": "2026-11-12",
       "last_confirmed": "2026-11-12",
-      "weeks_since_confirmed": 1,
+      "weeks_since_confirmed": 2,
       "carried_forward": true
     },
     {
@@ -1117,7 +1386,7 @@
       ],
       "first_detected": "2026-11-12",
       "last_confirmed": "2026-11-12",
-      "weeks_since_confirmed": 1,
+      "weeks_since_confirmed": 2,
       "carried_forward": true
     }
   ]
