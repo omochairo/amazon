@@ -8203,16 +8203,28 @@ a.sale-notice-main::after {
   align-items: center;
   gap: 12px;
 }
+/* 商品画像は 88px だと何の商品か見分けにくかった (K 2026-11-29)。購入ボタンを最初の画面に
+   残す範囲で、スマホ 128px・タブレット 168px にする (PC は下の 2 列の配置で 240px) */
+.post-content .decide-box { --decide-img: 128px; --decide-img-h: 128px; }
+/* 幅 320px 級では右の列が狭い。画像を少し小さくし、「知育スコア 80/100」の札は語の途中で
+   折らず、入らなければ「知育スコア」と「80/100」の 2 行にする (88px の頃も文字の途中で折れていた) */
+@media (max-width: 359px) {
+  .post-content .decide-box { --decide-img: 104px; --decide-img-h: 104px; }
+  .post-content .decide-box .hero-total-badge { flex-wrap: wrap; row-gap: 0; }
+  .post-content .decide-box .hero-total-label,
+  .post-content .decide-box .hero-total-value { white-space: nowrap; }
+}
+@media (min-width: 600px) { .post-content .decide-box { --decide-img: 168px; --decide-img-h: 168px; } }
 .post-content .decide-box .decide-box-image {
-  flex: 0 0 88px;
-  width: 88px;
+  flex: 0 0 var(--decide-img);
+  width: var(--decide-img);
   margin: 0;
 }
 .post-content .decide-box .decide-box-image img {
   width: 100%;
-  max-width: 88px;
+  max-width: var(--decide-img);
   height: auto;
-  max-height: 88px;
+  max-height: var(--decide-img-h);
   object-fit: contain;
   background: #fff;
   border-radius: var(--radius-sm);
@@ -8254,6 +8266,35 @@ a.sale-notice-main::after {
 }
 [data-theme="dark"] .post-content .decide-box .decide-box-price strong { color: #fdba74; }
 [data-theme="dark"] .post-content .decide-box .decide-box-image img { background: #f8fafc; }
+/* PC は「左に画像、右に 結論・在庫と価格・購入ボタン」の 2 列。縦に積むと画像を大きくした分だけ
+   購入ボタンが下がり、1280x800 で最初の画面から外れる (88px の頃もセール告知帯が出ると外れていた)。
+   横幅は余っているので、右の列に寄せて画像を大きくしてもボタンの位置を上げる。
+   画像の無いページ (:has が効かないブラウザも) は今までどおり縦に積む */
+@media screen and (min-width: 900px) {
+  .post-content .hero-score.decide-box:has(> .decide-box-main > .decide-box-image) {
+    --decide-img: 240px;
+    --decide-img-h: 240px;
+    display: grid;
+    grid-template-columns: var(--decide-img) minmax(0, 1fr);
+    /* 右の列が画像より低いとき、余りを最後の行に寄せる (右の列の行の間を空けない) */
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 20px;
+    align-items: start;
+  }
+  .post-content .decide-box:has(> .decide-box-main > .decide-box-image) > .decide-box-main { display: contents; }
+  .post-content .decide-box:has(> .decide-box-main > .decide-box-image) .decide-box-image {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+  .post-content .decide-box:has(> .decide-box-main > .decide-box-image) > :not(.decide-box-main),
+  .post-content .decide-box:has(> .decide-box-main > .decide-box-image) .hero-total-row {
+    grid-column: 2;
+  }
+  .post-content .decide-box:has(> .decide-box-main > .decide-box-image) > .buy-box {
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
 
 /* 対象年齢は「この記事はこんな方へ」の見出しの横に 1 か所だけ出す */
 .post-content .persona-fit .persona-fit__age {
