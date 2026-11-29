@@ -1854,6 +1854,175 @@ def _recommend_alternatives(data: dict[str, Any], article_index: dict[str, dict[
                             for _not_shared, neg_score, asin, meta in picked]
 
 
+# 品切れのページの「在庫のある近い商品」(案 1・2026-11-29)。クリックの多いページは
+# 発売直後に Amazon で品切れになる品に偏り、店名を足して在庫を探す読者が来る。
+# 今は点数の低い記事にしか代わりの枠が無く (_recommend_alternatives)、品切れの
+# ページでは価格帯が決まらず 💴 同じ価格帯も出ないので、在庫を探しに来た読者に
+# 次の行き先が無かった。
+#
+# 近さは hugo/data/semantic_related.json (#2995 の埋め込みの近傍。📚 関連する比較レビュー
+# と同じデータ) で決める。年齢・種類・ブランド・タグでは「同じバンダイの仮面ライダーと
+# プリキュア」を分けられず、仮面ライダーの品切れのページにプリキュアやアンパンマンが
+# 並んだ (2026-11-29 の全記事ビルドで確認)。近傍なら仮面ライダーには仮面ライダー、
+# トミカにはトミカが並ぶ (品切れ 367 ページ中 327 ページに 1 件以上)。
+_OOS_ALT_LIMIT = 4
+_OOS_ALT_BUYABLE_STATES = frozenset({"in_stock", "low_stock"})
+
+
+def _amazon_out_of_stock_now(data: dict[str, Any], daily_state: str | None = None) -> bool:
+    """Amazon で今品切れか。取り扱い終了 (discontinued) は別の扱いなので含めない。
+
+    在庫の文言 (stock_status と同じ分類) を先に見る。日次の観測の文言 (``daily_state``) が
+    あればそれを、無ければ記事の価格カードの文言を使う (日次の観測が価格を返さないと
+    price_overlay は週次の snapshot に戻り、古い「在庫あり。」が残るため)。品切れの文言なら
+    価格が残っていても品切れ、在庫あり・残りわずか・発送が遅い・予約なら品切れではない。
+    文言で決まらないときだけ、価格が無く価格の記録の末尾が在庫切れの区間かで決める。
+    """
+    product = data.get("product") if isinstance(data.get("product"), dict) else {}
+    amazon = (product.get("prices") or {}).get("amazon") if isinstance(product.get("prices"), dict) else None
+    if not isinstance(amazon, dict) or amazon.get("discontinued"):
+        return False
+    state = daily_state if daily_state and daily_state != stock_status.STATE_UNKNOWN else None
+    if state is None:
+        state, _remaining = stock_status.classify_availability(amazon.get("availability"))
+    if state == stock_status.STATE_OUT_OF_STOCK:
+        return True
+    if state != stock_status.STATE_UNKNOWN:
+        return False
+    try:
+        price = int(amazon.get("price") or 0)
+    except (TypeError, ValueError):
+        price = 0
+    history = data.get("price_history") if isinstance(data.get("price_history"), dict) else {}
+    return price <= 0 and bool(history.get("out_of_stock_now"))
+
+
+def _load_watch_stock(latest_path: pathlib.Path) -> tuple[dict[str, int], dict[str, str]]:
+    """price_watch/latest.json から (今 Amazon で買える ASIN と価格, ASIN ごとの在庫の状態) を返す。
+
+    どちらも観測が古すぎないものだけ。買える = 価格が取れていて、在庫の文言が在庫あり・
+    残りわずか。``_build_article_index`` の amazon_price は、日次の観測が価格を返さないと
+    週次の snapshot や記事の凍結価格に戻るので、品切れ・予約の商品が混ざる。在庫の状態は
+    価格が無い観測 (品切れ) も含む。
+    """
+    try:
+        items = json.loads(pathlib.Path(latest_path).read_text(encoding="utf-8")).get("items")
+    except (OSError, json.JSONDecodeError, AttributeError):
+        return {}, {}
+    if not isinstance(items, dict):
+        return {}, {}
+    now = price_overlay._now(None)
+    buyable: dict[str, int] = {}
+    states: dict[str, str] = {}
+    for asin, entry in items.items():
+        if not isinstance(asin, str) or not isinstance(entry, dict):
+            continue
+        if not price_overlay._fresh(entry.get("ts"), stale_days=price_overlay.DEFAULT_WATCH_STALE_DAYS, now=now):
+            continue
+        key = asin.strip().upper()
+        state = stock_status.classify_availability(entry.get("avail"))[0]
+        states[key] = state
+        try:
+            price = int(entry.get("p") or 0)
+        except (TypeError, ValueError):
+            price = 0
+        if price > 0 and state in _OOS_ALT_BUYABLE_STATES:
+            buyable[key] = price
+    return buyable, states
+
+
+def _load_semantic_neighbors(path: pathlib.Path) -> dict[str, dict[str, float]]:
+    """semantic_related.json を {ASIN: {近傍の ASIN: 近さ}} にする。
+
+    近傍は 1 商品あたり上位数件しか無いので、向きを問わず両方に入れる (A の近傍に B が
+    あれば、B の近傍にも A を入れる)。ファイルが無い・壊れているときは空 (枠は出ない)。
+    """
+    try:
+        raw = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, dict[str, float]] = {}
+    for key, rows in raw.items():
+        if not isinstance(key, str) or key.startswith("_") or not isinstance(rows, list):
+            continue
+        a = key.strip().upper()
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get("asin"), str):
+                continue
+            try:
+                score = float(row.get("score"))
+            except (TypeError, ValueError):
+                continue
+            b = row["asin"].strip().upper()
+            if not b or b == a:
+                continue
+            for x, y in ((a, b), (b, a)):
+                if score > out.setdefault(x, {}).get(y, -1.0):
+                    out[x][y] = score
+    return out
+
+
+def _recommend_in_stock_alternatives(
+    data: dict[str, Any],
+    article_index: dict[str, dict[str, Any]],
+    site_base_path: str,
+    buyable: dict[str, int] | None,
+    neighbors: dict[str, dict[str, float]] | None,
+    daily_states: dict[str, str] | None = None,
+    limit: int = _OOS_ALT_LIMIT,
+) -> None:
+    """Amazon で品切れのページに、在庫のある近い商品を ``data["oos_alternatives"]`` で付ける。
+
+    候補は自記事の意味の近傍 (``neighbors``) のうち、記事があり、``buyable``
+    (``_load_watch_stock``: 日次の観測で今 Amazon で買える ASIN と価格) にあり、
+    関連のおすすめと同じ年齢・種類の条件を満たすもの。近い順に最大 ``limit`` 件。
+    🆚・🔁 代わりに選ぶなら・💴 同じ価格帯 に出したものは除く。1 件も無ければ付けない
+    (テンプレートは節ごと出さない)。
+    """
+    data["oos_alternatives"] = []
+    if limit <= 0 or not article_index or not buyable or not neighbors:
+        return
+    profile = _rel_self_profile(data, article_index)
+    if not _amazon_out_of_stock_now(data, (daily_states or {}).get(str(profile["asin"]).upper())):
+        return
+    taken = {str(profile["asin"]).upper()}
+    for field in ("competitive_analysis", "alternatives"):
+        items = data.get(field)
+        for item in items if isinstance(items, list) else []:
+            if isinstance(item, dict) and item.get("asin"):
+                taken.add(str(item["asin"]).upper())
+    band = data.get("same_price_band") if isinstance(data.get("same_price_band"), dict) else {}
+    taken.update(str(c["asin"]).upper() for c in band.get("cards") or [] if isinstance(c, dict) and c.get("asin"))
+
+    by_upper = {a.upper(): a for a in article_index}
+    candidates = []
+    for cand, near in (neighbors.get(str(profile["asin"]).upper()) or {}).items():
+        asin = by_upper.get(cand)
+        if asin is None or cand in taken:
+            continue
+        meta = article_index[asin]
+        price = buyable.get(cand, 0)
+        if price <= 0:
+            continue
+        if not _rel_age_compatible(profile["age"], meta.get("age_min_months")):
+            continue
+        if _rel_type_stage(profile["types"], meta.get("toy_types")) is None:
+            continue
+        candidates.append((-near, asin, meta, price))
+    candidates.sort(key=lambda c: (c[0], c[1]))
+    cards = []
+    for _near, asin, meta, price in candidates[:limit]:
+        score = meta.get("ivs_score_100")
+        cards.append({"asin": asin, "name": _shrink_competitor_name(meta.get("name") or ""),
+                      "image": meta.get("image") or "",
+                      "internal_url": f"{site_base_path}/products/{asin.lower()}/",
+                      "internal_ivs_score_100": int(score) if isinstance(score, (int, float)) and score > 0 else None,
+                      "price": price})
+    data["oos_alternatives"] = cards
+
+
 # 🌱 半年〜1年後にこちら (epic #1365 Layer 2-⑤)。navi-brain#165 T2 で Hugo の
 # future_age_carousel.html (全記事×全記事のループ) から build に移した。
 _FUTURE_AGE_GAP_MIN = 4
@@ -4567,6 +4736,9 @@ def main() -> None:
     # #5120 追補: 日次レーンの「最新1件」スナップショット。「毎日巡回」表記の
     # 根拠 (checked_daily / last_checked_date) はここから読む。
     price_watch_latest_path = price_watch_history_root.parent / "latest.json"
+    # 品切れのページの「在庫のある近い商品」の候補 (今 Amazon で買えるものだけ)
+    watch_buyable, watch_states = _load_watch_stock(price_watch_latest_path)
+    semantic_neighbors = _load_semantic_neighbors(pathlib.Path("hugo/data/semantic_related.json"))
     rakuten_matched_index = _load_matched_index(raw_root / "rakuten_matched.json")
     yahoo_matched_index = _load_matched_index(raw_root / "yahoo_matched.json")
     # トイザらスの楽天店・Yahoo 店の出品 (fetch_store_offers.py)。在庫表に店名の行として出す
@@ -4910,6 +5082,8 @@ def main() -> None:
                 data, article_index, site_base_path,
                 fresh_sr.total_100 if fresh_sr is not None else None,
             )
+            _recommend_in_stock_alternatives(data, article_index, site_base_path,
+                                             watch_buyable, semantic_neighbors, watch_states)
             _recommend_future_age(data, article_index)
             # front matter の toy_types (📚 関連の種類の条件)。索引と同じ判定
             data["toy_types"] = _rel_self_profile(data, article_index)["types"]
