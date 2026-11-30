@@ -354,6 +354,19 @@
   "state": "insufficient",
   "recheck_after": "2027-02-23"
  },
+ "B00JL5X3ZE": {
+  "sites": 1,
+  "need": 2,
+  "checked_at": "2026-12-01",
+  "checked_urls": [
+   "http://blog.livedoor.jp/gosaber/archives/52289660.html",
+   "https://kakaku.com/item/S0000790141",
+   "https://www.youtube.com/watch?v=9P2cuFJxeL4"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-01"
+ },
  "B00KMOOQ5E": {
   "sites": 1,
   "need": 2,
@@ -891,6 +904,15 @@
   "state": "article_short",
   "recheck_after": "2026-12-27"
  },
+ "B09XQ18WH6": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-01",
+  "checked_urls": [],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-01"
+ },
  "B0B3QXGKY9": {
   "sites": 0,
   "need": 2,
@@ -948,6 +970,15 @@
   "checks": 1,
   "state": "insufficient",
   "recheck_after": "2027-02-27"
+ },
+ "B0BGRHF8JK": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-01",
+  "checked_urls": [],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-01"
  },
  "B0BM9QJZPR": {
   "sites": 0,
@@ -1362,6 +1393,10 @@
  "B0DDWYD764": {
   "state": "written",
   "checked_at": "2026-11-26"
+ },
+ "B0DHSC4841": {
+  "state": "written",
+  "checked_at": "2026-12-01"
  },
  "B0DHSCPL2Z": {
   "sites": 0,
@@ -1861,6 +1896,10 @@
   "state": "insufficient",
   "recheck_after": "2027-02-25"
  },
+ "B0GCJJ4KY6": {
+  "state": "written",
+  "checked_at": "2026-12-01"
+ },
  "B0GGSTTS1R": {
   "sites": 0,
   "need": 1,
@@ -2112,9 +2151,11 @@
  "B0H2XT3TDS": {
   "sites": 0,
   "need": 1,
-  "checked_at": "2026-11-24",
-  "checked_urls": [],
-  "checks": 1,
+  "checked_at": "2026-12-01",
+  "checked_urls": [
+   "https://eiga.com/movie/56877/"
+  ],
+  "checks": 2,
   "first_seen": "2026-10-03",
   "state": "waiting_new",
   "recheck_after": "2026-12-02"
@@ -2282,6 +2323,10 @@
   "state": "written",
   "checked_at": "2026-11-24"
  },
+ "B0HDBBHZDY": {
+  "state": "written",
+  "checked_at": "2026-12-01"
+ },
  "B0HDV1L8WW": {
   "sites": 0,
   "need": 1,
@@ -2294,6 +2339,18 @@
   "first_seen": "2026-11-01",
   "state": "waiting_new",
   "recheck_after": "2026-12-01"
+ },
+ "B0HFLKGSD2": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-01",
+  "checked_urls": [
+   "https://tamagotchi-official.com/jp/series/original/item/01_1612/"
+  ],
+  "checks": 1,
+  "first_seen": "2026-08-28",
+  "state": "insufficient",
+  "recheck_after": "2027-03-01"
  },
  "B0HFLN6949": {
   "sites": 0,
@@ -2308,6 +2365,22 @@
   "first_seen": "2026-11-21",
   "state": "waiting_new",
   "recheck_after": "2026-12-05"
+ },
+ "B0HFM2CH85": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-01",
+  "checked_urls": [
+   "https://dictionary.cambridge.org/dictionary/english/original",
+   "https://www.dictionary.com/browse/original",
+   "https://www.merriam-webster.com/dictionary/original",
+   "https://www.thefreedictionary.com/original",
+   "https://www.youtube.com/watch?v=hkqyuVOi3fU"
+  ],
+  "checks": 1,
+  "first_seen": "2026-09-04",
+  "state": "insufficient",
+  "recheck_after": "2027-03-01"
  },
  "B0HFVMYWZM": {
   "state": "written",
