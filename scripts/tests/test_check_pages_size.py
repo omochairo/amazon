@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import subprocess
 
 import pytest
 
+from scripts import check_pages_size as cps
 from scripts.check_pages_size import (
     ApiError,
     MARKER,
@@ -145,3 +147,24 @@ def test_title_shows_percentage_and_size():
     title = title_for(int(0.85 * GIB), PAGES_LIMIT_BYTES)
     assert "85%" in title
     assert "MiB" in title
+
+
+# --- Issue 操作 -------------------------------------------------------------
+
+def test_create_issue_uses_only_labels_that_exist_in_the_repo(monkeypatch):
+    """存在しないラベルを渡すと gh issue create が落ち、初回の通知が出ない (2026-11-30)。"""
+    calls = []
+    monkeypatch.setattr(cps, "_gh", lambda args: calls.append(args) or "url ")
+    assert cps.create_issue("o/r", "t", "b") == "url"
+    labels = calls[0][calls[0].index("--label") + 1].split(",")
+    # リポジトリに実在するラベルのうち、この監視が使ってよいもの (CLAUDE.md の Issue ラベル)
+    assert set(labels) <= {"todo", "tech-debt", "quality", "observation", "epic"}
+
+
+def test_gh_failure_logs_stderr(monkeypatch, caplog):
+    def fail(*a, **k):
+        raise subprocess.CalledProcessError(1, ["gh"], stderr="could not add label: 'x' not found")
+    monkeypatch.setattr(subprocess, "run", fail)
+    with pytest.raises(subprocess.CalledProcessError):
+        cps._gh(["issue", "create"])
+    assert "could not add label" in caplog.text
