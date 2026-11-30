@@ -1,43 +1,52 @@
 {
-  "generated_at": "2026-11-29T01:44:01Z",
+  "generated_at": "2026-11-30T02:17:18Z",
   "processed": 15,
   "dry_run": false,
   "links": [
     {
-      "source_asin": "B015XSPD5A",
-      "target_asin": "B0HPF23NHB",
-      "section": "how_to_choose",
-      "paragraph_index": 3,
-      "anchor_text": "表情違いのバリエーション",
-      "semantic_score": 0.895,
-      "reason": "リンク先の「特別なデザイン」という特徴に対し、バリエーションの選択肢として自然に誘導できるため。"
-    },
-    {
-      "source_asin": "B01B5J8240",
-      "target_asin": "B0F1MKBZ8T",
+      "source_asin": "B0HMZPP98V",
+      "target_asin": "B0H61VYFYK",
       "section": "gift_appeal",
-      "paragraph_index": 1,
-      "anchor_text": "ボーネルンド",
-      "semantic_score": 0.959,
-      "reason": "リンク先の商品がボーネルンドのブランド製品であるため、ブランド名での内部リンクが自然です。"
-    },
-    {
-      "source_asin": "B01MYVG86M",
-      "target_asin": "B0DWDGP8DM",
-      "section": "how_to_choose",
       "paragraph_index": 2,
-      "anchor_text": "3in1 どうぶつプルトイ",
-      "semantic_score": 0.935,
-      "reason": "リンク候補の商品名と一致しており、比較対象として自然な文脈であるため。"
+      "anchor_text": "ブースターパック",
+      "semantic_score": 0.872,
+      "reason": "ギフト選びにおいて、構築済みデッキと対比される「パック」という概念は、リンク先の遊戯王パックの紹介へ繋げるための自然な比較対象となるため。"
     },
     {
-      "source_asin": "B07NZ5B13Q",
-      "target_asin": "B0G2KQ3CF9",
-      "section": "gift_appeal",
+      "source_asin": "B0HPMK38C2",
+      "target_asin": "B0H61VYFYK",
+      "section": "why_this_product",
       "paragraph_index": 1,
-      "anchor_text": "気軽な贈り物",
+      "anchor_text": "ドリームクリーチャー",
+      "semantic_score": 0.872,
+      "reason": "リンク先の商品（遊戯王）のカード要素に関連するキーワードであるため。"
+    },
+    {
+      "source_asin": "B0CGWXM8T2",
+      "target_asin": "B0FXZYL1XS",
+      "section": "gift_appeal",
+      "paragraph_index": 3,
+      "anchor_text": "ペットを飼えないご家庭へのプレゼント",
+      "semantic_score": 0.899,
+      "reason": "リンク先のマイクロペットも、ペットを飼えない環境でも楽しめるペットロボットであるため、プレゼント需要の文脈で自然に繋げられるため。"
+    },
+    {
+      "source_asin": "B01G81J7AI",
+      "target_asin": "B0D2KKVGR2",
+      "section": "how_to_choose",
+      "paragraph_index": 0,
+      "anchor_text": "他のアンパンマンの運動系おもちゃ",
       "semantic_score": 0.904,
-      "reason": "リンク先の商品も「ちょっとしたプレゼント」として紹介されており、用途が一致するため。"
+      "reason": "「他のアンパンマンの運動系おもちゃ」という文脈から、関連するアンパンマンブランドのボール製品への誘導が自然であるため。"
+    },
+    {
+      "source_asin": "B09ZB278Y1",
+      "target_asin": "B0BSN6NQQ7",
+      "section": "daily_use",
+      "paragraph_index": 0,
+      "anchor_text": "お風呂という限られた空間",
+      "semantic_score": 0.933,
+      "reason": "リンク先の商品も「お風呂という限られた空間」での使用を想定した水遊びアイテムであり、文脈が一致するため。"
     }
   ]
 }
