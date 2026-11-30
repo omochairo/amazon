@@ -64,7 +64,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger("check_pages_size")
 
 MARKER = "pages-size-monitor"
-LABELS = "infra,todo"
+LABELS = "tech-debt,todo"
 
 DEFAULT_PROJECT = "omocha/navi"
 DEFAULT_API = "https://gitlab.com/api/v4"
@@ -223,7 +223,12 @@ def render_body(m: Dict[str, Any], status: str, *, limit: int = PAGES_LIMIT_BYTE
 
 def _gh(args: List[str]) -> str:
     import subprocess
-    res = subprocess.run(["gh", *args], check=True, capture_output=True, text=True)
+    try:
+        res = subprocess.run(["gh", *args], check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as e:
+        # 例外の文面には stderr が出ない。失敗の理由をログに残す
+        logger.error("gh %s failed: %s", args[0], (e.stderr or "").strip())
+        raise
     return res.stdout
 
 
