@@ -253,6 +253,16 @@ def test_suggest_skips_digivice_revival_product_name_tokens():
     assert result["candidates"] == []
 
 
+def test_suggest_skips_bandai_product_name_tokens():
+    # #12380: いずれもバンダイの玩具の商品名でブランドではない
+    gsc = _make_gsc(by_query=[
+        {"query": q, "impressions": 18, "clicks": 0, "ctr": 0.0, "position": 5.0}
+        for q in ("スペシャルセット", "ライダーエグズセット02", "ショットボーンバックル")
+    ])
+    result = suggest(gsc, set())
+    assert result["candidates"] == []
+
+
 def test_suggest_skips_rejected_brand_exact_match_only():
     # #9362: 供給側で却下済みの brand (Ghbunuz) は大小無視の完全一致で落とす。
     # 部分一致では落とさない (短い却下名が別ブランドを巻き込まないように)
