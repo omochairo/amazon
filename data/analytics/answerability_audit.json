@@ -1,18 +1,31 @@
 {
-  "generated_at": "2026-11-29T01:14:36Z",
+  "generated_at": "2026-11-30T01:56:07Z",
   "model": "gemma4:26b-a4b-it-qat",
-  "source_week": "2026-W47",
-  "baseline_ctr": 0.02771801037843311,
+  "source_week": "2026-W48",
+  "baseline_ctr": 0.031926769368162536,
   "pages": [
     {
       "page": "https://navi.omcha.jp/products/b0h86rpr71/",
       "asin": "B0H86RPR71",
-      "page_coverage_avg": 0.3,
+      "page_coverage_avg": 0.38,
       "queries": [
         {
+          "query": "バター スクイーズ 本物 どこで 売っ てる",
+          "impressions": 10,
+          "position": 10.5,
+          "answered": false,
+          "coverage": 0.3,
+          "missing_aspects": [
+            "「本物のような」という質感に関する具体的な詳細（見た目や触感のより深い説明）",
+            "「どこで売ってるか」に対する、Amazon以外の販売店（実店舗など）の情報"
+          ],
+          "note": "最安値としてAmazonの情報はありますが、ユーザーが求めている「本物のようなもの」の具体的な特徴や、Amazon以外の購入手段についての回答が不足しています。",
+          "error": null
+        },
+        {
           "query": "バター スクイーズ 本物 どこに 売っ てる",
-          "impressions": 41,
-          "position": 9.512195121951219,
+          "impressions": 4,
+          "position": 10.75,
           "answered": false,
           "coverage": 0.3,
           "missing_aspects": [
@@ -20,199 +33,120 @@
             "Amazon以外の販売店（実店舗や他のECサイト）の情報",
             "「どこに売っているか」に対する、オンライン以外の購入場所の提示"
           ],
-          "note": "Amazonでの販売価格には触れていますが、ユーザーが求めている「どこで買えるか（販売チャネルの網羅性）」や「本物らしさの根拠」への回答が不十分です。",
+          "note": "Amazonでの販売価格には触れていますが、ユーザーが求めている「どこに売っているか（販売場所の網羅性）」や「本物らしさ」への回答が不十分です。",
           "error": null
         },
         {
           "query": "バター スクイーズ どこに 売ってる",
-          "impressions": 26,
-          "position": 11.192307692307692,
+          "impressions": 3,
+          "position": 19.333333333333332,
           "answered": false,
           "coverage": 0.3,
           "missing_aspects": [
             "実店舗での販売情報（100均、雑貨店、玩具店など）",
-            "Amazon以外のオンラインショップの具体的な名称"
+            "その他のオンラインショップ（楽天、Yahoo!ショッピングなど）の具体的な販売状況"
           ],
-          "note": "Amazonが最安値であることには触れていますが、「どこに売っているか」という販売チャネル全般（実店舗の有無など）に関する情報が不足しています。",
-          "error": null
-        },
-        {
-          "query": "バター スクイーズ 本物 どこで 売っ てる",
-          "impressions": 19,
-          "position": 9.736842105263158,
-          "answered": false,
-          "coverage": 0.3,
-          "missing_aspects": [
-            "「本物のような」という質感に関する具体的な詳細（見た目や触感のより深い説明）",
-            "「どこで売ってるか」に対する、Amazon以外の販売店（実店舗など）の情報"
-          ],
-          "note": "最安値としてAmazonの情報はありますが、ユーザーが求めている「本物のようなもの」の具体的な特徴や、Amazon以外の購入場所に関する記述が不足しています。",
+          "note": "Amazonでの価格情報には触れていますが、「どこに売っているか」という販売チャネル全般（実店舗を含む）への回答が不足しています。",
           "error": null
         },
         {
           "query": "バタースクイーズ どこで売ってる",
-          "impressions": 10,
-          "position": 10.3,
+          "impressions": 3,
+          "position": 8.666666666666668,
           "answered": false,
           "coverage": 0.3,
           "missing_aspects": [
             "実店舗での販売状況（100均、雑貨店、玩具店など）",
             "その他のオンラインショップ（楽天、Yahoo!ショッピングなど）の具体的な情報"
           ],
-          "note": "Amazonでの価格には触れていますが、「どこで売っているか」という販売チャネルの網羅的な情報が不足しています。",
+          "note": "Amazonでの価格には触れていますが、「どこで売っているか」という問いに対し、実店舗の有無や他の販売チャネルに関する情報が不足しています。",
           "error": null
         },
         {
-          "query": "バタースクイーズ 売ってる場所",
-          "impressions": 9,
-          "position": 10.666666666666666,
-          "answered": false,
-          "coverage": 0.3,
+          "query": "バタースクイーズ どこで買える",
+          "impressions": 2,
+          "position": 11.5,
+          "answered": true,
+          "coverage": 0.7,
           "missing_aspects": [
-            "実店舗での販売状況（100均、雑貨店、玩具店など）",
-            "その他のオンラインショップ（楽天、Yahoo!ショッピングなど）の具体的な名称"
+            "実店舗での販売状況（100均、雑貨店など）",
+            "その他のオンラインショップ（楽天、Yahoo!ショッピングなど）の具体的な情報"
           ],
-          "note": "Amazonが最安値であることには触れていますが、ユーザーが求めている「どこで買えるのか（販売チャネルの網羅性）」という疑問には十分に答えられていません。",
+          "note": "Amazonが最安値であることは明記されていますが、他の購入手段（実店舗など）に関する情報が不足しています。",
           "error": null
         }
       ]
     },
     {
-      "page": "https://navi.omcha.jp/products/b0hdb8kg6g/",
-      "asin": "B0HDB8KG6G",
-      "page_coverage_avg": 0.42,
+      "page": "https://navi.omcha.jp/products/b0h1kq5cmd/",
+      "asin": "B0H1KQ5CMD",
+      "page_coverage_avg": 0.6,
       "queries": [
         {
-          "query": "シャインアルカナロッド 予約 イオン",
-          "impressions": 12,
-          "position": 9.083333333333334,
-          "answered": false,
-          "coverage": 0.0,
-          "missing_aspects": [
-            "イオンでの予約方法",
-            "イオンでの取り扱い有無",
-            "イオンでの販売価格"
-          ],
-          "note": "検索クエリは「イオンでの予約」に関する情報を求めていますが、記事内にはイオンに関する記述が一切ありません。",
-          "error": null
-        },
-        {
-          "query": "シャインアルカナロッド 価格",
-          "impressions": 4,
-          "position": 9.0,
-          "answered": true,
-          "coverage": 1.0,
-          "missing_aspects": [],
-          "note": "Amazonでの販売価格、メーカー希望小売価格、および類似商品との価格差について明確に記載されており、ユーザーの疑問に十分回答しています。",
-          "error": null
-        },
-        {
-          "query": "シャイン アルカナ ロッド 最 安値",
-          "impressions": 2,
-          "position": 9.0,
+          "query": "たまごっちパラダイス 最安値",
+          "impressions": 36,
+          "position": 8.694444444444445,
           "answered": true,
           "coverage": 0.8,
           "missing_aspects": [
-            "他のECサイト（楽天、Yahoo!ショッピング等）の価格情報",
-            "送料の有無"
+            "他のECサイト（楽天、Yahoo!ショッピング等）の具体的な価格比較",
+            "送料の有無",
+            "中古価格やセール情報の有無"
           ],
-          "note": "Amazonの価格を例示し、価格変動への注意喚起もなされているため、最安値を知りたいユーザーの意図には概ね応えられています。",
+          "note": "Amazonの価格を提示し、最安値圏であることには触れていますが、比較対象となる他のサイトの具体的な価格が示されていないため、完全な「徹底比較」には至っていません。",
           "error": null
         },
         {
-          "query": "シャインアルカナロッド どこで売ってる",
-          "impressions": 2,
-          "position": 1.0,
+          "query": "たまごっちパラダイス 価格ドットコム",
+          "impressions": 11,
+          "position": 9.454545454545455,
           "answered": false,
-          "coverage": 0.3,
+          "coverage": 0.2,
           "missing_aspects": [
-            "具体的な販売店名（Amazon以外の店舗、実店舗の有無など）",
-            "オンラインショップ以外の購入方法"
+            "価格.comにおける現在の最安値情報",
+            "価格.comでのユーザーレビューや評価",
+            "価格.comでの価格推移グラフ",
+            "価格.comにおけるショップごとの価格比較"
           ],
-          "note": "Amazonでの価格には触れていますが、「どこで売っているか」という販売チャネルの網羅的な提示が不足しています。",
+          "note": "ユーザーは価格.comでの価格比較や評価を求めていますが、記事はAmazonの価格情報に限定されており、価格.comに関する情報が一切含まれていません。",
           "error": null
         },
         {
-          "query": "シャインアルカナロッド イオンスタイル",
-          "impressions": 2,
-          "position": 9.0,
-          "answered": false,
-          "coverage": 0.0,
+          "query": "たまごっちパラダイス最安値",
+          "impressions": 6,
+          "position": 10.833333333333334,
+          "answered": true,
+          "coverage": 0.8,
           "missing_aspects": [
-            "イオンスタイルでの取り扱い有無",
-            "イオンスタイルでの販売価格",
-            "イオンスタイルでの在庫状況"
+            "他のECサイト（楽天、Yahoo!ショッピング等）の具体的な価格比較",
+            "送料の有無",
+            "中古価格やセール情報の有無"
           ],
-          "note": "検索クエリは「イオンスタイル」での販売に関する情報を求めていますが、記事内にはAmazonの価格情報しかなく、イオンスタイルに関する記述が一切ありません。",
+          "note": "Amazonの価格を提示し、最安値圏であることには触れていますが、比較対象となる他のサイトの具体的な価格が示されていないため、完全な「徹底比較」には至っていません。",
           "error": null
-        }
-      ]
-    },
-    {
-      "page": "https://navi.omcha.jp/products/b0fnm3s4wv/",
-      "asin": "B0FNM3S4WV",
-      "page_coverage_avg": 0.74,
-      "queries": [
+        },
         {
-          "query": "クロミ スマホ ワイド 最安値",
-          "impressions": 8,
-          "position": 11.375,
+          "query": "たまごっち 最安値",
+          "impressions": 1,
+          "position": 13.0,
+          "answered": false,
+          "coverage": 0.2,
+          "missing_aspects": [
+            "「たまごっち」全シリーズの最安値情報",
+            "他のECサイト（楽天、Yahoo!ショッピング等）との比較",
+            "中古市場の価格情報"
+          ],
+          "note": "この記事は「たまごっちパラダイス」という特定の商品に特化した内容であり、広範な検索クエリである「たまごっち」全体の最安値を求めるユーザーの意図には応えられていません。",
+          "error": null
+        },
+        {
+          "query": "たまごっちパラダイス 値段",
+          "impressions": 1,
+          "position": 10.0,
           "answered": true,
           "coverage": 1.0,
           "missing_aspects": [],
-          "note": "最安値に関する具体的な金額と販売サイト（Amazon）が明記されており、ユーザーの疑問に直接回答しています。",
-          "error": null
-        },
-        {
-          "query": "クロミスマホワイド 口コミ",
-          "impressions": 5,
-          "position": 8.0,
-          "answered": true,
-          "coverage": 0.6,
-          "missing_aspects": [
-            "具体的なユーザーのレビュー内容（良い点・悪い点の詳細）",
-            "実際の使用感に関するエピソード"
-          ],
-          "note": "最安値や仕様などの基本情報は網羅されていますが、クエリが求める「口コミ（具体的な評価内容）」については、要約された記述に留まっており、実際の利用者の声が不足しています。",
-          "error": null
-        },
-        {
-          "query": "クロミ スマホ おもちゃ 口コミ",
-          "impressions": 3,
-          "position": 10.666666666666666,
-          "answered": true,
-          "coverage": 0.7,
-          "missing_aspects": [
-            "具体的なユーザーの口コミ内容（具体的な使用感や不満点など）",
-            "アプリの種類や遊び方の詳細な具体例"
-          ],
-          "note": "最安値や仕様、安全性に関する情報は網羅されていますが、クエリが求める「口コミ」については、評価が高いという結論のみで具体的な内容が不足しています。",
-          "error": null
-        },
-        {
-          "query": "クロミ スマホ ワイド 口コミ",
-          "impressions": 2,
-          "position": 9.0,
-          "answered": true,
-          "coverage": 0.7,
-          "missing_aspects": [
-            "具体的なユーザーの口コミ内容（良い点・悪い点の詳細）",
-            "実際の使用感に関するレビュー情報"
-          ],
-          "note": "最安値や仕様などの情報は網羅されていますが、クエリが求める「口コミ」については、評価されているという記述はあるものの、具体的なユーザーの声が不足しています。",
-          "error": null
-        },
-        {
-          "query": "クロミスマホ 口コミ",
-          "impressions": 1,
-          "position": 9.0,
-          "answered": true,
-          "coverage": 0.7,
-          "missing_aspects": [
-            "具体的なユーザーのレビュー内容（良い点・悪い点の詳細）",
-            "実際の使用感に関するエピソード"
-          ],
-          "note": "最安値や仕様などの基本情報は網羅されていますが、「口コミ」というクエリに対しては、購入者の具体的な感想や評価の詳細が不足しています。",
+          "note": "Amazonでの販売価格が明記されており、ユーザーが知りたい値段に関する情報に直接回答しています。",
           "error": null
         }
       ]
