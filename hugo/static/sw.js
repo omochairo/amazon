@@ -174,8 +174,17 @@ function isStale(res, now) {
 // Cache-Control: max-age=14400 (実測 2026-08-09) の下ではブラウザ HTTP キャッシュの
 // コピーが返り、「裏で取り直した最新」自体が最大 4 時間古くなる。
 // SWR の 1 世代遅れと直列に積み上がるのを防ぐ。
+//
+// HTML は "no-cache" (条件付きの問い直し) でも足りず、"reload" で取り直す。
+// HTML はエッジで ETag が外れて Last-Modified だけになるが、その日付は中身の
+// ハッシュから決めた値 (scripts/ci_stable_mtimes.py) で新旧の順になっていない。
+// エッジは「If-Modified-Since 以前なら 304」と答えるので、更新後の日付がたまたま
+// 前より古いと、古い本文のまま 304 になる。しかもその 304 の新しい日付が古い本文に
+// 付くので、ページが次に変わるまで直らない (2026-12-01 実測)。
+// JSON は ETag が残り正しく 304 になるので "no-cache" のまま (search.json は約 8MB)。
 function fetchFresh(req) {
-  return fetch(req.url, { cache: "no-cache", credentials: "same-origin" });
+  var isJson = new URL(req.url).pathname.slice(-5) === ".json";
+  return fetch(req.url, { cache: isJson ? "no-cache" : "reload", credentials: "same-origin" });
 }
 
 function revalidate(cache, req) {
@@ -311,7 +320,7 @@ self.addEventListener("message", function (event) {
     caches.open(PAGE_CACHE).then(function (cache) {
       data.urls.slice(0, 12).forEach(function (u) {
         cache.match(u).then(function (hit) {
-          if (!hit) cache.add(new Request(u, { cache: "no-cache" })).catch(function () {});
+          if (!hit) cache.add(new Request(u, { cache: "reload" })).catch(function () {});
         });
       });
     });

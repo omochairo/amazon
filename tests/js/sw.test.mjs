@@ -10,7 +10,7 @@
 // このテストは 3 つの不変条件を固定する:
 //   A. トップは stale を出さない
 //   B. PAGE_CACHE の stale 許容は有限で、timestamp が無い応答は期限切れ扱い
-//   C. SW からの取り直しは常に HTTP キャッシュを迂回する (cache: "no-cache")
+//   C. SW からの取り直しは常に HTTP キャッシュを迂回する (HTML は "reload"、JSON は "no-cache")
 //
 // 実行: node --test tests/js/
 import { test } from "node:test";
@@ -253,14 +253,22 @@ test("取り直しは常に HTTP キャッシュを迂回する (層2 の再発�
   await sw.navigate("/products/b0abc/"); // SWR 経路
   await sw.navigate("/"); // network-first 経路
   await sw.navigate("/ranking/"); // network-first 経路 (既存の鮮度必須)
-  assert.equal(sw.fetchCalls.length, 3);
+  await sw.navigate("/search/?q=a"); // network-first 経路 (q を外して取る)
+  assert.equal(sw.fetchCalls.length, 4);
   for (const call of sw.fetchCalls) {
     assert.equal(
       call.init.cache,
-      "no-cache",
-      "既定 cache モードだと max-age=14400 の HTTP キャッシュが返る: " + call.url
+      "reload",
+      "HTML の条件付き取り直しは誤った 304 で古い本文が返る: " + call.url
     );
   }
+});
+
+test("JSON の取り直しは条件付きのまま (search.json を毎回全部取り直さない)", async () => {
+  const sw = loadSW({ network: netOk("[]") });
+  await sw.asset("/search.json", "");
+  await sw.asset("/data/x.json", "");
+  assert.deepEqual(sw.fetchCalls.map((c) => c.init.cache), ["no-cache", "no-cache"]);
 });
 
 // ---- 指紋付きアセットの焼き付き (#5260) ---------------------------------
