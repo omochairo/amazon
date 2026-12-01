@@ -41,7 +41,7 @@ window.onload = function () {
       threshold: 0.3,
       minMatchCharLength: 2,
       ignoreLocation: true,
-      keys: ['title', 'brand', 'product_name', 'tags', 'summary', 'content', 'permalink']
+      keys: ['title', 'brand', 'product_name', 'tags', 'content', 'permalink']
     };
     if (params.fuseOpts) {
       options = {
@@ -51,7 +51,7 @@ window.onload = function () {
         minMatchCharLength: params.fuseOpts.minmatchcharlength ?? 2,
         shouldSort: params.fuseOpts.shouldsort ?? true,
         findAllMatches: params.fuseOpts.findallmatches ?? false,
-        keys: params.fuseOpts.keys ?? ['title', 'brand', 'product_name', 'tags', 'summary', 'content', 'permalink'],
+        keys: params.fuseOpts.keys ?? ['title', 'brand', 'product_name', 'tags', 'content', 'permalink'],
         location: params.fuseOpts.location ?? 0,
         threshold: params.fuseOpts.threshold ?? 0.3,
         distance: params.fuseOpts.distance ?? 1000,
