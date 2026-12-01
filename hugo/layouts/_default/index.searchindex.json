@@ -1,4 +1,5 @@
-{{- /* 検索 (fastsearch/diagnosis) 専用。#3055 E1 で index.json から分離。content は先頭600文字 */ -}}
+{{- /* 検索 (fastsearch/diagnosis) 専用。#3055 E1 で index.json から分離。content は先頭600文字。
+     .Summary は入れない (ページ上部の HTML 丸写しで 1 件約 13 KB。#12424) */ -}}
 {{- /* Scratch は home の複数 output format 間で共有されキー衝突する (index.json と二重蓄積) ため、ローカル変数で蓄積する */ -}}
 {{- /* #9186 age_min_months は対象年齢が不明なら null (0 は「0ヶ月〜」の意味だけに使う)。default 0 にしない */ -}}
 {{- $idx := slice -}}
@@ -15,7 +16,6 @@
         "title"        .Title
         "content"      (.Plain | truncate 600 "")
         "permalink"    .Permalink
-        "summary"      .Summary
         "image"        (.Params.product_image | default "")
         "brand"        (.Params.brand | default "")
         "brands"       (.Params.brands | default slice)

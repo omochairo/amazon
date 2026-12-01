@@ -236,7 +236,10 @@ enableRobotsTXT = true
     # クエリ (レゴ/くもん/トミカ 等) はトップ結果を維持したまま弱い一致だけ除去。
     threshold = 0.3
     minMatchCharLength = 2
-    keys = ["title", "permalink", "summary", "content"]
+    # #12424: summary は商品ページ上部の HTML 丸写し (1 件約 13 KB) で、年齢ごとの定型文や
+    # タグ・URL に当たる無関係な一致の元だったので search.json から外した。代わりに
+    # ブランド名検索が落ちないよう brand を足した (キーは index.searchindex.json の出力に限る)。
+    keys = ["title", "brand", "permalink", "content"]
 
 # Markdown表示設定
 [markup]
