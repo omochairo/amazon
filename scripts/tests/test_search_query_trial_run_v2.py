@@ -16,7 +16,8 @@ import requests
 from scripts.experimental.search_query_trial import run_v2 as R
 from scripts import fetch_third_party_sources as F
 
-_NOW = datetime.datetime.now(datetime.timezone.utc)
+# 実時刻を使うと、UTC の月末をまたいで走った CI で台帳の月と食い違って落ちる (2026-12-01 に発生)
+_NOW = datetime.datetime(2026, 11, 15, tzinfo=datetime.timezone.utc)
 _MONTH = _NOW.strftime("%Y-%m")
 
 
@@ -229,6 +230,8 @@ class RunTest(unittest.TestCase):
 
             with mock.patch.object(R, "make_session",
                                     return_value=(type("S", (), {})(), _FakeDeadHosts())), \
+                 mock.patch.object(R, "raw_call_count",
+                                    side_effect=lambda b: F.raw_call_count(b, now=_NOW)), \
                  mock.patch.object(R, "run_one_group", side_effect=fake_run_one_group):
                 report = R.run(
                     ["B0000000AA"], base=base, api_key="tvly-test", ollama_url="http://x",
