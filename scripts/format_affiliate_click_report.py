@@ -61,7 +61,16 @@ XMAS_NAV_SLOTS = (
 XMAS_CTA_SLOTS = (("xmas-card-shop", "カード → 店"),)
 # 記事 (レビュー) へ進む slot。xmas-card-open はページ内でたたみを開くだけなので入れない
 XMAS_TO_ARTICLE = ("xmas-top3", "xmas-table", "xmas-card-article")
-_XMAS_PATH_RE = re.compile(r"^/xmas-age-(\d+)/$")
+# 年齢 (/xmas-age-N/)・男の子/女の子 (-boy/-girl)・学年 (/xmas-grade-low/) (#214 第 2 弾)。まとめ /xmas/ は購入リンクが無いので入れない
+_XMAS_PATH_RE = re.compile(r"^/xmas-(?:age-(\d+)(?:-(boy|girl))?|grade-(low|mid|high))/$")
+
+
+def _xmas_page_order(path: str) -> tuple[int, int]:
+    """ページごとの表の並び: 年齢順、同じ年齢は男女共通 → 男の子 → 女の子、小学生のまとめ → 学年。"""
+    m = _XMAS_PATH_RE.match(path)
+    if m.group(3):
+        return (6, ("low", "mid", "high").index(m.group(3)) + 1)
+    return (int(m.group(1)), {"boy": 1, "girl": 2}.get(m.group(2) or "", 0))
 
 # navi-brain#216: 家族で遊べるゲーム (年齢別)。hugo/layouts/partials/family_games_page.html・
 # games_oshogatsu.html・xmas_card.html (slot の頭を games にして共用) の slot
@@ -109,7 +118,7 @@ def page_type(path: str) -> str:
         return "診断"
     if re.fullmatch(r"toys-age-\d+", first):
         return "年齢別"
-    if re.fullmatch(r"xmas-age-\d+", first):  # navi-brain#166 F10
+    if first == "xmas" or first.startswith("xmas-"):  # navi-brain#166 F10・#214 第 2 弾
         return "クリスマス"
     if first == "family-games":  # navi-brain#216
         return "家族で遊べるゲーム"
@@ -486,7 +495,7 @@ def table_xmas(clicks, events, nav, first: str | None = None) -> list[str]:
     out = _table(["slot", "位置", "行き先", "件数", "page_view あたり"], rows, align="lllrr")
 
     pages = sorted(set(pv_by_page) | set(article_by_page) | set(shop_by_page),
-                   key=lambda p: int(_XMAS_PATH_RE.match(p).group(1)))
+                   key=_xmas_page_order)
     prow = []
     for p in pages:
         a, s, v = article_by_page.get(p, 0), shop_by_page.get(p, 0), pv_by_page.get(p, 0)

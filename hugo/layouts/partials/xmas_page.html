@@ -10,7 +10,9 @@
   並び (スマホで上から。最初の 1 画面で「答え」と「3 件の名前と価格」が見えるように):
     1 結論 → 2 迷ったらこの 3 つ → 4 比較表 → 5 ランキング (xmas_card.html)
     → 6 遊びと選び方 → 8 安全と対象年齢の見方 → 9 よくある質問 → 10 選び方の基準
-  3 (絞り込み)・7 (男女・ほかの年齢へ) は第 2 弾。7 は今の xmas_links (feature.html) のまま。
+  第 2 弾 (#214): 3 絞り込み (xmas_filter.js)・7 男女・ほかの年齢へ (xmas_links.html の siblings)。
+  男の子・女の子のページ (kind=gender) は結論に声の多い遊びを書き、学年のページ (grade) は
+  男女の並べ替えを足す。小学生のまとめ (school) はランキングの代わりに学年の早見表と各学年の代表。
 
   文章は作らない。数字・声・公式の事実は JSON にあるものだけ。無い項目は出さない。
 */ -}}
@@ -18,20 +20,33 @@
 {{- $data := .data -}}
 {{- $xp := $data.xmas_page | default dict -}}
 {{- $label := $data.label | default "この年齢" -}}
+{{- $kind := $data.kind | default "age" -}}
+{{- $ageLabel := $data.age_label | default $label -}}
 {{- $items := $data.items -}}
 {{- $n := len $items -}}
 {{- $byAsin := dict -}}
 {{- range $items }}{{ $byAsin = merge $byAsin (dict .asin .) }}{{ end -}}
 {{- $types := $xp.type_counts | default slice -}}
 {{- $budget := $data.budget_max | default 10000 -}}
+{{- $vg := $xp.voice_group | default dict -}}
+{{- $who := cond (eq $vg.gender "girl") "女の子" "男の子" -}}
+{{- /* 診断の年齢 (diagnosis_core.js AGES の value)。予算の上限は診断の選択肢に無いときは「こだわらない」 */ -}}
+{{- $diagAge := index (dict "3" "3y" "4" "4y" "5" "5y" "low" "6-7y" "mid" "8y" "high" "8y" "school" "6-7y") (printf "%v" ($data.age | default "")) | default "" -}}
 
 {{- /* ===== 1. 結論 ===== */}}
 <section class="xmas-answer" aria-label="このページの結論">
   {{- /* スマホの最初の画面に「迷ったらこの 3 つ」まで入るよう、結論は短い 3 行にする (#214 部品 1) */}}
   <p class="xmas-answer-season">🎄 {{ if .season }}{{ .year }}年のクリスマス{{ else }}次のクリスマス（{{ .year }}年）{{ end }}向けに、{{ $label }}への知育玩具{{ $n }}件を選びました（価格は毎日更新）</p>
   <ul class="xmas-answer-points">
+    {{- if and (eq $kind "gender") $vg.types }}
+    {{- /* 主語は「声」。男の子・女の子が何を好むかは言い切らない (#214 4 章) */}}
+    <li>おもちゃいろが集めた購入者の声で、贈った相手が{{ $who }}と書かれていた{{ $vg.voiced }}件で多い遊び: {{ range $i, $t := first 2 $vg.types }}{{ if $i }}・{{ end }}「{{ $t.label }}」{{ end }}</li>
+    {{- else if eq $kind "school" }}
+    <li>学年ごとのページから、各学年の上位を選んでいます（下の早見表）</li>
+    {{- else }}
     {{- with $types }}
     <li>多い遊び: {{ range $i, $t := first 2 . }}{{ if $i }}・{{ end }}「{{ $t.label }}」{{ $t.count }}件{{ end }}</li>
+    {{- end }}
     {{- end }}
     {{- with $xp.median_price }}
     <li>予算の目安: 約{{ lang.FormatNumberCustom 0 . }}円（中央値。{{ lang.FormatNumberCustom 0 $xp.price_min }}〜{{ lang.FormatNumberCustom 0 $xp.price_max }}円）</li>
@@ -41,7 +56,8 @@
 </section>
 
 {{- /* ===== 2. 迷ったらこの 3 つ (薄い 3 行。押すと記事へ) ===== */}}
-{{- with $xp.picks }}
+{{- /* 小学生のまとめは学年ごとの代表が答えなので出さない (学年をまたいだ「総合 1 位」は意味が無い) */}}
+{{- with and (ne $kind "school") $xp.picks }}
 <section class="xmas-picks" aria-labelledby="xmas-picks-title">
   <h2 id="xmas-picks-title">迷ったらこの 3 つ</h2>
   <ol class="xmas-picks-list">
@@ -65,6 +81,76 @@
 </section>
 {{- end }}
 
+{{- /* 男女共通のページ (3〜5 歳): 同じ年齢の男の子・女の子のページへの入口 (#214 7 章) */}}
+{{- with and (eq $kind "age") $xp.gender_links }}
+<p class="xmas-gender-entry">
+  <span class="xmas-gender-entry-label">贈る相手で選ぶなら</span>
+  {{- range . }}<a class="tag-chip" href="{{ .url }}" data-nav-slot="xmas-gender-entry">{{ if eq .gender "boy" }}👦 男の子へ{{ else }}👧 女の子へ{{ end }}</a>{{ end }}
+</p>
+{{- end }}
+
+{{- /* ===== 3. 絞り込み (JS が有効なときだけ出す。全件はサーバーで描いてある) ===== */}}
+{{- if and (ne $kind "school") $types }}
+<div class="games-filter xmas-filter" data-xmas-filter hidden>
+  <p class="games-filter-row"><span class="games-filter-label">遊び</span>
+    <button type="button" class="games-chip" data-xf-type="">すべて</button>
+    {{- range $types }}<button type="button" class="games-chip" data-xf-type="{{ .key }}" data-label="{{ .label }}">{{ .emoji }} {{ .label }}</button>{{ end }}
+  </p>
+  <p class="games-filter-row"><span class="games-filter-label">予算</span>
+    <button type="button" class="games-chip" data-xf-budget="">すべて</button>
+    {{- range slice 3000 5000 10000 }}{{ if lt . $budget }}<button type="button" class="games-chip" data-xf-budget="{{ . }}">〜{{ lang.FormatNumberCustom 0 . }}円</button>{{ end }}{{ end }}
+    <span class="games-filter-count" data-xf-count aria-live="polite"></span>
+  </p>
+  {{- /* 声のある商品が 3 件に届かない性別のボタンは出さない (並びがほとんど変わらないため。高学年は声がほぼ無い) */}}
+  {{- $nv := dict "boy" 0 "girl" 0 }}
+  {{- range $items }}{{ range (.xmas | default dict).voice_genders }}{{ $nv = merge $nv (dict . (add (index $nv .) 1)) }}{{ end }}{{ end }}
+  {{- if and (eq $kind "grade") (or (ge (index $nv "boy") 3) (ge (index $nv "girl") 3)) }}
+  <p class="games-filter-row"><span class="games-filter-label">贈る相手</span>
+    <button type="button" class="games-chip" data-xf-gender="">指定なし</button>
+    {{- if ge (index $nv "boy") 3 }}<button type="button" class="games-chip" data-xf-gender="boy">男の子（声あり{{ index $nv "boy" }}件）</button>{{ end }}
+    {{- if ge (index $nv "girl") 3 }}<button type="button" class="games-chip" data-xf-gender="girl">女の子（声あり{{ index $nv "girl" }}件）</button>{{ end }}
+  </p>
+  {{- end }}
+  <p class="games-filter-note">「迷ったらこの 3 つ」は絞り込みの対象外です。{{ if and (eq $kind "grade") (or (ge (index $nv "boy") 3) (ge (index $nv "girl") 3)) }}贈る相手は、購入者の声で贈った相手として書かれていた商品を先に並べるだけで、ほかの商品も残します。{{ end }}</p>
+  {{- with $diagAge }}
+  <p class="xmas-filter-diag"><span data-xf-persona></span><a data-xf-diag data-age="{{ . }}" data-budget-max="{{ $budget }}" href="/diagnosis/?w=gift&amp;a={{ . }}&amp;i=any&amp;b={{ cond (eq (int $budget) 10000) "10000" "any" }}&amp;p=balance" data-nav-slot="xmas-filter-diagnosis">おもちゃ診断で、もっと好みに合わせて選ぶ&nbsp;→</a></p>
+  {{- end }}
+</div>
+{{- $js := resources.Get "js/xmas_filter.js" | resources.Minify | resources.Fingerprint "sha256" }}
+{{- if $js }}<script defer src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" crossorigin="anonymous"></script>{{ end }}
+{{- end }}
+
+{{- /* ===== 小学生のまとめ: 学年の早見表と各学年の代表 (ランキングの代わり) ===== */}}
+{{- if and (eq $kind "school") $data.school_grades }}
+{{- with $data.school_grades }}
+<section class="xmas-table" id="xmas-table" aria-labelledby="xmas-grades-title">
+  <h2 id="xmas-grades-title">学年で選ぶ 早見表</h2>
+  <div class="xmas-table-scroll" tabindex="0" role="region" aria-label="学年の早見表（横にスクロールできます）">
+    <table class="xmas-compare xmas-grades">
+      <thead><tr><th scope="col">学年</th><th scope="col">代表の商品</th><th scope="col">ページ</th></tr></thead>
+      <tbody>
+        {{- range $g := . }}
+        <tr>
+          <th scope="row">{{ $g.label }}</th>
+          <td>{{ range $i, $a := $g.asins }}{{ with index $byAsin $a }}{{ if $i }}・{{ end }}<a href="#xmas-item-{{ .rank }}">{{ .name }}</a>{{ end }}{{ end }}</td>
+          <td><a href="{{ $g.url }}" data-nav-slot="xmas-school-grade">{{ $g.count }}件を見る →</a></td>
+        </tr>
+        {{- end }}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{- range $g := . }}
+<section class="xmas-ranking" aria-labelledby="xmas-grade-{{ $g.key }}">
+  <h2 id="xmas-grade-{{ $g.key }}">{{ $g.label }}へのクリスマスプレゼント 代表{{ len $g.asins }}件</h2>
+  <ol class="xmas-cards">
+    {{- range $a := $g.asins }}{{ with index $byAsin $a }}{{ partial "xmas_card.html" (dict "item" . "label" $label "open" false) }}{{ end }}{{ end }}
+  </ol>
+  <p class="xmas-more"><a href="{{ $g.url }}" data-nav-slot="xmas-school-grade">{{ $g.label }}のランキング {{ $g.count }}件を見る →</a></p>
+</section>
+{{- end }}
+{{- end }}
+{{- else }}
 {{- /* ===== 4. 比較表 (全件。横にスクロール) ===== */}}
 <section class="xmas-table" id="xmas-table" aria-labelledby="xmas-table-title">
   <h2 id="xmas-table-title">{{ $label }}へのクリスマスプレゼント {{ $n }}件の比較表</h2>
@@ -94,7 +180,7 @@
         {{- range $items }}
         {{- $x := .xmas | default dict }}
         {{- $age := index . "age_min_months" }}
-        <tr>
+        <tr data-xmas-row data-rank="{{ .rank }}"{{ with .best_price }} data-price="{{ int . }}"{{ end }}{{ with $x.play_type }} data-type="{{ .key }}"{{ end }} data-genders="{{ delimit ($x.voice_genders | default slice) " " }}">
           <th scope="row" class="xmas-compare-name">
             <a class="xmas-compare-link" href="{{ .url_internal }}" data-nav-slot="xmas-table">
               <span class="xmas-compare-head"><span class="xmas-compare-rank">{{ .rank }}</span>{{ with .image }}<img src="{{ . }}" alt="" loading="lazy" decoding="async" width="56" height="56">{{ end }}</span>
@@ -121,10 +207,12 @@
   <p class="xmas-ranking-note">順位は、楽天のおもちゃランキングに直近30日で3日以上入った売れ筋を先に、残りは年齢の合い方・予算・<a href="/about-score/">知育スコア</a>の点の高い順です。各商品の「この順位の理由」に、順位を決めた要素を書いています。</p>
   <ol class="xmas-cards">
     {{- range $items }}
-    {{- partial "xmas_card.html" (dict "item" . "label" $label) }}
+    {{- partial "xmas_card.html" (dict "item" . "label" $label "xfilter" true "vbadge" (in (slice "gender" "grade") $kind)) }}
     {{- end }}
   </ol>
+  <p class="games-empty" data-xf-empty hidden>選んだ条件に合う商品がありません。条件を「すべて」に戻してください。</p>
 </section>
+{{- end }}{{/* school / ranking */}}
 
 {{- /* ===== 6. 遊びと選び方 ===== */}}
 <section class="xmas-guide" id="xmas-guide" aria-labelledby="xmas-guide-title">
@@ -171,7 +259,7 @@
 {{- $src := .sources }}
 <section class="xmas-safety" aria-labelledby="xmas-safety-title">
   <h2 id="xmas-safety-title">安全と対象年齢の見方</h2>
-  <p>パッケージの対象年齢は、メーカーが安全性と遊びやすさから決めた目安です。このページは、対象年齢が{{ $label }}以下で、少し下の年齢から遊べる物までを選んでいます。</p>
+  <p>パッケージの対象年齢は、メーカーが安全性と遊びやすさから決めた目安です。このページは、対象年齢が{{ $ageLabel }}{{ if eq $kind "grade" }}の前後{{ else if eq $kind "school" }}に合う物{{ else }}以下で、少し下の年齢から遊べる物まで{{ end }}を選んでいます。</p>
   {{- with .choking }}
   {{- /* by_age[0] は 3 歳未満 (消費者庁の窒息の件数)、[1] はそれ以上 (年下のきょうだい) */ -}}
   {{- $byAge := .by_age }}
@@ -217,7 +305,14 @@
 <section class="xmas-basis" aria-labelledby="xmas-basis-title">
   <h2 id="xmas-basis-title">このページの選び方の基準</h2>
   <ul>
-    <li>対象年齢が{{ $label }}に合い、最安値が{{ lang.FormatNumberCustom 0 $budget }}円までの商品から選んでいます。同じメーカーは2件まで、{{ with $page.Params.xmas_hub_url }}<a href="{{ . }}">年齢別のランキング</a>{{ else }}年齢別のランキング{{ end }}の上位と同じ商品は6件までにして、ほかの候補も見比べられるようにしています。</li>
+    {{- if eq $kind "gender" }}
+    <li>男女で遊びを決めつけないよう、商品を性別で外すことはしていません。おもちゃいろが集めた購入者の声で、贈った相手として「{{ $who }}」と書かれていた商品を先に並べ、その声で多い遊びのタイプを少しだけ上げています（タイプの比率は月に1回だけ見直します）。同じ年齢の男女共通・{{ cond (eq $who "男の子") "女の子" "男の子" }}のページとは、半分以上が同じ商品にならないようにしています。</li>
+    {{- else if eq $kind "grade" }}
+    <li>小学生は学年で遊びの難しさが大きく変わるので、対象年齢の下限で学年に分けています。{{ if eq $data.age "high" }}高学年は、対象年齢の下限が10歳以上の物を上に、8〜9歳の物は下に並べています。{{ end }}予算の上限は、本格的な教材・キットを含めるため1万5千円にしています。</li>
+    {{- else if eq $kind "school" }}
+    <li>小学生は学年で遊びの難しさが大きく変わるので、15件のランキングではなく、学年ごとのページの上位を並べています。</li>
+    {{- end }}
+    <li>{{ if eq $kind "school" }}各学年のページでは、{{ end }}対象年齢が{{ $ageLabel }}に合い、最安値が{{ lang.FormatNumberCustom 0 $budget }}円までの商品から選んでいます。同じメーカーは2件まで、{{ with $page.Params.xmas_hub_url }}<a href="{{ . }}">年齢別のランキング</a>{{ else }}年齢別のランキング{{ end }}の上位と同じ商品は6件までにして、ほかの候補も見比べられるようにしています。</li>
     <li>点数は<a href="/about-score/">知育スコア</a>（教育効果・安全性・長く遊べる・コスパの4軸）と年齢の合い方・予算から計算し、声と価格は毎日自動で集め直しています。</li>
     <li>評価された点・気になる点は、各商品の記事が集めた購入者の声・レビュー記事・メーカーの情報の要約です。実際に使った体験のレビューは<a href="https://omcha.jp/" rel="noopener" target="_blank">おもちゃいろ本編</a>にあります。</li>
   </ul>

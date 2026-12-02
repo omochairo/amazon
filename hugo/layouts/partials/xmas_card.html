@@ -9,6 +9,8 @@
     .open  : 開いた状態で出すか (省略時は 1 位だけ)
     .filterable : 絞り込み (games_filter.js) の対象にするか
     .idp   : カードの id の頭 (省略時 "xmas-item-")。1 ページに年齢帯が複数あるときに順位の id が重ならないように
+    .xfilter : クリスマスの絞り込み (xmas_filter.js) の対象にするか (#214 第 2 弾)
+    .vbadge  : 「男の子に贈った声あり」の印を出すか (男の子・女の子・学年のページ)
 
   たたんだ状態 (いつも見える): 順位・画像・商品名 (記事へ)・遊びのタイプ・対象年齢・順位の理由・
     購入前に確認・最安値とふだんの価格との差・在庫切れの印・ボタン (主: 記事へ / 副: 最安の店)
@@ -39,7 +41,7 @@
 {{- $shopName := dict "amazon" "Amazon" "rakuten" "楽天市場" "yahoo" "Yahoo!ショッピング" -}}
 {{- $shopShort := dict "amazon" "Amazon" "rakuten" "楽天" "yahoo" "Yahoo!" -}}
 {{- $shopUrl := dict "amazon" (partial "amazon_affiliate_url.html" ($item.amazon_url | default "")) "rakuten" ($shops.rakuten | default "") "yahoo" ($shops.yahoo | default "") -}}
-<li class="xmas-card ranking-item--rank-{{ $rank }}" id="{{ $idp }}{{ $rank }}" data-rank="{{ $rank }}" data-asin="{{ $item.asin }}"{{ with $item.best_price }} data-price="{{ int . }}"{{ end }}{{ with $x.play_type }} data-type="{{ .key }}"{{ end }}{{ if .filterable }} data-games-row{{ end }}>
+<li class="xmas-card ranking-item--rank-{{ $rank }}" id="{{ $idp }}{{ $rank }}" data-rank="{{ $rank }}" data-asin="{{ $item.asin }}"{{ with $item.best_price }} data-price="{{ int . }}"{{ end }}{{ with $x.play_type }} data-type="{{ .key }}"{{ end }}{{ if .filterable }} data-games-row{{ end }}{{ if .xfilter }} data-xmas-row data-genders="{{ delimit ($x.voice_genders | default slice) " " }}"{{ end }}>
   <div class="xmas-card-head">
     <span class="xmas-card-rank" aria-label="第 {{ $rank }} 位">{{ if and (ge $rank 1) (le $rank 3) }}{{ index (slice "🥇" "🥈" "🥉") (sub $rank 1) }}{{ else }}{{ $rank }}{{ end }}</span>
     {{- with $item.image }}
@@ -49,6 +51,7 @@
       <h3><a href="{{ $internal }}" data-nav-slot="{{ $slot }}-card-article">{{ $item.name }}</a></h3>
       <p class="xmas-card-badges">
         {{- with $x.play_type }}<span class="xmas-type-badge">{{ .emoji }} {{ .label }}</span>{{ end }}
+        {{- if .vbadge }}{{ range $x.voice_genders }}<span class="xmas-voice-badge">{{ if eq . "boy" }}男の子に贈った声あり{{ else }}女の子に贈った声あり{{ end }}</span>{{ end }}{{ end }}
         {{- with $x.players }}<span class="xmas-age-badge">👥 {{ . }}</span>{{ end }}
         {{- with $x.play_time }}<span class="xmas-age-badge">⏱ {{ . }}</span>{{ end }}
         {{- if $hasAge }}<span class="xmas-age-badge">対象 {{ partial "age_label.html" (int $ageRaw) }}</span>{{ end }}

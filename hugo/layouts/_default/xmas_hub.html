@@ -1,0 +1,81 @@
+{{- /*
+  xmas_hub.html — クリスマスプレゼントのまとめ /xmas/ (navi-brain#214 第 2 弾 6 章)。
+  年齢 × 男女・学年の早見表と、ページごとの傾向 1 行。購入リンクは置かない (各ページへの入口だけ)。
+  データは build_category_hubs.py が作る hugo/data/features/xmas.json ({pages, voice_groups})。
+  作ったページだけが pages に入るので、作らなかったページへはリンクしない。
+*/ -}}
+{{- define "main" }}
+{{- $data := site.Data.features.xmas -}}
+{{- $pages := $data.pages | default slice -}}
+{{- $by := dict -}}
+{{- range $pages }}{{ $by = merge $by (dict .key .) }}{{ end -}}
+<header class="page-header ranking-header feature-header feature-header--xmas">
+  <h1>{{ .Title }}</h1>
+  <div class="xmas-band"><span class="xmas-band-item">おもちゃいろ編集部（データは毎日自動で集計）</span>{{ with $data.generated_at }}<span class="xmas-band-item">更新: <time datetime="{{ . }}">{{ (time.AsTime .).UTC.Add (time.ParseDuration "9h") | time.Format "1月2日" }}</time></span>{{ end }}</div>
+</header>
+
+<div class="post-content ranking-content feature-content feature-content--xmas">
+  {{- with $pages }}
+  <section class="xmas-table" aria-labelledby="xmas-matrix-title">
+    <h2 id="xmas-matrix-title">年齢・贈る相手で選ぶ 早見表</h2>
+    <div class="xmas-table-scroll" tabindex="0" role="region" aria-label="早見表（横にスクロールできます）">
+      <table class="xmas-compare xmas-matrix">
+        <thead><tr><th scope="col">年齢</th><th scope="col">男女共通</th><th scope="col">男の子へ</th><th scope="col">女の子へ</th></tr></thead>
+        <tbody>
+          {{- range $age := slice "0" "1" "2" "3" "4" "5" }}
+          {{- $base := index $by (printf "xmas-age-%s" $age) }}
+          {{- $boy := index $by (printf "xmas-age-%s-boy" $age) }}
+          {{- $girl := index $by (printf "xmas-age-%s-girl" $age) }}
+          {{- if or $base $boy $girl }}
+          <tr>
+            <th scope="row">{{ $age }}歳</th>
+            <td>{{ with $base }}<a href="{{ .url }}" data-nav-slot="xmas-hub-matrix">{{ .count }}件</a>{{ else }}—{{ end }}</td>
+            <td>{{ with $boy }}<a href="{{ .url }}" data-nav-slot="xmas-hub-matrix">{{ .count }}件</a>{{ else }}{{ if lt (int $age) 3 }}—{{ else }}—{{ end }}{{ end }}</td>
+            <td>{{ with $girl }}<a href="{{ .url }}" data-nav-slot="xmas-hub-matrix">{{ .count }}件</a>{{ else }}{{ if lt (int $age) 3 }}—{{ else }}—{{ end }}{{ end }}</td>
+          </tr>
+          {{- end }}
+          {{- end }}
+          {{- range $g := slice "low" "mid" "high" }}
+          {{- with index $by (printf "xmas-grade-%s" $g) }}
+          <tr>
+            <th scope="row">{{ .label }}</th>
+            <td colspan="3"><a href="{{ .url }}" data-nav-slot="xmas-hub-matrix">{{ .count }}件</a></td>
+          </tr>
+          {{- end }}
+          {{- end }}
+        </tbody>
+      </table>
+    </div>
+    <p class="xmas-table-note">0〜2歳と小学生は男女で分けていません（0〜2歳は遊び方が男女で分かれる前、小学生は学年で分けています）。</p>
+  </section>
+
+  <section class="xmas-guide" aria-labelledby="xmas-trend-title">
+    <h2 id="xmas-trend-title">ページごとの傾向</h2>
+    <ul class="xmas-hub-trends">
+      {{- range . }}
+      <li><a href="{{ .url }}" data-nav-slot="xmas-hub-trend">{{ .label }}</a>: {{ with .types }}多い遊びは{{ range $i, $t := . }}{{ if $i }}・{{ end }}「{{ $t }}」{{ end }}{{ end }}{{ with .median_price }}、価格の真ん中は約{{ lang.FormatNumberCustom 0 . }}円{{ end }}（{{ .count }}件）</li>
+      {{- end }}
+    </ul>
+  </section>
+  {{- end }}
+
+  {{- with $data.voice_groups }}
+  <section class="xmas-guide" aria-labelledby="xmas-voice-title">
+    <h2 id="xmas-voice-title">購入者の声で、贈った相手として書かれていた遊び</h2>
+    <p>おもちゃいろが集めた購入者の声で、贈った相手として「男の子」「女の子」と書かれていた商品の、遊びのタイプの件数です。好みを決めつけるものではなく、ほかの家の贈り物の傾向として見てください。</p>
+    <ul class="xmas-hub-trends">
+      {{- range . }}
+      {{- if .voiced }}
+      <li>{{ .age }}歳・{{ if eq .gender "boy" }}男の子{{ else }}女の子{{ end }}（{{ .voiced }}件）: {{ range $i, $t := .types }}{{ if $i }}・{{ end }}{{ $t.emoji }} {{ $t.label }} {{ $t.count }}件{{ end }}</li>
+      {{- end }}
+      {{- end }}
+    </ul>
+  </section>
+  {{- end }}
+
+  <div class="xmas-guide-body">
+    {{ .Content }}
+  </div>
+  {{- partial "explore_links.html" . }}
+</div>
+{{- end }}

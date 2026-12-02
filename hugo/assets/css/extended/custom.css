@@ -8933,3 +8933,19 @@ a.sale-notice-main::after {
     margin-top: 12px;
   }
 }
+
+/* navi-brain#214 第 2 弾: 男の子・女の子・学年のクリスマスページ */
+.post-content .xmas-card-badges .xmas-voice-badge { background: #fff4e5; border-color: #f3d2a2; }
+[data-theme="dark"] .post-content .xmas-card-badges .xmas-voice-badge { background: #3a2c1a; border-color: #6f5434; }
+.post-content .xmas-gender-entry { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .6rem 0 1rem; }
+.post-content .xmas-gender-entry-label { font-size: .88rem; font-weight: 700; margin-right: .2rem; }
+.post-content .xmas-filter-diag { margin: .5rem 0 0; font-size: .85rem; line-height: 1.5; }
+.post-content .xmas-links-hub, .post-content .xmas-more { margin: .6rem 0 0; font-size: .9rem; }
+.post-content .xmas-hub-trends { padding-left: 1.1rem; font-size: .9rem; line-height: 1.6; }
+.post-content table.xmas-matrix, .post-content table.xmas-grades { min-width: 0; width: 100%; }
+.post-content table.xmas-matrix td, .post-content table.xmas-grades td,
+.post-content table.xmas-matrix th, .post-content table.xmas-grades th { white-space: normal; }
+.post-content .xmas-matrix td a, .post-content .xmas-grades td a, .post-content .xmas-filter-diag a,
+.post-content .xmas-links-hub a, .post-content .xmas-more a, .post-content .xmas-hub-trends a { text-decoration: underline; text-underline-offset: .15em; }
+.post-content .xmas-gender-entry .tag-chip { min-height: 40px; box-sizing: border-box; display: inline-flex; align-items: center; }
+.post-content .xmas-filter .games-chip { min-height: 36px; }

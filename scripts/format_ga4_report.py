@@ -16,14 +16,15 @@ import sys
 TOP_PAGE_DEFAULT = 20
 TOP_SOURCE_DEFAULT = 10
 XMAS_PAGES_KEY = "/xmas-age-*/"
-_XMAS_PATH_RE = re.compile(r"/xmas-age-\d+/")
+# /xmas-age-N/・男の子/女の子 (/xmas-age-N-boy/)・学年 (/xmas-grade-low/)・まとめ (/xmas/) (#214 第 2 弾)
+_XMAS_PATH_RE = re.compile(r"/xmas(?:-age-\d+(?:-(?:boy|girl))?|-grade-(?:low|mid|high))?/")
 FEATURE_PAGES = {
     "/diagnosis/": "診断",
     "/ranking/": "ランキング",
     "/cospa/": "予算別",
     "/deals/": "おトク",
     "/price/": "値下げ",
-    # navi-brain#166 F10: クリスマス × 年齢の 7 ページ (/xmas-age-N/) はまとめて 1 列
+    # navi-brain#166 F10: クリスマスのページ (/xmas-age-N/ ほか) はまとめて 1 列
     XMAS_PAGES_KEY: "クリスマス",
 }
 DIAGNOSIS_EVENTS = ("diagnosis_start", "diagnosis_complete",

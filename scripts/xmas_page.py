@@ -166,6 +166,51 @@ def voices_of(raw: dict[str, Any]) -> dict[str, Any] | None:
     return {"good": good, "concern": concern}
 
 
+# ---------------------------------------------------------------------------
+# 贈った相手の性別 (navi-brain#214 第 2 弾: 男の子・女の子のページ)
+# ---------------------------------------------------------------------------
+
+_BOY_RE = re.compile(r"男の子|息子|男児|孫息子|男孫")
+_GIRL_RE = re.compile(r"女の子|娘|女児|孫娘|女孫")
+# 「どちらにも」を言う言い回しは性別の手がかりにしない (#214 2-3「男女問わず」等は除外)
+_BOTH_RE = re.compile(r"男の子(?:も|でも|と)女の子|女の子(?:も|でも|と)男の子|男女(?:問わず|とも|共用|兼用|どちら)|老若男女"
+                      r"|男の子・女の子|女の子・男の子|男の子/女の子|女の子/男の子")
+
+
+def _gender_hits(text: str) -> set[str]:
+    t = _BOTH_RE.sub("", text)
+    out = set()
+    if _BOY_RE.search(t):
+        out.add("boy")
+    if _GIRL_RE.search(t):
+        out.add("girl")
+    return out
+
+
+def voice_genders(raw: dict[str, Any]) -> frozenset[str]:
+    """購入者の声・レビュー記事で、贈った相手・遊んだ子として書かれていた性別 ({"boy", "girl"} の部分集合)。
+
+    見るのは声 (review_signals の層ごとの声・良い点・気になる点・使う場面) と、購入者・レビュー記事の
+    出典のメモだけ。メーカー公式・販売ページの「女児向け」「男の子に人気」は宣伝なので数えない。
+    「男の子も女の子も」「男女問わず」は性別の手がかりにしない。
+    """
+    rs = raw.get("review_signals") if isinstance(raw.get("review_signals"), dict) else {}
+    texts: list[str] = []
+    for key in ("segment_voices", "high_points", "concerns", "use_scenes"):
+        for v in rs.get(key) or []:
+            if isinstance(v, dict):
+                texts.append(" ".join(_clean(v.get(k)) for k in ("segment_label", "summary", "text")))
+            elif isinstance(v, str):
+                texts.append(v)
+    for s in raw.get("sources") or []:
+        if isinstance(s, dict) and _source_kind(s.get("author")) in ("buyer", "media"):
+            texts.append(_clean(s.get("notes")))
+    out: set[str] = set()
+    for t in texts:
+        out |= _gender_hits(t)
+    return frozenset(out)
+
+
 def voice_source_count(raw: dict[str, Any]) -> int:
     """声の厚さ: 声 (良い点・気になる点・使う場面・層ごとの声) を支える出典の数 (メーカー公式・販売ページは数えない)。"""
     rs = raw.get("review_signals")
@@ -336,9 +381,9 @@ def stocked_out_recently(asin: str, *, now: datetime, price_watch_dir: Path = PR
 def _age_phrase(mm: int | None, page: dict[str, Any]) -> str | None:
     if mm is None:
         return None
-    lo, label = page["lo"], page["label"]
+    lo, label = page["lo"], page.get("age_label", page["label"])
     if mm == lo:
-        return f"{label}ちょうどから遊べる" if lo < 72 else f"{label}（6歳）から遊べる"
+        return f"{label}ちょうどから遊べる" if lo < 72 else f"{label}（{lo // 12}歳）から遊べる"
     if mm > lo:
         return f"{months_label(mm)}向けで{label}にぴったり"
     if mm >= lo - 12:
@@ -401,12 +446,21 @@ def _band(page: dict[str, Any]) -> str:
     return "baby" if page["lo"] < 36 else "kids" if page["lo"] < 72 else "school"
 
 
-def _dev_stage_key(lo: int) -> str:
+def _dev_stage_key(lo: int) -> str | None:
+    """発達の目安 (development_stages.json) のキー。8 歳〜 (中学年・高学年) は目安が無いので None (節を出さない)。"""
+    if lo >= 96:
+        return None
     return next(k for m, k in _DEV_STAGE_KEYS if lo >= m)
 
 
 def _yen(v: float | int) -> str:
     return f"{int(round(v)):,}円"
+
+
+def budget_label(budget: int) -> str:
+    """10000 → 「1万円」、15000 → 「1万5千円」。"""
+    man, rest = divmod(int(budget), 10000)
+    return f"{man}万円" if rest == 0 else f"{man}万{rest // 1000}千円"
 
 
 def _median_price(prices: list[int]) -> int | None:
@@ -417,17 +471,31 @@ def _median_price(prices: list[int]) -> int | None:
 
 def build_faq(page: dict[str, Any], *, prices: list[int], stockout: int, n_items: int,
               younger_ok: int, characters: list[dict[str, Any]], type_counts: list[dict[str, Any]],
-              price_fetched_at: str | None, older_min: int) -> list[dict[str, Any]]:
-    """年齢帯ごとのよくある質問。答えはこのページの数字か公的な情報で出せるものだけ。"""
+              price_fetched_at: str | None, older_min: int,
+              voice_group: dict[str, Any] | None = None,
+              gender_links: list[dict[str, str]] | None = None) -> list[dict[str, Any]]:
+    """年齢帯ごとのよくある質問。答えはこのページの数字か公的な情報で出せるものだけ。
+
+    voice_group: 男の子・女の子のページで、その年齢・性別の声の集計 (voice_group_rows の 1 行)。
+    """
     label = page["label"]
+    kind = page.get("kind", "age")
+    budget = int(page.get("budget", 10000))
     faq: list[dict[str, Any]] = []
     med = _median_price(prices)
     if med:
         faq.append({
             "q": f"{label}のクリスマスプレゼントの予算の目安は？",
             "a": (f"このページの{n_items}件の最安値は{_yen(min(prices))}〜{_yen(max(prices))}で、"
-                  f"真ん中の値は約{_yen(med)}です。1万円までの商品から選んでいます。"
+                  f"真ん中の値は約{_yen(med)}です。{budget_label(budget)}までの商品から選んでいます。"
                   "3,000円以下の小さな贈り物と組み合わせる方法もあります。"),
+        })
+    if kind == "grade":
+        faq.append({
+            "q": "小学生のページだけ予算の上限が1万5千円なのはなぜですか？",
+            "a": ("小学生向けは、プログラミング教材や本格的な実験・工作キットなど1万円を少し超える物が多く、"
+                  "1万円で切ると学年に合う物が選べないためです。1万円以内で選びたいときは、"
+                  "ページ上部の予算の絞り込みをお使いください。"),
         })
     when = ""
     dt = _parse_ts(price_fetched_at)
@@ -459,12 +527,29 @@ def build_faq(page: dict[str, Any], *, prices: list[int], stockout: int, n_items
         })
     elif band == "kids":
         top = "と".join(f"「{t['label']}」（{t['count']}件）" for t in type_counts[:2])
-        faq.append({
-            "q": "男の子と女の子で選び方は変わりますか？",
-            "a": ("遊びに男女の決まりはありません。このページは男女で分けず、遊びのタイプが偏らないように選んでいます。"
-                  + (f"このページで多いのは{top}です。" if top else "")
-                  + "普段よく手を伸ばす遊びのタイプから選ぶのがおすすめです。"),
-        })
+        if kind == "gender":
+            who = "男の子" if page.get("gender") == "boy" else "女の子"
+            age_label = page.get("age_label", label)
+            vg = voice_group or {}
+            vtop = "と".join(f"「{t['label']}」" for t in (vg.get("types") or [])[:2])
+            faq.append({
+                "q": f"{who}向けのおもちゃだけを選んだのですか？",
+                "a": ("いいえ。遊びに男女の決まりはありません。このページは、おもちゃいろが集めた購入者の声で、"
+                      f"贈った相手として「{who}」と書かれていた商品を先に並べています"
+                      + (f"（{age_label}の候補で{vg['voiced']}件）" if vg.get("voiced") else "") + "。"
+                      + (f"その声で多かった遊びのタイプは{vtop}です。" if vtop else "")
+                      + "声の無い商品も、年齢の合い方と知育スコアで選んでいます。"),
+                **({"links": gender_links} if gender_links else {}),
+            })
+        else:
+            faq.append({
+                "q": "男の子と女の子で選び方は変わりますか？",
+                "a": ("遊びに男女の決まりはありません。このページは男女で分けず、遊びのタイプが偏らないように選んでいます。"
+                      + (f"このページで多いのは{top}です。" if top else "")
+                      + "普段よく手を伸ばす遊びのタイプから選ぶのがおすすめです。"
+                      + ("購入者の声で贈った相手として書かれていた性別で並べたページもあります。" if gender_links else "")),
+                **({"links": gender_links} if gender_links else {}),
+            })
         faq.append({
             "q": "下のきょうだいと一緒に使えますか？",
             "a": ((f"このページの{n_items}件のうち、対象年齢が{label}より下から遊べる物は{younger_ok}件です。"
@@ -482,15 +567,30 @@ def build_faq(page: dict[str, Any], *, prices: list[int], stockout: int, n_items
                 "links": [{"label": f"{c['label']}のおもちゃ", "url": c["url"]} for c in characters],
             })
     else:
-        faq.append({
-            "q": "小学生には幼すぎませんか？",
-            "a": ((f"このページの{n_items}件のうち、対象年齢の下限が8歳以上の物は{older_min}件です。"
-                   "高学年に贈るなら、対象年齢の下限が高い物を選ぶと物足りなさを避けられます。"
-                   if older_min else
-                   f"このページの{n_items}件は、どれも対象年齢の下限が8歳未満で、低学年から遊べる物です。"
-                   "高学年に贈るなら、商品の記事で遊びの難しさを確かめてください。")
-                  + "対象年齢はカードに書いています。"),
-        })
+        if kind == "grade" and page.get("age") == "high":
+            faq.append({
+                "q": "高学年には幼すぎませんか？",
+                "a": (f"このページの{n_items}件のうち、対象年齢の下限が10歳以上の物は{older_min}件です。"
+                      "対象年齢の下限が8〜9歳の物は順位を下げています。"
+                      "上限は書かれていないことが多いので、商品の記事で遊びの難しさを確かめてください。"),
+            })
+        elif kind == "grade":
+            faq.append({
+                "q": f"{label}に難しすぎたり、幼すぎたりしませんか？",
+                "a": (f"このページは対象年齢の下限が{label}の前後に入る物だけを選んでいます。"
+                      f"{n_items}件のうち、対象年齢の下限が{label}の始まりより下の物は{younger_ok}件です。"
+                      "対象年齢はカードに書いています。"),
+            })
+        else:
+            faq.append({
+                "q": "小学生には幼すぎませんか？",
+                "a": ((f"このページの{n_items}件のうち、対象年齢の下限が8歳以上の物は{older_min}件です。"
+                       "高学年に贈るなら、対象年齢の下限が高い物を選ぶと物足りなさを避けられます。"
+                       if older_min else
+                       f"このページの{n_items}件は、どれも対象年齢の下限が8歳未満で、低学年から遊べる物です。"
+                       "高学年に贈るなら、商品の記事で遊びの難しさを確かめてください。")
+                      + "対象年齢はカードに書いています。"),
+            })
         think = next((t["count"] for t in type_counts if t["key"] == "think"), 0)
         if think:
             faq.append({
@@ -508,6 +608,9 @@ def build_page_extras(recs, raw_index: dict[str, dict[str, Any]], page: dict[str
                       characters_of=None,
                       matched: dict[str, dict[str, dict[str, Any]]] | None = None,
                       type_of=None, scope: str = "このページ", age_phrase=None,
+                      genders: dict[str, frozenset[str]] | None = None,
+                      voice_groups: dict[str, dict[str, Any]] | None = None,
+                      gender_links: list[dict[str, str]] | None = None,
                       ) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
     """(asin ごとの付加情報, ページの付加情報) を返す。recs は表示の順。
 
@@ -544,6 +647,9 @@ def build_page_extras(recs, raw_index: dict[str, dict[str, Any]], page: dict[str
             "prices": {k: v for k, v in (("amazon", rec.price_amazon), ("rakuten", rec.price_rakuten),
                                          ("yahoo", rec.price_yahoo)) if isinstance(v, int) and v > 0},
         }
+        if genders is not None:
+            # 「男の子に贈った声あり」の印 (#214 第 2 弾)。声の性別は raw から 1 回だけ読む
+            per[rec.asin]["voice_genders"] = sorted(genders.get(rec.asin, frozenset()))
         if rec.fetched_at:
             fetched.append(rec.fetched_at)
 
@@ -557,7 +663,13 @@ def build_page_extras(recs, raw_index: dict[str, dict[str, Any]], page: dict[str
     prices = [int(r.best_price) for r in recs if isinstance(r.best_price, (int, float)) and r.best_price > 0]
     stockout = sum(1 for e in per.values() if e["stockout_30d"])
     younger_ok = sum(1 for r in recs if (mm_index.get(r.asin) is not None and mm_index[r.asin] < page["lo"]))
-    older_min = sum(1 for r in recs if (mm_index.get(r.asin) or 0) >= 96)
+    older_thr = 120 if page.get("kind") == "grade" and page.get("age") == "high" else 96
+    older_min = sum(1 for r in recs if (mm_index.get(r.asin) or 0) >= older_thr)
+    voice_group = None
+    if page.get("kind") == "gender" and voice_groups:
+        rows = voice_group_rows({k: v for k, v in voice_groups.items()
+                                 if k == f"{page.get('age')}-{page.get('gender')}"})
+        voice_group = rows[0] if rows else None
 
     characters: list[dict[str, Any]] = []
     if characters_of:
@@ -584,8 +696,13 @@ def build_page_extras(recs, raw_index: dict[str, dict[str, Any]], page: dict[str
         "picks": picks,
         "faq": build_faq(page, prices=prices, stockout=stockout, n_items=len(recs), younger_ok=younger_ok,
                          characters=characters, type_counts=type_counts, price_fetched_at=price_fetched_at,
-                         older_min=older_min),
+                         older_min=older_min, voice_group=voice_group, gender_links=gender_links),
     }
+    if voice_group:
+        page_extra["voice_group"] = voice_group
+    if gender_links:
+        page_extra["gender_links"] = gender_links
+    page_extra["budget_label"] = budget_label(page.get("budget", 10000))
     return per, page_extra
 
 
@@ -625,3 +742,15 @@ def _top3(recs, per: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     for p in picks:
         p["rank"] = pos[p["asin"]]
     return picks
+
+
+def voice_group_rows(voice_groups: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """xmas_voice_groups の結果を表示用に: [{group, age, gender, voiced, types: [{key, emoji, label, count}]}]。"""
+    by_key = {t.key: t for t in load_play_types()}
+    rows = []
+    for group, g in voice_groups.items():
+        age, _, gender = group.partition("-")
+        types = [{**_type_dict(by_key[k]), "count": n} for k, n in (g.get("types") or {}).items() if k in by_key]
+        rows.append({"group": group, "age": age, "gender": gender, "voiced": g.get("voiced", 0),
+                     "types": types[:3]})
+    return rows

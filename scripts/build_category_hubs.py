@@ -196,14 +196,43 @@ RANK_DAYS_PRIORITY_THRESHOLD = 3
 # lo / hi は診断 (hugo/assets/js/diagnosis_core.js の AGES) と同じ月齢の幅で、選び方も
 # 診断の「プレゼント・〜10,000円・バランスよく」の採点 (scoreItem) に合わせている。
 # hub は歯止めで比べる年齢 hub。4歳・5歳はどちらも age-4 (4〜5歳) と比べる。
+#
+# navi-brain#214 第 2 弾: 3〜5 歳の男の子・女の子 (gender) と小学生の学年 (grade) のページを足し、
+# 小学生 (xmas-age-6) は学年の早見表と各学年の代表 (school) に作り替える。並びは作る順:
+# 男女のページを先に作り、同じ年齢の男女共通のページはそれと重ならないように後から選ぶ。
+#   kind   : age (年齢・男女共通) / gender / grade / school
+#   age    : リンク・まとめで使う年齢のキー ("3" "low" など)
+#   gender : boy / girl (gender のページだけ)
+#   win    : (gradeのページ) 対象年齢の下限がこの幅に入る物だけ。core は年齢の合い方の満点の幅
 XMAS_PAGES: dict[str, dict[str, Any]] = {
-    "xmas-age-0": {"label": "0歳", "lo": 0, "hi": 11, "hub": "age-0"},
-    "xmas-age-1": {"label": "1歳", "lo": 12, "hi": 23, "hub": "age-1"},
-    "xmas-age-2": {"label": "2歳", "lo": 24, "hi": 35, "hub": "age-2"},
-    "xmas-age-3": {"label": "3歳", "lo": 36, "hi": 47, "hub": "age-3"},
-    "xmas-age-4": {"label": "4歳", "lo": 48, "hi": 59, "hub": "age-4"},
-    "xmas-age-5": {"label": "5歳", "lo": 60, "hi": 71, "hub": "age-4"},
-    "xmas-age-6": {"label": "小学生", "lo": 72, "hi": 155, "hub": "age-6"},
+    "xmas-age-0": {"label": "0歳", "lo": 0, "hi": 11, "hub": "age-0", "kind": "age", "age": "0"},
+    "xmas-age-1": {"label": "1歳", "lo": 12, "hi": 23, "hub": "age-1", "kind": "age", "age": "1"},
+    "xmas-age-2": {"label": "2歳", "lo": 24, "hi": 35, "hub": "age-2", "kind": "age", "age": "2"},
+    "xmas-age-3-boy": {"label": "3歳の男の子", "lo": 36, "hi": 47, "hub": "age-3", "kind": "gender",
+                       "age": "3", "gender": "boy", "age_label": "3歳"},
+    "xmas-age-3-girl": {"label": "3歳の女の子", "lo": 36, "hi": 47, "hub": "age-3", "kind": "gender",
+                        "age": "3", "gender": "girl", "age_label": "3歳"},
+    "xmas-age-3": {"label": "3歳", "lo": 36, "hi": 47, "hub": "age-3", "kind": "age", "age": "3"},
+    "xmas-age-4-boy": {"label": "4歳の男の子", "lo": 48, "hi": 59, "hub": "age-4", "kind": "gender",
+                       "age": "4", "gender": "boy", "age_label": "4歳"},
+    "xmas-age-4-girl": {"label": "4歳の女の子", "lo": 48, "hi": 59, "hub": "age-4", "kind": "gender",
+                        "age": "4", "gender": "girl", "age_label": "4歳"},
+    "xmas-age-4": {"label": "4歳", "lo": 48, "hi": 59, "hub": "age-4", "kind": "age", "age": "4"},
+    "xmas-age-5-boy": {"label": "5歳の男の子", "lo": 60, "hi": 71, "hub": "age-4", "kind": "gender",
+                       "age": "5", "gender": "boy", "age_label": "5歳"},
+    "xmas-age-5-girl": {"label": "5歳の女の子", "lo": 60, "hi": 71, "hub": "age-4", "kind": "gender",
+                        "age": "5", "gender": "girl", "age_label": "5歳"},
+    "xmas-age-5": {"label": "5歳", "lo": 60, "hi": 71, "hub": "age-4", "kind": "age", "age": "5"},
+    # 学年: 対象年齢の下限で窓を作る (#214 5 章。低学年 5〜7 歳・中学年 7〜9 歳・高学年 8 歳〜)。
+    # 高学年は下限 10 歳〜を満点にして、8〜9 歳〜は減点する (幼すぎる物を上に出さない)
+    "xmas-grade-low": {"label": "小学校低学年", "lo": 72, "hi": 95, "hub": "age-6", "kind": "grade",
+                       "age": "low", "win": (60, 95), "core": (72, 95), "budget": 15000},
+    "xmas-grade-mid": {"label": "小学校中学年", "lo": 96, "hi": 119, "hub": "age-6", "kind": "grade",
+                       "age": "mid", "win": (84, 119), "core": (96, 119), "budget": 15000},
+    "xmas-grade-high": {"label": "小学校高学年", "lo": 120, "hi": 155, "hub": "age-6", "kind": "grade",
+                        "age": "high", "win": (96, 155), "core": (120, 155), "budget": 15000},
+    "xmas-age-6": {"label": "小学生", "lo": 72, "hi": 155, "hub": "age-6", "kind": "school", "age": "school",
+                   "budget": 15000},
 }
 XMAS_TOP_N = 15             # navi-brain#214 v2: 競合の 1 ページの提案数に近づける (12 → 15)
 XMAS_MIN_ITEMS = 12          # これに届かないページは作らない (薄いページを出さない。#214 で 8 → 12)
@@ -212,6 +241,17 @@ XMAS_MAX_PER_BRAND = 2       # 診断の diversify と同じ
 XMAS_OVERLAP_MAX = 0.6       # 年齢 hub の上位・ほかのクリスマスページとこの割合以上同じなら作らない
 XMAS_HUB_COMPARE_N = 24      # 比べる年齢 hub の上位件数
 XMAS_MAX_FROM_HUB = 6        # 年齢 hub の上位から選ぶのはここまで (12 件の半分。select_xmas_items)
+# navi-brain#214 第 2 弾: 同じ年齢の男の子・女の子・男女共通のページどうしは 5 割未満 (15 件中 7 件まで)
+XMAS_PAIR_OVERLAP_MAX = 0.5
+XMAS_PAIR_SHARED_MAX = 7
+XMAS_GENDER_MIN_VOICED = 6   # 男の子・女の子のページは、その性別に贈った声のある商品が 15 件中これ以上 (4 割。2026-12-02 の実データで最少は 5 歳の女の子の 7 件)
+XMAS_ADJ_SHARED_MAX = 8      # 別の年齢の同じ性別のページとは 15 件中 8 件まで (歯止めの 6 割未満)
+XMAS_VOICE_BONUS = 12.0      # その性別に贈った声がある (主な加点。年齢の合い方 1 段より少し大きい)
+XMAS_TYPE_BONUS_MAX = 4.0    # その年齢・性別で声が多い遊びのタイプ (声の加点の 3 分の 1。同点を分ける程度)
+XMAS_TYPE_MIN_VOICED = 15    # 声のある商品がこれ未満の組はタイプの加点を使わない (少ない件数の比率は当てにならない)
+XMAS_SCHOOL_PER_GRADE = 4    # 小学生のまとめに出す各学年の代表
+XMAS_TYPE_WEIGHTS_PATH = Path("data/xmas_type_weights.json")
+XMAS_GRADE_PENALTY = 8.0     # 高学年で対象年齢の下限が core より下 (8〜9 歳〜) の物の年齢の点
 
 
 def _merge_price_bands(keys: list[str]) -> tuple[int, int]:
@@ -581,22 +621,113 @@ def xmas_score(rec, min_months: int | None, page: dict[str, Any]) -> float | Non
     + 知育スコア×0.45。対象年齢がその年齢より上の物と、価格が分からない物は出さない。
     """
     lo, hi = page["lo"], page["hi"]
-    if min_months is None or min_months > hi:
-        return None
-    if min_months < lo - _xmas_lower_window(lo):
-        return None
+    budget = page.get("budget", XMAS_BUDGET_MAX)
     price = rec.best_price
-    if not isinstance(price, (int, float)) or price <= 0 or price > XMAS_BUDGET_MAX:
+    if not isinstance(price, (int, float)) or price <= 0 or price > budget:
         return None
-    if min_months >= lo:
-        score = 20.0
-    elif min_months >= lo - 12:
-        score = 14.0
+    if min_months is None:
+        return None
+    if "win" in page:
+        # 学年のページ (#214 第 2 弾): 対象年齢の下限が窓に入る物だけ。core に入れば満点、
+        # core より下は 1 段下げる。高学年 (core の下限 10 歳) は 8〜9 歳〜を減点する
+        w_lo, w_hi = page["win"]
+        c_lo, _ = page["core"]
+        if min_months < w_lo or min_months > w_hi:
+            return None
+        if min_months >= c_lo:
+            score = 20.0
+        elif c_lo >= 120:
+            score = XMAS_GRADE_PENALTY
+        else:
+            score = 14.0
     else:
-        score = 6.0
-    score += 14 if price >= XMAS_BUDGET_MAX * 0.3 else 7
+        if min_months > hi:
+            return None
+        if min_months < lo - _xmas_lower_window(lo):
+            return None
+        if min_months >= lo:
+            score = 20.0
+        elif min_months >= lo - 12:
+            score = 14.0
+        else:
+            score = 6.0
+    score += 14 if price >= budget * 0.3 else 7
     score += (rec.ivs_100 or 0) * 0.45
     return score
+
+
+def load_xmas_type_weights(path: Path = XMAS_TYPE_WEIGHTS_PATH) -> dict[str, dict[str, float]]:
+    """{"3-boy": {遊びのタイプ: 0〜1}} (data/xmas_type_weights.json)。無ければ空 (タイプの加点なし)。
+
+    比率は毎日計算しない (#214 5 章: 記事が 1〜2 本増えただけで順位が毎日入れ替わらないように)。
+    月に 1 回 ``--write-xmas-type-weights`` で作り直す。
+    """
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+    out: dict[str, dict[str, float]] = {}
+    for key, g in (raw.get("groups") or {}).items():
+        if isinstance(g, dict) and isinstance(g.get("weights"), dict):
+            out[key] = {str(k): float(v) for k, v in g["weights"].items() if isinstance(v, (int, float))}
+    return out
+
+
+def xmas_voice_groups(records, min_months_index, genders: dict[str, frozenset[str]],
+                      types: dict[str, str | None], *, min_ivs: float) -> dict[str, dict[str, Any]]:
+    """年齢 × 性別ごとに、そのページの候補で「その性別に贈った声」がある商品の遊びのタイプを数える。
+
+    {"3-boy": {"voiced": 45, "types": {"vehicle": 20, ...}, "weights": {"vehicle": 1.0, ...}}}。
+    weights は件数を最大の件数で割った値 (いちばん多いタイプ = 1.0)。声のある商品が
+    XMAS_TYPE_MIN_VOICED 件未満の組は weights を空にする (タイプの加点を使わない)。
+    """
+    out: dict[str, dict[str, Any]] = {}
+    for key, page in XMAS_PAGES.items():
+        if page["kind"] != "gender":
+            continue
+        group = f"{page['age']}-{page['gender']}"
+        counts: dict[str, int] = {}
+        voiced = 0
+        for rec in records:
+            if rec.ivs_score is None or rec.ivs_score < min_ivs:
+                continue
+            if xmas_score(rec, min_months_index.get(rec.asin), page) is None:
+                continue
+            if page["gender"] not in genders.get(rec.asin, frozenset()):
+                continue
+            voiced += 1
+            t = types.get(rec.asin)
+            if t:
+                counts[t] = counts.get(t, 0) + 1
+        top = max(counts.values(), default=0)
+        weights = ({k: round(v / top, 3) for k, v in counts.items()}
+                   if voiced >= XMAS_TYPE_MIN_VOICED and top else {})
+        out[group] = {"voiced": voiced,
+                      "types": dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))),
+                      "weights": weights}
+    return out
+
+
+def xmas_page_bonus(page: dict[str, Any], genders: dict[str, frozenset[str]], types: dict[str, str | None],
+                    type_weights: dict[str, dict[str, float]]):
+    """男の子・女の子のページの加点 (rec → 点)。それ以外のページは None。
+
+    点 = その性別に贈った声がある (XMAS_VOICE_BONUS) + その年齢・性別で声が多い遊びのタイプ
+    (XMAS_TYPE_BONUS_MAX × 比率)。タイプの加点は声の有無に関係なく付くが、声の加点の 3 分の 1 なので
+    声の無い商品どうしの同点を分ける程度にとどまる。
+    """
+    if page.get("kind") != "gender":
+        return None
+    g = page["gender"]
+    weights = type_weights.get(f"{page['age']}-{g}", {})
+
+    def bonus(rec) -> float:
+        b = XMAS_VOICE_BONUS if g in genders.get(rec.asin, frozenset()) else 0.0
+        t = types.get(rec.asin)
+        if t and weights:
+            b += XMAS_TYPE_BONUS_MAX * weights.get(t, 0.0)
+        return b
+    return bonus
 
 
 _NAME_KEY_DROP_RE = re.compile(r"[\s　・、。,.!！?？()（）「」『』【】\[\]\-—ー_/]")
@@ -621,7 +752,8 @@ def _same_product(key: str, seen: list[str]) -> bool:
 
 def select_xmas_items(records, min_months_index, brand_index, page, *, min_ivs,
                       hub_top: set[str] | frozenset[str] = frozenset(),
-                      top_n: int = XMAS_TOP_N):
+                      top_n: int = XMAS_TOP_N, bonus=None, exclude=None,
+                      caps: list[tuple[set[str] | frozenset[str], int]] | None = None):
     """クリスマスページの候補を採点順に top_n 件選ぶ。
 
     - 同じ商品の別出品 (名前がほぼ同じ) は 1 件にする
@@ -629,20 +761,38 @@ def select_xmas_items(records, min_months_index, brand_index, page, *, min_ivs,
     - 年齢 hub の上位 (hub_top) からは XMAS_MAX_FROM_HUB 件まで。年齢 hub と同じ商品が
       並ぶだけのページにしないため。2026-11-14 の実データでは、この上限なしだと
       0歳・2歳・3歳が年齢 hub と 67〜83% 同じになり、歯止め (6 割) で作られなかった
+    - bonus (rec → 点): 男の子・女の子のページの加点 (xmas_page_bonus)。exclude (rec → bool): 候補から外す
+    - caps [(ASIN の集合, 上限)]: その集合から選ぶ件数の上限。同じ年齢の男女のページどうしを
+      5 割未満にする (#214 第 2 弾)。hub_top と同じく、外した商品の別出品も載せない
     """
     brand_index = brand_index or {}
+    limits = [(hub_top, XMAS_MAX_FROM_HUB)] + list(caps or [])
     scored = []
     for rec in records:
         if rec.ivs_score is None or rec.ivs_score < min_ivs:
             continue
+        if exclude is not None and exclude(rec):
+            continue
         s = xmas_score(rec, min_months_index.get(rec.asin), page)
         if s is not None:
+            if bonus is not None:
+                s += bonus(rec)
             scored.append((s, rec))
     scored.sort(key=lambda x: (-x[0], -(x[1].ivs_100 or 0), x[1].best_price or 10**9, x[1].asin))
     order = {rec.asin: pos for pos, (_, rec) in enumerate(scored)}
     picked, held, seen = [], [], []
     used: dict[str, int] = {}
-    from_hub = 0
+    taken = [0] * len(limits)
+
+    def over_limit(rec) -> bool:
+        return any(rec.asin in s and taken[i] >= cap for i, (s, cap) in enumerate(limits))
+
+    def take(rec) -> None:
+        for i, (s, _) in enumerate(limits):
+            if rec.asin in s:
+                taken[i] += 1
+        picked.append(rec)
+
     for _, rec in scored:
         if len(picked) >= top_n:
             break
@@ -652,8 +802,7 @@ def select_xmas_items(records, min_months_index, brand_index, page, *, min_ivs,
         # 年齢 hub の上限で外す商品の名前も seen に残す。その別出品 (ASIN 違い) を
         # 代わりに載せると、年齢 hub と同じ商品が並ぶことになるため
         seen.append(key)
-        in_hub = rec.asin in hub_top
-        if in_hub and from_hub >= XMAS_MAX_FROM_HUB:
+        if over_limit(rec):
             continue
         brand = brand_index.get(rec.asin)
         if brand is not None and used.get(brand, 0) >= XMAS_MAX_PER_BRAND:
@@ -661,18 +810,34 @@ def select_xmas_items(records, min_months_index, brand_index, page, *, min_ivs,
             continue
         if brand is not None:
             used[brand] = used.get(brand, 0) + 1
-        from_hub += in_hub
-        picked.append(rec)
+        take(rec)
     for rec in held:
         if len(picked) >= top_n:
             break
-        in_hub = rec.asin in hub_top
-        if in_hub and from_hub >= XMAS_MAX_FROM_HUB:
+        if over_limit(rec):
             continue
-        from_hub += in_hub
-        picked.append(rec)
+        take(rec)
     picked.sort(key=lambda r: order[r.asin])
     return picked
+
+
+def demote_other_gender(items, genders: dict[str, frozenset[str]], gender: str, top: int = 3):
+    """もう一方の性別にだけ声がある商品を、上位 top 件から外して top+1 位以降へ送る (#214 5 章)。
+
+    並び替えは楽天ランキングの優先 (prioritize_ranked) の後にかける。順位の上の方にある、
+    もう一方の性別への贈り物の声しかない商品を「男の子に」の答えとして見せないため。
+    """
+    other = "girl" if gender == "boy" else "boy"
+    head, moved = [], []
+    for rec in items:
+        if len(head) < top and genders.get(rec.asin, frozenset()) == frozenset({other}):
+            moved.append(rec)
+        elif len(head) < top:
+            head.append(rec)
+        else:
+            break
+    rest = [r for r in items if r not in head and r not in moved]
+    return head + moved + rest
 
 
 def _overlap_ratio(asins: list[str], other: set[str]) -> float:
@@ -682,25 +847,69 @@ def _overlap_ratio(asins: list[str], other: set[str]) -> float:
     return sum(1 for a in asins if a in other) / len(asins)
 
 
+def _xmas_pair(page: dict[str, Any], other: dict[str, Any]) -> bool:
+    """同じ年齢の男の子・女の子・男女共通のページどうしか (5 割未満の歯止めの対象)。"""
+    kinds = {page.get("kind"), other.get("kind")}
+    return (page.get("age") == other.get("age") and kinds <= {"age", "gender"}
+            and "gender" in kinds)
+
+
 def build_xmas_pages(records, min_months_index, brand_index, hub_tops: dict[str, set[str]],
-                     *, min_ivs: float):
-    """XMAS_PAGES を順に選び、歯止めを通ったページだけ返す。
+                     *, min_ivs: float, genders: dict[str, frozenset[str]] | None = None,
+                     types: dict[str, str | None] | None = None,
+                     type_weights: dict[str, dict[str, float]] | None = None):
+    """XMAS_PAGES を順に選び、歯止めを通ったページだけ返す (小学生のまとめ kind=school は除く)。
 
     歯止め (navi-brain#166 F10 の設計):
-      1. XMAS_MIN_ITEMS 件に届かない → 作らない
+      1. XMAS_MIN_ITEMS 件に届かない → 作らない。男の子・女の子のページは、その性別に贈った声のある商品が
+         XMAS_GENDER_MIN_VOICED 件に届かなくても作らない
       2. 同じ年齢の年齢 hub の上位 XMAS_HUB_COMPARE_N 件と XMAS_OVERLAP_MAX 以上同じ → 作らない
-      3. 先に作ると決めたクリスマスページと XMAS_OVERLAP_MAX 以上同じ → 作らない
+      3. 先に作ると決めたクリスマスページと XMAS_OVERLAP_MAX 以上同じ → 作らない。
+         同じ年齢の男の子・女の子・男女共通のページどうしは XMAS_PAIR_OVERLAP_MAX (#214 第 2 弾)。
+         選ぶときにも、先に作ったページから XMAS_PAIR_SHARED_MAX 件までに抑えてある
+    男女共通のページ (3〜5 歳) は、作った男女のページの性別にだけ声がある商品を候補から外す
+    (男女のページとの差を付ける。#214 3 章)。
     戻り値は ({key: items}, {key: 作らない理由})。
     """
+    genders = genders or {}
+    types = types or {}
+    type_weights = type_weights or {}
     accepted: dict[str, list] = {}
     skipped: dict[str, str] = {}
     for key, page in XMAS_PAGES.items():
+        if page["kind"] == "school":
+            continue
+        caps = [({r.asin for r in accepted[k]}, XMAS_PAIR_SHARED_MAX)
+                for k in accepted if _xmas_pair(page, XMAS_PAGES[k])]
+        # 隣の年齢の同じ性別のページ: その性別に贈った声のある商品は年齢をまたいで少ないので、
+        # 抑えないと 4 歳の男の子が 3 歳の男の子と 6〜8 割同じになり歯止め 3 で作られない (2026-12-02 実測)
+        caps += [({r.asin for r in accepted[k]}, XMAS_ADJ_SHARED_MAX) for k in accepted
+                 if page["kind"] == "gender" and XMAS_PAGES[k]["kind"] == "gender"
+                 and XMAS_PAGES[k]["gender"] == page["gender"]]
+        exclude = None
+        # 作った男女のページの性別だけ: 男の子のページを作らなかった年齢では、男の子にだけ声がある商品も
+        # 男女共通のページに残す (どのページにも載らなくなるのを防ぐ)
+        built = {XMAS_PAGES[k]["gender"] for k in accepted
+                 if XMAS_PAGES[k]["kind"] == "gender" and XMAS_PAGES[k]["age"] == page["age"]}
+        if page["kind"] == "age" and built:
+            def exclude(rec, _g=genders, _built=built):
+                g = _g.get(rec.asin, frozenset())
+                return len(g) == 1 and next(iter(g)) in _built
         items = select_xmas_items(records, min_months_index, brand_index, page, min_ivs=min_ivs,
-                                  hub_top=hub_tops.get(page["hub"], set()))
+                                  hub_top=hub_tops.get(page["hub"], set()), caps=caps,
+                                  bonus=xmas_page_bonus(page, genders, types, type_weights),
+                                  exclude=exclude)
         asins = [r.asin for r in items]
         if len(items) < XMAS_MIN_ITEMS:
             skipped[key] = f"too_few: {len(items)} < {XMAS_MIN_ITEMS}"
             continue
+        if page["kind"] == "gender":
+            # 声のある商品が少ないと、男女共通のページと同じ選び方の別ページになるだけなので作らない。
+            # 男女のページを先に選ぶので、作らなければ男女共通のページはこれまでどおり選べる
+            voiced = sum(1 for r in items if page["gender"] in genders.get(r.asin, frozenset()))
+            if voiced < XMAS_GENDER_MIN_VOICED:
+                skipped[key] = f"too_few_voiced: {voiced} < {XMAS_GENDER_MIN_VOICED}"
+                continue
         hub_ratio = _overlap_ratio(asins, hub_tops.get(page["hub"], set()))
         if hub_ratio >= XMAS_OVERLAP_MAX:
             skipped[key] = f"overlap_hub: {page['hub']} {hub_ratio:.0%}"
@@ -708,7 +917,8 @@ def build_xmas_pages(records, min_months_index, brand_index, hub_tops: dict[str,
         reason = ""
         for other_key, other_items in accepted.items():
             ratio = _overlap_ratio(asins, {r.asin for r in other_items})
-            if ratio >= XMAS_OVERLAP_MAX:
+            limit = XMAS_PAIR_OVERLAP_MAX if _xmas_pair(page, XMAS_PAGES[other_key]) else XMAS_OVERLAP_MAX
+            if ratio >= limit:
                 reason = f"overlap_xmas: {other_key} {ratio:.0%}"
                 break
         if reason:
@@ -1084,7 +1294,18 @@ def _write_xmas_pages(records, mm_index, brand_index, age_tops, out_hugo: Path, 
                                   top_n=XMAS_HUB_COMPARE_N, min_ivs=min_ivs,
                                   brand_index=brand_index, max_per_brand=age_max_per_brand)
         hub_tops[hub_key] = {r.asin for r in hub_items}
-    accepted, skipped = build_xmas_pages(records, mm_index, brand_index, hub_tops, min_ivs=min_ivs)
+    import xmas_page
+    raw_index = raw_index or {}
+    # navi-brain#214 第 2 弾: 贈った相手の性別 (声) と遊びのタイプは記事ごとに 1 回だけ数える
+    genders = {asin: xmas_page.voice_genders(raw) for asin, raw in raw_index.items()}
+    types = {}
+    for asin, raw in raw_index.items():
+        t = xmas_page.play_type_of(raw)
+        types[asin] = t.key if t else None
+    type_weights = load_xmas_type_weights()
+    accepted, skipped = build_xmas_pages(records, mm_index, brand_index, hub_tops, min_ivs=min_ivs,
+                                         genders=genders, types=types, type_weights=type_weights)
+    voice_groups = xmas_voice_groups(records, mm_index, genders, types, min_ivs=min_ivs)
     characters_of = _xmas_characters_of()
     # 楽天・Yahoo のボタンの URL を、カードの価格 (overlay_current_prices) と同じ照合結果から選ぶ
     import market_prices
@@ -1092,33 +1313,108 @@ def _write_xmas_pages(records, mm_index, brand_index, age_tops, out_hugo: Path, 
     if raw_root is not None:
         matched = {shop: market_prices.load_matched_index(raw_root / f"{shop}_matched.json")
                    for shop in ("rakuten", "yahoo")}
-    index = []
+    dirs = {k: v for k, v in (("price_watch_dir", price_watch_dir),
+                              ("price_history_dir", price_history_dir)) if v is not None}
+    ordered: dict[str, list] = {}
     for key, page in XMAS_PAGES.items():
+        if page["kind"] == "school":
+            continue
         items = prioritize_ranked(accepted.get(key, []), ranking_history, today)
+        if page["kind"] == "gender":
+            items = demote_other_gender(items, genders, page["gender"])
+        if page["kind"] == "grade" and page["core"][0] >= 120:
+            # 高学年: 売れ筋の優先より「対象年齢の下限 10 歳〜を上に」を先にする (幼すぎる物を上に出さない)
+            items = sorted(items, key=lambda r: (mm_index.get(r.asin) or 0) < page["core"][0])
+        ordered[key] = items
+    school, school_grades = _xmas_school_items(ordered)
+    ordered["xmas-age-6"] = school
+    if not school:
+        skipped["xmas-age-6"] = "no_grade_pages"
+    index = []
+    hub_rows = []
+    for key, page in XMAS_PAGES.items():
+        items = ordered.get(key, [])
         payload = serialize_hub(items, key, generated_at)
         payload["label"] = page["label"]
-        payload["budget_max"] = XMAS_BUDGET_MAX
-        if items and raw_index is not None:
-            # navi-brain#214 v2 第 1 弾: 順位の理由・声・公式・ふだんの価格・FAQ (scripts/xmas_page.py)
-            import xmas_page
-            dirs = {k: v for k, v in (("price_watch_dir", price_watch_dir),
-                                      ("price_history_dir", price_history_dir)) if v is not None}
+        payload["kind"] = page["kind"]
+        payload["age"] = page["age"]
+        payload["age_label"] = page.get("age_label", page["label"])
+        if page.get("gender"):
+            payload["gender"] = page["gender"]
+        payload["budget_max"] = page.get("budget", XMAS_BUDGET_MAX)
+        extra = None
+        if items and raw_index:
+            # navi-brain#214 v2: 順位の理由・声・公式・ふだんの価格・FAQ (scripts/xmas_page.py)
             per, extra = xmas_page.build_page_extras(
                 items, raw_index, page, mm_index, rank_days_threshold=RANK_DAYS_PRIORITY_THRESHOLD,
-                generated_at=generated_at, characters_of=characters_of, matched=matched, **dirs)
+                generated_at=generated_at, characters_of=characters_of, matched=matched,
+                genders=genders, voice_groups=voice_groups,
+                gender_links=_xmas_gender_links(page, ordered), **dirs)
             for entry in payload["items"]:
                 entry["xmas"] = per.get(entry["asin"])
             payload["xmas_page"] = extra
+        if page["kind"] == "school" and items:
+            payload["school_grades"] = school_grades
+            for entry in payload["items"]:
+                entry["grade"] = next((g["key"] for g in school_grades if entry["asin"] in g["asins"]), None)
         if key in skipped:
             payload["skipped"] = skipped[key]
         (out_hugo / f"{key}.json").write_text(
             json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         counts[key] = len(items)
         if items:
-            index.append({"key": key, "label": page["label"], "hub": page["hub"],
-                          "url": f"/{key}/"})
+            row = {"key": key, "label": page["label"], "hub": page["hub"], "url": f"/{key}/",
+                   "kind": page["kind"], "age": page["age"]}
+            if page.get("gender"):
+                row["gender"] = page["gender"]
+            index.append(row)
+            hub_rows.append({**row, "count": len(items),
+                             "types": [t["label"] for t in (extra or {}).get("type_counts", [])[:2]],
+                             "median_price": (extra or {}).get("median_price")})
     (out_hugo / "xmas_index.json").write_text(
         json.dumps(index, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # まとめ /xmas/ (#214 第 2 弾): 年齢 × 男女・学年の早見表と、声の多い遊びのタイプ。購入リンクは置かない
+    (out_hugo / "xmas.json").write_text(json.dumps({
+        "generated_at": generated_at, "pages": hub_rows,
+        "voice_groups": xmas_page.voice_group_rows(voice_groups),
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def _xmas_gender_links(page: dict[str, Any], ordered: dict[str, list]) -> list[dict[str, str]]:
+    """男女共通のページから同じ年齢の男の子・女の子のページへ、男女のページから男女共通のページへ (できたものだけ)。"""
+    if page["kind"] == "gender":
+        key = f"xmas-age-{page['age']}"
+        return ([{"label": f"{page['age_label']}のクリスマスプレゼント（男女共通）", "url": f"/{key}/"}]
+                if ordered.get(key) else [])
+    if page["kind"] != "age":
+        return []
+    out = []
+    for key, p in XMAS_PAGES.items():
+        if p["kind"] == "gender" and p["age"] == page["age"] and ordered.get(key):
+            out.append({"label": f"{p['label']}へのクリスマスプレゼント", "url": f"/{key}/",
+                        "gender": p["gender"]})
+    return out
+
+
+def _xmas_school_items(ordered: dict[str, list]):
+    """小学生のまとめ (xmas-age-6) の商品: 作った学年ページの上位 XMAS_SCHOOL_PER_GRADE 件ずつ。
+
+    15 件のランキングをやめ、学年の早見表＋各学年の代表にする (#214 3 章: 候補の半分が 6 歳〜に集まり、
+    低学年のページと重なるため)。同じ商品が 2 つの学年に入るときは先の学年に残し、後の学年は次の商品を出す。
+    学年ページが 1 本もできなかった日は空 (作らない)。学年ページの歯止めを通っていない商品を並べないため。
+    戻り値は (商品, [{key, label, url, asins, count}])。
+    """
+    grades = [(k, p) for k, p in XMAS_PAGES.items() if p["kind"] == "grade" and ordered.get(k)]
+    picked: list = []
+    used: set[str] = set()
+    rows = []
+    for key, page in grades:
+        mine = [r for r in ordered[key] if r.asin not in used][:XMAS_SCHOOL_PER_GRADE]
+        used.update(r.asin for r in mine)
+        picked.extend(mine)
+        rows.append({"key": key, "label": page["label"], "url": f"/{key}/",
+                     "asins": [r.asin for r in mine], "count": len(ordered[key])})
+    return picked, rows
 
 
 def _write_family_games(records, mm_index, brand_index, out_hugo: Path, generated_at: str,
@@ -1149,6 +1445,37 @@ def _write_family_games(records, mm_index, brand_index, out_hugo: Path, generate
             logger.info("%s %s: %d items", fg.PAGE_KEY, band["label"], band["count"])
 
 
+def write_xmas_type_weights(articles_dir: Path, out_path: Path = XMAS_TYPE_WEIGHTS_PATH, *,
+                            min_ivs: float = 3.8, per_asin_dir: Path | None = None,
+                            raw_root: Path | None = None, today: date | None = None) -> dict[str, Any]:
+    """男の子・女の子のページのタイプの比率 (data/xmas_type_weights.json) を作り直す (月に 1 回)。
+
+    ページを作るときと同じ価格 (日次観測で上書き) と同じ候補の条件で数える。
+    """
+    import ip_hubs as iph
+    import xmas_page
+    records = _dedupe_by_asin(load_articles(articles_dir))
+    overlay_current_prices(records, per_asin_dir, raw_root=raw_root)
+    mm_index = build_min_months_index(articles_dir)
+    raw_index = iph.load_raw_articles(articles_dir)
+    genders = {asin: xmas_page.voice_genders(raw) for asin, raw in raw_index.items()}
+    types = {}
+    for asin, raw in raw_index.items():
+        t = xmas_page.play_type_of(raw)
+        types[asin] = t.key if t else None
+    groups = xmas_voice_groups(records, mm_index, genders, types, min_ivs=min_ivs)
+    payload = {
+        "_doc": ("navi-brain#214 第 2 弾: 3〜5 歳の男の子・女の子のページで、その性別に贈った声がある候補の"
+                 "遊びのタイプの件数と比率 (いちばん多いタイプ = 1.0)。順位が毎日入れ替わらないよう月に 1 回だけ作り直す: "
+                 "python scripts/build_category_hubs.py --write-xmas-type-weights"),
+        "generated": (today or date.today()).isoformat(),
+        "min_voiced": XMAS_TYPE_MIN_VOICED,
+        "groups": groups,
+    }
+    Path(out_path).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return payload
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--articles-dir", default="data/articles", type=Path)
@@ -1172,9 +1499,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ip-hubs", nargs="*", default=list(IP_HUBS.keys()),
                         choices=list(IP_HUBS.keys()))
     parser.add_argument("--log-level", default="INFO")
+    parser.add_argument("--write-xmas-type-weights", action="store_true",
+                        help="男の子・女の子のクリスマスページのタイプの比率を作り直して終わる (月に 1 回)。")
     args = parser.parse_args(argv)
     logging.basicConfig(level=args.log_level,
                         format="%(levelname)s %(name)s: %(message)s")
+    if args.write_xmas_type_weights:
+        payload = write_xmas_type_weights(args.articles_dir, min_ivs=args.min_ivs,
+                                          per_asin_dir=args.per_asin_dir, raw_root=args.raw_root)
+        print(json.dumps({k: g["voiced"] for k, g in payload["groups"].items()}, ensure_ascii=False))
+        return 0
     counts = run(args.articles_dir, args.out_hugo,
                  top_n=args.top_n, min_ivs=args.min_ivs,
                  themes=args.themes, age_hubs=args.age_hubs,

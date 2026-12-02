@@ -1,39 +1,63 @@
 {{- /*
-  xmas_links.html (navi-brain#166 F10)
+  xmas_links.html (navi-brain#166 F10 / #214 第 2 弾 7 章)
   クリスマス × 年齢のページへのリンク。build_category_hubs.py が作る
-  hugo/data/features/xmas_index.json ([{key,label,hub,url}]、歯止めを通って作ったページだけ)
+  hugo/data/features/xmas_index.json ([{key,label,hub,url,kind,age,gender?}]、歯止めを通って作ったページだけ)
   を読むので、作らなかったページへはリンクしない。ファイルが無ければ何も出さない。
 
   Expected context: dict
     "type" : 呼び出し元の feature_type
-    "mode" : "siblings" = クリスマスページの下に、ほかの年齢のクリスマスページを並べる
+    "mode" : "siblings" = クリスマスページの下に、ほかの条件のクリスマスページを並べる
+             (同じ年齢の別の性別・男女共通 → 隣の年齢の同じ性別 → 年齢別 → まとめ /xmas/)
              "hub"      = 年齢 hub に、その年齢のクリスマスページへの案内を出す
 */ -}}
 {{- $type := .type -}}
 {{- $pages := site.Data.features.xmas_index -}}
 {{- if $pages }}
+  {{- $cur := dict -}}
+  {{- range $pages }}{{ if eq .key $type }}{{ $cur = . }}{{ end }}{{ end -}}
   {{- if eq .mode "siblings" }}
-  <nav class="xmas-links" aria-label="年齢別のクリスマスプレゼント">
+  {{- $near := slice -}}
+  {{- with $cur.age }}
+    {{- range $pages }}
+      {{- if and (ne .key $type) (eq .age $cur.age) }}{{ $near = $near | append . }}{{ end }}
+    {{- end }}
+    {{- with $cur.gender }}
+      {{- range $pages }}
+        {{- if and (eq .gender $cur.gender) (ne .age $cur.age) }}{{ $near = $near | append . }}{{ end }}
+      {{- end }}
+    {{- end }}
+  {{- end }}
+  <nav class="xmas-links" aria-label="ほかの条件のクリスマスプレゼント">
+    {{- with $near }}
+    <h2 class="xmas-links-title">🎄 {{ with $cur.gender }}ほかの年齢・贈る相手で選ぶ{{ else }}贈る相手で選ぶ{{ end }}</h2>
+    <div class="tag-chips xmas-links-list">
+      {{- range . }}<a class="tag-chip" href="{{ .url }}" data-nav-slot="xmas-links-near">{{ .label }}</a>{{ end }}
+    </div>
+    {{- end }}
     <h2 class="xmas-links-title">🎄 年齢別のクリスマスプレゼント</h2>
     <div class="tag-chips xmas-links-list">
       {{- range $pages }}
+      {{- if in (slice "age" "school" "grade") (.kind | default "age") }}
       {{- if eq .key $type }}
       <span class="tag-chip is-current" aria-current="page">{{ .label }}</span>
       {{- else }}
-      <a class="tag-chip" href="{{ .url }}">{{ .label }}</a>
+      <a class="tag-chip" href="{{ .url }}" data-nav-slot="xmas-links-age">{{ .label }}</a>
+      {{- end }}
       {{- end }}
       {{- end }}
     </div>
+    <p class="xmas-links-hub"><a href="/xmas/" data-nav-slot="xmas-links-hub">年齢・男女・学年の早見表（クリスマスプレゼントのまとめ）へ →</a></p>
   </nav>
   {{- else }}
     {{- $mine := slice -}}
-    {{- range $pages }}{{ if eq .hub $type }}{{ $mine = $mine | append . }}{{ end }}{{ end -}}
+    {{- range $pages }}{{ if and (eq .hub $type) (in (slice "age" "school") (.kind | default "age")) }}{{ $mine = $mine | append . }}{{ end }}{{ end -}}
     {{- with $mine }}
   <p class="xmas-hub-callout">
     <span class="xmas-hub-callout-label">🎄 クリスマスプレゼントに選ぶなら</span>
     {{- range $i, $p := . }}
-    <a href="{{ $p.url }}">{{ $p.label }}のクリスマスプレゼント（1万円まで）</a>
+    <a href="{{ $p.url }}">{{ $p.label }}のクリスマスプレゼント{{ if eq $p.kind "school" }}（学年別）{{ else }}（1万円まで）{{ end }}</a>
     {{- end }}
+    <a href="/xmas/">男の子・女の子・学年で選ぶ</a>
   </p>
     {{- end }}
   {{- end }}
