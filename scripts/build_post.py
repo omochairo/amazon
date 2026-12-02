@@ -2108,6 +2108,7 @@ def _recommend_future_age(
 def _override_competitive_analysis(
     data: dict[str, Any],
     per_asin_root: pathlib.Path,
+    retired_asins: frozenset[str] = frozenset(),
 ) -> None:
     """If we have API-fetched competitors for this article's ASIN, replace
     ``competitive_analysis`` with entries that always resolve to a real listing
@@ -2123,7 +2124,13 @@ def _override_competitive_analysis(
     asin = product.get("asin")
     if not asin:
         return
-    competitors = _load_per_asin_competitors(per_asin_root, asin)
+    # navi-brain#220: 外したページ (data/asin_redirects.json の from) は、同じ商品の
+    # 別出品や付属品なので比較相手に出さない。competitors.json は取得し直すたびに
+    # 戻ってくるので、データではなくここで外す。
+    competitors = [
+        c for c in _load_per_asin_competitors(per_asin_root, asin)
+        if str(c.get("asin") or "").upper() not in retired_asins
+    ]
     if not competitors:
         # Jules routinely pairs a real-sounding ``name`` with a fabricated
         # ``asin`` (sometimes one that happens to belong to a different
@@ -4766,6 +4773,7 @@ def main() -> None:
     asin_redirect_map = asin_redirects.load(pathlib.Path(args.asin_redirects))
     if asin_redirect_map:
         print(f"aliases: {sum(map(len, asin_redirect_map.values()))} retired product URL(s) redirected")
+    retired_asins = asin_redirects.retired_asins(asin_redirect_map)
     # #165 T16: 書き直しで題・見出し・在庫型・公開日・旧 URL の転送が変わるのを防ぐ。
     # 台帳に行が無い記事 (= 書き直しの印を付けていない記事) には何もしない。
     rewrite_old_slugs = rewrite_identity.load_old_slugs(args.rewrite_ledger)
@@ -4952,7 +4960,7 @@ def main() -> None:
             # amazon.json の画像で product.image を強制上書きしてから gallery を補完。
             image_overwritten = _enforce_amazon_image(data, raw_amazon_index, per_asin_root)
             _backfill_product_images(data, raw_amazon_index, per_asin_root)
-            _override_competitive_analysis(data, per_asin_root)
+            _override_competitive_analysis(data, per_asin_root, retired_asins)
             _fallback_news_books(data, per_asin_root)
             _fallback_youtube_embeds(data, per_asin_root)
             _normalize_youtube_embeds(data)

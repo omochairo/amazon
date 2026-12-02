@@ -42,6 +42,11 @@ def aliases_for(asin: str, redirects: dict[str, list[str]]) -> list[str]:
     return [f"/products/{src.lower()}/" for src in redirects.get(str(asin).upper(), [])]
 
 
+def retired_asins(redirects: dict[str, list[str]]) -> frozenset[str]:
+    """外した ASIN の集合（比較相手の候補から外すのに使う。navi-brain#220）。"""
+    return frozenset(s for srcs in redirects.values() for s in srcs)
+
+
 def conflicts(redirects: dict[str, list[str]], live_asins: set[str]) -> list[str]:
     """外したはずの ASIN の記事がまだ残っている／転送先の記事が無い、を返す。
 
