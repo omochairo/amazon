@@ -24,7 +24,7 @@ WORKFLOW="37-toy-recall-monitor.yml"
 ARTIFACT_NAME="toy-recall-candidates"
 CHECKOUT_DIR="${TOY_RECALL_CHECKOUT_DIR:-/root/k8work/toy-recall-verify-checkout}"
 STATE_FILE="${TOY_RECALL_STATE_FILE:-/root/.omochairo/toy_recall_last_verified_run}"
-MODEL="${ANTIGRAVITY_MODEL:-gemini-3.8-flash-high}"
+MODEL="${ANTIGRAVITY_MODEL:-gemini-4-hydrogen-high}"
 
 log() { echo "[toy_recall_verify_cycle] $*" >&2; }
 

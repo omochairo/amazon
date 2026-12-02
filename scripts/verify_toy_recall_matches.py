@@ -8,7 +8,7 @@
 設計判断:
 - ブランド一致だけでは「そのブランドの全記事」が対象になり誤検出が大きすぎる
   (#4320 の実測: 24 ブランドで記事の24%)。人力で全件 bigram 突合するのは
-  非現実的なので、判定そのものを agy (機械的・大容量入力向き、gemini-3.8-flash-high)
+  非現実的なので、判定そのものを agy (機械的・大容量入力向き、gemini-4-hydrogen-high)
   に委ねる。ただし GitHub Actions のクラウド実行からは agy を呼べない
   (認証がこの K8 ホストの aisys ユーザーのファイルベース認証に紐づく) ため、
   本スクリプトは K8 側で `fetch_toy_recalls.py` の出力 (CI artifact) を読んで
@@ -61,7 +61,7 @@ DEFAULT_INPUT = "data/analytics/toy_recall_candidates.json"
 DEFAULT_ARTICLES_GLOB = "data/articles/*.json"
 # mine_experience.py / draft_sns_reply.py と同じ既定タイムアウト。
 ANTIGRAVITY_TIMEOUT_S = 120
-DEFAULT_MODEL = "gemini-3.8-flash-high"
+DEFAULT_MODEL = "gemini-4-hydrogen-high"
 MAX_EXTRA_RETRIES = 2
 RETRY_SLEEP_SECONDS = 5
 # 40件は10〜15秒で安定して応答するが60件超は失敗し始めた実測 (2026-09-10) を受け、
@@ -76,6 +76,16 @@ MATCH_RE = re.compile(r"^一致[:：]\s*(あり|なし)", re.MULTILINE)
 ASIN_RE = re.compile(r"^ASIN[:：]\s*(.+)$", re.MULTILINE)
 REASON_RE = re.compile(r"^理由[:：]\s*(.+)$", re.MULTILINE)
 ASIN_TOKEN_RE = re.compile(r"^[A-Z0-9]{10}$")
+# ピンしたモデル名が agy から消えたときの stderr。2026-11 末に gemini-3.8-flash-* が
+# 消え、12-02 の照合は 65 件すべてがこれで即失敗して「agy が答えなかった」で終わった
+# (#12461)。何度呼んでも直らないので、候補ごとに失敗を積まずに run ごと止める。
+AGY_MODEL_GONE_RE = re.compile(
+    r"invalid model selection|not recognized as a known model", re.IGNORECASE,
+)
+
+
+class AgyModelUnavailable(RuntimeError):
+    """agy がモデル名を知らない。モデルの入れ替えで、設定を直すまで直らない。"""
 
 
 def build_article_index(articles_glob: str = DEFAULT_ARTICLES_GLOB) -> dict[str, list[dict]]:
@@ -267,6 +277,11 @@ def call_agy(
             logger.warning("agy (Antigravity CLI) が見つかりません — skip")
             return ""
         if result.returncode != 0:
+            if AGY_MODEL_GONE_RE.search(result.stderr or ""):
+                raise AgyModelUnavailable(
+                    f"agy がモデル {model!r} を知らない (`agy models` で今の名前を確かめて "
+                    f"--model / ANTIGRAVITY_MODEL を直す): {(result.stderr or '')[:200]}"
+                )
             logger.warning(
                 "agy が非ゼロ終了 (code %s): %s — skip",
                 result.returncode, (result.stderr or "")[:200],
@@ -358,7 +373,15 @@ def main() -> int:
     article_index = build_article_index(args.articles_glob)
     logger.info("article index: %d brands", len(article_index))
 
-    verified = verify_candidates(candidates, article_index, model=args.model, timeout_s=args.timeout)
+    try:
+        verified = verify_candidates(
+            candidates, article_index, model=args.model, timeout_s=args.timeout,
+        )
+    except AgyModelUnavailable as exc:
+        # 出力を書かずに非ゼロで終わる。toy_recall_verify_cycle.sh は set -e なので
+        # run を「処理済み」にせず、モデル名を直した次の回に同じ run を照合し直せる。
+        logger.error("%s — 照合を中止 (出力は書かない)", exc)
+        return 3
     matched = [c for c in verified if c.get("matched_asins")]
     unsettled = [c for c in verified if c.get("verify_status") not in SETTLED_STATUSES]
     logger.info("%d/%d candidates matched an ASIN (%d unsettled: agy failed / unparsed)",

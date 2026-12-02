@@ -332,7 +332,7 @@ def main() -> int:
         help="verify_toy_recall_matches.py の出力。渡すと新規Issue作成の代わりに、"
              "matched_asins が付いた候補だけを既存の open Issue にコメント追記する",
     )
-    p.add_argument("--model", default="gemini-3.8-flash-high", help="--matches 使用時、コメントに記載するモデル名")
+    p.add_argument("--model", default="gemini-4-hydrogen-high", help="--matches 使用時、コメントに記載するモデル名")
     args = p.parse_args()
 
     if not args.repo:
