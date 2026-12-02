@@ -121,3 +121,36 @@ def test_fallback_purges_only_the_base_host(tmp_path):
     r = _run(tmp_path, None, CF_PURGE_BASE="https://example.omcha.jp")
     assert "dry-run: purge_host example.omcha.jp" in r.stderr
     assert "purge_everything" not in r.stderr
+
+
+@pytest.mark.parametrize("base", ["https://navi.omcha.jp/", "https://navi.omcha.jp/sub/path", "navi.omcha.jp"])
+def test_host_is_cut_from_base_in_any_form(tmp_path, base):
+    r = _run(tmp_path, None, CF_PURGE_BASE=base)
+    assert "dry-run: purge_host navi.omcha.jp" in r.stderr
+
+
+def test_failed_url_purge_sends_host_body_not_purge_everything(tmp_path):
+    # API を叩く経路を偽の curl で通す。URL 消去が失敗したら、実際に送る本文が
+    # ホスト指定であって purge_everything でないこと (omcha-ops#979)
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    log = tmp_path / "bodies.log"
+    fake = bindir / "curl"
+    fake.write_text(
+        "#!/bin/sh\n"
+        "body=''\n"
+        "while [ $# -gt 0 ]; do [ \"$1\" = --data ] && body=$2; shift; done\n"
+        f"printf '%s\n' \"$body\" >> '{log.as_posix()}'\n"
+        "case \"$body\" in *files*) echo '{\"success\": false}';; *) echo '{\"success\": true}';; esac\n",
+        encoding="utf-8",
+    )
+    fake.chmod(0o755)
+    target = tmp_path / "navi-switch.out"
+    target.write_bytes(_diff(["products/b000000000/index.html"]).encode("utf-8"))
+    env = {k: v for k, v in os.environ.items() if k != "CF_PURGE_DRY_RUN"}
+    env.update(PATH=f"{bindir}{os.pathsep}{env['PATH']}", CF_ZONE_ID="z", CF_PURGE_TOKEN="t")
+    subprocess.run([SH, str(SCRIPT), str(target)], capture_output=True, text=True,
+                   encoding="utf-8", env=env, check=True)
+    bodies = log.read_text(encoding="utf-8").splitlines()
+    assert bodies[0].startswith('{"files":[')
+    assert bodies[1:] == ['{"hosts":["navi.omcha.jp"]}']
