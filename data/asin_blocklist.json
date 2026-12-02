@@ -595,6 +595,13 @@
       "product_name": "Tama gotchi Paradise My Lab Tamagotchi たま ごっち パラダイス マイラボ 対象年齢 6 才以上",
       "reason": "同じ商品（たまごっちパラダイス My Lab）の記事が B0HHM71WPC と 2 本あった。この ASIN は Amazon で 404（2026-11-18 に実ブラウザで確認）、取り込み時の価格も定価帯の約 1.9 倍（出品者の価格）だった。ページは外し、旧 URL は data/asin_redirects.json で B0HHM71WPC へ転送する（navi-brain#176）。",
       "added_at": "2026-11-18"
+    },
+    {
+      "asin": "B0HPMK38C2",
+      "canonical_asin": "B0HMZPP98V",
+      "product_name": "デュエル・マスターズTCG ボルメテウスの書",
+      "reason": "同じ商品（DM26-BD1 ドリーム英雄譚デッキ ボルメテウスの書）の記事が B0HMZPP98V と 2 本あった。両 ASIN の Amazon の題に同じ型番 DM26-BD1 が入っている。こちらは取り込み時の価格 9,980 円で希望小売価格 7,700 円を上回る出品者の価格だった。ページは外し、旧 URL は data/asin_redirects.json で B0HMZPP98V へ転送する（navi-brain#220）。",
+      "added_at": "2026-12-02"
     }
   ]
 }

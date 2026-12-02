@@ -77,5 +77,22 @@ class CompetitorTypeFilterTest(unittest.TestCase):
         self.assertEqual(got, ["B000GAME01", "B000GAME02"])
 
 
+class RetiredCompetitorTest(unittest.TestCase):
+    """navi-brain#220: 外したページ（同じ商品の別出品）は比較相手に出さない。"""
+
+    def test_retired_asin_is_dropped(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            _write(root, "B000SELF00", "なにかの商品 XYZ")
+            (root / "B000SELF00" / "competitors.json").write_text(json.dumps({"competitors": [
+                _comp("B000DUP001", "なにかの商品 XYZ 出品者版"),
+                _comp("B000OTHER1", "べつの商品"),
+            ]}, ensure_ascii=False), encoding="utf-8")
+            data = {"product": {"asin": "B000SELF00", "name": "なにかの商品 XYZ",
+                                "prices": {"amazon": {"price": 1000}}}}
+            build_post._override_competitive_analysis(data, root, frozenset({"B000DUP001"}))
+            self.assertEqual([c["asin"] for c in data["competitive_analysis"]], ["B000OTHER1"])
+
+
 if __name__ == "__main__":
     unittest.main()

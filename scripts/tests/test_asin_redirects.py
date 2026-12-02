@@ -60,3 +60,9 @@ def test_repo_redirects_are_consistent():
     blocked = {b["asin"] for b in json.loads((REPO / "data" / "asin_blocklist.json").read_text(encoding="utf-8"))["blocked"]}
     retired = {s for srcs in m.values() for s in srcs}
     assert retired <= blocked, f"ブロックリストに無い: {sorted(retired - blocked)}"
+
+
+def test_retired_asins():
+    assert asin_redirects.retired_asins({"B0DST": ["B0SRC1", "B0SRC2"], "B0X": ["B0Y"]}) == frozenset(
+        {"B0SRC1", "B0SRC2", "B0Y"})
+    assert asin_redirects.retired_asins({}) == frozenset()
