@@ -7,7 +7,8 @@
 - ブランドが同じ (brand_normalizer の canonical。呼び出し側で正規化して渡す)
 - 商品名からブランド名を除いた残りの文字 3-gram の Jaccard が ``MIN_SIMILARITY`` 以上
   (ブランド名は全員に共通なので、残すと別の商品でも似て見える)
-- 正規化した商品名が完全に同じもの (ブランド名の書き方だけ違うものを含む) は除く。
+- 正規化した商品名が完全に同じもの (ブランド名の書き方だけ違うものを含む) と、自分の名前に
+  丸ごと含まれる名前は除く。同じ名前の候補が複数あれば 1 件だけ残す。
   色違い・まとめ買い・同じ商品の別の出品が大半で、
   選び分けの材料にならない (navi-brain#211 の 2 の洗い出しで 45 組を 1 組ずつ見た結果)
 - 両方の名前に違うキャラクターが入っているものは除く (ころがスイッチの「ドラえもん」と
@@ -82,7 +83,10 @@ def find_siblings(
         if c_asin == asin or c_brand != brand or not c_name:
             continue
         c_core = normalize_name(c_name, strip)
-        if normalize_name(c_name) == own_full or c_core == own_core:
+        # 自分の名前に丸ごと含まれる名前は、選び分けの手がかりになる語を持たない
+        # (「たまごっちパラダイス」と色名つきの自分、「グローリーワルキューレLF」と
+        # 型番つきの自分 = 同じ商品の別出品)
+        if normalize_name(c_name) == own_full or c_core in own_core:
             continue
         g = _grams(c_core)
         if not g:
@@ -94,9 +98,18 @@ def find_siblings(
             c_char = character_of(c_name)
             if c_char and c_char != own_char:
                 continue
-        out.append((round(j, 3), c_asin))
+        out.append((round(j, 3), c_asin, c_core))
     out.sort(key=lambda t: (-t[0], t[1]))
-    return out[:limit]
+    picked: list[tuple[float, str]] = []
+    seen: set[str] = set()
+    for j, c_asin, c_core in out:
+        if c_core in seen:  # 同じ名前の型違いは 1 件だけ (色違いの別記事が並ばないように)
+            continue
+        seen.add(c_core)
+        picked.append((j, c_asin))
+        if len(picked) >= limit:
+            break
+    return picked
 
 
 def _tokens(name: str) -> list[str]:
@@ -106,8 +119,10 @@ def _tokens(name: str) -> list[str]:
 def distinct_tokens(own_name: str, sibling_name: str) -> list[str]:
     """型違いの名前にだけある語。言及の有無の判定に使う。
 
-    自分と型違いを同じ方法で語に分け、型違いにだけある語を返す。1 文字の語 (「Robot J」の J) は
-    それだけでは本文の別の語に紛れるので、直前の語と続けた形 (「robot j」) にする。
+    自分と型違いを同じ方法で語に分け、型違いにだけある語を返す。本文の別の語に紛れる短い語は
+    隣の語と続けた形にする: 1 文字の語 (「Robot J」の J) と、2 文字以下の英数字の語
+    (「EX」「go」) と、どの商品にも付く語 (「セット」「ミニ」)。先頭の語なら次の語と、
+    それ以外は前の語と続ける。
     """
     own = set(_tokens(own_name))
     sib = _tokens(sibling_name)
@@ -115,13 +130,22 @@ def distinct_tokens(own_name: str, sibling_name: str) -> list[str]:
     for i, t in enumerate(sib):
         if t in own:
             continue
-        if len(t) == 1:
-            if i == 0:
+        if _is_weak(t):
+            if len(sib) == 1:
                 continue
-            t = f"{sib[i - 1]} {t}"
+            t = f"{t} {sib[1]}" if i == 0 else f"{sib[i - 1]} {t}"
         if t not in out:
             out.append(t)
     return out
+
+
+_GENERIC_TOKENS = frozenset({"セット", "ミニ", "版", "用", "付き", "単品", "本体", "シリーズ", "おもちゃ",
+                             "知育玩具", "玩具", "新", "new"})
+
+
+def _is_weak(tok: str) -> bool:
+    return (len(tok) == 1 or tok in _GENERIC_TOKENS
+            or (len(tok) <= 2 and tok.isascii() and tok.isalnum()))
 
 
 def mentions_sibling(text: str, own_name: str, sibling_name: str) -> bool:

@@ -192,7 +192,26 @@ def backlog_asins(
     if not pending:
         return pending
     pending = pending - cooling_asins(closed_prs_path, now)
+    pending = pending - source_waiting_asins(now=now)
     return pending - pick_excluded_asins(pending, now=now, **(pick_exclusion_paths or {}))
+
+
+def source_waiting_asins(status_path: str | None = None, now=None) -> set[str]:
+    """K8 の記事レーンが出典待ちと記録し、見直しの期限がまだ来ていない ASIN (navi-brain#211)。
+
+    記事レーンは出典の状態が待ちの商品を候補選びの前に外すので (writer_lane.not_due_asins)、
+    その印は消化されずに上限の枠だけを埋める (冷却中と同じ形)。実測 2026-12-02: 印 17 件の
+    うち 15 件が記事の点検で article_short (見直しは 12 月下旬) で、上限 12 に掛かっていた。
+    読めないときは空集合 (除かない。上限は緩まない側に倒す)。
+    """
+    import source_status
+
+    try:
+        status = source_status.load(status_path or source_status.REPO_PATH)
+        today = (now or datetime.now(timezone.utc)).date()
+        return source_status.waiting_asins(status, today)
+    except Exception:
+        return set()
 
 
 def pick_excluded_asins(
