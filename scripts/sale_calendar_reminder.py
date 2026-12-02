@@ -185,7 +185,7 @@ def registered_spans(events: Sequence[Dict[str, Any]]) -> List[tuple]:
 def registered_events(events: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """登録済みのイベントを、検知の突き合わせに使う形にする (navi-brain#206)。
 
-    {id, shop, name, auto, lo, hi, starts, phases}。lo / hi は最初の区分の開始日〜最後の
+    {id, shop, name, auto, lo, hi, starts, phases, source}。lo / hi は最初の区分の開始日〜最後の
     区分の終了日 (JST)、starts は各区分の開始日。読めない区分は飛ばす。
     """
     out = []
@@ -207,7 +207,8 @@ def registered_events(events: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
         out.append({"id": event.get("id"), "shop": event.get("shop") or "amazon",
                     "name": str(event.get("name") or ""), "auto": event.get("auto"),
                     "lo": min(days), "hi": max(days), "starts": starts,
-                    "phases": len(event.get("phases") or [])})
+                    "phases": len(event.get("phases") or []),
+                    "source": str(event.get("source") or "")})
     return out
 
 
@@ -285,7 +286,7 @@ def presale_checks(
         rows.append({"event_id": info["id"], "calendar_id": entry["id"], "presale": True,
                      "shop": sale_announcements.shop_of(entry), "name": entry["name"],
                      "year": int(m.group(2)), "start": info["starts"][0],
-                     "note": entry.get("note") or ""})
+                     "source": info["source"], "note": entry.get("note") or ""})
     return sorted(rows, key=lambda r: (r["start"], r["event_id"]))
 
 
@@ -410,7 +411,49 @@ def _presale_lines(row: Dict[str, Any]) -> List[str]:
         "先頭に段階を足し、`auto: shop_sale_watch` の行を消す PR を出す"
         "（消さないと、この確認が対象のまま残ります）".format(row["event_id"]),
         "3. 先行セールが無ければ、`auto` の行だけ消すか、この issue を閉じる",
+        *_presale_scan_lines(row),
     ]
+
+
+def _presale_scan_lines(row: Dict[str, Any]) -> List[str]:
+    """出典の本文から読んだ先行セールの候補 (scan_presale が付けたもの)。"""
+    scan = row.get("presale_scan")
+    if scan is None:
+        return []
+    source = row.get("source") or ""
+    if scan == "failed":
+        return ["", "出典の本文（{}）は自動では読めませんでした。".format(source or "出典なし")]
+    if scan == "none":
+        return ["", "出典の本文（{}）から、先行セールの期間は自動では読み取れませんでした"
+                    "（先行セールが無い・書き方が違う、のどちらか）。".format(source)]
+    found = scan
+    stamp = sale_announcements._stamp
+    return [
+        "",
+        "## 出典の本文から読んだ先行セール（自動・未確認）",
+        "",
+        "> {}".format(found["excerpt"]),
+        "",
+        "出典: <{}>。機械的に読んだ候補なので、**本文と見比べてから**使ってください。"
+        "合っていれば `phases` の先頭に次の段階を足します（`??` は本文に無かった箇所）。".format(
+            source),
+        "",
+        "```yaml",
+        "    - label: 先行セール",
+        "      headline: {}".format(json.dumps(row["name"] + " 先行セール", ensure_ascii=False)),
+        '      start: "{}"'.format(stamp(found["start"], found["start_time"], False)),
+        '      end: "{}"'.format(stamp(found["end"], found["end_time"], True)),
+        "```",
+    ]
+
+
+def scan_presale(row: Dict[str, Any]) -> None:
+    """先行セールの確認を書く 1 件だけ、出典の本文を 1 回読んで候補を row に付ける。"""
+    text = sale_announcements.fetch_article_text(row.get("source") or "")
+    if text is None:
+        row["presale_scan"] = "failed"
+        return
+    row["presale_scan"] = sale_announcements.extract_presale(text, row["start"]) or "none"
 
 
 def render_presale_body(row: Dict[str, Any], today: dt.date) -> str:
@@ -532,18 +575,22 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     detected, feed_errors = sale_announcements.collect(
         calendar, registered_ids(events), today, registered_spans(events),
         registered_events(events))
-    # 発表が出ているセールを先に (開始が近い順。日付が無ければ発表日)。次に先行セールの
-    # 確認、目安だけのセールは最後 (navi-brain#206 R3-1)
+    # 発表が出ているセールと先行セールの確認を、開始が近い順に (発表に日付が無ければ発表日)。
+    # 目安だけのセールは最後 (navi-brain#206 R3-1。先行セールの確認を混ぜたのは 2026-12)
     # 関門を通る候補は 62-shop-sale-watch.yml が登録するので、issue にしない
     detected = {k: c for k, c in detected.items() if not sale_announcements.auto_eligible(c)}
 
     def urgency(c: Dict[str, Any]) -> tuple:
         starts = [p["start"] for p in c["periods"] + c.get("reference_periods", [])]
         return (min(starts) if starts else c["sources"][0]["published"], c["event_id"])
-    rows = [{"event_id": c["event_id"], "calendar_id": c["calendar_id"],
-             "shop": c.get("shop", "amazon"), "name": c["name"], "year": c["year"], "candidate": c}
-            for c in sorted(detected.values(), key=urgency)]
-    rows += [r for r in presales if r["event_id"] not in detected]
+    keyed = [(urgency(c), {"event_id": c["event_id"], "calendar_id": c["calendar_id"],
+                           "shop": c.get("shop", "amazon"), "name": c["name"],
+                           "year": c["year"], "candidate": c})
+             for c in detected.values()]
+    # 先行セールの確認も「開始が近い順」に混ぜる。本番が始まると確認の意味が無くなるので、
+    # 開始の遠い別の発表の後ろに回して間に合わなくならないように (navi-brain#206)
+    keyed += [((r["start"], r["event_id"]), r) for r in presales if r["event_id"] not in detected]
+    rows = [row for _, row in sorted(keyed, key=lambda kr: kr[0])]
     rows += [r for r in due if r["event_id"] not in detected]
     logger.info("today=%s detected=%s presale=%s due=%s", today.isoformat(),
                 sorted(detected) or "none", [r["event_id"] for r in presales] or "none",
@@ -564,6 +611,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             continue
         kind, existing = action
         presale = bool(row.get("presale"))
+        if presale and row.get("source"):
+            # 本文を読むのは書くと決まったこの 1 件だけ (1 run で最大 1 回)
+            scan_presale(row)
         if kind == "comment":
             body = (render_presale_comment if presale else render_comment)(row, today)
             if args.dry_run:
