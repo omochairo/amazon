@@ -148,6 +148,60 @@ def test_call_agy_returns_stdout_on_success(monkeypatch):
     assert captured["cmd"][:3] == ["dbus-run-session", "--", "agy"]
 
 
+_MODEL_GONE_STDERR = (
+    'error: invalid model selection (--model "gemini-3.8-flash-high" --effort ""): '
+    "model gemini-3.8-flash-high is not recognized as a known model or custom model in settings"
+)
+
+
+def test_call_agy_raises_when_model_name_is_gone(monkeypatch):
+    """#12461 の再現: モデル名が消えると全候補が即失敗する。リトライせず止める。"""
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        return _FakeCompletedProcess(returncode=1, stderr=_MODEL_GONE_STDERR)
+
+    monkeypatch.setattr("scripts.verify_toy_recall_matches.subprocess.run", fake_run)
+    try:
+        vtrm.call_agy("プロンプト", sleeper=lambda _s: None)
+    except vtrm.AgyModelUnavailable as exc:
+        assert "agy models" in str(exc)
+    else:
+        raise AssertionError("AgyModelUnavailable が上がらなかった")
+    assert len(calls) == 1
+
+
+def test_call_agy_other_nonzero_exit_still_skips(monkeypatch):
+    def fake_run(cmd, **kwargs):
+        return _FakeCompletedProcess(returncode=1, stderr="error: transient")
+
+    monkeypatch.setattr("scripts.verify_toy_recall_matches.subprocess.run", fake_run)
+    assert vtrm.call_agy("プロンプト", sleeper=lambda _s: None) == ""
+
+
+def test_main_exits_nonzero_without_output_when_model_is_gone(monkeypatch, tmp_path):
+    _write_article(tmp_path, "a.json", "B000000001", "キャライト", "バンダイ")
+    inp = tmp_path / "in.json"
+    inp.write_text(json.dumps({"candidates": [
+        {"brand": "バンダイ", "title": "バンダイ「玩具：キャライト」 - 返金／回収"},
+    ]}, ensure_ascii=False), encoding="utf-8")
+    out = tmp_path / "out.json"
+
+    def fake_run(cmd, **kwargs):
+        return _FakeCompletedProcess(returncode=1, stderr=_MODEL_GONE_STDERR)
+
+    monkeypatch.setattr("scripts.verify_toy_recall_matches.subprocess.run", fake_run)
+    monkeypatch.setattr("scripts.verify_toy_recall_matches.normalize_brand",
+                        lambda b: type("N", (), {"canonical": b})())
+    monkeypatch.setattr("sys.argv", [
+        "verify_toy_recall_matches.py", "--input", str(inp), "--out", str(out),
+        "--articles-glob", str(tmp_path / "a.json"),
+    ])
+    assert vtrm.main() == 3
+    assert not out.exists()
+
+
 def test_call_agy_skips_when_command_not_found(monkeypatch):
     def fake_run(cmd, **kwargs):
         raise FileNotFoundError()

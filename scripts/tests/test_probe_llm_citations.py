@@ -274,8 +274,8 @@ def test_engine_agy_empty_stdout():
 
 
 @pytest.mark.parametrize("env_value, expected", [
-    (None, "gemini-3.8-flash-low"),  # 未設定 → 既定に明示ピン（agy 既定の Argon に乗らない）
-    ("", "gemini-3.8-flash-low"),
+    (None, "gemini-4-hydrogen-low"),  # 未設定 → 既定に明示ピン（agy 既定の Argon に乗らない）
+    ("", "gemini-4-hydrogen-low"),
     ("gemini-3.8-flash-high", "gemini-3.8-flash-high"),
 ])
 def test_engine_agy_pins_model(monkeypatch, env_value, expected):

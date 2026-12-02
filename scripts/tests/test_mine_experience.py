@@ -645,6 +645,49 @@ def test_breaker_trips_immediately_on_quota_exhaustion(monkeypatch, capsys):
     assert "quota" in out
 
 
+_MODEL_GONE_STDERR = (
+    'error: invalid model selection (--model "gemini-3.8-flash-low" --effort ""): '
+    "model gemini-3.8-flash-low is not recognized as a known model or custom model "
+    "in settings\nAvailable models:\n  Gemini 4 Hydrogen (High)\n"
+)
+
+
+def test_breaker_trips_immediately_when_model_name_is_gone(monkeypatch, capsys):
+    """2026-11 末の再現: ピンしたモデル名が agy から消え、全商品が exit 1 で即失敗。
+
+    非ゼロ終了は連続失敗に数えないので breaker が開かず、warning も出ないまま
+    antigravity の素材だけが 0 件になっていた。設定を直すまで戻らないので 1 回で開く。
+    """
+    calls = []
+
+    def gone(cmd, **kwargs):
+        calls.append(cmd)
+        return _FakeCompletedProcess(returncode=1, stderr=_MODEL_GONE_STDERR)
+
+    monkeypatch.setattr("scripts.mine_experience.subprocess.run", gone)
+    breaker = mine_experience.AgyCircuitBreaker(threshold=3)
+    for _ in range(5):
+        assert gather_antigravity("商品名", "ブランド", sleeper=lambda _s: None, breaker=breaker) == []
+    assert len(calls) == 1
+    assert breaker.summary()["tripped"] is True
+    assert breaker.summary()["skipped_by_breaker"] == 4
+    out = capsys.readouterr().out
+    assert out.count("::warning title=agy circuit breaker::") == 1
+    assert "agy models" in out
+
+
+def test_breaker_stays_closed_on_other_nonzero_exit(monkeypatch):
+    def other(cmd, **kwargs):
+        return _FakeCompletedProcess(returncode=1, stderr="error: something transient")
+
+    monkeypatch.setattr("scripts.mine_experience.subprocess.run", other)
+    breaker = mine_experience.AgyCircuitBreaker(threshold=3)
+    for _ in range(3):
+        gather_antigravity("商品名", "ブランド", sleeper=lambda _s: None, breaker=breaker)
+    assert breaker.tripped is False
+    assert breaker.summary()["errored"] == 3
+
+
 def test_agy_outcome_labels_nonzero_exit_as_errored():
     before = {"ok": 0, "failed": 0, "errored": 0, "skipped_by_breaker": 0}
     after = dict(before, errored=1)

@@ -32,7 +32,7 @@ Gemini に乗っている唯一のレーン。
 
 使い方:
   python3 -m scripts.bench_agy_model --trials 3 --products 5 \
-      --variants "" gemini-3.8-flash-medium gemini-3.8-flash-high gemini-4-argon-medium \
+      --variants "" gemini-4-hydrogen-medium gemini-4-hydrogen-high gemini-4-neon-medium \
       --out data/analytics/agy_model_bench.json
 
   # 途中結果は --out に逐次書くので、中断しても再開せずそのまま集計できる。
@@ -63,12 +63,14 @@ logger = logging.getLogger("bench_agy_model")
 
 DEFAULT_VARIANTS = [
     "",  # 現状: --model を渡さない (agy CLI 既定)
-    "gemini-3.8-flash-low",
-    "gemini-3.8-flash-medium",
-    "gemini-3.8-flash-high",
-    "gemini-4-argon-low",
-    "gemini-4-argon-medium",
-    "gemini-4-argon-high",
+    # 2026-11 末に gemini-3.8-flash-* と gemini-4-argon-* は agy から消えた
+    # (`agy models` で確かめる。消えた名前は invalid model selection で即失敗)。
+    "gemini-4-hydrogen-low",
+    "gemini-4-hydrogen-medium",
+    "gemini-4-hydrogen-high",
+    "gemini-4-neon-low",
+    "gemini-4-neon-medium",
+    "gemini-4-neon-high",
 ]
 DEFAULT_OUT = pathlib.Path("data/analytics/agy_model_bench.json")
 CALL_TIMEOUT_S = mine_experience.ANTIGRAVITY_TIMEOUT_S

@@ -118,7 +118,7 @@ ANTIGRAVITY_TIMEOUT_S = 120
 # 更新で黙って動く (実測: `agy --output-format json` の応答にモデル名は入らない
 # ため、production からは何に乗っているか観測できない) ので明示ピンする。
 # 値の根拠は scripts/bench_agy_model.py の実測 (docs/ANTIGRAVITY_MODEL_BENCH.md)。
-DEFAULT_ANTIGRAVITY_MODEL = "gemini-3.8-flash-low"
+DEFAULT_ANTIGRAVITY_MODEL = "gemini-4-hydrogen-low"
 
 # run 単位のサーキットブレーカー (#6602)。
 #
@@ -142,6 +142,14 @@ AGY_BREAKER_THRESHOLD = 3
 # 非ゼロ終了は breaker の連続失敗に数えない設計なので、これが無いと summary は
 # `failed 1` のまま warning も出ず、書けた件数だけが 25 → 14 に落ちて緑で終わっていた。
 _AGY_QUOTA_RE = re.compile(r"RESOURCE_EXHAUSTED|quota reached", re.IGNORECASE)
+# ピンしたモデル名が agy から消えた。2026-11 末に gemini-3.8-flash-* が消え、
+# 全商品が exit 1 + `invalid model selection ... is not recognized as a known model`
+# で即失敗していた (antigravity の素材が 11-30 に 18 件・12-01 に 0 件)。即座に返るので
+# 連続失敗にも数えられず、warning も出ないまま他レーンの分だけ書けて緑で終わる。
+# quota 切れと同じく run の間に戻らないので 1 回で breaker を開く。
+_AGY_MODEL_GONE_RE = re.compile(
+    r"invalid model selection|not recognized as a known model", re.IGNORECASE,
+)
 
 # 出典 URL の収集 (#6588 の probe を受けて)。
 # 自社ドメインは **必ず除く**。probe で navi.omcha.jp の当該 ASIN 記事そのものと
@@ -946,6 +954,13 @@ class AgyCircuitBreaker:
             self._trip(
                 "agy の quota が切れているため、この run の残りでは antigravity "
                 f"レーンを止めます (直近: {(detail or '').strip()[:120]})"
+            )
+        elif not self.tripped and _AGY_MODEL_GONE_RE.search(detail or ""):
+            self._trip(
+                "agy がピンしたモデル名を知らないため (モデルの入れ替え。`agy models` で"
+                "今の名前を確かめて DEFAULT_ANTIGRAVITY_MODEL / ANTIGRAVITY_MODEL を直す)、"
+                "この run の残りでは antigravity レーンを止めます "
+                f"(直近: {(detail or '').strip()[:120]})"
             )
 
     def _trip(self, msg: str) -> None:
