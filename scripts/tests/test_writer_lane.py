@@ -712,3 +712,58 @@ def test_rewrite_candidate_short_becomes_article_short(lane):
     lane.sites["B0REWRITE1"] = 0  # B0R… は新発売の扱い (要るのは 1 サイト)
     assert lane.run(Writer([]), "--max-articles", "1") == 0
     assert _status(lane)["B0REWRITE1"]["state"] == "article_short"
+
+
+# ---- 書き直し待ちの article_short を候補選びの前に外す (navi-brain#211, 2026-12-02) ----
+
+def test_not_due_asins_includes_article_short():
+    today = dt.date(2026, 12, 2)
+    status = {
+        # 記事の点検で出典が足りなかった書き直し待ち: 期限まで外す (以前は残って空振りした)
+        "B0SHORT001": {"state": "article_short", "recheck_after": "2026-12-28", "checked_urls": ["u1"]},
+        "B0INSUF001": {"state": "insufficient", "recheck_after": "2027-02-01", "checked_urls": ["u1"]},
+        "B0NEW00001": {"state": "waiting_new", "recheck_after": "2026-12-20", "checked_urls": ["u1"]},
+        # 書ける・書き直し待ちに入った・期限が来た・新しい URL がある: 外さない
+        "B0WRITE001": {"state": "writable"},
+        "B0WART0001": {"state": "writable_article"},
+        "B0DUE00001": {"state": "article_short", "recheck_after": "2026-12-01", "checked_urls": ["u1"]},
+        "B0NEWURL01": {"state": "article_short", "recheck_after": "2026-12-28", "checked_urls": ["u1"]},
+    }
+    urls = {"B0NEWURL01": ["u1", "u2"]}
+    out = wl.not_due_asins(status, today, candidates_of=lambda a: urls.get(a, ["u1"]))
+    assert out == {"B0SHORT001", "B0INSUF001", "B0NEW00001"}
+
+
+def test_not_due_asins_matches_due_for_every_wait_state():
+    import source_status
+    today = dt.date(2026, 12, 2)
+    for state in source_status.WAIT_STATES:
+        e = {"state": state, "recheck_after": "2026-12-28", "checked_urls": ["u1"]}
+        assert source_status.due(e, ["u1"], today)[0] is False
+        assert wl.not_due_asins({"B0X": e}, today, candidates_of=lambda a: ["u1"]) == {"B0X"}
+
+
+def test_article_short_rewrite_is_excluded_before_pick_but_writable_one_is_not(lane):
+    """書き直し待ちのうち、期限前の article_short は候補選びの前に外す。書ける方は外さない (agy 指摘)。"""
+    import source_status
+    rq_dir = lane.repo / "data" / "rewrite_queue"
+    rq_dir.mkdir(parents=True)
+    for asin in ("B0SHORT001", "B0WART0001", "B0DUE00001"):
+        (rq_dir / "{}.json".format(asin)).write_text(json.dumps(
+            {"asin": asin, "old_slug": "2026-06-01-" + asin, "requested_at": "2026-11-10T00:00:00Z"}))
+        (lane.repo / "data" / "articles" / "2026-06-01-{}.json".format(asin)).write_text("{}")
+    lane.state.mkdir(parents=True, exist_ok=True)
+    now = dt.datetime(2026, 12, 2, 18, 0, tzinfo=dt.timezone.utc)  # JST 12-03
+    today = dt.date(2026, 12, 3)
+    source_status.save(lane.state / "source_status.json", {
+        "B0SHORT001": {"state": "article_short", "checked_at": "2026-11-28", "checked_urls": [],
+                       "recheck_after": (today + dt.timedelta(days=20)).isoformat()},
+        "B0WART0001": {"state": "writable_article", "checked_at": "2026-11-28", "checked_urls": []},
+        # 期限が今日: 見直すので外さない
+        "B0DUE00001": {"state": "article_short", "checked_at": "2026-11-01", "checked_urls": [],
+                       "recheck_after": today.isoformat()},
+    })
+    lane.run(Writer([wresult(article(A1))]), "--max-articles", "1", "--max-rewrites", "3", "--dry-run",
+             clock=lambda: now)
+    assert "B0SHORT001" in lane.seen["existing"]
+    assert "B0WART0001" not in lane.seen["existing"] and "B0DUE00001" not in lane.seen["existing"]
