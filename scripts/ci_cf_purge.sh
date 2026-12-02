@@ -22,6 +22,7 @@
 #   - URL にできないパスがある / 件数が CF_PURGE_URL_MAX を超える          → 全消去
 #   - それ以外                                             → 変わった URL だけ消去
 #   - URL 消去の API が 1 回でも失敗した                                   → 全消去
+#   ここでの「全消去」は navi.omcha.jp のホストごとの消去 (purge_host)。ゾーン全体ではない。
 #   **迷ったら必ず全消去に倒す。** 消し損ねると古いページがエッジに残るが、
 #   消しすぎても MISS が増えるだけで表示は壊れない。
 #
@@ -36,6 +37,9 @@ set -eu
 
 DIFF="${1:-navi-switch.out}"
 BASE="${CF_PURGE_BASE:-https://navi.omcha.jp}"
+# 全消去で消すホスト。BASE のスキームとパスを外したもの
+HOST="${BASE#*://}"
+HOST="${HOST%%/*}"
 # これを超えたら URL 指定をやめて全消去する。テンプレート変更などで全ページが
 # 変わるデプロイは 7,000 件を超える (2026-09-15 実測)。その規模なら全消去で差が無い。
 # 当初 1,000 にしていたが、取り消されたパイプラインの分がまとまったデプロイ
@@ -100,13 +104,18 @@ post_purge() {  # $1 = JSON body
     --data "$1"
 }
 
-purge_everything() {
+# 全消去 = navi のホストだけを丸ごと消す。ゾーン全体 (purge_everything) は撃たない。
+# このゾーンには omcha.jp と home.omcha.jp も入っていて、2026-11 から両方とも Cloudflare の
+# 前段で HTML をエッジにキャッシュしている。purge_everything は両サイトの HTML まで巻き込んで消し、
+# 消えた後の数時間は両サイトの読者がオリジンまで取りに行くことになる。
+# ホスト指定は Free でも効く (omcha-ops の scripts/cf_edge.py が毎日使っている)。
+purge_host() {
   if [ "${CF_PURGE_DRY_RUN:-}" = "1" ]; then
-    log "dry-run: purge_everything"; return
+    log "dry-run: purge_host ${HOST}"; return
   fi
-  res=$(post_purge '{"purge_everything":true}') || { log "purge_everything の API 呼び出しに失敗: $res"; exit 1; }
+  res=$(post_purge "{\"hosts\":[\"${HOST}\"]}") || { log "ホストの消去 (${HOST}) の API 呼び出しに失敗: $res"; exit 1; }
   echo "$res"
-  echo "$res" | grep -q '"success": *true' || { log "purge_everything が success を返さなかった"; exit 1; }
+  echo "$res" | grep -q '"success": *true' || { log "ホストの消去 (${HOST}) が success を返さなかった"; exit 1; }
 }
 
 purge_urls() {
@@ -122,7 +131,7 @@ purge_urls() {
     fi
     if ! res=$(post_purge "$body") || ! echo "$res" | grep -q '"success": *true'; then
       log "URL 消去の ${n} 回目が失敗したので全消去に切り替える: ${res:-no response}"
-      purge_everything
+      purge_host
       return
     fi
   done
@@ -137,5 +146,5 @@ mode=$(decide)
 case "$mode" in
   skip) log "配信物に変化が無いので消去しない" ;;
   urls) purge_urls ;;
-  *)    log "全消去する"; purge_everything ;;
+  *)    log "全消去する (${HOST} のホストごと)"; purge_host ;;
 esac

@@ -40,7 +40,7 @@ def _run(tmp_path: pathlib.Path, content: str | None, **extra_env: str) -> subpr
 def test_no_effective_change_skips(tmp_path):
     r = _run(tmp_path, _diff(["build.json"]))
     assert "消去しない" in r.stderr
-    assert "purge_everything" not in r.stderr
+    assert "purge_host" not in r.stderr
 
 
 def test_empty_diff_skips(tmp_path):
@@ -64,7 +64,7 @@ def test_changed_paths_are_purged_by_url(tmp_path):
         "og/b000000000.jpg",
         "sitemap.xml",
     ]))
-    assert "purge_everything" not in r.stderr
+    assert "purge_host" not in r.stderr
     assert _files_bodies(r.stderr) == [[
         "https://navi.omcha.jp/",
         "https://navi.omcha.jp/products/b000000000/",
@@ -87,17 +87,17 @@ def test_urls_are_chunked(tmp_path):
     assert sum(bodies, []) == [f"https://navi.omcha.jp/products/b{i:09d}/" for i in range(65)]
 
 
-def test_too_many_paths_fall_back_to_purge_everything(tmp_path):
+def test_too_many_paths_fall_back_to_purge_host(tmp_path):
     paths = [f"tags/t{i}/index.html" for i in range(11)]
     r = _run(tmp_path, _diff(paths), CF_PURGE_URL_MAX="10")
-    assert "dry-run: purge_everything" in r.stderr
+    assert "dry-run: purge_host navi.omcha.jp" in r.stderr
     assert _files_bodies(r.stderr) == []
 
 
 @pytest.mark.parametrize("bad", ["tags/音楽/index.html", 'x"y.html', "a b/index.html"])
 def test_path_needing_encoding_falls_back_to_purge_everything(tmp_path, bad):
     r = _run(tmp_path, _diff(["index.html", bad]))
-    assert "dry-run: purge_everything" in r.stderr
+    assert "dry-run: purge_host navi.omcha.jp" in r.stderr
     assert _files_bodies(r.stderr) == []
 
 
@@ -113,4 +113,11 @@ def test_path_needing_encoding_falls_back_to_purge_everything(tmp_path, bad):
 )
 def test_unreadable_input_falls_back_to_purge_everything(tmp_path, content):
     r = _run(tmp_path, content)
-    assert "dry-run: purge_everything" in r.stderr
+    assert "dry-run: purge_host navi.omcha.jp" in r.stderr
+
+
+def test_fallback_purges_only_the_base_host(tmp_path):
+    # ゾーンには omcha.jp / home.omcha.jp も入っている。全消去でも navi のホストしか消さない (omcha-ops#979)
+    r = _run(tmp_path, None, CF_PURGE_BASE="https://example.omcha.jp")
+    assert "dry-run: purge_host example.omcha.jp" in r.stderr
+    assert "purge_everything" not in r.stderr
