@@ -68,9 +68,12 @@ from age_semantics import (
     faq_says_no_official_age,
     is_seasonal_decoration,
     override_age_label,
+    months_label,
     override_age_months,
     seasonal_names,
 )
+import series_siblings
+from candidate_priority import match_character
 from build_feature_lists import PRICE_BANDS, parse_min_months
 import build_category_hubs
 import family_games_page
@@ -2102,6 +2105,79 @@ def _recommend_future_age(
             "gap": int(meta["age_min_months"]) - self_age,
         }
         for asin, meta in picked
+    ]
+
+
+_CHARACTER_TERMS: dict[str, tuple[str, ...]] | None = None
+
+
+def _character_terms() -> dict[str, tuple[str, ...]]:
+    global _CHARACTER_TERMS
+    if _CHARACTER_TERMS is None:
+        from candidate_priority import load_character_terms
+        _CHARACTER_TERMS = load_character_terms()
+    return _CHARACTER_TERMS
+
+
+def _recommend_series_siblings(
+    data: dict[str, Any],
+    article_index: dict[str, dict[str, Any]],
+    site_base_path: str,
+    self_score: int | None = None,
+) -> None:
+    """``data["series_siblings"]`` に同じシリーズの型違いの早見表の行を入れる (navi-brain#211 L3)。
+
+    型違いは ``series_siblings.find_siblings`` (同じブランドで商品名がよく似た公開記事。
+    違うキャラクター同士は除く)。判定は索引の商品名で行う (書き直しの待ちに積む側と同じ)。
+    1 件も無ければ空 (テンプレートは表ごと出さない)。先頭の行は自記事で、名前・価格・点数は
+    このページに出す値 (価格の観測・書き直しの元の名前を当てた後の data と、記事ページの点数)。
+    型違いの行は索引の値 (日次の価格の観測で上書き済み)。どちらもビルド時の値なので、
+    本文に価格を凍らせない。
+    """
+    data["series_siblings"] = []
+    if not article_index:
+        return
+    profile = _rel_self_profile(data, article_index)
+    asin = profile["asin"]
+    self_entry = article_index.get(asin)
+    if not asin or not self_entry:
+        return
+    terms = _character_terms()
+    found = series_siblings.find_siblings(
+        asin, self_entry.get("name") or "", profile["brand"],
+        ((a, m.get("name") or "", m.get("brand")) for a, m in article_index.items()),
+        character_of=lambda n: match_character({"title": n}, terms),
+        brand_words=brand_name_variants(profile["brand"]),
+    )
+    if not found:
+        return
+
+    def row(a: str, name: str, age: Any, price: Any, score: Any, is_self: bool) -> dict[str, Any]:
+        try:
+            price_i = int(price or 0)
+        except (TypeError, ValueError):
+            price_i = 0
+        return {
+            "asin": a,
+            "name": str(name or ""),
+            "internal_url": f"{site_base_path}/products/{a.lower()}/",
+            "age_label": months_label(int(age)) if isinstance(age, int) and age >= 0 else "",
+            "price": max(price_i, 0),
+            "score": int(score) if isinstance(score, (int, float)) and score > 0 else None,
+            "is_self": is_self,
+        }
+
+    product = data.get("product") if isinstance(data.get("product"), dict) else {}
+    amazon = (product.get("prices") or {}).get("amazon") if isinstance(product.get("prices"), dict) else None
+    self_row = row(
+        asin, product.get("name") or self_entry.get("name"), profile["age"],
+        amazon.get("price") if isinstance(amazon, dict) else self_entry.get("amazon_price"),
+        self_score if self_score is not None else self_entry.get("ivs_score_100"), True,
+    )
+    data["series_siblings"] = [self_row] + [
+        row(a, article_index[a].get("name"), article_index[a].get("age_min_months"),
+            article_index[a].get("amazon_price"), article_index[a].get("ivs_score_100"), False)
+        for _j, a in found
     ]
 
 
@@ -5097,6 +5173,8 @@ def main() -> None:
             _recommend_in_stock_alternatives(data, article_index, site_base_path,
                                              watch_buyable, semantic_neighbors, watch_states)
             _recommend_future_age(data, article_index)
+            _recommend_series_siblings(data, article_index, site_base_path,
+                                       self_score=fresh_sr.total_100 if fresh_sr is not None else None)
             # front matter の toy_types (📚 関連の種類の条件)。索引と同じ判定
             data["toy_types"] = _rel_self_profile(data, article_index)["types"]
 

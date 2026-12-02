@@ -339,13 +339,33 @@
 {{ buy_box('buy-mid-compare') }}
 {% endif %}
 
+{#- navi-brain#211 L3: 同じシリーズの型違いの早見表。行は build_post の _recommend_series_siblings
+   (同じブランドで商品名がよく似た公開記事)。価格・点数はビルド時の値。 -#}
+{% macro series_table() -%}
+<div class="series-siblings">
+<p class="series-siblings-lead">同じシリーズの型違い（価格は Amazon の目安、スコアは本サイトの知育スコア）</p>
+<table class="series-siblings-table">
+<thead><tr><th scope="col">商品</th><th scope="col">年齢</th><th scope="col">価格</th><th scope="col">スコア</th></tr></thead>
+<tbody>
+{% for s in series_siblings %}<tr{% if s.is_self %} class="series-siblings-self"{% endif %}><td>{% if s.is_self %}<strong>{{ s.name | e }}</strong>（この商品）{% else %}<a href="{{ s.internal_url }}">{{ s.name | e }}</a>{% endif %}</td><td>{{ s.age_label or "—" }}</td><td>{% if s.price %}￥{{ "{:,}".format(s.price) }}{% else %}—{% endif %}</td><td>{% if s.score %}{{ s.score }}点{% else %}—{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+</div>
+{%- endmacro %}
+
 {% if narrative.how_to_choose %}
 ## <small>{{ product.name }}の</small>🧭 選び方：似た商品とどう選び分ける？
 
-{{ narrative_section(narrative.how_to_choose) }}
+{% if series_siblings %}{{ series_table() }}
+
+{% endif %}{{ narrative_section(narrative.how_to_choose) }}
 {% if not competitive_analysis %}
 {{ buy_box('buy-mid-choose') }}
 {% endif %}
+{% elif series_siblings %}
+## <small>{{ product.name }}と</small>🧭 同じシリーズの型違い
+
+{{ series_table() }}
 {% endif %}
 
 {% if same_price_band and same_price_band.cards %}
