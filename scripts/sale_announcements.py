@@ -27,7 +27,11 @@ Amazon.co.jp 本体は読まない (利用規約がロボットでの収集を�
 
 決めごと:
   - **拾うのは題名だけ。** 本文は読まない。先行セールの日程は本文にしか無いので、
-    候補には入らない (人が出典で確かめる)
+    候補には入らない (人が出典で確かめる)。例外は、本番だけが自動登録された後の
+    「先行セールを足す確認」の issue を書くときで、そのときだけ出典の本文を 1 回読み、
+    先行セールらしい期間と抜粋を issue に添える (extract_presale。登録はしない)
+  - **公式の題名も、厳密に読めなければ緩く読む。** 緩く読んだ期間は候補にだけ入れ、
+    自動登録の関門 (official_periods) には入れない (navi-brain#206)
   - **カレンダーのセール名は「」の中身の完全一致で見る。** 同じフィードに、日付の
     違う関連の発表が毎回混ざる (「Amazon プライムデー フェス」を 6/27 から、
     「プライムデー特選セール」を…)。部分一致で拾うと取り違える
@@ -49,6 +53,7 @@ from __future__ import annotations
 import datetime as dt
 import email.utils
 import hashlib
+import html
 import json
 import logging
 import re
@@ -188,10 +193,27 @@ class FeedError(RuntimeError):
 
 # --- フィード ---------------------------------------------------------------
 
-def fetch(url: str) -> bytes:
+class _HostLockedRedirect(urllib.request.HTTPRedirectHandler):
+    """リダイレクトの行き先も https・許可ホストだけにする (Amazon.co.jp 本体へ流れない)。"""
+
+    def __init__(self, hosts: Sequence[str]) -> None:
+        super().__init__()
+        self.hosts = tuple(hosts)
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D102
+        parts = urllib.parse.urlsplit(newurl)
+        if parts.scheme != "https" or parts.hostname not in self.hosts:
+            raise FeedError("許可外へのリダイレクト: {}".format(newurl))
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch(url: str, hosts: Optional[Sequence[str]] = None) -> bytes:
+    """url を取る。hosts を渡すと、リダイレクトの行き先もそのホストだけに限る。"""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    open_ = (urllib.request.build_opener(_HostLockedRedirect(hosts)).open if hosts
+             else urllib.request.urlopen)
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as res:
+        with open_(req, timeout=TIMEOUT_S) as res:
             data = res.read(MAX_FEED_BYTES + 1)
     except Exception as exc:  # noqa: BLE001 - どの失敗でも「取れなかった」として扱う
         raise FeedError("取得に失敗: {}".format(exc)) from exc
@@ -575,6 +597,124 @@ def parse_loose_period(title: str, published: dt.date) -> Optional[Dict[str, Any
             "start_time": _loose_clock(m, "s"), "end_time": None}
 
 
+# --- 先行セール (本文) -------------------------------------------------------
+# 本文を読んでよい出典のホスト (公式の発表だけ。Amazon.co.jp 本体は読まない)
+ARTICLE_HOSTS = ("www.aboutamazon.jp", "prtimes.jp")
+# 先行セールの長さの上限 (実績は 3〜4 日)。これより長いものは別の企画とみなす
+PRESALE_MAX_DAYS = 7
+# 先行セールの開始は本番の開始のこの日数前まで
+PRESALE_MAX_LEAD_DAYS = 21
+# 「先行」の語から期間の書き出しまでの距離の上限 (字)。遠い日付は別の話
+PRESALE_NEAR_CHARS = 40
+PRESALE_SPAN_RE = re.compile(r"\s*(?P<n>\d{1,2})\s*日間")
+EXCERPT_BEFORE = 20
+EXCERPT_AFTER = 30
+
+
+def fetch_article_text(url: str) -> Optional[str]:
+    """公式の発表の本文を 1 回取ってテキストにする。取れない・許可外の URL は None。"""
+    try:
+        parts = urllib.parse.urlsplit((url or "").strip().split()[0])
+    except (ValueError, IndexError):
+        return None
+    if parts.scheme != "https" or parts.hostname not in ARTICLE_HOSTS:
+        return None
+    try:
+        data = fetch(urllib.parse.urlunsplit(parts), hosts=ARTICLE_HOSTS)
+    except FeedError as exc:
+        logger.warning("先行セールを探す本文を取れない: %s (%s)", url, exc)
+        return None
+    return article_text(data.decode("utf-8", errors="replace"))
+
+
+def article_text(raw_html: str) -> str:
+    """HTML からタグを除き、NFKC にそろえたテキストにする (行は保つ)。"""
+    text = re.sub(r"(?is)<(script|style|noscript)[^>]*>.*?</\1>", " ", raw_html)
+    text = re.sub(r"<[^>]+>", "\n", text)
+    text = unicodedata.normalize("NFKC", html.unescape(text))
+    # 制御文字 (実物の PR TIMES の題名に NUL が混ざっていた) は落とす
+    text = "".join(ch for ch in text if ch in "\n" or unicodedata.category(ch)[0] != "C")
+    text = re.sub(r"[ \t]+", " ", text)
+    return re.sub(r"\n\s*\n+", "\n", text)
+
+
+def _presale_date(m: "re.Match", p: str, main_start: dt.date,
+                  month: Optional[int]) -> Optional[dt.date]:
+    month = int(m.group(p + "m")) if m.group(p + "m") else month
+    if month is None:
+        return None
+    day = int(m.group(p + "d"))
+    years = ([int(m.group(p + "y"))] if m.group(p + "y")
+             else [main_start.year, main_start.year - 1])
+    for year in years:
+        try:
+            date = dt.date(year, month, day)
+        except ValueError:
+            continue
+        if m.group(p + "w") and WEEKDAYS[date.weekday()] != m.group(p + "w"):
+            continue
+        if 0 <= (main_start - date).days <= PRESALE_MAX_LEAD_DAYS + PRESALE_MAX_DAYS:
+            return date
+    return None
+
+
+def _presale_at(text: str, pos: int, main_start: dt.date) -> Optional[Dict[str, Any]]:
+    """text[pos:] の書き出し近くの期間を、先行セールとして筋が通るときだけ読む。"""
+    window = text[pos:pos + PRESALE_NEAR_CHARS + 80]
+    # 文・行をまたがない (次の文の別の企画の期間を拾わない。agy 指摘)
+    window = re.split(r"[。!?\n]", window, maxsplit=1)[0]
+    rng = LOOSE_RANGE_RE.search(window)
+    if rng and not (rng.group("em") or rng.group("ew")):
+        rng = None  # 「11/27〜3」の 3 は日付か個数か決められない (parse_loose_period と同じ)
+    one = LOOSE_START_RE.search(window)
+    # 「先行セール」に一番近い書き出しを採る (後ろの別の範囲に飛ばない)
+    m = min((x for x in (rng, one) if x is not None), key=lambda x: x.start(), default=None)
+    if m is None or m.start() > PRESALE_NEAR_CHARS:
+        return None
+    end = end_time = None
+    if m is rng:
+        start = _presale_date(m, "s", main_start, None)
+        end = start and _presale_date(m, "e", main_start, start.month)
+        if not (start and end):
+            return None
+        end_time = _loose_clock(m, "e")
+    else:
+        start = _presale_date(m, "s", main_start, None)
+        if start is None:
+            return None
+        span = PRESALE_SPAN_RE.match(window, m.end())
+        if span:
+            end = start + dt.timedelta(days=int(span.group("n")) - 1)
+    if not start < main_start:
+        return None
+    if end is not None and not (start <= end <= main_start
+                                and (end - start).days < PRESALE_MAX_DAYS):
+        return None
+    lo = max(0, pos - EXCERPT_BEFORE)
+    hi = pos + m.end() + EXCERPT_AFTER
+    return {"start": start, "end": end, "start_time": _loose_clock(m, "s"),
+            "end_time": end_time,
+            "excerpt": re.sub(r"\s+", " ", text[lo:hi]).strip()}
+
+
+def extract_presale(text: str, main_start: dt.date) -> Optional[Dict[str, Any]]:
+    """本文から先行セールの期間を読む。本番 (main_start 開始) の前の短い期間だけ。
+
+    「先行セール」の語のすぐ後 (同じ文の中) に書かれた期間を全部試し、書いてあることが
+    一番多いもの (終了日・時刻) を返す。「先行公開」「先行予約」「先行して」は別の企画なので
+    見ない (agy 指摘)。読めなければ None。人が確かめるための候補で、登録には使わない。
+    """
+    best = None
+    for hit in re.finditer("先行セール", text or ""):
+        found = _presale_at(text, hit.start(), main_start)
+        if found is None:
+            continue
+        score = sum(found[k] is not None for k in ("end", "start_time", "end_time"))
+        if best is None or score > best[0]:
+            best = (score, found)
+    return best[1] if best else None
+
+
 # --- 候補 -------------------------------------------------------------------
 
 def event_key(entry: Optional[Dict[str, Any]], name: str,
@@ -748,8 +888,13 @@ def detect(
             if name is None:
                 continue
             period = parse_period(item["title"], item["published"])
-            if period is None and news:
+            # 公式の題名でも「開催」・曜日・「から」が無い書き方は緩く読む (navi-brain#206)。
+            # 緩く読んだ期間は候補 (periods) にだけ入れ、自動登録の関門 (official_periods) には
+            # 入れない。issue で人が出典を確かめる
+            loose = False
+            if period is None:
                 period = parse_loose_period(item["title"], item["published"])
+                loose = period is not None and not news
             if period is None:
                 # 日付の無い公式の発表も、カレンダーのセールなら知らせる (navi-brain#206 R1-4)。
                 # 報道は Amazon 以外の記事が多いので、今までどおり日付が要る
@@ -773,10 +918,11 @@ def detect(
                 logger.info("登録済みとして読み飛ばす: %s (%s)", event_id, item["title"])
                 continue
             cand = add(event_id, entry, shop, name, label, feed, item)
-            # 自動登録の出典 (amazon_events) には、期間を読めた発表を使う
-            cand["sources"][-1]["dated"] = True
+            # 自動登録の出典 (amazon_events) には、期間を (厳密に) 読めた発表を使う
+            if not loose:
+                cand["sources"][-1]["dated"] = True
             _merge_period(cand["periods"], period)
-            if not news:
+            if not news and not loose:
                 # 自動登録の判定 (auto_eligible) は公式の発表だけで見る。報道の時刻で補わない
                 _merge_period(cand["official_periods"], dict(period))
     for cand in found.values():
