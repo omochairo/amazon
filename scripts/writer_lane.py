@@ -658,7 +658,8 @@ def series_rewrite_picks(status, articles_dir="data/articles", queue_dir=None,
     import series_rewrite
 
     queue_dir = queue_dir or rewrite_queue.QUEUE_DIR
-    today = (clock or (lambda: dt.datetime.now(dt.timezone.utc)))().date()
+    # 記事レーンは recheck_after を JST の日付で書く
+    today = (clock or (lambda: dt.datetime.now(dt.timezone.utc)))().astimezone(JST).date()
     waiting = source_status.waiting_asins(status or {}, today)
 
     def consumable(asin):
@@ -725,7 +726,8 @@ def publish_status(env, run_id, state_dir, status):
             # 途中で落ちても、書けた印 (1 件 1 ファイル) と台帳の行 (1 行ずつ追記) はそれぞれ
             # 正しい形なので戻さない。待ちに入るのが少なくなるだけ
             print(f"series rewrite picks failed: {e}", file=sys.stderr)
-            paths += ["data/rewrite_queue", "data/analytics/rewrite_identity.jsonl"]
+            paths += [p for p in ("data/rewrite_queue", "data/analytics/rewrite_identity.jsonl")
+                      if os.path.exists(p)]
         r = git(env, "add", "--", *paths)
         if r.returncode != 0:
             raise RuntimeError("git add failed")

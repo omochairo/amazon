@@ -143,9 +143,15 @@ _GENERIC_TOKENS = frozenset({"セット", "ミニ", "版", "用", "付き", "単
                              "知育玩具", "玩具", "新", "new"})
 
 
+_COUNT_RE = re.compile(r"^[0-9]+[歳才個枚色種本台p]?$")
+
+
 def _is_weak(tok: str) -> bool:
+    """本文の別の語に紛れやすい語: 1 文字・どの商品にも付く語・2 文字以下の英数字・
+    数と単位だけの語 (「3歳」「2個」。本文の「3歳以上」に当たる)。"""
     return (len(tok) == 1 or tok in _GENERIC_TOKENS
-            or (len(tok) <= 2 and tok.isascii() and tok.isalnum()))
+            or (len(tok) <= 2 and tok.isascii() and tok.isalnum())
+            or bool(_COUNT_RE.match(tok)))
 
 
 def mentions_sibling(text: str, own_name: str, sibling_name: str) -> bool:

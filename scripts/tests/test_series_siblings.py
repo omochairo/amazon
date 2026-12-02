@@ -115,6 +115,7 @@ class MentionTests(unittest.TestCase):
         self.assertEqual(ss.distinct_tokens("ビーズコースター", "ビーズコースター ミニ"), ["ビーズコースター ミニ"])
         self.assertFalse(ss.mentions_sibling("ミニカーで遊ぶ", "ビーズコースター", "ビーズコースター ミニ"))
         self.assertEqual(ss.distinct_tokens("ブロック L", "S ブロック"), ["s ブロック"])
+        self.assertFalse(ss.mentions_sibling("3歳以上が対象", "パズル 2歳", "パズル 3歳"))
 
     def test_shared_long_vowel_word_is_not_distinct(self):
         self.assertEqual(ss.distinct_tokens("スーパーブロック S", "スーパーブロック L"), ["スーパーブロック l"])

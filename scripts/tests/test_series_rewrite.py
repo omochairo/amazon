@@ -197,3 +197,16 @@ def test_list_how_to_choose_is_read(arts):
     _article(arts, "2026-03-01", "B0000000R1", "Apitor Robot R", htc=["前置き", "Robot J は 7 歳から"])
     _article(arts, "2026-03-01", "B0000000J1", "Apitor Robot J")
     assert "B0000000R1" not in sr.rewrite_candidates(str(arts), {}, protect_min=200)
+
+
+def test_backlog_reads_given_status_path(series_repo, tmp_path):
+    import rewrite_queue
+    import source_status
+    q = series_repo / "data" / "rewrite_queue"
+    _marker(q, "B000000R01", "2026-01-01-B000000R01")
+    other = tmp_path / "other_status.json"
+    source_status.save(other, {"B000000R01": {"state": "insufficient", **WAIT}})
+    assert rewrite_queue.backlog_asins("data/articles", str(q), closed_prs_path="", now=_now(),
+                                       status_path=str(other)) == set()
+    assert rewrite_queue.backlog_asins("data/articles", str(q), closed_prs_path="", now=_now(),
+                                       status_path=str(tmp_path / "missing.json")) == {"B000000R01"}
