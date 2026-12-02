@@ -34,7 +34,10 @@
 {{- /* 年齢 hub・クリスマスのページから /family-games/ の同じ年齢帯へ (partials/games_links.html)。
        年齢 hub の 2 歳は 3 歳の帯 (2 歳から遊べる物を含む) と名前が合わないので送らない */ -}}
 {{- $gamesBand := index (dict "age-3" "age3" "age-4" "age4" "age-6" "school"
-                              "xmas-age-3" "age3" "xmas-age-4" "age4" "xmas-age-5" "age4" "xmas-age-6" "school") $type | default "" -}}
+                              "xmas-age-3" "age3" "xmas-age-4" "age4" "xmas-age-5" "age4" "xmas-age-6" "school"
+                              "xmas-age-3-boy" "age3" "xmas-age-3-girl" "age3" "xmas-age-4-boy" "age4" "xmas-age-4-girl" "age4"
+                              "xmas-age-5-boy" "age4" "xmas-age-5-girl" "age4"
+                              "xmas-grade-low" "school" "xmas-grade-mid" "school" "xmas-grade-high" "school") $type | default "" -}}
 {{- $bandFull := or $xmasFull $gamesFull -}}
 {{- $bandFetched := "" -}}
 {{- if $xmasFull }}{{ $bandFetched = $data.xmas_page.price_fetched_at | default $data.generated_at }}{{ end -}}

@@ -785,11 +785,16 @@ class BuildXmasPagesTest(unittest.TestCase):
     def test_distinct_pages_are_all_built(self):
         mm = {}
         recs = []
+        genders = {}
         for key, page in bch.XMAS_PAGES.items():
-            recs += self._recs(12, key.replace("-", "")[-4:], page["lo"], mm)
-        accepted, skipped = bch.build_xmas_pages(recs, mm, {}, {}, min_ivs=0.0)
+            mine = self._recs(12, key.replace("-", "")[-6:], page["lo"], mm)
+            if page["kind"] == "gender":
+                genders.update({r.asin: frozenset({page["gender"]}) for r in mine})
+            recs += mine
+        accepted, skipped = bch.build_xmas_pages(recs, mm, {}, {}, min_ivs=0.0, genders=genders)
         self.assertEqual(skipped, {})
-        self.assertEqual(list(accepted), list(bch.XMAS_PAGES))
+        # 小学生のまとめ (school) は学年ページから作るので build_xmas_pages では選ばない
+        self.assertEqual(list(accepted), [k for k, p in bch.XMAS_PAGES.items() if p["kind"] != "school"])
 
 
 class RunXmasPagesTest(unittest.TestCase):
@@ -827,7 +832,7 @@ class RunXmasPagesTest(unittest.TestCase):
         # 4歳のページは「1 歳下から」の 3歳〜 の品で 14 件そろう (比べる age-4 の上位とは重ならない)。
         # 5歳・小学生は同じ 14 件になるので、先に作った 4歳と重なって作らない
         self.assertEqual(index, [{"key": "xmas-age-4", "label": "4歳", "hub": "age-4",
-                                  "url": "/xmas-age-4/"}])
+                                  "url": "/xmas-age-4/", "kind": "age", "age": "4"}])
         self.assertEqual(counts["xmas-age-4"], 14)
         page4 = json.loads(page4_text)
         # navi-brain#214: 作ったページには付加情報が付く (作らないページには付かない)

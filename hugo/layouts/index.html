@@ -128,12 +128,16 @@
 {{- if $xmasPages }}
 <section class="home-section home-xmas" data-nav-section="xmas">
   <header class="home-section-header">
-    <h2>🎄 年齢別クリスマスプレゼント（1万円まで）</h2>
+    <h2>🎄 年齢別クリスマスプレゼント</h2>
   </header>
   <div class="tag-chips">
+    {{- /* 男の子・女の子・学年のページ (#214 第 2 弾) は並べず、まとめ /xmas/ から入る (チップが倍になるため) */}}
     {{- range $xmasPages }}
+    {{- if in (slice "age" "school") (.kind | default "age") }}
     <a class="tag-chip" data-nav-slot="xmas:{{ strings.TrimPrefix "xmas-age-" .key }}" href="{{ .url | relURL }}">{{ .label }}</a>
     {{- end }}
+    {{- end }}
+    <a class="tag-chip" data-nav-slot="xmas:hub" href="{{ "xmas/" | relURL }}">男の子・女の子・学年で選ぶ →</a>
   </div>
 </section>
 {{- end }}
