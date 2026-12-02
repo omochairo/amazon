@@ -50,6 +50,10 @@
   "state": "insufficient",
   "recheck_after": "2027-02-22"
  },
+ "B0009J58TU": {
+  "state": "written",
+  "checked_at": "2026-12-03"
+ },
  "B000C5M04M": {
   "sites": 0,
   "need": 2,
@@ -2081,6 +2085,16 @@
   "state": "waiting_new",
   "recheck_after": "2026-12-12"
  },
+ "B0GPQJBC1G": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-03",
+  "checked_urls": [],
+  "checks": 1,
+  "first_seen": "2026-12-02",
+  "state": "waiting_new",
+  "recheck_after": "2026-12-16"
+ },
  "B0GR4V4X8P": {
   "sites": 0,
   "need": 1,
@@ -2541,6 +2555,37 @@
  "B0HG8PP5MM": {
   "state": "written",
   "checked_at": "2026-11-30"
+ },
+ "B0HG8QNCJG": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-03",
+  "checked_urls": [
+   "https://news.yahoo.co.jp/articles/94667083330cbcf137cc351587df3db8160c0a3d/images/000"
+  ],
+  "checks": 1,
+  "first_seen": "2026-08-28",
+  "state": "insufficient",
+  "recheck_after": "2027-03-03"
+ },
+ "B0HH828ZWG": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-03",
+  "checked_urls": [
+   "https://jyw-tmgc.com/products/original-tamagotchi-collectibles-set-nov-2026",
+   "https://sugotoys.com.au/product/bandai-tamagotchi-original-collectibles-figure-set-mimitchi-set-virtual-pet",
+   "https://tamagotchi-official.com/gb/series/original",
+   "https://toywiz.com/tamagotchi-collectibles-meowtchi-figure-set",
+   "https://www.amiami.com/eng/detail?gcode=TOY-025614",
+   "https://www.bandai.com/brands/tamagotchi/tamagotchi-collectibles",
+   "https://www.facebook.com/tamagotchiusa/posts/meet-the-tamagotchi-collectibles-night-time-featuring-your-favorite-characters-i/1580519213713785",
+   "https://www.gamesmen.com.au/tamagotchi-original-collectibles-figure-set-mametchi"
+  ],
+  "checks": 1,
+  "first_seen": "2026-11-06",
+  "state": "waiting_new",
+  "recheck_after": "2026-12-06"
  },
  "B0HJ1CG6JB": {
   "state": "written",
