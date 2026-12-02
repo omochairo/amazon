@@ -1,0 +1,115 @@
+name: Xmas Type Weights Refresh
+
+# data/xmas_type_weights.json を月に 1 回作り直す (amazon-navi-brain#214 第 2 弾)。
+#
+# 男の子・女の子のクリスマスページ (/xmas-age-N-boy|girl/) は、その年齢・性別で
+# 購入者の声が多い遊びのタイプを少しだけ加点する。比率を毎日のビルドで計算すると、
+# 記事が 1〜2 本増えただけで順位が毎日入れ替わるので、tracked なファイルに固定して
+# 月に 1 回だけ作り直す (#214 5 章)。生成は build_category_hubs.py の
+# --write-xmas-type-weights (ページを作るときと同じ価格・候補の条件で数える)。
+#
+# 時期: クリスマスのページを表示する 10/1〜12/25 の間だけ意味があるので、
+# 10・11・12 月の 1 日 10:00 JST に回す。ほかの月に作り直したいときは workflow_dispatch。
+
+on:
+  schedule:
+    # 10・11・12 月の 1 日 10:00 JST = 01:00 UTC
+    - cron: '0 1 1 10-12 *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xmas-type-weights
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # GITHUB_TOKEN の直 push は main 保護で弾かれるので App token 経由 (55 と同じ)
+      - name: Generate App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          ref: main
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install deps
+        run: pip install -r requirements.txt
+
+      # continue-on-error は付けない (落ちたら赤にする。黙って古い比率のまま回らないように)
+      - name: Rebuild xmas type weights
+        run: |
+          python scripts/build_category_hubs.py --write-xmas-type-weights \
+            --articles-dir data/articles --per-asin-dir data/raw/per_asin --raw-root data/raw
+
+      - name: Summarize
+        if: ${{ success() }}
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, pathlib
+          p = pathlib.Path("data/xmas_type_weights.json")
+          if not p.exists():
+              print("data/xmas_type_weights.json がありません")
+              raise SystemExit(0)
+          d = json.loads(p.read_text(encoding="utf-8"))
+          print("## xmas_type_weights.json")
+          print()
+          print(f"- generated: `{d.get('generated')}`")
+          for k, g in (d.get("groups") or {}).items():
+              top = ", ".join(f"{t} {n}" for t, n in list((g.get("types") or {}).items())[:3])
+              print(f"- {k}: 声のある候補 {g.get('voiced')} 件 / {top} / 加点 {'あり' if g.get('weights') else 'なし'}")
+          PY
+
+      - name: Commit refreshed weights
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -e
+          git add data/xmas_type_weights.json
+          if git diff --cached --quiet; then
+            echo "No change in data/xmas_type_weights.json; skipping PR."
+            exit 0
+          fi
+
+          # 前の月の open な PR は閉じる (1 本だけ残す)
+          gh pr list --base main --state open --json number,headRefName \
+            --jq '.[] | select(.headRefName | startswith("xmas-weights/")) | .number' | while read -r pr_num; do
+            if [ -n "$pr_num" ]; then
+              gh pr close "$pr_num" -d || true
+            fi
+          done
+
+          BRANCH="xmas-weights/${{ github.run_id }}-${{ github.run_attempt }}"
+          git config user.name "omochairo-fetch-bot[bot]"
+          git config user.email "omochairo-fetch-bot[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git commit -m "data(xmas): monthly rebuild of xmas type weights (brain#214)"
+          git push -u origin "$BRANCH"
+
+          PR_URL=$(gh pr create \
+            --title "data(xmas): monthly rebuild of xmas type weights (brain#214)" \
+            --body "Monthly rebuild of data/xmas_type_weights.json (scripts/build_category_hubs.py --write-xmas-type-weights). The play-type bonus on the boy/girl Christmas pages is fixed for a month so the order does not reshuffle daily. Refs omochairo/amazon-navi-brain#214." \
+            --base main \
+            --head "$BRANCH")
+          echo "Created: $PR_URL"
+
+          if gh pr merge --auto --squash --delete-branch "$PR_URL"; then
+            echo "Auto-merge enabled on $PR_URL"
+          else
+            echo "::warning::Could not enable auto-merge on $PR_URL"
+          fi
