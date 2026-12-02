@@ -279,6 +279,11 @@ def not_due_asins(status, today, candidates_of=None):
 
     候補選びの前に「記事がある」と同じ除外に足すので、キーワード枠・ランキング枠・first-party 枠・
     書き直し待ちのどれから来ても同じ判定になる。今の候補 URL に前回開いていない URL があれば外さない。
+
+    待ちの状態は source_status.WAIT_STATES と同じにする (article_short を含む)。以前は
+    insufficient / waiting_new だけで、記事の点検で article_short になった書き直し待ちの商品が
+    候補に残り、process の due() で毎回 skip_status になって書き直しの枠 (--max-rewrites) を
+    空振りしていた (2026-11-26 以降の書き直し 0 本の原因。navi-brain#211)。
     """
     if not status:
         return set()
@@ -289,7 +294,7 @@ def not_due_asins(status, today, candidates_of=None):
             return bjp.excerpt_targets(bjp.source_candidates(asin, no_web=True))
     out = set()
     for asin, e in status.items():
-        if not isinstance(e, dict) or e.get("state") not in ("insufficient", "waiting_new"):
+        if not isinstance(e, dict) or e.get("state") not in source_status.WAIT_STATES:
             continue
         ra = source_status._date(e.get("recheck_after"))
         if ra is None or today >= ra:
