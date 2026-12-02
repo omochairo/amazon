@@ -634,6 +634,57 @@ def record_origin(env, prs, run_id, state_dir):
         back_to_main(env, branch)
 
 
+# navi-brain#211 L3: 型違いへの言及が無い記事を書き直しの待ちに積む量。待ちのうち今書ける
+# (出典の状態が待ちでない) 印がこの数になるまで足す。記事レーンの余り枠 (1 日 5〜8 本) を
+# 1 日で使い切れる量。12-rewrite-idle-fill の全マーカーの天井 (上限 12 の 2 倍) は超えない。
+SERIES_REWRITE_READY = 6
+SERIES_REWRITE_MARKER_CEILING = 24
+
+
+def series_rewrite_picks(status, articles_dir="data/articles", queue_dir=None,
+                         ready_target=SERIES_REWRITE_READY,
+                         ceiling=SERIES_REWRITE_MARKER_CEILING, impressions=None, clock=None):
+    """書き直しの待ちに足す、型違いへの言及が無い記事 (navi-brain#211 L3)。
+
+    待ちの印のうち今書けるもの (``consumable``) が ``ready_target`` 未満なら、その差の分だけ
+    ``series_rewrite.rewrite_candidates`` の先頭から、今書ける商品を選ぶ。今書けるとは、
+    出典の状態が待ちでない (source_status.waiting_asins)・商品データがある・生成側が待たせない
+    (rewrite_queue.pending_rewrite_candidates と同じ has_prompt_source / is_generatable)・
+    生成側が pick しない (blocklist 等) でないこと。書けない商品を積むと、印が消化されずに
+    枠だけを埋め、取り下げと積み直しを繰り返す (#5490 の形)。
+    """
+    import rewrite_queue
+    import select_rewrite_targets
+    import series_rewrite
+
+    queue_dir = queue_dir or rewrite_queue.QUEUE_DIR
+    # 記事レーンは recheck_after を JST の日付で書く
+    today = (clock or (lambda: dt.datetime.now(dt.timezone.utc)))().astimezone(JST).date()
+    waiting = source_status.waiting_asins(status or {}, today)
+
+    def consumable(asin):
+        return (asin not in waiting and rewrite_queue.has_prompt_source(asin)
+                and rewrite_queue.is_generatable(asin)
+                and not rewrite_queue.pick_excluded_asins({asin}))
+
+    markers = rewrite_queue.load_markers(queue_dir)
+    pending = rewrite_queue.eligible_rewrite_asins(articles_dir, queue_dir)
+    ready = [a for a in pending if consumable(a)]
+    room = min(ready_target - len(ready), ceiling - len(markers))
+    if room <= 0:
+        return []
+    if impressions is None:
+        impressions = select_rewrite_targets.page_impressions()
+    picks = []
+    for asin in series_rewrite.rewrite_candidates(articles_dir, impressions, set(markers) | waiting):
+        if not consumable(asin):
+            continue
+        picks.append(asin)
+        if len(picks) >= room:
+            break
+    return picks
+
+
 def publish_status(env, run_id, state_dir, status):
     """出典の状態を data/source_status.json に入れる PR を出す (候補供給 P1b, §4.1)。
 
@@ -660,6 +711,23 @@ def publish_status(env, run_id, state_dir, status):
                 apply_rewrite_targets.write_markers(todo, "data/articles", rewrite_queue.QUEUE_DIR,
                                                     rewrite_identity.LEDGER_PATH)
                 paths += [rewrite_queue.QUEUE_DIR, rewrite_identity.LEDGER_PATH]
+        # navi-brain#211 L3: 型違いに触れていない記事を、今書ける待ちが少ない分だけ足す
+        try:
+            series = series_rewrite_picks(merged, clock=env.now)
+            if series:
+                import apply_rewrite_targets
+                import rewrite_identity
+                import rewrite_queue
+                apply_rewrite_targets.write_markers(series, "data/articles", rewrite_queue.QUEUE_DIR,
+                                                    rewrite_identity.LEDGER_PATH)
+                paths += [rewrite_queue.QUEUE_DIR, rewrite_identity.LEDGER_PATH]
+                print(f"series rewrite marks: {' '.join(series)}")
+        except Exception as e:  # noqa: BLE001 — 足せなくても出典の状態の PR は出す
+            # 途中で落ちても、書けた印 (1 件 1 ファイル) と台帳の行 (1 行ずつ追記) はそれぞれ
+            # 正しい形なので戻さない。待ちに入るのが少なくなるだけ
+            print(f"series rewrite picks failed: {e}", file=sys.stderr)
+            paths += [p for p in ("data/rewrite_queue", "data/analytics/rewrite_identity.jsonl")
+                      if os.path.exists(p)]
         r = git(env, "add", "--", *paths)
         if r.returncode != 0:
             raise RuntimeError("git add failed")
@@ -680,7 +748,9 @@ def publish_status(env, run_id, state_dir, status):
         r = env.gh(["pr", "create", "-R", env.repo_slug, "--base", "main", "--head", branch,
                     "--title", title, "--body",
                     "K8 の記事レーンの出典の状態 (候補供給 P1b)。記事はあるが出典が足りなかった商品で、"
-                    "今は引用できる出典が届くものは書き直しの待ちに入れる。"])
+                    "今は引用できる出典が届くものは書き直しの待ちに入れる。"
+                    "同じシリーズの型違いがあるのに選び方の節で触れていない記事も、"
+                    "今書ける待ちが少ない分だけ入れる (navi-brain#211 L3)。"])
         if r.returncode != 0:
             raise RuntimeError("gh pr create failed")
         url = (r.stdout or "").strip().splitlines()[-1]

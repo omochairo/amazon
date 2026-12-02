@@ -161,6 +161,9 @@ jobs:
           # #11311: 03 が全プール共通で pick しない ASIN (FAILED 続き・blocklist・退避中) も
           # 選ばない。選んでも消化されないマーカーになるだけ。
           python scripts/rewrite_queue.py --list-pick-excluded >> /tmp/excluded.txt || true
+          # navi-brain#211: K8 の記事レーンが出典待ち (見直し前) と記録した ASIN も選ばない。
+          # 記事レーンは候補選びの前に外すので、選んでも消化されないマーカーになるだけ。
+          python scripts/rewrite_queue.py --list-source-waiting >> /tmp/excluded.txt || true
           ALL_MARKERS=$(python scripts/rewrite_queue.py --list-eligible | grep -cE 'B0[A-Z0-9]{8}' || true)
           BACKLOG=$(python scripts/rewrite_queue.py --backlog-count)
           CAP="${REWRITE_QUEUE_CAP:-12}"
