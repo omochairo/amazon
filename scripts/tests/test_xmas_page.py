@@ -318,6 +318,14 @@ class PageExtrasTest(unittest.TestCase):
         self.assertNotIn("0件", ans)
         self.assertIn("どれも対象年齢の下限が8歳未満", ans)
 
+    def test_faq_birthday_wording(self):
+        """誕生日のページ (BDAY_PAGES) は同じ質問で、言葉だけ「誕生日」になる。"""
+        page = {**bch.BDAY_PAGES["birthday-age-3"], "occasion": "誕生日"}
+        _, _, extra = self._build(page=page)
+        qs = [f["q"] for f in extra["faq"]]
+        self.assertIn("3歳の誕生日プレゼントの予算の目安は？", qs)
+        self.assertFalse(any("クリスマス" in f["q"] + f["a"] for f in extra["faq"]))
+
 
 class WriteXmasPagesTest(unittest.TestCase):
     def test_items_carry_xmas_extras(self):
