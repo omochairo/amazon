@@ -250,11 +250,13 @@ class RunTest(unittest.TestCase):
                 (adir / f"2026-06-01-{asin}.json").write_text(
                     json.dumps(doc, ensure_ascii=False), encoding="utf-8")
             out = pathlib.Path(tmp) / "features"
-            counts = bch.run(adir, out, top_n=24, min_ivs=0.0, themes=["english"])
+            # top_n=2: 除いた別出品の枠に次の商品が繰り上がる
+            counts = bch.run(adir, out, top_n=2, min_ivs=0.0, themes=["english"])
             self.assertEqual(counts["english"], 2)
             data = json.loads((out / "english.json").read_text(encoding="utf-8"))
             names = [it["name"] for it in data["items"]]
             self.assertEqual(sum("ことばずかん" in n for n in names), 1)
+            self.assertIn("べつの英語トイ", names)
 
 
 class DedupeSameProductTest(unittest.TestCase):
