@@ -1109,11 +1109,13 @@ def mcp_quota_days(path=None):
         path = Path(os.environ.get("LOCALAPPDATA", "")) / "agy" / "usage.jsonl"
     out = set()
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
                 try:
                     r = json.loads(line)
                 except ValueError:
+                    continue
+                if not isinstance(r, dict):
                     continue
                 err = str(r.get("error") or "").lower()
                 # 重いモデルの枠切れで軽いモデルにやり直して通ったものは数えない (ok が真)
@@ -1127,6 +1129,10 @@ def mcp_quota_days(path=None):
 def weekly_rule(rows, now, days=7, other_quota_days=()):
     """週の基準 (navi-brain#170 §7-2) の 1 行。(枠切れの日, 上限に届いた日, 判定) を返す。"""
     window = {jst_day(now - dt.timedelta(days=i)) for i in range(days)}
+    # 試運転の回は数えない。日をまたいだ枠切れの待ち (lane quota wait) は、その日も実際に
+    # 書けなかったので枠切れの日に数える
+    dry = {r.get("run_id") for r in rows if r.get("event") == "run_start" and r.get("dry_run")}
+    rows = [r for r in rows if r.get("run_id") not in dry or r.get("run_id") is None]
     quota = {r.get("jst_date") for r in rows
              if r.get("event") == "quota"
              or (r.get("event") == "gate" and "quota" in str(r.get("reason") or ""))}
@@ -1134,8 +1140,7 @@ def weekly_rule(rows, now, days=7, other_quota_days=()):
     cap = set()
     for day in window:
         drows = [r for r in rows if r.get("jst_date") == day]
-        limits = [int(r.get("max_articles") or 0) for r in drows
-                  if r.get("event") == "run_start" and not r.get("dry_run")]
+        limits = [int(r.get("max_articles") or 0) for r in drows if r.get("event") == "run_start"]
         prs = sum(1 for r in drows if r.get("event") == "pr")
         if (limits and prs >= max(limits) > 0) or any(
                 r.get("event") == "gate" and str(r.get("reason") or "").startswith("daily articles")

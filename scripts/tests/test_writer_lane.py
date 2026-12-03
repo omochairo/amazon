@@ -794,9 +794,13 @@ def test_weekly_rule_verdicts():
     got = wl.weekly_rule(q, NOW, other_quota_days={days[6], "2026-11-01"})
     assert got[0] == 2 and got[2].startswith("記事の上限を下げる")
     # 試運転の回は上限に数えない
-    dry = [{"event": "run_start", "jst_date": days[0], "max_articles": 1, "dry_run": True},
-           {"event": "pr", "jst_date": days[0]}]
-    assert wl.weekly_rule(dry, NOW)[1] == 0
+    dry = [{"event": "run_start", "jst_date": days[0], "max_articles": 1, "dry_run": True, "run_id": "d"},
+           {"event": "pr", "jst_date": days[0], "run_id": "d"},
+           {"event": "gate", "jst_date": days[1], "run_id": "d2", "reason": "daily articles 1 >= 1"},
+           {"event": "run_start", "jst_date": days[1], "max_articles": 1, "dry_run": True, "run_id": "d2"},
+           {"event": "quota", "jst_date": days[2], "run_id": "d3"},
+           {"event": "run_start", "jst_date": days[2], "dry_run": True, "run_id": "d3"}]
+    assert wl.weekly_rule(dry, NOW) == (0, 0, "据え置き")
 
 
 def test_mcp_quota_days(tmp_path):
@@ -805,7 +809,9 @@ def test_mcp_quota_days(tmp_path):
         json.dumps({"ts": "2026-11-23T10:00:00", "ok": False, "error": "agy の枠切れ (RESOURCE_EXHAUSTED)"}),
         json.dumps({"ts": "2026-11-24T10:00:00", "ok": True, "error": None, "fell_back_from": "argon"}),
         json.dumps({"ts": "2026-11-25T10:00:00", "ok": False, "error": "timeout"}),
-        "not json"]), encoding="utf-8")
+        "not json", "[1, 2]", "42"]), encoding="utf-8")
+    with open(p, "ab") as f:
+        f.write(b"\n\xff\xfe broken utf-8\n")
     assert wl.mcp_quota_days(p) == {"2026-11-23"}
     assert wl.mcp_quota_days(tmp_path / "missing.jsonl") == set()
 
