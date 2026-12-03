@@ -9,6 +9,8 @@ ShowBreadCrumbs: true
 hidemeta: false
 disableShare: true
 params:
+  omcha_review_url: "https://omcha.jp/christmas-present-0year-ranking/"
+  omcha_review_title: "0歳のクリスマスプレゼント6選"
   title_suffix_short: true
   feature_type: xmas-age-0
   feature_requires_data: true

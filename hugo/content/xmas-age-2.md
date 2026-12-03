@@ -9,6 +9,8 @@ ShowBreadCrumbs: true
 hidemeta: false
 disableShare: true
 params:
+  omcha_review_url: "https://omcha.jp/christmas-present-2years-ranking/"
+  omcha_review_title: "2歳のクリスマスプレゼント6選"
   title_suffix_short: true
   feature_type: xmas-age-2
   feature_requires_data: true

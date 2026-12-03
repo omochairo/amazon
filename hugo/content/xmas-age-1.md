@@ -9,6 +9,8 @@ ShowBreadCrumbs: true
 hidemeta: false
 disableShare: true
 params:
+  omcha_review_url: "https://omcha.jp/christmas-present-1year-ranking/"
+  omcha_review_title: "1歳・1歳半のクリスマスプレゼント6選"
   title_suffix_short: true
   feature_type: xmas-age-1
   feature_requires_data: true
