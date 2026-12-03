@@ -807,6 +807,22 @@ def _same_product(key: str, seen: list[str]) -> bool:
     return False
 
 
+def dedupe_same_product(pool):
+    """スコア順の pool から、同じ商品の別出品 (名前がほぼ同じ・ASIN 違い) を除く。
+
+    先に出てくる (スコアの高い) 方を残す。テーマ特集の上位と節に同じ商品が 2 回並ばないように
+    (2026-12-03 の実データでテーマ全体で 10 件あった)。判定は _same_product に従う。
+    """
+    kept, seen = [], []
+    for rec in pool:
+        key = _name_key(rec.name)
+        if _same_product(key, seen):
+            continue
+        seen.append(key)
+        kept.append(rec)
+    return kept
+
+
 def select_xmas_items(records, min_months_index, brand_index, page, *, min_ivs,
                       hub_top: set[str] | frozenset[str] = frozenset(),
                       top_n: int = XMAS_TOP_N, bonus=None, exclude=None,
@@ -1324,8 +1340,8 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
             theme = THEMES[key]
             # テーマ個別 min_ivs があれば優先 (#3654 montessori=3.4)。
             theme_min_ivs = theme.get("min_ivs", min_ivs)
-            pool = build_hub(records, text_index, theme,
-                             top_n=len(records), min_ivs=theme_min_ivs)
+            pool = dedupe_same_product(build_hub(records, text_index, theme,
+                                                 top_n=len(records), min_ivs=theme_min_ivs))
             items = prioritize_ranked(pool[:top_n], ranking_history, today)
             types_of = {r.asin: _types(r.asin) for r in pool}
             _write_hub(out_hugo, key, items, generated_at, counts, theme["label"],

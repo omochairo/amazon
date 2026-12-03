@@ -230,6 +230,56 @@ class RunTest(unittest.TestCase):
             data = json.loads((out / "english.json").read_text(encoding="utf-8"))
             self.assertEqual(data["items"][0]["asin"], "B0ENG1")
 
+    def test_theme_lists_same_product_once(self):
+        """同じ商品の別出品 (ASIN 違い・同じ名前) はテーマ特集の上位に 1 回だけ。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            adir = pathlib.Path(tmp) / "articles"
+            adir.mkdir()
+            for asin, name in [("B0ENG1", "アンパンマン ことばずかんPremium"),
+                               ("B0ENG2", "アンパンマン ことばずかん Premium"),
+                               ("B0ENG3", "べつの英語トイ")]:
+                doc = {
+                    "slug": f"eigo-{asin}", "title": "英語のおもちゃ",
+                    "tags": ["英語"], "keywords": ["フォニックス"],
+                    "product": {
+                        "asin": asin, "name": name, "brand": "ACME",
+                        "ivs_score": 4.5, "best_price": 2000, "best_platform": "amazon",
+                        "prices": {"amazon": {"url": f"https://amazon/{asin}"}},
+                    },
+                }
+                (adir / f"2026-06-01-{asin}.json").write_text(
+                    json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+            out = pathlib.Path(tmp) / "features"
+            counts = bch.run(adir, out, top_n=24, min_ivs=0.0, themes=["english"])
+            self.assertEqual(counts["english"], 2)
+            data = json.loads((out / "english.json").read_text(encoding="utf-8"))
+            names = [it["name"] for it in data["items"]]
+            self.assertEqual(sum("ことばずかん" in n for n in names), 1)
+
+
+class DedupeSameProductTest(unittest.TestCase):
+    def _named(self, asin, ivs100, name):
+        r = _rec(asin, 4.5, ivs100, 3000)
+        r.name = name
+        return r
+
+    def test_keeps_first_listing_and_order(self):
+        pool = [self._named("A", 95, "たまごっちオリジナル Lots of Love"),
+                self._named("B", 90, "べつの商品"),
+                self._named("C", 85, "たまごっちオリジナル Lots of Love"),
+                self._named("D", 80, "もうひとつの商品")]
+        self.assertEqual([r.asin for r in bch.dedupe_same_product(pool)], ["A", "B", "D"])
+
+    def test_name_contained_in_other_is_same(self):
+        # 6 文字以上の名前がもう一方に含まれていれば同じ商品 (_same_product の判定のまま)
+        pool = [self._named("A", 95, "ピタゴラス BASIC ボールコースター"),
+                self._named("B", 90, "ピタゴラス BASIC ボールコースターサウンド")]
+        self.assertEqual([r.asin for r in bch.dedupe_same_product(pool)], ["A"])
+
+    def test_short_names_are_not_merged(self):
+        pool = [self._named("A", 95, "abc"), self._named("B", 90, "abc")]
+        self.assertEqual([r.asin for r in bch.dedupe_same_product(pool)], ["A", "B"])
+
 
 class ParseMinMonthsTest(unittest.TestCase):
     def test_years_variants(self):
