@@ -11,6 +11,8 @@ disableShare: true
 params:
   omcha_review_url: "https://omcha.jp/christmas-present-1year-ranking/"
   omcha_review_title: "1歳・1歳半のクリスマスプレゼント6選"
+  omcha_review_image: "https://omcha.jp/wp-content/uploads/2025/02/20250206_232002143_iOS-320x180.jpg"
+  omcha_review_desc: "12月時点の月齢と誕生日との近さで選ぶ。1歳前半・1歳半の早見表と6選、絵本の選び方も。"
   title_suffix_short: true
   feature_type: xmas-age-1
   feature_requires_data: true

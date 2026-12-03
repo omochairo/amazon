@@ -11,6 +11,8 @@ disableShare: true
 params:
   omcha_review_url: "https://omcha.jp/christmas-present-3years-ranking/"
   omcha_review_title: "3歳のクリスマスプレゼント（男の子・女の子別）"
+  omcha_review_image: "https://omcha.jp/wp-content/uploads/2025/12/image-1-320x180.png"
+  omcha_review_desc: "男の子・女の子別に。マグネットブロック・トミカ・お世話人形など長く遊べるおもちゃ。"
   title_suffix_short: true
   feature_type: xmas-age-3
   feature_requires_data: true

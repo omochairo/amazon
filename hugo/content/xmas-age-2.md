@@ -11,6 +11,8 @@ disableShare: true
 params:
   omcha_review_url: "https://omcha.jp/christmas-present-2years-ranking/"
   omcha_review_title: "2歳のクリスマスプレゼント6選"
+  omcha_review_image: "https://omcha.jp/wp-content/uploads/2025/11/image-107-320x180.png"
+  omcha_review_desc: "買ってよかったおもちゃをタイプ別に。プラレール・レミン・デュプロなど長く遊べるもの。"
   title_suffix_short: true
   feature_type: xmas-age-2
   feature_requires_data: true

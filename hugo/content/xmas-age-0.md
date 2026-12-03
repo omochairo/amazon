@@ -11,6 +11,8 @@ disableShare: true
 params:
   omcha_review_url: "https://omcha.jp/christmas-present-0year-ranking/"
   omcha_review_title: "0歳のクリスマスプレゼント6選"
+  omcha_review_image: "https://omcha.jp/wp-content/uploads/2026/10/christmas-present-0year-ranking-20221220_144310416_ios_stamped-320x180.jpg"
+  omcha_review_desc: "「12月25日に生後何ヶ月か」と出産祝いの中身で選ぶ。月齢の早見表と6選を対象年齢つきで比較。"
   title_suffix_short: true
   feature_type: xmas-age-0
   feature_requires_data: true
