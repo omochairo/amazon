@@ -16,6 +16,8 @@ params:
   xmas_hub_title: "4歳・5歳の知育玩具ランキング"
   omcha_review_url: "https://omcha.jp/christmas-present-4years-ranking/"
   omcha_review_title: "4歳のクリスマスプレゼント7選（男の子・女の子別）"
+  omcha_review_image: "https://omcha.jp/wp-content/uploads/2026/12/christmas-present-4years-ranking-christmas-present-4years-ranking-eyecatch-320x180.jpg"
+  omcha_review_desc: "「ルールを少し足した遊び」と「ごっこ・工作」で選ぶ7選。ナンジャモンジャ・マグビルドなど。"
 ---
 
 **「4歳の女の子へのクリスマスプレゼント、ほかの家ではどんな物を贈っている？」** — そんな方に向けた特集です。対象年齢が4歳前後で最安値1万円までの知育玩具から、おもちゃいろが集めた購入者の声で、贈った相手として「女の子」と書かれていた商品を先に並べました。

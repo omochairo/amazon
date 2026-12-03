@@ -11,6 +11,8 @@ disableShare: true
 params:
   omcha_review_url: "https://omcha.jp/christmas-present-elementary-ranking/"
   omcha_review_title: "小学生のクリスマスプレゼント8選（小1〜小6）"
+  omcha_review_image: "https://omcha.jp/wp-content/uploads/2026/10/christmas-present-elementary-ranking-20261016_132313527_ios-320x180.jpg"
+  omcha_review_desc: "小1〜小6の学年別に8選。高学年や男子・女子の選び方、サンタを何歳まで信じるかの調査も。"
   title_suffix_short: true
   feature_type: xmas-grade-mid
   feature_requires_data: true

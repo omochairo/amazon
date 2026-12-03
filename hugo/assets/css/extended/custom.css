@@ -8962,8 +8962,16 @@ a.sale-notice-main::after {
 .post-content .xmas-matrix td a, .post-content .xmas-grades td a, .post-content .xmas-filter-diag a,
 .post-content .xmas-links-hub a, .post-content .xmas-more a, .post-content .xmas-hub-trends a { text-decoration: underline; text-underline-offset: .15em; }
 .post-content .xmas-gender-entry .tag-chip { min-height: 40px; box-sizing: border-box; display: inline-flex; align-items: center; }
-.post-content .xmas-omcha-review { margin: .4rem 0 1rem; font-size: .92rem; }
-.post-content .xmas-omcha-review a { font-weight: 600; text-decoration: underline; text-underline-offset: .15em; }
+/* 本編へのカード (navi-brain#237)。押せる範囲はカード全体 (a::after)、リンクの文字は題名だけ */
+.post-content .xmas-omcha-review { position: relative; display: flex; gap: .75rem; align-items: center; margin: .6rem 0 1rem; padding: .6rem; border: 1px solid var(--border); border-radius: 10px; background: var(--entry); }
+.post-content .xmas-omcha-review:hover { border-color: var(--secondary); }
+.post-content .xmas-omcha-review-img { flex: 0 0 auto; width: 128px; height: 72px; object-fit: cover; border-radius: 6px; margin: 0; }
+.post-content .xmas-omcha-review-body { min-width: 0; }
+.post-content .xmas-omcha-review-label { margin: 0 0 .15rem; font-size: .78rem; color: var(--secondary); line-height: 1.4; }
+.post-content .xmas-omcha-review-title { display: block; font-weight: 700; font-size: .95rem; line-height: 1.45; text-decoration: underline; text-underline-offset: .15em; box-shadow: none; }
+.post-content .xmas-omcha-review-title::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.post-content .xmas-omcha-review-desc { margin: .2rem 0 0; font-size: .82rem; line-height: 1.5; color: var(--secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 480px) { .post-content .xmas-omcha-review-img { width: 96px; height: 54px; } }
 .post-content .xmas-filter .games-chip { min-height: 36px; }
 
 /* 同じシリーズの型違いの早見表 (navi-brain#211 L3)。行は build_post の _recommend_series_siblings。

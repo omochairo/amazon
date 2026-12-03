@@ -98,8 +98,18 @@
 {{- end }}
 
 {{- /* おもちゃいろ本編の同じ年齢の記事へ 1 本 (navi-brain#237)。本編で公開している年齢だけ front matter に入れる */}}
+{{- /* カードの形 (写真・説明つき)。リンクの文字は題名だけにする (写真・説明は a の外。カード全体は CSS で押せる) */}}
 {{- with $page.Params.omcha_review_url }}
-<p class="xmas-omcha-review">📖 選び方を読み物でじっくり知りたいなら → おもちゃいろ本編の「<a href="{{ . }}" rel="noopener" target="_blank" data-nav-slot="xmas-omcha-review">{{ $page.Params.omcha_review_title | default "クリスマスプレゼントの記事" }}</a>」</p>
+<div class="xmas-omcha-review">
+  {{- with $page.Params.omcha_review_image }}<img class="xmas-omcha-review-img" src="{{ . }}" alt="" width="320" height="180" loading="lazy" decoding="async">{{ end }}
+  <div class="xmas-omcha-review-body">
+    <p class="xmas-omcha-review-label">📖 選び方を読み物でじっくり知りたいなら｜おもちゃいろ本編</p>
+    <a class="xmas-omcha-review-title" href="{{ . }}" rel="noopener" target="_blank" data-nav-slot="xmas-omcha-review">{{ $page.Params.omcha_review_title | default "クリスマスプレゼントの記事" }}</a>
+    {{- with $page.Params.omcha_review_desc }}
+    <p class="xmas-omcha-review-desc">{{ . }}</p>
+    {{- end }}
+  </div>
+</div>
 {{- end }}
 
 {{- /* ===== 3. 絞り込み (JS が有効なときだけ出す。全件はサーバーで描いてある) ===== */}}
