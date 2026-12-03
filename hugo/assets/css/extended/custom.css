@@ -8962,6 +8962,8 @@ a.sale-notice-main::after {
 .post-content .xmas-matrix td a, .post-content .xmas-grades td a, .post-content .xmas-filter-diag a,
 .post-content .xmas-links-hub a, .post-content .xmas-more a, .post-content .xmas-hub-trends a { text-decoration: underline; text-underline-offset: .15em; }
 .post-content .xmas-gender-entry .tag-chip { min-height: 40px; box-sizing: border-box; display: inline-flex; align-items: center; }
+.post-content .xmas-omcha-review { margin: .4rem 0 1rem; font-size: .92rem; }
+.post-content .xmas-omcha-review a { font-weight: 600; text-decoration: underline; text-underline-offset: .15em; }
 .post-content .xmas-filter .games-chip { min-height: 36px; }
 
 /* 同じシリーズの型違いの早見表 (navi-brain#211 L3)。行は build_post の _recommend_series_siblings。

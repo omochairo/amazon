@@ -9,6 +9,8 @@ ShowBreadCrumbs: true
 hidemeta: false
 disableShare: true
 params:
+  omcha_review_url: "https://omcha.jp/christmas-present-3years-ranking/"
+  omcha_review_title: "3歳のクリスマスプレゼント（男の子・女の子別）"
   title_suffix_short: true
   feature_type: xmas-age-3-girl
   feature_requires_data: true

@@ -9,6 +9,8 @@ ShowBreadCrumbs: true
 hidemeta: false
 disableShare: true
 params:
+  omcha_review_url: "https://omcha.jp/christmas-present-elementary-ranking/"
+  omcha_review_title: "小学生のクリスマスプレゼント8選（小1〜小6）"
   title_suffix_short: true
   feature_type: xmas-grade-high
   feature_requires_data: true
