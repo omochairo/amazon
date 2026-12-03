@@ -59,6 +59,11 @@ XMAS_NAV_SLOTS = (
     ("xmas-card-open", "カードの「〜を見る」を開く"),
 )
 XMAS_CTA_SLOTS = (("xmas-card-shop", "カード → 店"),)
+# navi-brain#237 (#12529): おもちゃいろ本編の同じ年齢の記事へ (nav_click。行き先はサイトの外)
+XMAS_OMCHA_SLOTS = (
+    ("xmas-omcha-review", "本編へ（迷ったらこの 3 つの下）"),
+    ("xmas-omcha-guide", "本編へ（選び方の基準）"),
+)
 # 記事 (レビュー) へ進む slot。xmas-card-open はページ内でたたみを開くだけなので入れない
 XMAS_TO_ARTICLE = ("xmas-top3", "xmas-table", "xmas-card-article")
 # 年齢 (/xmas-age-N/)・男の子/女の子 (-boy/-girl)・学年 (/xmas-grade-low/) (#214 第 2 弾)。まとめ /xmas/ は購入リンクが無いので入れない
@@ -483,12 +488,18 @@ def table_xmas(clicks, events, nav, first: str | None = None) -> list[str]:
     pv = sum(pv_by_page.values())
 
     rows = []
+    # 本編へ (xmas-omcha-review) は nav_click で届くが、行き先はサイトの外なので
+    # 「サイト内」のそのほかに混ぜず、自分の行で数える (navi-brain#237)
+    omcha = {s for s, _ in XMAS_OMCHA_SLOTS}
     for kind, known, counts in (("サイト内", XMAS_NAV_SLOTS, nav_by_slot),
+                                ("本編へ", XMAS_OMCHA_SLOTS, nav_by_slot),
                                 ("店へ", XMAS_CTA_SLOTS, cta_by_slot)):
         names = {s for s, _ in known}
         for slot, label in known:
             rows.append([f"`{slot}`", label, kind, counts.get(slot, 0), _rate(counts.get(slot, 0), pv)])
-        rest = sum(n for s, n in counts.items() if s not in names)
+        if kind == "本編へ":
+            continue
+        rest = sum(n for s, n in counts.items() if s not in names and s not in omcha)
         if rest:
             label = "ヘッダー・ページ内のほかのリンク" if kind == "サイト内" else "ほかの購入リンク"
             rows.append(["そのほか", label, kind, rest, _rate(rest, pv)])
