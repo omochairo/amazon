@@ -16,8 +16,10 @@ import sys
 TOP_PAGE_DEFAULT = 20
 TOP_SOURCE_DEFAULT = 10
 XMAS_PAGES_KEY = "/xmas-age-*/"
+BDAY_PAGES_KEY = "/birthday-age-*/"
 # /xmas-age-N/・男の子/女の子 (/xmas-age-N-boy/)・学年 (/xmas-grade-low/)・まとめ (/xmas/) (#214 第 2 弾)
 _XMAS_PATH_RE = re.compile(r"/xmas(?:-age-\d+(?:-(?:boy|girl))?|-grade-(?:low|mid|high))?/")
+_BDAY_PATH_RE = re.compile(r"/birthday-age-\d+/")
 FEATURE_PAGES = {
     "/diagnosis/": "診断",
     "/ranking/": "ランキング",
@@ -26,6 +28,8 @@ FEATURE_PAGES = {
     "/price/": "値下げ",
     # navi-brain#166 F10: クリスマスのページ (/xmas-age-N/ ほか) はまとめて 1 列
     XMAS_PAGES_KEY: "クリスマス",
+    # 誕生日 × 年齢のページ (/birthday-age-N/。2026-12-03) もまとめて 1 列
+    BDAY_PAGES_KEY: "誕生日",
 }
 DIAGNOSIS_EVENTS = ("diagnosis_start", "diagnosis_complete",
                     "diagnosis_pick_click", "diagnosis_share")
@@ -64,7 +68,8 @@ def summarize_feature_events(rows: list[dict]) -> list[dict]:
         if event in DIAGNOSIS_EVENTS and path == "/diagnosis/":
             summary[event] += count
         elif event == "affiliate_click":
-            key = XMAS_PAGES_KEY if _XMAS_PATH_RE.fullmatch(path) else path
+            key = (XMAS_PAGES_KEY if _XMAS_PATH_RE.fullmatch(path)
+                   else BDAY_PAGES_KEY if _BDAY_PATH_RE.fullmatch(path) else path)
             if key in FEATURE_PAGES:
                 summary["affiliate"][key] += count
                 summary["affiliate_total"] += count

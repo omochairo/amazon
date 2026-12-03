@@ -225,7 +225,7 @@ RANK_DAYS_PRIORITY_THRESHOLD = 3
 
 # navi-brain#166 F10: クリスマス × 年齢の特集ページ (K が案 A を選んだ)。
 # 一覧は検索語のデータに出た組み合わせだけ (集計は navi-brain#166)。ここに無いページは作らない。
-# 誕生日 × 年齢は年齢 hub の題 (「誕生日プレゼントにも」) と同じ語を狙って食い合うので作らない。
+# 誕生日 × 年齢は BDAY_PAGES (2026-12-03 に K が「作らない」を覆した。年齢 hub の題から「誕生日」を外して食い合いを避ける)。
 # lo / hi は診断 (hugo/assets/js/diagnosis_core.js の AGES) と同じ月齢の幅で、選び方も
 # 診断の「プレゼント・〜10,000円・バランスよく」の採点 (scoreItem) に合わせている。
 # hub は歯止めで比べる年齢 hub。4歳・5歳はどちらも age-4 (4〜5歳) と比べる。
@@ -285,6 +285,30 @@ XMAS_TYPE_MIN_VOICED = 15    # 声のある商品がこれ未満の組はタイ�
 XMAS_SCHOOL_PER_GRADE = 4    # 小学生のまとめに出す各学年の代表
 XMAS_TYPE_WEIGHTS_PATH = Path("data/xmas_type_weights.json")
 XMAS_GRADE_PENALTY = 8.0     # 高学年で対象年齢の下限が core より下 (8〜9 歳〜) の物の年齢の点
+
+# 誕生日 × 年齢の特集ページ (2026-12-03 K の決定。navi-brain#166 F10 の「作らない」を覆した)。
+# 年齢 hub は誕生日の検索語でほとんど選ばれていなかったので、誕生日の語は年齢 hub の題から外し、
+# こちらのページで受ける。選び方はクリスマスページと同じ (xmas_score・select_xmas_items。贈り物・
+# 〜1万円・年齢の合い方)。0 歳は出産祝いで誕生日の語が無いので作らない。男女別の検索語は出ていない。
+# 同じ年齢のクリスマスページとは BDAY_XMAS_SHARED_MAX 件までにして、同じ商品が並ぶだけのページにしない。
+#   xmas : 比べる同じ年齢のクリスマスページ (できていなければ比べない)
+BDAY_PAGES: dict[str, dict[str, Any]] = {
+    "birthday-age-1": {"label": "1歳", "lo": 12, "hi": 23, "hub": "age-1", "kind": "age", "age": "1",
+                       "xmas": "xmas-age-1"},
+    "birthday-age-2": {"label": "2歳", "lo": 24, "hi": 35, "hub": "age-2", "kind": "age", "age": "2",
+                       "xmas": "xmas-age-2"},
+    "birthday-age-3": {"label": "3歳", "lo": 36, "hi": 47, "hub": "age-3", "kind": "age", "age": "3",
+                       "xmas": "xmas-age-3"},
+    "birthday-age-4": {"label": "4歳", "lo": 48, "hi": 59, "hub": "age-4", "kind": "age", "age": "4",
+                       "xmas": "xmas-age-4"},
+    "birthday-age-5": {"label": "5歳", "lo": 60, "hi": 71, "hub": "age-4", "kind": "age", "age": "5",
+                       "xmas": "xmas-age-5"},
+    # 小学生: 誕生日の検索語は学年でなく「小学生」「6歳」。予算はクリスマスの学年ページと同じ 1万5千円
+    "birthday-age-6": {"label": "小学生", "lo": 72, "hi": 155, "hub": "age-6", "kind": "age", "age": "school",
+                       "xmas": "xmas-age-6", "budget": 15000},
+}
+BDAY_XMAS_SHARED_MAX = 7      # 同じ年齢のクリスマスページとは 15 件中 7 件まで (5 割未満)
+BDAY_OCCASION = "誕生日"
 
 
 def _merge_price_bands(keys: list[str]) -> tuple[int, int]:
@@ -965,6 +989,50 @@ def build_xmas_pages(records, min_months_index, brand_index, hub_tops: dict[str,
     return accepted, skipped
 
 
+def build_birthday_pages(records, min_months_index, brand_index, hub_tops: dict[str, set[str]],
+                         xmas_items: dict[str, set[str]], *, min_ivs: float):
+    """BDAY_PAGES を順に選び、歯止めを通ったページだけ返す。歯止めはクリスマスページと同じ考え方:
+
+      1. XMAS_MIN_ITEMS 件に届かない → 作らない
+      2. 同じ年齢の年齢 hub の上位と XMAS_OVERLAP_MAX 以上同じ → 作らない
+      3. 先に作ると決めた誕生日ページ・同じ年齢のクリスマスページと XMAS_OVERLAP_MAX 以上同じ → 作らない
+         (クリスマスページからは選ぶときに BDAY_XMAS_SHARED_MAX 件までに抑えてある)
+    xmas_items: {クリスマスページのキー: 作ったページの ASIN}。戻り値は ({key: items}, {key: 理由})。
+    """
+    accepted: dict[str, list] = {}
+    skipped: dict[str, str] = {}
+    for key, page in BDAY_PAGES.items():
+        xmas = xmas_items.get(page.get("xmas", ""), set())
+        caps = [(xmas, BDAY_XMAS_SHARED_MAX)] if xmas else []
+        items = select_xmas_items(records, min_months_index, brand_index, page, min_ivs=min_ivs,
+                                  hub_top=hub_tops.get(page["hub"], set()), caps=caps)
+        asins = [r.asin for r in items]
+        if len(items) < XMAS_MIN_ITEMS:
+            skipped[key] = f"too_few: {len(items)} < {XMAS_MIN_ITEMS}"
+            continue
+        hub_ratio = _overlap_ratio(asins, hub_tops.get(page["hub"], set()))
+        if hub_ratio >= XMAS_OVERLAP_MAX:
+            skipped[key] = f"overlap_hub: {page['hub']} {hub_ratio:.0%}"
+            continue
+        others = [(page["xmas"], xmas)] if xmas else []
+        others += [(k, {r.asin for r in v}) for k, v in accepted.items()]
+        reason = ""
+        for other_key, other in others:
+            ratio = _overlap_ratio(asins, other)
+            if ratio >= XMAS_OVERLAP_MAX:
+                reason = f"overlap: {other_key} {ratio:.0%}"
+                break
+        if reason:
+            skipped[key] = reason
+            continue
+        accepted[key] = items
+        logger.info("%s (%s): %d items, overlap with %s top%d = %.0f%%", key, page["label"],
+                    len(items), page["hub"], XMAS_HUB_COMPARE_N, hub_ratio * 100)
+    for key, reason in skipped.items():
+        logger.warning("%s: not built (%s)", key, reason)
+    return accepted, skipped
+
+
 def build_age_lineup(records, min_months_index, hub, exclude_asins):
     """年齢hub の全ラインナップ節 (#2687 Slice A) 用に bucket 全 member を返す。
 
@@ -1212,7 +1280,7 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
         per_asin_dir: Path | None = None,
         raw_root: Path | None = None,
         age_max_per_brand: int = 0, history_path: Path | None = None,
-        today: date | None = None, xmas: bool = True, family_games: bool = True,
+        today: date | None = None, xmas: bool = True, birthday: bool = True, family_games: bool = True,
         ip_hubs: list[str] | None = None,
         narrative_dir: Path | None = None,
         price_watch_dir: Path | None = None,
@@ -1305,15 +1373,22 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     counts["new_arrivals_top"] = len(top_payload)
     raw_index = theme_raw  # テーマの節で読んだ記事 JSON を使い回す (全記事の 2 回読みを避ける)
-    if raw_index is None and (xmas or ip_hubs or family_games):
+    if raw_index is None and (xmas or birthday or ip_hubs or family_games):
         import ip_hubs as iph
         raw_index = iph.load_raw_articles(articles_dir)
+    xmas_ordered: dict[str, list] = {}
     if xmas:
-        _write_xmas_pages(records, mm_index, new_brand_index, age_tops, out_hugo, generated_at,
+        xmas_ordered = _write_xmas_pages(records, mm_index, new_brand_index, age_tops, out_hugo, generated_at,
                           counts, min_ivs=min_ivs, age_max_per_brand=age_max_per_brand,
                           ranking_history=ranking_history, today=today, raw_index=raw_index,
                           price_watch_dir=price_watch_dir, price_history_dir=price_history_dir,
                           raw_root=raw_root)
+    if birthday:
+        _write_birthday_pages(records, mm_index, new_brand_index, age_tops, out_hugo, generated_at,
+                              counts, min_ivs=min_ivs, age_max_per_brand=age_max_per_brand,
+                              ranking_history=ranking_history, today=today, xmas_ordered=xmas_ordered,
+                              raw_index=raw_index, price_watch_dir=price_watch_dir,
+                              price_history_dir=price_history_dir, raw_root=raw_root)
     if family_games:
         _write_family_games(records, mm_index, new_brand_index, out_hugo, generated_at, counts,
                             min_ivs=min_ivs, ranking_history=ranking_history, today=today,
@@ -1373,24 +1448,34 @@ def _xmas_characters_of():
     return characters_of
 
 
-def _write_xmas_pages(records, mm_index, brand_index, age_tops, out_hugo: Path, generated_at: str,
-                      counts: dict[str, int], *, min_ivs: float, age_max_per_brand: int,
-                      ranking_history, today, raw_index: dict[str, dict[str, Any]] | None = None,
-                      price_watch_dir: Path | None = None, price_history_dir: Path | None = None,
-                      raw_root: Path | None = None) -> None:
-    """navi-brain#166 F10: クリスマスページ 7 本分の JSON と xmas_index.json を書く。
-
-    作らないページも items を空にして書く (Hugo 側は items が空なら noindex にして
-    サイトマップから外す。partials/is_empty_feature.html)。xmas_index.json には作った
-    ページだけを載せ、年齢 hub とクリスマスページどうしのリンクはこれだけを見る。
-    """
+def _compare_hub_tops(records, mm_index, brand_index, age_tops, hub_keys, *, min_ivs: float,
+                      age_max_per_brand: int) -> dict[str, set[str]]:
+    """歯止めで比べる年齢 hub の上位 XMAS_HUB_COMPARE_N 件の ASIN。"""
     hub_tops = dict(age_tops)
-    for hub_key in {p["hub"] for p in XMAS_PAGES.values()} - set(hub_tops):
+    for hub_key in set(hub_keys) - set(hub_tops):
         # --age-hubs で年齢 hub を絞ったときも、比べる相手は本番と同じ選び方で作る
         hub_items = build_age_hub(records, mm_index, AGE_HUBS[hub_key],
                                   top_n=XMAS_HUB_COMPARE_N, min_ivs=min_ivs,
                                   brand_index=brand_index, max_per_brand=age_max_per_brand)
         hub_tops[hub_key] = {r.asin for r in hub_items}
+    return hub_tops
+
+
+def _write_xmas_pages(records, mm_index, brand_index, age_tops, out_hugo: Path, generated_at: str,
+                      counts: dict[str, int], *, min_ivs: float, age_max_per_brand: int,
+                      ranking_history, today, raw_index: dict[str, dict[str, Any]] | None = None,
+                      price_watch_dir: Path | None = None, price_history_dir: Path | None = None,
+                      raw_root: Path | None = None) -> dict[str, list]:
+    """navi-brain#166 F10: クリスマスページ 7 本分の JSON と xmas_index.json を書く。
+    戻り値は作ったページの商品 ({key: items}。誕生日ページの歯止めで比べる)。
+
+    作らないページも items を空にして書く (Hugo 側は items が空なら noindex にして
+    サイトマップから外す。partials/is_empty_feature.html)。xmas_index.json には作った
+    ページだけを載せ、年齢 hub とクリスマスページどうしのリンクはこれだけを見る。
+    """
+    hub_tops = _compare_hub_tops(records, mm_index, brand_index, age_tops,
+                                 {p["hub"] for p in XMAS_PAGES.values()},
+                                 min_ivs=min_ivs, age_max_per_brand=age_max_per_brand)
     import xmas_page
     raw_index = raw_index or {}
     # navi-brain#214 第 2 弾: 贈った相手の性別 (声) と遊びのタイプは記事ごとに 1 回だけ数える
@@ -1475,6 +1560,65 @@ def _write_xmas_pages(records, mm_index, brand_index, age_tops, out_hugo: Path, 
         "generated_at": generated_at, "pages": hub_rows,
         "voice_groups": xmas_page.voice_group_rows(voice_groups),
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return {k: v for k, v in ordered.items() if v and k not in skipped}
+
+
+def _write_birthday_pages(records, mm_index, brand_index, age_tops, out_hugo: Path, generated_at: str,
+                          counts: dict[str, int], *, min_ivs: float, age_max_per_brand: int,
+                          ranking_history, today, xmas_ordered: dict[str, list],
+                          raw_index: dict[str, dict[str, Any]] | None = None,
+                          price_watch_dir: Path | None = None, price_history_dir: Path | None = None,
+                          raw_root: Path | None = None) -> None:
+    """誕生日 × 年齢のページ (BDAY_PAGES) の JSON と birthday_index.json を書く。
+
+    本文はクリスマスページと同じ部品 (partials/xmas_page.html・scripts/xmas_page.py) で、
+    payload["occasion"] = "誕生日" で言葉を切り替える。作らないページも items を空にして書く
+    (noindex・サイトマップから外す。partials/is_empty_feature.html)。
+    """
+    hub_tops = _compare_hub_tops(records, mm_index, brand_index, age_tops,
+                                 {p["hub"] for p in BDAY_PAGES.values()},
+                                 min_ivs=min_ivs, age_max_per_brand=age_max_per_brand)
+    xmas_items = {k: {r.asin for r in v} for k, v in xmas_ordered.items()}
+    accepted, skipped = build_birthday_pages(records, mm_index, brand_index, hub_tops, xmas_items,
+                                             min_ivs=min_ivs)
+    import xmas_page
+    import market_prices
+    raw_index = raw_index or {}
+    matched = None
+    if raw_root is not None:
+        matched = {shop: market_prices.load_matched_index(raw_root / f"{shop}_matched.json")
+                   for shop in ("rakuten", "yahoo")}
+    dirs = {k: v for k, v in (("price_watch_dir", price_watch_dir),
+                              ("price_history_dir", price_history_dir)) if v is not None}
+    characters_of = _xmas_characters_of()
+    index = []
+    for key, page in BDAY_PAGES.items():
+        items = prioritize_ranked(accepted.get(key, []), ranking_history, today)
+        page = {**page, "occasion": BDAY_OCCASION}
+        payload = serialize_hub(items, key, generated_at)
+        payload.update({"label": page["label"], "kind": page["kind"], "age": page["age"],
+                        "age_label": page["label"], "occasion": BDAY_OCCASION,
+                        "budget_max": page.get("budget", XMAS_BUDGET_MAX),
+                        "xmas_shared_max": BDAY_XMAS_SHARED_MAX})
+        if xmas_items.get(page["xmas"]):
+            payload["xmas_url"] = f"/{page['xmas']}/"
+        if items and raw_index:
+            per, extra = xmas_page.build_page_extras(
+                items, raw_index, page, mm_index, rank_days_threshold=RANK_DAYS_PRIORITY_THRESHOLD,
+                generated_at=generated_at, characters_of=characters_of, matched=matched, **dirs)
+            for entry in payload["items"]:
+                entry["xmas"] = per.get(entry["asin"])
+            payload["xmas_page"] = extra
+        if key in skipped:
+            payload["skipped"] = skipped[key]
+        (out_hugo / f"{key}.json").write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        counts[key] = len(items)
+        if items:
+            index.append({"key": key, "label": page["label"], "hub": page["hub"], "url": f"/{key}/",
+                          "age": page["age"]})
+    (out_hugo / "birthday_index.json").write_text(
+        json.dumps(index, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def _xmas_gender_links(page: dict[str, Any], ordered: dict[str, list]) -> list[dict[str, str]]:

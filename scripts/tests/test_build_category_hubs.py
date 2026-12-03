@@ -831,6 +831,80 @@ class BuildXmasPagesTest(unittest.TestCase):
         self.assertEqual(list(accepted), [k for k, p in bch.XMAS_PAGES.items() if p["kind"] != "school"])
 
 
+class BuildBirthdayPagesTest(unittest.TestCase):
+    """誕生日 × 年齢のページ (2026-12-03): クリスマスページと同じ選び方で、同じ年齢のクリスマスページとは 7 件まで。"""
+
+    def _recs(self, n, prefix, mm_value, mm, ivs100=90):
+        return BuildXmasPagesTest._recs(self, n, prefix, mm_value, mm, ivs100)
+
+    def test_shared_with_xmas_is_capped(self):
+        mm = {}
+        recs = self._recs(20, "B", 12, mm)
+        xmas = {r.asin for r in recs[:15]}  # スコアの高い 15 件はクリスマスページと同じ
+        accepted, skipped = bch.build_birthday_pages(recs, mm, {}, {}, {"xmas-age-1": xmas}, min_ivs=0.0)
+        items = accepted["birthday-age-1"]
+        self.assertEqual(len(items), bch.XMAS_MIN_ITEMS)
+        self.assertEqual(sum(1 for r in items if r.asin in xmas), bch.BDAY_XMAS_SHARED_MAX)
+
+    def test_too_few_without_xmas_items(self):
+        # クリスマスページと同じ 15 件のほかに 3 件しかない → 7 + 3 = 10 件で作らない
+        mm = {}
+        recs = self._recs(18, "C", 24, mm)
+        xmas = {r.asin for r in recs[:15]}
+        accepted, skipped = bch.build_birthday_pages(recs, mm, {}, {}, {"xmas-age-2": xmas}, min_ivs=0.0)
+        self.assertNotIn("birthday-age-2", accepted)
+        self.assertEqual(skipped["birthday-age-2"], f"too_few: 10 < {bch.XMAS_MIN_ITEMS}")
+
+    def test_overlap_between_birthday_pages_keeps_the_first(self):
+        mm = {}
+        recs = self._recs(14, "F", 48, mm)
+        accepted, skipped = bch.build_birthday_pages(recs, mm, {}, {}, {}, min_ivs=0.0)
+        self.assertIn("birthday-age-4", accepted)
+        self.assertEqual(skipped["birthday-age-5"], "overlap: birthday-age-4 100%")
+
+    def test_run_writes_pages_and_index(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            adir = pathlib.Path(tmp) / "articles"
+            adir.mkdir()
+            for i in range(30):
+                asin = f"B0BDAY1{i:03d}"
+                doc = {
+                    "slug": asin, "title": "t",
+                    "persona_fit": {"age_range": "1歳〜"},
+                    "product": {"asin": asin, "name": f"一歳のおもちゃ {chr(0x30A2 + i)}号",
+                                "brand": f"メーカー{i}", "ivs_score": 4.5,
+                                "best_price": 4000, "best_platform": "amazon",
+                                "prices": {"amazon": {"url": f"https://amazon/{asin}"}}},
+                }
+                (adir / f"2026-06-01-{asin}.json").write_text(
+                    json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+            out = pathlib.Path(tmp) / "features"
+            # クリスマスページを作らない呼び方: 1歳の年齢 hub の上位 24 件から 6 件 + 残り 6 件で 12 件
+            counts = bch.run(adir, out, top_n=24, min_ivs=0.0, themes=[], age_hubs=[], xmas=False,
+                             family_games=False, history_path=pathlib.Path(tmp) / "none.json")
+            files = {p.name for p in out.glob("birthday-*.json")}
+            page1 = json.loads((out / "birthday-age-1.json").read_text(encoding="utf-8"))
+            index = json.loads((out / "birthday_index.json").read_text(encoding="utf-8"))
+        self.assertEqual(files, {f"{k}.json" for k in bch.BDAY_PAGES})
+        self.assertEqual(counts["birthday-age-1"], 12)
+        self.assertEqual(page1["occasion"], "誕生日")
+        self.assertIn("xmas_page", page1)
+        self.assertNotIn("xmas_url", page1)  # クリスマスページが無ければリンクしない
+        # 2歳のページも「1 歳下から」の品で作れる (1歳のページとは 6 割未満の重なり)。作ったページだけ載る
+        self.assertEqual([r["key"] for r in index], ["birthday-age-1", "birthday-age-2"])
+        self.assertEqual(index[0], {"key": "birthday-age-1", "label": "1歳", "hub": "age-1",
+                                    "url": "/birthday-age-1/", "age": "1"})
+
+    def test_birthday_false_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            adir = pathlib.Path(tmp) / "articles"
+            adir.mkdir()
+            out = pathlib.Path(tmp) / "features"
+            bch.run(adir, out, top_n=24, min_ivs=0.0, themes=[], age_hubs=[], birthday=False,
+                    history_path=pathlib.Path(tmp) / "none.json")
+            self.assertFalse((out / "birthday_index.json").exists())
+
+
 class RunXmasPagesTest(unittest.TestCase):
     def test_writes_all_pages_and_index_of_built_ones(self):
         with tempfile.TemporaryDirectory() as tmp:
