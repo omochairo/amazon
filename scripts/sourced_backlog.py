@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""事前収集の出典がすでに揃っている未記事の商品を、記事レーンの候補の後ろに足す (navi-brain#170 D1)。
+
+記事レーン (writer_lane.py) の候補は amazon.json (約 80 件) と各プール (約 50 件) から
+選ばれる。ところが per_asin には、事前収集 (34-third-party-sources) で別サイトの出典が
+2 つ以上集まっているのに一度も候補に上がらない未記事の商品が 1,200 件ほど残っていた
+(2026-12-03 実測)。無作為の 50 件に事前チェックを当てると 10 件が通った (20%。
+同じ時期のレーンの候補の通過率は 15.5%)。
+
+ここで選ぶのは候補だけ。出典の中身は今までどおり writer_lane の事前チェック
+(本文を開いて商品を特定できるか) が判定し、落ちた商品は source_status に記録されて
+次からは出ない (二度と枠を使わない)。LLM も Tavily も使わない。
+
+並びは、まだ一度も記事レーンが見ていない商品 (出典の状態にも台帳にも無い) を先に、その中は
+per_asin の商品データの新しい順 (古い価格の商品を先に書かないため)。商品データが新しい
+商品ほど通常の候補で試し済みのことが多く、新しい順だけだと試し済みが先頭を占める
+(2026-12-03 の実データで上位 30 件中 6 件)。
+"""
+from __future__ import annotations
+
+import json
+import os
+
+POOL = "sourced-backlog"
+MIN_SITES = 2
+# build_jules_prompt.source_candidates が書き手に渡す第三者候補の上限と同じ
+MAX_THIRD = 8
+
+
+def _jload(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def third_party_sites(per_dir, asin):
+    """事前収集の第三者候補 (source_candidates と同じ選び方の先頭 8 件) のサイトの集合。
+
+    サイトは quality_gate と同じ source_sites.site_key (SNS は全部で 1 サイト)。
+    """
+    import score_per_asin_info as sc
+    import source_sites
+    from urllib.parse import urlparse
+    try:
+        data = _jload(os.path.join(per_dir, asin, "third_party_sources.json"))
+    except (OSError, ValueError):
+        return set()
+    urls = []
+    for src in (data.get("sources") or []) if isinstance(data, dict) else []:
+        url = src.get("url") if isinstance(src, dict) else None
+        if not isinstance(url, str) or not url or sc.link_dead(src) or sc.is_search_result_url(url):
+            continue
+        host = src.get("host") if isinstance(src.get("host"), str) else ""
+        try:
+            if sc.host_kind(host or urlparse(url).netloc, url) != "third_party":
+                continue
+        except ValueError:  # 壊れた URL (不正な IPv6 など) は数えない
+            continue
+        urls.append(url)
+    sites = set()
+    for url in urls[:MAX_THIRD]:
+        host = source_sites.host_of(url)
+        if not host or source_sites.is_retail(host):
+            continue
+        if source_sites.registered_domain(host).split(".")[0] == "amazon":  # citable_urls と同じ
+            continue
+        sites.add(source_sites.site_key(host))
+    return sites
+
+
+def _fetched_at(per_dir, asin):
+    """書いてよい商品データなら取得日時、だめなら None。
+
+    通常の候補 (amazon.json) が取得時に外す商品を同じ判定で外す: 出品終了 (status gone)・
+    題名なし・信頼できない出品者・「残り N 点」の転売の兆候 (fetch_amazon)。per_asin には
+    これらも書き出されている (2026-12-03 の実データで候補 1,234 件中 約 260 件)。
+    """
+    import fetch_amazon
+    try:
+        d = _jload(os.path.join(per_dir, asin, "amazon.json"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(d, dict) or d.get("status") == "gone":
+        return None
+    item = d.get("item") if isinstance(d.get("item"), dict) else {}
+    if not item.get("title"):
+        return None
+    if not fetch_amazon.is_trusted_seller(str(item.get("seller") or "")):
+        return None
+    if fetch_amazon.is_low_stock_reseller_signal(str(item.get("availability") or "")):
+        return None
+    ts = d.get("fetched_at") or item.get("fetched_at")
+    return ts if isinstance(ts, str) else None
+
+
+def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flagged=None,
+               scorer=None, checked=()):
+    """候補の ASIN を最大 cap 件、商品データの新しい順で返す。
+
+    exclude: 外す ASIN (既存記事・open PR・ロック・出典の状態が待ち・直近の不合格・今回の候補)。
+    blocked: blocklist / quarantine。genre_flagged: ASIN -> ジャンル不一致か。
+    scorer: score_per_asin_info (should_defer で素材の足りない商品を外す。None なら外さない)。
+    checked: 記事レーンが見たことのある ASIN (後ろに回す。外しはしない)。
+    商品データ (per_asin/<ASIN>/amazon.json) の無い商品は書けないので外す。
+    """
+    if cap <= 0:
+        return []
+    try:
+        names = os.listdir(per_dir)
+    except OSError:
+        return []
+    exclude = set(exclude)
+    blocked = set(blocked)
+    checked = set(checked)
+    found = []
+    for asin in names:
+        if asin in exclude or asin in blocked:
+            continue
+        try:
+            if len(third_party_sites(per_dir, asin)) < MIN_SITES:
+                continue
+            ts = _fetched_at(per_dir, asin)
+        except Exception:  # noqa: BLE001,S112 — 1 商品のデータが壊れていても他は見る
+            continue
+        if ts is None:
+            continue
+        found.append((asin not in checked, ts, asin))
+    found.sort(reverse=True)
+    out = []
+    for _, _, asin in found:
+        if len(out) >= cap:
+            break
+        try:
+            if genre_flagged is not None and genre_flagged(asin):
+                continue
+        except Exception:  # noqa: BLE001,S112 — 判定の失敗で止めない (article_pick と同じ fail-open)
+            pass
+        if scorer is not None:
+            try:
+                if scorer.should_defer(scorer.score_asin(asin)):
+                    continue
+            except Exception:  # noqa: BLE001,S112 — 採点できない商品は足さない
+                continue
+        out.append(asin)
+    return out

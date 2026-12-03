@@ -22,7 +22,8 @@ import os
 import sys
 
 # cluster = data/cluster_plan.yaml の検索語で見つかった商品 (navi-brain#218 C2)
-POOLS = {"demand", "supply-random", "ranking-sniper", "rewrite-queue", "first-party", "cluster"}
+POOLS = {"demand", "supply-random", "ranking-sniper", "rewrite-queue", "first-party", "cluster",
+         "sourced-backlog"}  # sourced-backlog: K8 の記事レーンの出典が揃った未記事 (navi-brain#170 D1)
 
 
 def now_iso() -> str:

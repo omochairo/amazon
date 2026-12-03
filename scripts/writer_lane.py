@@ -342,6 +342,37 @@ def pick(env, rows, state_dir, run_id, forced, max_rewrites=0, exclude=()):
     return rewrites + rest
 
 
+def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=None):
+    """出典が揃った未記事の商品 (sourced_backlog) を候補の形で返す (navi-brain#170 D1)。
+
+    pick と同じものを外す: 既存記事・open PR・ロック・直近の出典不足・出典の状態が待ち
+    (exclude)・マージされずに close された直後 (#9239)・今回の候補。
+    出典の状態 (status) か台帳にある商品は、まだ見ていない商品の後ろに回す。
+    """
+    import article_pick
+    import sourced_backlog
+    ex = (article_asins() | open_pr_asins(env) | locked_asins(env)
+          | recent_skips(rows, env.now()) | set(exclude) | {o["asin"] for o in origins})
+    # #9239 の冷却。closed_path は pick が write_closed_rows で書いたファイル
+    ex = article_pick.exclude_recently_failed(ex, path=str(closed_path) if closed_path else None)
+    try:
+        import genre_gate
+
+        def genre_flagged(a):
+            return genre_gate.is_flagged_snapshot("data/raw/per_asin", a)
+    except Exception:  # noqa: BLE001 — 判定できなければ外さない (article_pick と同じ)
+        genre_flagged = None
+    try:
+        import score_per_asin_info as scorer
+    except Exception:  # noqa: BLE001
+        scorer = None
+    asins = sourced_backlog.candidates(
+        ex, cap, blocked=article_pick.load_blocklist() | article_pick.load_quarantine(),
+        genre_flagged=genre_flagged, scorer=scorer,
+        checked=set(status or ()) | {r["asin"] for r in rows if r.get("asin")})
+    return [{"asin": a, "pool": sourced_backlog.POOL, "source_keyword": None} for a in asins]
+
+
 # ---------------------------------------------------------------- 出典の事前確認 (A4)
 
 def precheck(asin, fetch, cand=None):
@@ -966,6 +997,19 @@ def cmd_run(args, env):
             today_d = dt.date.fromisoformat(today)
             skip = set() if args.asin else not_due_asins(status, today_d)
             origins = pick(env, rows, state, run_id, args.asin, args.max_rewrites, exclude=skip)
+            if not args.asin and args.max_backlog > 0:
+                # D1: 出典が揃った未記事の商品を候補の後ろに足す (通常の候補を見終わってから見る)
+                # 事前チェックの上限は通常の候補・書き直し (2 段目)・記事の点検の分を残して使う
+                cap = min(args.max_backlog, args.max_prechecks - len(origins) - args.max_rewrites
+                          - ARTICLE_RECHECKS)
+                try:
+                    more = backlog_origins(env, rows, origins, skip, cap, status,
+                                           closed_path=state / "closed_article_prs.json")
+                except Exception as e:  # noqa: BLE001 — 足す候補が組めなくても通常の候補は書く
+                    more = []
+                    ledger.add("error", stage="backlog", error=type(e).__name__, detail=str(e)[:500])
+                stats["backlog"] = len(more)
+                origins = origins + more
             stats["candidates"] = len(origins)
             seen = set()
 
@@ -1091,7 +1135,9 @@ def build_report(rows, pr_states, now, days=7):
     gate = last_end.get("gate")
     lines += [
         f"- 種類: {'試運転 (PR を作らない)' if start.get('dry_run') else '本番'}・書き手 {start.get('backend')} / {start.get('model')}",
-        f"- 候補 {last_end.get('candidates', 0)}・出典を確かめた {last_end.get('prechecked', 0)}・"
+        f"- 候補 {last_end.get('candidates', 0)}（うち出典つき未記事 {last_end.get('backlog', 0)}・"
+        f"PR {sum(1 for r in last_rows if r.get('event') == 'pr' and r.get('pool') == 'sourced-backlog')}）・"
+        f"出典を確かめた {last_end.get('prechecked', 0)}・"
         f"出典不足で外した {last_end.get('skip_sources', 0)}・ロック中で飛ばした {last_end.get('lock_busy', 0)}",
         f"- 書き手の呼び出し {last_end.get('calls', 0)} 回・合格 {last_end.get('passed', 0)}・PR {last_end.get('prs', 0)}・"
         f"不合格 {last_end.get('failed', 0)}・エラー {last_end.get('errors', 0)}・枠切れ {'あり' if last_end.get('quota_stop') else 'なし'}",
@@ -1177,6 +1223,8 @@ def main(argv=None):
     r.add_argument("--max-prechecks", type=int, default=40)
     r.add_argument("--max-rewrites", type=int, default=0,
                    help="書き直し待ち (rewrite_queue) から選ぶ上限 (本数に含む)。0 なら新記事だけ")
+    r.add_argument("--max-backlog", type=int, default=30,
+                   help="出典が揃った未記事の商品 (sourced_backlog) を候補の後ろに足す上限。0 なら足さない")
     r.add_argument("--backend", choices=["agy", "ollama"], default="agy")
     r.add_argument("--model", default=DEFAULT_MODEL)
     r.add_argument("--timeout", type=int, default=900)
