@@ -767,3 +767,50 @@ def test_article_short_rewrite_is_excluded_before_pick_but_writable_one_is_not(l
              clock=lambda: now)
     assert "B0SHORT001" in lane.seen["existing"]
     assert "B0WART0001" not in lane.seen["existing"] and "B0DUE00001" not in lane.seen["existing"]
+
+
+def _day_rows(day, limit, prs, quota=False, gate=None):
+    rows = [{"event": "run_start", "jst_date": day, "max_articles": limit}]
+    rows += [{"event": "pr", "jst_date": day, "asin": f"B0P{day[-2:]}{i:05d}"} for i in range(prs)]
+    if quota:
+        rows.append({"event": "quota", "jst_date": day})
+    if gate:
+        rows.append({"event": "gate", "jst_date": day, "reason": gate})
+    return rows
+
+
+def test_weekly_rule_verdicts():
+    # NOW は 2026-11-15 02:30 JST。直近 7 日 = 11-09〜11-15
+    days = [f"2026-11-{d:02d}" for d in range(9, 16)]
+    low = [r for d in days for r in _day_rows(d, 15, 3)]
+    assert wl.weekly_rule(low, NOW) == (0, 0, "据え置き")
+    # 上限に届いた日が 3 日 (PR 数か、上限で書かずに終えた回)
+    cap = low + [r for d in days[:2] for r in _day_rows(d, 15, 15)] + _day_rows(days[3], 15, 0, gate="daily articles 15 >= 15")
+    assert wl.weekly_rule(cap, NOW)[1:] == (3, "記事の上限を上げる")
+    # 枠切れが 1 日あれば上げない
+    assert wl.weekly_rule(cap + _day_rows(days[4], 15, 0, quota=True), NOW) == (1, 3, "据え置き")
+    # 枠切れ 2 日 (1 日は Claude 側) で下げる。窓の外の日は数えない
+    q = low + _day_rows(days[5], 15, 0, gate="agy MCP recorded quota for x until y")
+    got = wl.weekly_rule(q, NOW, other_quota_days={days[6], "2026-11-01"})
+    assert got[0] == 2 and got[2].startswith("記事の上限を下げる")
+    # 試運転の回は上限に数えない
+    dry = [{"event": "run_start", "jst_date": days[0], "max_articles": 1, "dry_run": True},
+           {"event": "pr", "jst_date": days[0]}]
+    assert wl.weekly_rule(dry, NOW)[1] == 0
+
+
+def test_mcp_quota_days(tmp_path):
+    p = tmp_path / "usage.jsonl"
+    p.write_text("\n".join([
+        json.dumps({"ts": "2026-11-23T10:00:00", "ok": False, "error": "agy の枠切れ (RESOURCE_EXHAUSTED)"}),
+        json.dumps({"ts": "2026-11-24T10:00:00", "ok": True, "error": None, "fell_back_from": "argon"}),
+        json.dumps({"ts": "2026-11-25T10:00:00", "ok": False, "error": "timeout"}),
+        "not json"]), encoding="utf-8")
+    assert wl.mcp_quota_days(p) == {"2026-11-23"}
+    assert wl.mcp_quota_days(tmp_path / "missing.jsonl") == set()
+
+
+def test_report_has_weekly_rule(lane):
+    lane.run(Writer([wresult(article(A1))]), "--max-articles", "1")
+    report = wl.build_report(ledger(lane), {}, NOW + dt.timedelta(hours=1), other_quota_days={"2026-11-14"})
+    assert "週の基準" in report and "枠切れの日 1" in report and "上限に届いた日 1" in report

@@ -1097,8 +1097,64 @@ def _runs(rows):
     return runs
 
 
-def build_report(rows, pr_states, now, days=7):
-    """台帳から直近の集計を Markdown (日本語) にする。pr_states は {url: state} か None。"""
+# navi-brain#170 §7-2 (K 2026-12-03): agy の枠は「記事を優先」と先に決めず、毎週この数字で
+# 記事の上限を上げ下げする
+RULE_QUOTA_DAYS = 2   # 枠切れの日が週にこれ以上 → 上限を下げる
+RULE_CAP_DAYS = 3     # 枠切れ 0 かつ 上限に届いた日が週にこれ以上 → 上限を上げる
+
+
+def mcp_quota_days(path=None):
+    """agy MCP (Claude 側の依頼) が枠切れで失敗した日 (JST の日付) の集合。読めなければ空。"""
+    if path is None:
+        path = Path(os.environ.get("LOCALAPPDATA", "")) / "agy" / "usage.jsonl"
+    out = set()
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                err = str(r.get("error") or "").lower()
+                # 重いモデルの枠切れで軽いモデルにやり直して通ったものは数えない (ok が真)
+                if not r.get("ok") and ("quota" in err or "resource_exhausted" in err or "429" in err):
+                    out.add(str(r.get("ts") or "")[:10])  # ts は K8 の現地時刻 (JST)
+    except OSError:
+        return set()
+    return out
+
+
+def weekly_rule(rows, now, days=7, other_quota_days=()):
+    """週の基準 (navi-brain#170 §7-2) の 1 行。(枠切れの日, 上限に届いた日, 判定) を返す。"""
+    window = {jst_day(now - dt.timedelta(days=i)) for i in range(days)}
+    quota = {r.get("jst_date") for r in rows
+             if r.get("event") == "quota"
+             or (r.get("event") == "gate" and "quota" in str(r.get("reason") or ""))}
+    quota = (quota | set(other_quota_days)) & window
+    cap = set()
+    for day in window:
+        drows = [r for r in rows if r.get("jst_date") == day]
+        limits = [int(r.get("max_articles") or 0) for r in drows
+                  if r.get("event") == "run_start" and not r.get("dry_run")]
+        prs = sum(1 for r in drows if r.get("event") == "pr")
+        if (limits and prs >= max(limits) > 0) or any(
+                r.get("event") == "gate" and str(r.get("reason") or "").startswith("daily articles")
+                for r in drows):
+            cap.add(day)
+    if len(quota) >= RULE_QUOTA_DAYS:
+        verdict = "記事の上限を下げる（Claude 側の agy の依頼も減らす）"
+    elif not quota and len(cap) >= RULE_CAP_DAYS:
+        verdict = "記事の上限を上げる"
+    else:
+        verdict = "据え置き"
+    return len(quota), len(cap), verdict
+
+
+def build_report(rows, pr_states, now, days=7, other_quota_days=()):
+    """台帳から直近の集計を Markdown (日本語) にする。pr_states は {url: state} か None。
+
+    other_quota_days: 記事レーン以外 (agy MCP) が枠切れで失敗した日。週の基準に足す。
+    """
     runs = _runs(rows)
     ends = [r for r in rows if r.get("event") == "run_end"]
     if not ends:
@@ -1187,6 +1243,10 @@ def build_report(rows, pr_states, now, days=7):
                      f"{skips} | {top} | {quota} | {avg} | {toks} |")
     if pr_states is None:
         lines += ["", "（PR のその後は gh で取得できなかった）"]
+    nq, nc, verdict = weekly_rule(rows, now, 7, other_quota_days)
+    lines += ["", f"週の基準（直近 7 日・navi-brain#170 §7-2）: 枠切れの日 {nq}（Claude 側を含む）・"
+              f"上限に届いた日 {nc} → **{verdict}**"
+              f"（枠切れ {RULE_QUOTA_DAYS} 日以上で下げる／枠切れ 0 かつ上限 {RULE_CAP_DAYS} 日以上で上げる）"]
     lines += ["", "台帳: K8 の C:\\Users\\AIsys\\k8jobs\\navi-writer\\ledger.jsonl ・ navi-brain#170"]
     return "\n".join(lines) + "\n"
 
@@ -1199,7 +1259,7 @@ def cmd_report(args, env):
     prefix = PR_TITLE.split("{", 1)[0]
     pr_states = ({r.get("url"): r.get("state") for r in data if str(r.get("title") or "").startswith(prefix)}
                  if isinstance(data, list) else None)
-    text = build_report(rows, pr_states, env.now(), days=args.days)
+    text = build_report(rows, pr_states, env.now(), days=args.days, other_quota_days=mcp_quota_days())
     if not args.post:
         sys.stdout.write(text)
         return 0
