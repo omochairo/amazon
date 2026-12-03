@@ -96,6 +96,20 @@ class MatchesTest(unittest.TestCase):
         # 「音楽が鳴る」は電子玩具の説明文に広く出るため include に入れない。
         self.assertFalse(bch._matches("音楽が鳴る 車のおもちゃ", theme))
 
+    def test_hiragana_include_and_deny(self):
+        # navi-brain#211 L2: ひらがな・文字 hub。
+        theme = bch.THEMES["hiragana"]
+        self.assertTrue(bch._matches("くもんのひらがなつみき", theme))
+        self.assertTrue(bch._matches("アンパンマン タッチであいうえお", theme))
+        self.assertTrue(bch._matches("磁石 50音 ボード", theme))
+        # 付属品・遊べる条件の説明にだけ出るもの
+        self.assertFalse(bch._matches("くもんの日本地図パズル ひらがなシール", theme))
+        self.assertFalse(bch._matches("推理カードゲーム ひらがなが読めなくても楽しめる", theme))
+        self.assertFalse(bch._matches("6歳のワーク もじ ひらがな", theme))
+        self.assertTrue(bch._matches("磁石 ５０音 ボード", theme))
+        # 「文字」は広すぎて入れない
+        self.assertFalse(bch._matches("頭文字d ラジコン", theme))
+
 
 class ThemeMinIvsOverrideTest(unittest.TestCase):
     def test_montessori_override_present(self):

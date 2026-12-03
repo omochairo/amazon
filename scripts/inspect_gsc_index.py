@@ -79,6 +79,7 @@ CORE_PAGE_PATHS: tuple[str, ...] = (
     "/toys-age-4/",
     "/toys-age-6/",
     "/english-toys/",
+    "/hiragana-toys/",
     "/math-toys/",
     "/montessori-toys/",
     "/music-toys/",
