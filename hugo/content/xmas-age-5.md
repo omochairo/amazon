@@ -14,6 +14,8 @@ params:
   feature_requires_data: true
   xmas_hub_url: /toys-age-4/
   xmas_hub_title: "4歳・5歳の知育玩具ランキング"
+  omcha_review_url: "https://omcha.jp/christmas-present-5years-ranking/"
+  omcha_review_title: "5歳のクリスマスプレゼント8選（作る・ルール・外遊び）"
 ---
 
 **「5歳の冬、少し背伸びした知育玩具を贈りたい」「細かいパーツが散らからないものがいい」** — そんな方に向けた、5歳のクリスマスプレゼント特集です。5歳前後から（少し下の対象年齢も含みます）遊べる最安値1万円までの知育玩具を、[知育スコア](/about-score/)（教育効果・安全性・長く遊べる・コスパの4軸）と年齢の合い方で選びました。
