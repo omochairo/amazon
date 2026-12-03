@@ -131,6 +131,22 @@ class CraftScienceThemeTest(unittest.TestCase):
         self.assertFalse(bch._matches("知育 科学 工作 おもちゃ", theme))
 
 
+class RideOnThemeTest(unittest.TestCase):
+    def test_ride_on_include_and_deny(self):
+        theme = bch.THEMES["ride-on"]
+        self.assertTrue(bch._matches("アンパンマン ゴー!ゴー!バギー 乗用玩具", theme))
+        self.assertTrue(bch._matches("ラングスジャパン バランスバイク ミニ", theme))
+        self.assertTrue(bch._matches("エデュテ ベビーファーストウォーカー 手押し車", theme))
+        self.assertFalse(bch._matches("brio プッシュ＆ゴー キリン 手押し車", theme))
+        # タグを特集へ振り替えた語は当てる (category_hub_tags.yaml と揃える)
+        self.assertTrue(bch._matches("ストライダー キックバイク", theme))
+        # 「乗り物」だけの車のおもちゃ・レゴの乗り物・付属品・説明文で触れるだけの物は入れない
+        self.assertFalse(bch._matches("トミカ 乗り物 ミニカー セット", theme))
+        self.assertFalse(bch._matches("レゴ シティ 乗用 ポリスカー", theme))
+        self.assertFalse(bch._matches("バランスバイク専用スタンド", theme))
+        self.assertFalse(bch._matches("モンテッソーリ 指先レッスンボックス 手押し車 色認識", theme))
+
+
 class KotobaThemeTest(unittest.TestCase):
     def test_kotoba_include_and_deny(self):
         theme = bch.THEMES["kotoba"]
