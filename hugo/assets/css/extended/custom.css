@@ -8633,6 +8633,20 @@ a.sale-notice-main::after {
 .post-content .ip-intro[open] > summary::after { transform: rotate(180deg); }
 .post-content .ip-intro-hint { margin-left: auto; font-size: .78rem; font-weight: 400; color: var(--secondary); white-space: nowrap; }
 .post-content .ip-intro[open] .ip-intro-hint { display: none; }
+/* テーマ hub の年齢・遊び方の節 (partials/theme_sections.html)。閉じた折りたたみで、見出しに区切りを並べる */
+.post-content .theme-sections { margin: 1rem 0 1.6rem; }
+.post-content .theme-sec { margin: 0 0 .6rem; border: 1px solid var(--border); border-radius: 10px; background: var(--entry); }
+.post-content .theme-sec > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .7rem; padding: .7rem 2rem .7rem .9rem; cursor: pointer; list-style: none; position: relative; }
+.post-content .theme-sec > summary::-webkit-details-marker { display: none; }
+.post-content .theme-sec > summary::after { content: "▾"; position: absolute; right: .9rem; top: .7rem; color: var(--secondary); transition: transform .2s; }
+.post-content .theme-sec[open] > summary::after { transform: rotate(180deg); }
+.post-content .theme-sec-title { font-weight: 700; }
+.post-content .theme-sec-keys { font-size: .82rem; color: var(--secondary); line-height: 1.6; }
+.post-content .theme-sec[open] { padding-bottom: .4rem; }
+.post-content .theme-sec .ip-sub, .post-content .theme-sec .ip-cards { margin-left: .7rem; margin-right: .7rem; }
+.post-content .theme-sections > .ip-note { font-size: .82rem; color: var(--secondary); }
+.post-content .theme-sec .ip-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 600px) { .post-content .theme-sec .ip-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .post-content .ip-intro-body { padding: 0 .9rem .4rem; }
 .post-content .ip-intro-body > p:first-child { margin-top: 0; }
 
