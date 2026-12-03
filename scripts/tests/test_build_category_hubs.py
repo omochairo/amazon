@@ -1050,5 +1050,58 @@ class CompareTableTest(unittest.TestCase):
         self.assertEqual(len(bands["lt3000"]["items"]), 3)
 
 
+
+
+class ThemeSectionsTest(unittest.TestCase):
+    """navi-brain#211: テーマ hub の年齢・遊び方の節。"""
+
+    def _pool(self):
+        recs = []
+        # 1 歳 3 件・3 歳 2 件・6 歳 1 件 (6 歳は 1 件なので節にしない)
+        for i, (mm, types) in enumerate([(12, ["blocks"]), (12, ["puzzle"]), (18, ["blocks"]),
+                                         (36, ["puzzle"]), (40, ["blocks"]), (80, ["games"])]):
+            r = _rec(f"B0TEST{i:04d}", 4.0, 90 - i, 1000)
+            r.age_min_months = mm
+            recs.append((r, types))
+        return [r for r, _ in recs], {r.asin: t for r, t in recs}
+
+    def test_age_and_type_sections(self):
+        pool, types_of = self._pool()
+        out = bch.theme_sections(pool, {}, types_of)
+        ages = {s["key"]: s for s in out["age_sections"]}
+        self.assertEqual(set(ages), {"age-1", "age-3"})
+        self.assertEqual(ages["age-1"]["count"], 3)
+        # 並びはプールの順 (スコア順)
+        self.assertEqual([i["asin"] for i in ages["age-1"]["items"]],
+                         ["B0TEST0000", "B0TEST0001", "B0TEST0002"])
+        types = [s["key"] for s in out["type_sections"]]
+        self.assertEqual(types, ["blocks", "puzzle"])  # games は 1 件で出さない・多い順
+
+    def test_type_covering_most_of_pool_is_dropped(self):
+        pool, _ = self._pool()
+        types_of = {r.asin: ["stem"] + (["blocks"] if i < 2 else ["puzzle"] if i < 4 else [])
+                    for i, r in enumerate(pool)}
+        out = bch.theme_sections(pool, {}, types_of)
+        # stem は全件に付くので節にしない。残りは blocks / puzzle の 2 つ
+        self.assertEqual([s["key"] for s in out["type_sections"]], ["blocks", "puzzle"])
+
+    def test_single_kind_hides_whole_axis(self):
+        pool, types_of = self._pool()
+        only_one_age = [r for r in pool if r.age_min_months < 24]
+        out = bch.theme_sections(only_one_age, {}, {r.asin: types_of[r.asin] for r in only_one_age})
+        self.assertEqual(out["age_sections"], [])  # 1 区切りだけでは選び分けにならない
+
+    def test_mm_index_fallback_and_limit(self):
+        recs = [_rec(f"B0LIM{i:05d}", 4.0, 90 - i, 1000) for i in range(6)]
+        mm = {r.asin: (12 if i < 5 else 40) for i, r in enumerate(recs)}
+        mm[recs[5].asin] = 40
+        recs.append(_rec("B0LIM99999", 4.0, 10, 1000))
+        mm["B0LIM99999"] = 44
+        out = bch.theme_sections(recs, mm, {})
+        a1 = [s for s in out["age_sections"] if s["key"] == "age-1"][0]
+        self.assertEqual(a1["count"], 5)
+        self.assertEqual(len(a1["items"]), bch.THEME_AGE_SECTION_MAX)
+
+
 if __name__ == "__main__":
     unittest.main()

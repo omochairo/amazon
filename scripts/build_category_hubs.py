@@ -1110,12 +1110,61 @@ def serialize_hub(items, theme_key: str, generated_at: str,
     return payload
 
 
+# テーマ hub の「年齢で選ぶ」「遊び方で選ぶ」(navi-brain#211 L2 のレビュー: 導入文は年齢・遊び方で
+# 選べと言うのに、並びがスコア順だけだった)。キャラクターのページ (ip_hubs) と同じ区切り・同じカード。
+THEME_SECTION_MIN = 2         # 節に入れる商品がこれ未満の区切りは出さない (1 件では選び分けにならない)
+THEME_AGE_SECTION_MAX = 4     # 年齢の節に並べる件数
+THEME_TYPE_SECTION_MAX = 4    # 遊び方の節に並べる件数 (カードの列 4 列・スマホ 2 列に揃える)
+THEME_TYPE_SECTIONS_MAX = 5   # 遊び方の節の数 (多い順)
+THEME_TYPE_COVER_MAX = 0.8    # テーマの 8 割以上に付く種類は節にしない (プログラミングの「科学・プログラミング」)
+THEME_KINDS_MIN = 2           # 区切りがこれ未満なら、その観点の節ごと出さない
+
+
+def theme_sections(pool, mm_index: dict[str, int], types_of: dict[str, list[str]]) -> dict[str, list]:
+    """テーマ hub の ``{"age_sections": [...], "type_sections": [...]}``。
+
+    ``pool`` はテーマに当たりスコアの条件を満たす商品全部 (スコア順)。各節の商品は ip_hubs._brief と
+    同じ形 (ip_card.html で描く)。count はその区切りの商品数。
+    """
+    import ip_hubs as iph
+    import toy_type
+
+    def age_of(rec):
+        return rec.age_min_months if rec.age_min_months is not None else mm_index.get(rec.asin)
+
+    ages = []
+    for bkey, label, _lo, _hi in iph.AGE_BUCKETS:
+        members = [r for r in pool if iph._bucket(age_of(r)) == bkey]
+        if len(members) < THEME_SECTION_MIN:
+            continue
+        ages.append({"key": bkey, "label": label, "count": len(members),
+                     "items": [iph._brief(r, age_of(r), types_of.get(r.asin, []))
+                               for r in members[:THEME_AGE_SECTION_MAX]]})
+    from collections import Counter
+    counts = Counter(t for r in pool for t in types_of.get(r.asin, []))
+    types = []
+    for tkey, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])):
+        if n < THEME_SECTION_MIN or (pool and n / len(pool) >= THEME_TYPE_COVER_MAX):
+            continue
+        members = [r for r in pool if tkey in types_of.get(r.asin, [])]
+        types.append({"key": tkey, "label": toy_type.label(tkey), "count": n,
+                      "items": [iph._brief(r, age_of(r), types_of.get(r.asin, []))
+                                for r in members[:THEME_TYPE_SECTION_MAX]]})
+        if len(types) >= THEME_TYPE_SECTIONS_MAX:
+            break
+    return {"age_sections": ages if len(ages) >= THEME_KINDS_MIN else [],
+            "type_sections": types if len(types) >= THEME_KINDS_MIN else []}
+
+
 def _write_hub(out_hugo: Path, key: str, items, generated_at: str,
                counts: dict[str, int], label: str,
                *, lineup: list[dict[str, Any]] | None = None,
-               compare_table: dict[str, Any] | None = None) -> None:
+               compare_table: dict[str, Any] | None = None,
+               extra: dict[str, Any] | None = None) -> None:
     payload = serialize_hub(items, key, generated_at, lineup=lineup,
                             compare_table=compare_table)
+    if extra:
+        payload.update(extra)
     (out_hugo / f"{key}.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
@@ -1168,16 +1217,31 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
     out_hugo.mkdir(parents=True, exist_ok=True)
     counts: dict[str, int] = {}
     hub_index: list[dict[str, str]] = []
+    theme_raw = None
     if themes:
         text_index = build_theme_text_index(articles_dir)
+        import ip_hubs as iph
+        import toy_type
+        theme_mm = build_min_months_index(articles_dir)
+        theme_raw = iph.load_raw_articles(articles_dir)
+        theme_per_asin = per_asin_dir or Path("data/raw/per_asin")
+        types_cache: dict[str, list[str]] = {}  # 1 商品が複数のテーマに入るので amazon.json は 1 回だけ読む
+
+        def _types(asin: str) -> list[str]:
+            if asin not in types_cache:
+                types_cache[asin] = toy_type.classify_article(theme_raw.get(asin) or {},
+                                                              iph._amazon_item(theme_per_asin, asin))
+            return types_cache[asin]
         for key in themes:
             theme = THEMES[key]
             # テーマ個別 min_ivs があれば優先 (#3654 montessori=3.4)。
             theme_min_ivs = theme.get("min_ivs", min_ivs)
-            items = build_hub(records, text_index, theme,
-                              top_n=top_n, min_ivs=theme_min_ivs)
-            items = prioritize_ranked(items, ranking_history, today)
-            _write_hub(out_hugo, key, items, generated_at, counts, theme["label"])
+            pool = build_hub(records, text_index, theme,
+                             top_n=len(records), min_ivs=theme_min_ivs)
+            items = prioritize_ranked(pool[:top_n], ranking_history, today)
+            types_of = {r.asin: _types(r.asin) for r in pool}
+            _write_hub(out_hugo, key, items, generated_at, counts, theme["label"],
+                       extra=theme_sections(pool, theme_mm, types_of))
             hub_index.append({"key": key, "label": theme["label"],
                               "url": f"/{key}-toys/"})
     mm_index = build_min_months_index(articles_dir) if age_hubs else None
@@ -1220,8 +1284,8 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
         "top": top_payload, "age": age_payload,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     counts["new_arrivals_top"] = len(top_payload)
-    raw_index = None
-    if xmas or ip_hubs or family_games:
+    raw_index = theme_raw  # テーマの節で読んだ記事 JSON を使い回す (全記事の 2 回読みを避ける)
+    if raw_index is None and (xmas or ip_hubs or family_games):
         import ip_hubs as iph
         raw_index = iph.load_raw_articles(articles_dir)
     if xmas:

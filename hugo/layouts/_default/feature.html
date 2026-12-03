@@ -113,6 +113,8 @@
   </details>
   {{- else }}
   {{ $content }}
+  {{- /* テーマ hub の年齢・遊び方の節 (navi-brain#211)。age_sections / type_sections を持つのはテーマ hub だけ */ -}}
+  {{- if and $data (not (hasPrefix $type "age-")) }}{{ partial "theme_sections.html" $data }}{{ end }}
   {{- end }}
   {{- /* navi-brain#211: キャラクター別の束ねページ。選び分け・比較表・年齢/シリーズ/遊び方の節 */ -}}
   {{- if and $isIP $data }}
