@@ -131,6 +131,32 @@ class CraftScienceThemeTest(unittest.TestCase):
         self.assertFalse(bch._matches("知育 科学 工作 おもちゃ", theme))
 
 
+class KotobaThemeTest(unittest.TestCase):
+    def test_kotoba_include_and_deny(self):
+        theme = bch.THEMES["kotoba"]
+        self.assertTrue(bch._matches("アンパンマン ことばずかん3000 英語も", theme))
+        self.assertTrue(bch._matches("アンパンマンおしゃべりパソコン", theme))
+        self.assertTrue(bch._matches("最強王図鑑パソコン", theme))
+        self.assertTrue(bch._matches("もじぴったん 言葉遊び", theme))
+        self.assertTrue(bch._matches("おしゃべりパウフェクトずかん", theme))
+        # 説明文の「言葉の発達」「語彙力」だけでは当てない (おままごと・ブロックが混ざる)
+        self.assertFalse(bch._matches("木製おままごと 親子の会話から言葉の発達を学べる", theme))
+        self.assertFalse(bch._matches("デュプロ 語彙力や表現力を伸ばせます", theme))
+        # 「パソコン」単独 (AC アダプターの説明) は当てない
+        self.assertFalse(bch._matches("バンダイ用 acアダプター 知育 パソコン 対応", theme))
+        # 「かかるため」に当たる「かるた」、話すだけの電子玩具、会話ゲームは入れない
+        self.assertFalse(bch._matches("押す力が前方にかかるため前輪が浮かない", theme))
+        self.assertFalse(bch._matches("アンパンマンがおしゃべり! わくわくドームキャッチャー", theme))
+        self.assertFalse(bch._matches("会話型心理ゲーム 人狼", theme))
+        # 英語が主の物・付属品・説明文の言い回し
+        self.assertFalse(bch._matches("おしゃべりバイリンガル・スマートフォン ことば", theme))
+        self.assertFalse(bch._matches("leapfrog abcフォニックス ワードビルダー ことば", theme))
+        self.assertFalse(bch._matches("アンパンマン 知育パッド アダプタ", theme))
+        self.assertFalse(bch._matches("カードのお題を言葉を使わずに表現", theme))
+        # タグを特集へ振り替えた語は当てる (category_hub_tags.yaml と揃える)
+        self.assertTrue(bch._matches("言葉遊び カードゲーム", theme))
+
+
 class ThemeMinIvsOverrideTest(unittest.TestCase):
     def test_montessori_override_present(self):
         # #3654: montessori だけ 3.4 に緩和され、他テーマは既定を継承する。
