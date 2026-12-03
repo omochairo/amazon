@@ -111,6 +111,26 @@ class MatchesTest(unittest.TestCase):
         self.assertFalse(bch._matches("頭文字d ラジコン", theme))
 
 
+class CraftScienceThemeTest(unittest.TestCase):
+    def test_craft_science_include_and_deny(self):
+        # navi-brain#218 craft-science-kits: 工作・実験キット hub。
+        theme = bch.THEMES["craft-science"]
+        self.assertTrue(bch._matches("学研の科学 水素エネルギーロケット", theme))
+        self.assertTrue(bch._matches("はじめてのダンボール工作キット きょうりゅう", theme))
+        self.assertTrue(bch._matches("4m キッチンサイエンスセット 自由研究", theme))
+        self.assertTrue(bch._matches("アーテック 手回し発電組立キット", theme))
+        # トミカの「化石運搬車」・プラモデルの「組み立てキット」・体験の題材に化石発掘を挙げる電子玩具
+        self.assertFalse(bch._matches("トミカ no.57 化石運搬車 化石発掘", theme))
+        self.assertFalse(bch._matches("ミニプラ ギャバリオン 組み立てキット", theme))
+        self.assertFalse(bch._matches("sega fave epico たいけん100 化石発掘", theme))
+        # タグを特集へ振り替えた語は当てる (category_hub_tags.yaml と揃える)
+        self.assertTrue(bch._matches("ペットボトル 科学工作", theme))
+        self.assertTrue(bch._matches("実験・科学 セット", theme))
+        self.assertFalse(bch._matches("竹ひご 工作キット 材料", theme))
+        # 「工作」「科学」単独は広すぎて入れない
+        self.assertFalse(bch._matches("知育 科学 工作 おもちゃ", theme))
+
+
 class ThemeMinIvsOverrideTest(unittest.TestCase):
     def test_montessori_override_present(self):
         # #3654: montessori だけ 3.4 に緩和され、他テーマは既定を継承する。
