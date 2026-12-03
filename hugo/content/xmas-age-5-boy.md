@@ -14,6 +14,8 @@ params:
   feature_requires_data: true
   xmas_hub_url: /toys-age-4/
   xmas_hub_title: "4歳・5歳の知育玩具ランキング"
+  omcha_review_url: "https://omcha.jp/christmas-present-5years-ranking/"
+  omcha_review_title: "5歳のクリスマスプレゼント8選（作る・ルール・外遊び）"
 ---
 
 **「5歳の男の子へのクリスマスプレゼント、ほかの家ではどんな物を贈っている？」** — そんな方に向けた特集です。対象年齢が5歳前後で最安値1万円までの知育玩具から、おもちゃいろが集めた購入者の声で、贈った相手として「男の子」と書かれていた商品を先に並べました。
