@@ -96,6 +96,82 @@ class MatchesTest(unittest.TestCase):
         # 「音楽が鳴る」は電子玩具の説明文に広く出るため include に入れない。
         self.assertFalse(bch._matches("音楽が鳴る 車のおもちゃ", theme))
 
+    def test_hiragana_include_and_deny(self):
+        # navi-brain#211 L2: ひらがな・文字 hub。
+        theme = bch.THEMES["hiragana"]
+        self.assertTrue(bch._matches("くもんのひらがなつみき", theme))
+        self.assertTrue(bch._matches("アンパンマン タッチであいうえお", theme))
+        self.assertTrue(bch._matches("磁石 50音 ボード", theme))
+        # 付属品・遊べる条件の説明にだけ出るもの
+        self.assertFalse(bch._matches("くもんの日本地図パズル ひらがなシール", theme))
+        self.assertFalse(bch._matches("推理カードゲーム ひらがなが読めなくても楽しめる", theme))
+        self.assertFalse(bch._matches("6歳のワーク もじ ひらがな", theme))
+        self.assertTrue(bch._matches("磁石 ５０音 ボード", theme))
+        # 「文字」は広すぎて入れない
+        self.assertFalse(bch._matches("頭文字d ラジコン", theme))
+
+
+class CraftScienceThemeTest(unittest.TestCase):
+    def test_craft_science_include_and_deny(self):
+        # navi-brain#218 craft-science-kits: 工作・実験キット hub。
+        theme = bch.THEMES["craft-science"]
+        self.assertTrue(bch._matches("学研の科学 水素エネルギーロケット", theme))
+        self.assertTrue(bch._matches("はじめてのダンボール工作キット きょうりゅう", theme))
+        self.assertTrue(bch._matches("4m キッチンサイエンスセット 自由研究", theme))
+        self.assertTrue(bch._matches("アーテック 手回し発電組立キット", theme))
+        # トミカの「化石運搬車」・プラモデルの「組み立てキット」・体験の題材に化石発掘を挙げる電子玩具
+        self.assertFalse(bch._matches("トミカ no.57 化石運搬車 化石発掘", theme))
+        self.assertFalse(bch._matches("ミニプラ ギャバリオン 組み立てキット", theme))
+        self.assertFalse(bch._matches("sega fave epico たいけん100 化石発掘", theme))
+        # タグを特集へ振り替えた語は当てる (category_hub_tags.yaml と揃える)
+        self.assertTrue(bch._matches("ペットボトル 科学工作", theme))
+        self.assertTrue(bch._matches("実験・科学 セット", theme))
+        self.assertFalse(bch._matches("竹ひご 工作キット 材料", theme))
+        # 「工作」「科学」単独は広すぎて入れない
+        self.assertFalse(bch._matches("知育 科学 工作 おもちゃ", theme))
+
+
+class RideOnThemeTest(unittest.TestCase):
+    def test_ride_on_include_and_deny(self):
+        theme = bch.THEMES["ride-on"]
+        self.assertTrue(bch._matches("アンパンマン ゴー!ゴー!バギー 乗用玩具", theme))
+        self.assertTrue(bch._matches("ラングスジャパン バランスバイク ミニ", theme))
+        self.assertTrue(bch._matches("エデュテ ベビーファーストウォーカー 手押し車", theme))
+        self.assertFalse(bch._matches("brio プッシュ＆ゴー キリン 手押し車", theme))
+        # タグを特集へ振り替えた語は当てる (category_hub_tags.yaml と揃える)
+        self.assertTrue(bch._matches("ストライダー キックバイク", theme))
+        # 「乗り物」だけの車のおもちゃ・レゴの乗り物・付属品・説明文で触れるだけの物は入れない
+        self.assertFalse(bch._matches("トミカ 乗り物 ミニカー セット", theme))
+        self.assertFalse(bch._matches("レゴ シティ 乗用 ポリスカー", theme))
+        self.assertFalse(bch._matches("バランスバイク専用スタンド", theme))
+        self.assertFalse(bch._matches("モンテッソーリ 指先レッスンボックス 手押し車 色認識", theme))
+
+
+class KotobaThemeTest(unittest.TestCase):
+    def test_kotoba_include_and_deny(self):
+        theme = bch.THEMES["kotoba"]
+        self.assertTrue(bch._matches("アンパンマン ことばずかん3000 英語も", theme))
+        self.assertTrue(bch._matches("アンパンマンおしゃべりパソコン", theme))
+        self.assertTrue(bch._matches("最強王図鑑パソコン", theme))
+        self.assertTrue(bch._matches("もじぴったん 言葉遊び", theme))
+        self.assertTrue(bch._matches("おしゃべりパウフェクトずかん", theme))
+        # 説明文の「言葉の発達」「語彙力」だけでは当てない (おままごと・ブロックが混ざる)
+        self.assertFalse(bch._matches("木製おままごと 親子の会話から言葉の発達を学べる", theme))
+        self.assertFalse(bch._matches("デュプロ 語彙力や表現力を伸ばせます", theme))
+        # 「パソコン」単独 (AC アダプターの説明) は当てない
+        self.assertFalse(bch._matches("バンダイ用 acアダプター 知育 パソコン 対応", theme))
+        # 「かかるため」に当たる「かるた」、話すだけの電子玩具、会話ゲームは入れない
+        self.assertFalse(bch._matches("押す力が前方にかかるため前輪が浮かない", theme))
+        self.assertFalse(bch._matches("アンパンマンがおしゃべり! わくわくドームキャッチャー", theme))
+        self.assertFalse(bch._matches("会話型心理ゲーム 人狼", theme))
+        # 英語が主の物・付属品・説明文の言い回し
+        self.assertFalse(bch._matches("おしゃべりバイリンガル・スマートフォン ことば", theme))
+        self.assertFalse(bch._matches("leapfrog abcフォニックス ワードビルダー ことば", theme))
+        self.assertFalse(bch._matches("アンパンマン 知育パッド アダプタ", theme))
+        self.assertFalse(bch._matches("カードのお題を言葉を使わずに表現", theme))
+        # タグを特集へ振り替えた語は当てる (category_hub_tags.yaml と揃える)
+        self.assertTrue(bch._matches("言葉遊び カードゲーム", theme))
+
 
 class ThemeMinIvsOverrideTest(unittest.TestCase):
     def test_montessori_override_present(self):
@@ -195,6 +271,58 @@ class RunTest(unittest.TestCase):
             self.assertEqual(counts["english"], 1)
             data = json.loads((out / "english.json").read_text(encoding="utf-8"))
             self.assertEqual(data["items"][0]["asin"], "B0ENG1")
+
+    def test_theme_lists_same_product_once(self):
+        """同じ商品の別出品 (ASIN 違い・同じ名前) はテーマ特集の上位に 1 回だけ。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            adir = pathlib.Path(tmp) / "articles"
+            adir.mkdir()
+            for asin, name in [("B0ENG1", "アンパンマン ことばずかんPremium"),
+                               ("B0ENG2", "アンパンマン ことばずかん Premium"),
+                               ("B0ENG3", "べつの英語トイ")]:
+                doc = {
+                    "slug": f"eigo-{asin}", "title": "英語のおもちゃ",
+                    "tags": ["英語"], "keywords": ["フォニックス"],
+                    "product": {
+                        "asin": asin, "name": name, "brand": "ACME",
+                        "ivs_score": 4.5, "best_price": 2000, "best_platform": "amazon",
+                        "prices": {"amazon": {"url": f"https://amazon/{asin}"}},
+                    },
+                }
+                (adir / f"2026-06-01-{asin}.json").write_text(
+                    json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+            out = pathlib.Path(tmp) / "features"
+            # top_n=2: 除いた別出品の枠に次の商品が繰り上がる
+            counts = bch.run(adir, out, top_n=2, min_ivs=0.0, themes=["english"])
+            self.assertEqual(counts["english"], 2)
+            data = json.loads((out / "english.json").read_text(encoding="utf-8"))
+            names = [it["name"] for it in data["items"]]
+            self.assertEqual(sum("ことばずかん" in n for n in names), 1)
+            self.assertIn("べつの英語トイ", names)
+
+
+class DedupeSameProductTest(unittest.TestCase):
+    def _named(self, asin, ivs100, name):
+        r = _rec(asin, 4.5, ivs100, 3000)
+        r.name = name
+        return r
+
+    def test_keeps_first_listing_and_order(self):
+        pool = [self._named("A", 95, "たまごっちオリジナル Lots of Love"),
+                self._named("B", 90, "べつの商品"),
+                self._named("C", 85, "たまごっちオリジナル Lots of Love"),
+                self._named("D", 80, "もうひとつの商品")]
+        self.assertEqual([r.asin for r in bch.dedupe_same_product(pool)], ["A", "B", "D"])
+
+    def test_name_contained_in_other_is_same(self):
+        # 6 文字以上の名前がもう一方に含まれていれば同じ商品 (_same_product の判定のまま)
+        pool = [self._named("A", 95, "ピタゴラス BASIC ボールコースター"),
+                self._named("B", 90, "ピタゴラス BASIC ボールコースターサウンド")]
+        self.assertEqual([r.asin for r in bch.dedupe_same_product(pool)], ["A"])
+
+    def test_short_names_are_not_merged(self):
+        pool = [self._named("A", 95, "abc"), self._named("B", 90, "abc")]
+        self.assertEqual([r.asin for r in bch.dedupe_same_product(pool)], ["A", "B"])
 
 
 class ParseMinMonthsTest(unittest.TestCase):
@@ -797,6 +925,80 @@ class BuildXmasPagesTest(unittest.TestCase):
         self.assertEqual(list(accepted), [k for k, p in bch.XMAS_PAGES.items() if p["kind"] != "school"])
 
 
+class BuildBirthdayPagesTest(unittest.TestCase):
+    """誕生日 × 年齢のページ (2026-12-03): クリスマスページと同じ選び方で、同じ年齢のクリスマスページとは 7 件まで。"""
+
+    def _recs(self, n, prefix, mm_value, mm, ivs100=90):
+        return BuildXmasPagesTest._recs(self, n, prefix, mm_value, mm, ivs100)
+
+    def test_shared_with_xmas_is_capped(self):
+        mm = {}
+        recs = self._recs(20, "B", 12, mm)
+        xmas = {r.asin for r in recs[:15]}  # スコアの高い 15 件はクリスマスページと同じ
+        accepted, skipped = bch.build_birthday_pages(recs, mm, {}, {}, {"xmas-age-1": xmas}, min_ivs=0.0)
+        items = accepted["birthday-age-1"]
+        self.assertEqual(len(items), bch.XMAS_MIN_ITEMS)
+        self.assertEqual(sum(1 for r in items if r.asin in xmas), bch.BDAY_XMAS_SHARED_MAX)
+
+    def test_too_few_without_xmas_items(self):
+        # クリスマスページと同じ 15 件のほかに 3 件しかない → 7 + 3 = 10 件で作らない
+        mm = {}
+        recs = self._recs(18, "C", 24, mm)
+        xmas = {r.asin for r in recs[:15]}
+        accepted, skipped = bch.build_birthday_pages(recs, mm, {}, {}, {"xmas-age-2": xmas}, min_ivs=0.0)
+        self.assertNotIn("birthday-age-2", accepted)
+        self.assertEqual(skipped["birthday-age-2"], f"too_few: 10 < {bch.XMAS_MIN_ITEMS}")
+
+    def test_overlap_between_birthday_pages_keeps_the_first(self):
+        mm = {}
+        recs = self._recs(14, "F", 48, mm)
+        accepted, skipped = bch.build_birthday_pages(recs, mm, {}, {}, {}, min_ivs=0.0)
+        self.assertIn("birthday-age-4", accepted)
+        self.assertEqual(skipped["birthday-age-5"], "overlap: birthday-age-4 100%")
+
+    def test_run_writes_pages_and_index(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            adir = pathlib.Path(tmp) / "articles"
+            adir.mkdir()
+            for i in range(30):
+                asin = f"B0BDAY1{i:03d}"
+                doc = {
+                    "slug": asin, "title": "t",
+                    "persona_fit": {"age_range": "1歳〜"},
+                    "product": {"asin": asin, "name": f"一歳のおもちゃ {chr(0x30A2 + i)}号",
+                                "brand": f"メーカー{i}", "ivs_score": 4.5,
+                                "best_price": 4000, "best_platform": "amazon",
+                                "prices": {"amazon": {"url": f"https://amazon/{asin}"}}},
+                }
+                (adir / f"2026-06-01-{asin}.json").write_text(
+                    json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+            out = pathlib.Path(tmp) / "features"
+            # クリスマスページを作らない呼び方: 1歳の年齢 hub の上位 24 件から 6 件 + 残り 6 件で 12 件
+            counts = bch.run(adir, out, top_n=24, min_ivs=0.0, themes=[], age_hubs=[], xmas=False,
+                             family_games=False, history_path=pathlib.Path(tmp) / "none.json")
+            files = {p.name for p in out.glob("birthday-*.json")}
+            page1 = json.loads((out / "birthday-age-1.json").read_text(encoding="utf-8"))
+            index = json.loads((out / "birthday_index.json").read_text(encoding="utf-8"))
+        self.assertEqual(files, {f"{k}.json" for k in bch.BDAY_PAGES})
+        self.assertEqual(counts["birthday-age-1"], 12)
+        self.assertEqual(page1["occasion"], "誕生日")
+        self.assertIn("xmas_page", page1)
+        self.assertNotIn("xmas_url", page1)  # クリスマスページが無ければリンクしない
+        # 2歳のページも「1 歳下から」の品で作れる (1歳のページとは 6 割未満の重なり)。作ったページだけ載る
+        self.assertEqual([r["key"] for r in index], ["birthday-age-1", "birthday-age-2"])
+        self.assertEqual(index[0], {"key": "birthday-age-1", "label": "1歳", "hub": "age-1",
+                                    "url": "/birthday-age-1/", "age": "1"})
+
+    def test_birthday_false_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            adir = pathlib.Path(tmp) / "articles"
+            adir.mkdir()
+            out = pathlib.Path(tmp) / "features"
+            bch.run(adir, out, top_n=24, min_ivs=0.0, themes=[], age_hubs=[], birthday=False,
+                    history_path=pathlib.Path(tmp) / "none.json")
+            self.assertFalse((out / "birthday_index.json").exists())
+
+
 class RunXmasPagesTest(unittest.TestCase):
     def test_writes_all_pages_and_index_of_built_ones(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1034,6 +1236,59 @@ class CompareTableTest(unittest.TestCase):
         self.assertEqual(moved[0]["best_price"], 4500)
         self.assertEqual(moved[0]["age_min_months"], 12)
         self.assertEqual(len(bands["lt3000"]["items"]), 3)
+
+
+
+
+class ThemeSectionsTest(unittest.TestCase):
+    """navi-brain#211: テーマ hub の年齢・遊び方の節。"""
+
+    def _pool(self):
+        recs = []
+        # 1 歳 3 件・3 歳 2 件・6 歳 1 件 (6 歳は 1 件なので節にしない)
+        for i, (mm, types) in enumerate([(12, ["blocks"]), (12, ["puzzle"]), (18, ["blocks"]),
+                                         (36, ["puzzle"]), (40, ["blocks"]), (80, ["games"])]):
+            r = _rec(f"B0TEST{i:04d}", 4.0, 90 - i, 1000)
+            r.age_min_months = mm
+            recs.append((r, types))
+        return [r for r, _ in recs], {r.asin: t for r, t in recs}
+
+    def test_age_and_type_sections(self):
+        pool, types_of = self._pool()
+        out = bch.theme_sections(pool, {}, types_of)
+        ages = {s["key"]: s for s in out["age_sections"]}
+        self.assertEqual(set(ages), {"age-1", "age-3"})
+        self.assertEqual(ages["age-1"]["count"], 3)
+        # 並びはプールの順 (スコア順)
+        self.assertEqual([i["asin"] for i in ages["age-1"]["items"]],
+                         ["B0TEST0000", "B0TEST0001", "B0TEST0002"])
+        types = [s["key"] for s in out["type_sections"]]
+        self.assertEqual(types, ["blocks", "puzzle"])  # games は 1 件で出さない・多い順
+
+    def test_type_covering_most_of_pool_is_dropped(self):
+        pool, _ = self._pool()
+        types_of = {r.asin: ["stem"] + (["blocks"] if i < 2 else ["puzzle"] if i < 4 else [])
+                    for i, r in enumerate(pool)}
+        out = bch.theme_sections(pool, {}, types_of)
+        # stem は全件に付くので節にしない。残りは blocks / puzzle の 2 つ
+        self.assertEqual([s["key"] for s in out["type_sections"]], ["blocks", "puzzle"])
+
+    def test_single_kind_hides_whole_axis(self):
+        pool, types_of = self._pool()
+        only_one_age = [r for r in pool if r.age_min_months < 24]
+        out = bch.theme_sections(only_one_age, {}, {r.asin: types_of[r.asin] for r in only_one_age})
+        self.assertEqual(out["age_sections"], [])  # 1 区切りだけでは選び分けにならない
+
+    def test_mm_index_fallback_and_limit(self):
+        recs = [_rec(f"B0LIM{i:05d}", 4.0, 90 - i, 1000) for i in range(6)]
+        mm = {r.asin: (12 if i < 5 else 40) for i, r in enumerate(recs)}
+        mm[recs[5].asin] = 40
+        recs.append(_rec("B0LIM99999", 4.0, 10, 1000))
+        mm["B0LIM99999"] = 44
+        out = bch.theme_sections(recs, mm, {})
+        a1 = [s for s in out["age_sections"] if s["key"] == "age-1"][0]
+        self.assertEqual(a1["count"], 5)
+        self.assertEqual(len(a1["items"]), bch.THEME_AGE_SECTION_MAX)
 
 
 if __name__ == "__main__":

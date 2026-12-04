@@ -87,6 +87,19 @@ class ExclusionTests(unittest.TestCase):
                                brand_words=["ハペ"])
         self.assertEqual(got, [])
 
+    def test_name_contained_in_own_name_is_excluded(self):
+        # 自分の名前に丸ごと含まれる名前 (色名・型番が無い出品) は選び分けの手がかりが無い
+        got = ss.find_siblings("B0000000P1", "Apitor Robot R Plus", "apitor",
+                               _cands(("B0000000T1", "Apitor Robot R", "apitor"),
+                                      ("B0000000B1", "Apitor Robot J Plus", "apitor")))
+        self.assertEqual([a for _, a in got], ["B0000000B1"])
+
+    def test_same_named_candidates_are_listed_once(self):
+        got = ss.find_siblings("B0000000R1", "Apitor Robot R", "apitor",
+                               _cands(("B0000000J1", "Apitor Robot J", "apitor"),
+                                      ("B0000000J2", "Apitor Robot J", "apitor")))
+        self.assertEqual([a for _, a in got], ["B0000000J1"])
+
     def test_long_vowel_mark_is_kept(self):
         self.assertIn("ー", ss.normalize_name("スーパーブロック"))
 
@@ -97,6 +110,12 @@ class MentionTests(unittest.TestCase):
         self.assertTrue(ss.mentions_sibling("プログラミングを先に学ぶなら RobotJ が向く",
                                             "Apitor Robot R", "Apitor Robot J"))
         self.assertFalse(ss.mentions_sibling("J リーグ好きにも", "Apitor Robot R", "Apitor Robot J"))
+
+    def test_short_and_generic_words_are_joined_with_neighbors(self):
+        self.assertEqual(ss.distinct_tokens("ビーズコースター", "ビーズコースター ミニ"), ["ビーズコースター ミニ"])
+        self.assertFalse(ss.mentions_sibling("ミニカーで遊ぶ", "ビーズコースター", "ビーズコースター ミニ"))
+        self.assertEqual(ss.distinct_tokens("ブロック L", "S ブロック"), ["s ブロック"])
+        self.assertFalse(ss.mentions_sibling("3歳以上が対象", "パズル 2歳", "パズル 3歳"))
 
     def test_shared_long_vowel_word_is_not_distinct(self):
         self.assertEqual(ss.distinct_tokens("スーパーブロック S", "スーパーブロック L"), ["スーパーブロック l"])

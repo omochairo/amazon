@@ -31,7 +31,7 @@ import glob
 import json
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 QUEUE_DIR = "data/rewrite_queue"
 _ASIN_RE = re.compile(r"^B0[A-Z0-9]{8}$")
@@ -165,6 +165,7 @@ def backlog_asins(
     closed_prs_path: str | None = None,
     now=None,
     pick_exclusion_paths: dict | None = None,
+    status_path: str | None = None,
 ) -> set[str]:
     """12-rewrite-idle-fill の待ち行列上限 (#5490) で数えるマーカー。
 
@@ -192,7 +193,27 @@ def backlog_asins(
     if not pending:
         return pending
     pending = pending - cooling_asins(closed_prs_path, now)
+    pending = pending - source_waiting_asins(status_path, now=now)
     return pending - pick_excluded_asins(pending, now=now, **(pick_exclusion_paths or {}))
+
+
+def source_waiting_asins(status_path: str | None = None, now=None) -> set[str]:
+    """K8 の記事レーンが出典待ちと記録し、見直しの期限がまだ来ていない ASIN (navi-brain#211)。
+
+    記事レーンは出典の状態が待ちの商品を候補選びの前に外すので (writer_lane.not_due_asins)、
+    その印は消化されずに上限の枠だけを埋める (冷却中と同じ形)。実測 2026-12-02: 印 17 件の
+    うち 15 件が記事の点検で article_short (見直しは 12 月下旬) で、上限 12 に掛かっていた。
+    読めないときは空集合 (除かない。上限は緩まない側に倒す)。
+    """
+    import source_status
+
+    try:
+        status = source_status.load(status_path or source_status.REPO_PATH)
+        # 記事レーンは recheck_after を JST の日付で書く
+        today = (now or datetime.now(timezone.utc)).astimezone(timezone(timedelta(hours=9))).date()
+        return source_status.waiting_asins(status, today)
+    except Exception:
+        return set()
 
 
 def pick_excluded_asins(
@@ -524,12 +545,22 @@ def main() -> int:
         help="#9239 で生成側の pick から外れている ASIN を 1 行ずつ出す (--closed-prs を使う)。",
     )
     ap.add_argument(
+        "--list-source-waiting",
+        action="store_true",
+        help="navi-brain#211: K8 の記事レーンが出典待ち (見直し前) と記録した ASIN を 1 行ずつ出す。"
+        "記事レーンは候補選びの前に外すので、12 の選定から外す。",
+    )
+    ap.add_argument(
         "--list-pick-excluded",
         action="store_true",
         help="#11311: 生成側の pick が全プール共通で外す ASIN (FAILED 続き・blocklist・退避中) を "
         "1 行ずつ出す。12 の選定から外すため。",
     )
     args = ap.parse_args()
+    if args.list_source_waiting:
+        for asin in sorted(source_waiting_asins()):
+            print(asin)
+        return 0
     if args.list_pick_excluded:
         for asin in sorted(listed_pick_exclusions()):
             print(asin)

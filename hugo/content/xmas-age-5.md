@@ -1,5 +1,5 @@
 ---
-title: "5歳のクリスマスプレゼント｜ボードゲーム・ブロックなど知育玩具のおすすめと選び方"
+title: "5歳のクリスマスプレゼント｜1万円以下の知育玩具を比較（価格・口コミ）"
 description: "5歳のクリスマスプレゼントに選びたい、最安値1万円までの知育玩具をまとめました。対戦・協力ゲームや地図・数のパズル、ブロックなど年長さんに合う商品を、独自の知育スコア（教育効果・安全性・長く遊べる・コスパの4軸）と年齢の合い方で選び、毎日自動で更新しています。"
 layout: "feature"
 url: /xmas-age-5/
@@ -14,6 +14,10 @@ params:
   feature_requires_data: true
   xmas_hub_url: /toys-age-4/
   xmas_hub_title: "4歳・5歳の知育玩具ランキング"
+  omcha_review_url: "https://omcha.jp/christmas-present-5years-ranking/"
+  omcha_review_title: "5歳のクリスマスプレゼント8選（作る・ルール・外遊び）"
+  omcha_review_image: "https://omcha.jp/wp-content/uploads/2026/12/christmas-present-5years-ranking-christmas-present-5years-ranking-eyecatch-320x180.jpg"
+  omcha_review_desc: "「作って残す・ルールで遊ぶ・外で遊ぶ」で選ぶ8選。パーラービーズ・LaQ・キックボードなど。"
 ---
 
 **「5歳の冬、少し背伸びした知育玩具を贈りたい」「細かいパーツが散らからないものがいい」** — そんな方に向けた、5歳のクリスマスプレゼント特集です。5歳前後から（少し下の対象年齢も含みます）遊べる最安値1万円までの知育玩具を、[知育スコア](/about-score/)（教育効果・安全性・長く遊べる・コスパの4軸）と年齢の合い方で選びました。

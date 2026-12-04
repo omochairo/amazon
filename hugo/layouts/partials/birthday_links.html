@@ -1,0 +1,40 @@
+{{- /*
+  birthday_links.html — 誕生日 × 年齢のページ (birthday-age-N) へのリンク。
+  build_category_hubs.py が作る hugo/data/features/birthday_index.json
+  ([{key,label,hub,url,age}]、歯止めを通って作ったページだけ) を読むので、
+  作らなかったページへはリンクしない。ファイルが無ければ何も出さない。
+
+  Expected context: dict
+    "type" : 呼び出し元の feature_type
+    "mode" : "siblings" = 誕生日ページの下に、ほかの年齢の誕生日ページを並べる
+             "hub"      = 年齢 hub に、その年齢の誕生日ページへの案内を出す (1 年中)
+*/ -}}
+{{- $type := .type -}}
+{{- $pages := site.Data.features.birthday_index -}}
+{{- if $pages }}
+  {{- if eq .mode "siblings" }}
+  <nav class="xmas-links" aria-label="年齢別の誕生日プレゼント">
+    <h2 class="xmas-links-title">🎂 年齢別の誕生日プレゼント</h2>
+    <div class="tag-chips xmas-links-list">
+      {{- range $pages }}
+      {{- if eq .key $type }}
+      <span class="tag-chip is-current" aria-current="page">{{ .label }}</span>
+      {{- else }}
+      <a class="tag-chip" href="{{ .url }}" data-nav-slot="birthday-links-age">{{ .label }}</a>
+      {{- end }}
+      {{- end }}
+    </div>
+  </nav>
+  {{- else }}
+    {{- $mine := slice -}}
+    {{- range $pages }}{{ if eq .hub $type }}{{ $mine = $mine | append . }}{{ end }}{{ end -}}
+    {{- with $mine }}
+  <p class="xmas-hub-callout">
+    <span class="xmas-hub-callout-label">🎂 誕生日プレゼントに選ぶなら</span>
+    {{- range . }}
+    <a href="{{ .url }}" data-nav-slot="birthday-hub-callout">{{ .label }}の誕生日プレゼント（{{ if eq .age "school" }}1万5千円{{ else }}1万円{{ end }}まで）</a>
+    {{- end }}
+  </p>
+    {{- end }}
+  {{- end }}
+{{- end }}

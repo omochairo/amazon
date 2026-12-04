@@ -180,6 +180,24 @@ def record(status: dict, asin: str, *, sites: int, need: int, checked_urls, toda
     return e
 
 
+def waiting_asins(status: dict, today: dt.date) -> set[str]:
+    """出典の状態が待ちで、見直しの期限 (recheck_after) がまだ来ていない ASIN。
+
+    新しい候補 URL が増えたか (due の new_urls) は見ない (候補を組むのが重いので、
+    書き直しの待ちの数を数える側の近似。増えていれば次の記事レーンの回で状態が変わる)。
+    書き直しの待ちの上限 (rewrite_queue.backlog_asins) と、型違いの書き直しを積む量
+    (writer_lane.series_rewrite_picks) が、今は消化されない印を数えないために使う (navi-brain#211)。
+    """
+    out = set()
+    for asin, e in (status or {}).items():
+        if not isinstance(e, dict) or e.get("state") not in WAIT_STATES:
+            continue
+        ra = _date(e.get("recheck_after"))
+        if ra is not None and today < ra:
+            out.add(asin)
+    return out
+
+
 def due(entry, current_urls, today: dt.date) -> tuple[bool, str]:
     """見直す (事前チェックで本文を開く) か。(見直すか, 理由)。
 

@@ -1,5 +1,5 @@
 ---
-title: "2歳のクリスマスプレゼント｜ブロック・ごっこ遊びなど知育玩具のおすすめと選び方"
+title: "2歳のクリスマスプレゼント｜1万円以下の知育玩具を比較（価格・口コミ）"
 description: "2歳（2歳〜2歳11ヶ月）のクリスマスプレゼントに選びたい、最安値1万円までの知育玩具をまとめました。ごっこ遊びやブロック、乗り物のおもちゃなどを、独自の知育スコア（教育効果・安全性・長く遊べる・コスパの4軸）と年齢の合い方で選び、毎日自動で更新しています。"
 layout: "feature"
 url: /xmas-age-2/
@@ -9,6 +9,10 @@ ShowBreadCrumbs: true
 hidemeta: false
 disableShare: true
 params:
+  omcha_review_url: "https://omcha.jp/christmas-present-2years-ranking/"
+  omcha_review_title: "2歳のクリスマスプレゼント6選"
+  omcha_review_image: "https://omcha.jp/wp-content/uploads/2025/11/image-107-320x180.png"
+  omcha_review_desc: "買ってよかったおもちゃをタイプ別に。プラレール・レミン・デュプロなど長く遊べるもの。"
   title_suffix_short: true
   feature_type: xmas-age-2
   feature_requires_data: true
