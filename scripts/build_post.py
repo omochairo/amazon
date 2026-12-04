@@ -1046,6 +1046,8 @@ def _current_amazon_price(
         obs = price_overlay.resolve(asin, per_asin_root=per_asin_root)
     if obs is not None and isinstance(obs.price, int) and obs.price > 0:
         return obs.price
+    if obs is not None and obs.used_price is not None:
+        return 0  # 新品の出品が無く中古だけ。凍結した新品の価格に戻さない
     if frozen_price > 0 and per_asin_root is not None:
         item = _load_per_asin_amazon(per_asin_root, asin)
         if item is not None:

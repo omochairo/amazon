@@ -44,6 +44,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 import _fetch_targets
+import amazon_condition
 import cluster_plan
 import price_history
 import product_image
@@ -362,6 +363,11 @@ SEARCH_ITEM_RESOURCES = [
     # is_trusted_seller(seller) が False になる ASIN は items_for_jules
     # から除外される (search mode)。
     "offersV2.listings.merchantInfo",
+    # 新品在庫が切れると中古の出品が Buy Box を取り、その価格が listings[0] に
+    # 入る。condition で新品/中古を見分け、中古の価格を新品の価格の欄に入れない
+    # (amazon_condition.py)。Amazon 公式 SDK の SearchItemsResource /
+    # GetItemsResource に同名の値がある。
+    "offersV2.listings.condition",
     # PR #761 で "offersV2.listings.deliveryInfo" を追加したが Creator API では
     # invalid だったため hotfix PR #783 で削除。Issue #784 (本 PR) で代替案として
     # extract_free_shipping を merchantInfo.name == Amazon 直販 ベースに切替済
@@ -419,17 +425,27 @@ def extract_jan(item: dict) -> str:
             return values[0].strip()
     return ""
 
+def _primary_listing(item: dict) -> Optional[dict]:
+    """使う出品。新品 (または condition 不明) を優先し、無ければ Buy Box の先頭。"""
+    return amazon_condition.pick_listing(item)[0]
+
+
+def extract_condition(item: dict) -> Optional[str]:
+    """使う出品の condition ("new" / "used" / ...)。取れなければ None (= 新品扱い)。"""
+    return amazon_condition.pick_listing(item)[1]
+
+
 def extract_price(item: dict) -> int:
-    listings = _safe_get(item, "offersV2", "listings", default=[])
-    if listings and len(listings) > 0:
-        money = _safe_get(listings[0], "price", "money", default={})
+    listing = _primary_listing(item)
+    if listing:
+        money = _safe_get(listing, "price", "money", default={})
         return int(money.get("amount", 0))
     return 0
 
 def extract_availability(item: dict) -> str:
-    listings = _safe_get(item, "offersV2", "listings", default=[])
-    if listings:
-        msg = _safe_get(listings[0], "availability", "message")
+    listing = _primary_listing(item)
+    if listing:
+        msg = _safe_get(listing, "availability", "message")
         if isinstance(msg, str):
             return msg.strip()
     return ""
@@ -465,9 +481,9 @@ def extract_free_shipping(item: dict) -> bool:
     return any(p in seller for p in AMAZON_DIRECT_SELLER_PATTERNS)
 
 def extract_loyalty_points(item: dict) -> int:
-    listings = _safe_get(item, "offersV2", "listings", default=[])
-    if listings:
-        pts = _safe_get(listings[0], "loyaltyPoints", "points")
+    listing = _primary_listing(item)
+    if listing:
+        pts = _safe_get(listing, "loyaltyPoints", "points")
         try:
             return int(pts) if pts is not None else 0
         except (TypeError, ValueError):
@@ -542,9 +558,9 @@ def extract_seller(item: dict) -> str:
     PA-API resources に `offersV2.listings.merchantInfo` を要求している場合
     のみ取得できる。未指定または取得失敗時は空文字。
     """
-    listings = _safe_get(item, "offersV2", "listings", default=[])
-    if listings:
-        name = _safe_get(listings[0], "merchantInfo", "name")
+    listing = _primary_listing(item)
+    if listing:
+        name = _safe_get(listing, "merchantInfo", "name")
         if isinstance(name, str):
             return name.strip()
     return ""
@@ -715,7 +731,8 @@ def write_per_asin_snapshot(out_root: str, item: dict) -> None:
         return
     price_history_dir = os.path.join(str(pathlib.Path(out_root).parent), "price_history")
     price_history.append_price_point(
-        price_history_dir, asin, "amazon", item.get("price"), item.get("availability"))
+        price_history_dir, asin, "amazon", item.get("price"), item.get("availability"),
+        used_price=item.get("used_price"), condition=item.get("condition"))
 
 
 def _is_competitors_cache_fresh(out_root: str, asin: str, ttl_days: float) -> bool:
@@ -953,9 +970,9 @@ def extract_images(item: dict, max_n: int = 6) -> list:
 
 
 def extract_savings_percentage(item: dict) -> int:
-    listings = _safe_get(item, "offersV2", "listings", default=[])
-    if listings:
-        pct = _safe_get(listings[0], "price", "savings", "percentage")
+    listing = _primary_listing(item)
+    if listing:
+        pct = _safe_get(listing, "price", "savings", "percentage")
         try:
             return int(pct) if pct is not None else 0
         except (TypeError, ValueError):
@@ -1101,6 +1118,16 @@ def normalize_api_item(it: dict, tag: str, source: str) -> dict:
         "parent_asin": extract_parent_asin(it),
         "source": source,
     }
+    condition = extract_condition(it)
+    if not amazon_condition.is_new(condition):
+        # 新品の出品が無く中古などが Buy Box を取っている。中古の価格は新品の
+        # price に入れず used_price に分け、在庫の文言は「新品は在庫切れ」にする
+        # (新品の価格を読む側がすべて買えないと判断する。割引率も中古のものなので捨てる)。
+        normalized["used_price"] = normalized["price"] or None
+        normalized["condition"] = condition
+        normalized["price"] = 0
+        normalized["savings_percentage"] = 0
+        normalized["availability"] = amazon_condition.NEW_UNAVAILABLE_TEXT
     browse_nodes = extract_browse_nodes(it)
     if browse_nodes:
         normalized["browse_nodes"] = browse_nodes
