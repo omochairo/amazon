@@ -872,9 +872,15 @@ def _amazon_item(asin):
 
 
 def _matched(path, asin):
+    """照合済みの楽天/Yahoo の出品のうち、対象 ASIN のもの。
+
+    中古等・消えた出品 (market_prices.is_unusable) は渡さない。表示側は使わないが、
+    書き手に渡すと本文に「楽天は中古品で 7,480 円」のような価格が残る (#12578 の続き)。
+    """
+    import market_prices
     try:
         return [i for i in _jload(path).get("items", [])
-                if i.get("matched_asin") == asin]
+                if i.get("matched_asin") == asin and not market_prices.is_unusable(i)]
     except FileNotFoundError:
         return []
 
