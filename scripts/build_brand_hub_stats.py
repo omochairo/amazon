@@ -45,6 +45,7 @@ from age_semantics import ADULT_AGE_MONTHS
 from build_feature_lists import age_min_months_from_article, parse_min_months
 from product_image import resolve_product_image
 from score_calculator import calculate as calculate_score
+import page_scores
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 _DEFAULT_ARTICLES = _REPO_ROOT / "data" / "articles"
@@ -300,10 +301,14 @@ def build_related_brands(brands: dict[str, dict]) -> None:
         ]
 
 
-def _calc_total_100(article: dict, norm, asin: str | None) -> int | None:
-    """build_post と同じ計算の総合点 (0-100)。計算できなければ None。"""
+def _calc_total_100(article: dict, norm, asin: str | None,
+                    page_score_map: dict | None = None) -> int | None:
+    """記事ページに出した総合点 (0-100、page_scores.py)。無い ASIN は記事 JSON から
+    build_post と同じ式で計算する。計算できなければ None。"""
     try:
-        return int(calculate_score(article, norm, asin=asin).total_100)
+        return int(page_scores.score_for(
+            page_score_map or {}, asin,
+            lambda: calculate_score(article, norm, asin=asin)).total_100)
     except Exception:  # noqa: BLE001 — 1 記事の計算失敗でハブ全体を止めない
         return None
 
@@ -325,8 +330,12 @@ def _is_primary_article(path: str) -> bool:
 def aggregate(
     articles_dir: pathlib.Path | str,
     per_asin_root: pathlib.Path | str | None = None,
+    page_score_map: dict | None = None,
 ) -> dict:
     """記事ディレクトリを走査し、ブランド別集計 dict を返す。
+
+    平均点は記事ページに出した点数 (page_scores.py) から出す。``page_score_map`` を
+    省くと、本番の記事ディレクトリのときだけ既定のファイルを読む (page_scores.load_for)。
 
     代表画像は記事ページと同じく amazon.json の検証済み画像を優先する
     (#2812。``per_asin_root=None`` は既定の data/raw/per_asin)。
@@ -336,6 +345,8 @@ def aggregate(
         if _is_primary_article(f)
     )
     by_brand: dict[str, list[dict]] = defaultdict(list)
+    if page_score_map is None:
+        page_score_map = page_scores.load_for(articles_dir)
 
     for f in files:
         d = _load_article(f)
@@ -349,7 +360,7 @@ def aggregate(
         # 点数は記事ページと同じ build の計算 (score_calculator) を正本にする。
         # Jules が書く product.ivs_detail は主観の点で、ページの表示とずれる
         # (navi-brain#165 T1)。
-        ivs = _calc_total_100(d, norm, product.get("asin"))
+        ivs = _calc_total_100(d, norm, product.get("asin"), page_score_map)
         # age_overrides.json の確認済み年齢を優先し、節句・正月の飾り物は年齢を
         # 持たない扱い (None) にする。特集リスト・年齢別 hub と同じ規則 (#9217)
         age = age_min_months_from_article(d)

@@ -53,6 +53,7 @@ from age_semantics import (  # noqa: E402
 from brand_normalizer import is_non_brand_raw, normalize as normalize_brand  # noqa: E402
 from score_calculator import calculate as calculate_score, compute_ivs_axes  # noqa: E402
 from card_reason import card_reason  # noqa: E402
+import page_scores  # noqa: E402
 
 logger = logging.getLogger("build_feature_lists")
 
@@ -172,12 +173,21 @@ def _is_article_json(path: Path) -> bool:
     return not any(name.endswith(suf) for suf in ARTICLE_SKIP_SUFFIXES)
 
 
-def load_articles(articles_dir: Path) -> list[ArticleRecord]:
+def load_articles(
+    articles_dir: Path,
+    page_score_map: dict[str, dict] | None = None,
+) -> list[ArticleRecord]:
     """Read every article json under ``articles_dir`` into an ArticleRecord list.
 
     Articles missing required fields (asin, best_price) are skipped with a
     debug log; the caller can rely on every returned record being usable.
+
+    点数は記事ページに出した値 (build_post.py が書く hugo/data/page_scores.json) を
+    使い、無い ASIN だけ記事 JSON から計算する。``page_score_map`` を省くと、本番の
+    記事ディレクトリ (data/articles) のときだけ既定のファイルを読む (page_scores.load_for)。
     """
+    if page_score_map is None:
+        page_score_map = page_scores.load_for(articles_dir)
     records: list[ArticleRecord] = []
     if not articles_dir.exists():
         logger.warning("articles_dir does not exist: %s", articles_dir)
@@ -229,7 +239,9 @@ def load_articles(articles_dir: Path) -> list[ArticleRecord]:
         else:
             brand = brand_info.canonical
         try:
-            sr = calculate_score(raw, brand_info, asin=asin)
+            sr = page_scores.score_for(
+                page_score_map, asin,
+                lambda: calculate_score(raw, brand_info, asin=asin))
         except Exception as exc:  # noqa: BLE001 - fail-soft, log and skip
             logger.debug("skip article: calculate_score raised for %s: %s", path.name, exc)
             continue
