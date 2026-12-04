@@ -822,6 +822,7 @@ header .logo a {
   font-weight: 700;
   font-size: 0.75rem;
 }
+.post-content .amazon-used-price-nowrap { white-space: nowrap; }
 .post-content .amazon-used-price-note {
   font-size: 0.72rem;
   color: #78716c;
@@ -845,6 +846,15 @@ header .logo a {
 [data-theme="dark"] .post-content .amazon-used-price-label { background: #451a03; color: #fcd34d; }
 [data-theme="dark"] .post-content .amazon-used-price-note { color: #a8a29e; }
 [data-theme="dark"] .post-content .price-card.is-outofstock .price-card-amount { color: #64748b; }
+/* 「新品の出品なし」は在庫切れの取り消し線を付けない (中古の価格が下に続く)。
+   is-outofstock より後に置いて上書きする */
+.post-content .price-card.has-used .price-card-amount,
+.post-content .price-card.has-used .price-card-amount .price-card-tbd {
+  text-decoration: none;
+  color: #57534e;
+}
+[data-theme="dark"] .post-content .price-card.has-used .price-card-amount,
+[data-theme="dark"] .post-content .price-card.has-used .price-card-amount .price-card-tbd { color: #d6d3d1; }
 
 /* ---------- 画像 lightbox + ピンチズーム (epic #1365 Layer 4) ---------- */
 .post-content img.lightbox-trigger {

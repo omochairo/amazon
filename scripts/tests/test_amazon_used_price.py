@@ -231,13 +231,96 @@ class PriceCardRenderTest(unittest.TestCase):
         md = TB._render(TB._data(TB._prices(amz, TB.RKT, TB.YHO)))
         self.assertIn("新品の出品なし", md)
         self.assertIn('<span class="amazon-used-price-label">中古</span> ￥4,280', md)
-        self.assertIn("中古品の価格です（値下げではありません）", md)
+        self.assertIn("中古品の価格です<span class=\"amazon-used-price-nowrap\">（値下げではありません）</span>", md)
         self.assertIn("🔴 新品は在庫切れ", md)
+        self.assertIn("has-used", md)
+        self.assertIn("Amazonは新品の出品がなく中古のみ", md)
+        self.assertNotIn("Amazonでは同じ商品の価格を確認できませんでした", md)
 
     def test_new_price_has_no_used_label(self):
         md = TB._render(TB._data(TB._prices(TB.AMZ, TB.RKT, TB.YHO)))
         self.assertNotIn("amazon-used-price", md)
         self.assertNotIn("新品の出品なし", md)
+
+
+class ReviewFollowupTest(unittest.TestCase):
+    """レビュー (agy / Codex) で見つかった、中古の価格・旧新品の値が漏れる経路。"""
+
+    def _used_obs(self):
+        return price_overlay.PriceObservation(
+            asin=ASIN, price=None, savings_percentage=None,
+            availability=amazon_condition.NEW_UNAVAILABLE_TEXT,
+            observed_at="2026-12-02T00:00:00+00:00", source="price_watch",
+            used_price=4280, condition="used")
+
+    def test_build_post_drops_frozen_amazon_best_price(self):
+        import build_post
+        data = {"product": {"asin": ASIN, "best_price": 22724, "best_platform": "Amazon",
+                            "prices": {"amazon": {"price": 22724, "loyalty_points": 227,
+                                                  "free_shipping": True}}}}
+        build_post._apply_price_overlay(data, {ASIN: self._used_obs()}, pathlib.Path("nonexistent"))
+        product = data["product"]
+        self.assertEqual(product["best_price"], 0)
+        self.assertEqual(product["best_platform"], "")
+        self.assertEqual(product["prices"]["amazon"]["price"], 0)
+        self.assertEqual(product["prices"]["amazon"]["loyalty_points"], 0)
+        self.assertFalse(product["prices"]["amazon"]["free_shipping"])
+
+    def test_feature_lists_drop_old_savings(self):
+        import build_feature_lists as BFL
+        rec = BFL.ArticleRecord(asin=ASIN, slug="s", name="n", image=None, ivs_score=None,
+                                ivs_100=None, best_price=22724, best_platform="Amazon",
+                                amazon_url=None, savings_percentage=20, price_amazon=22724)
+        BFL.overlay_current_prices([rec], pathlib.Path("nonexistent"),
+                                   watch_index={ASIN: self._used_obs()})
+        self.assertEqual(rec.price_amazon, 0)
+        self.assertEqual(rec.savings_percentage, 0)
+        self.assertFalse(rec.best_price)
+
+    def test_discounts_do_not_fall_back_to_old_per_asin_savings(self):
+        import build_discounts
+        now = datetime(2026, 12, 2, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            snap = root / "per_asin" / ASIN
+            snap.mkdir(parents=True)
+            (snap / "amazon.json").write_text(json.dumps({
+                "asin": ASIN, "fetched_at": (now - timedelta(days=3)).isoformat(),
+                "item": {"price": 20000, "savings_percentage": 30}}), encoding="utf-8")
+            latest = root / "latest.json"
+            latest.write_text(json.dumps({"items": {ASIN: {
+                "p": None, "used_p": 4280, "cond": "used", "ts": now.isoformat(),
+                "avail": amazon_condition.NEW_UNAVAILABLE_TEXT}}}), encoding="utf-8")
+            agg = build_discounts.aggregate(root / "per_asin", latest_path=latest, now=now)
+            self.assertNotIn(ASIN, json.dumps(agg))
+
+    def test_competitor_pool_ignores_used_price(self):
+        class Api:
+            def search_items(self, **kw):
+                return {"searchResult": {"items": [
+                    _item(_listing(4280, condition="Used"), asin="B0USED0001"),
+                    _item(_listing(3000, condition="New"), asin="B0NEW00001")]}}
+        from unittest import mock
+        with mock.patch.dict("os.environ", {"AMAZON_PARTNER_TAG": "test-22"}):
+            pool = fetch_amazon._search_competitor_pool(
+                Api(), {"asin": ASIN, "title": "ワンダフルドリームタッチパソコン"}, "Toys", [])
+        prices = {x["asin"]: x["price"] for x in pool}
+        self.assertEqual(prices.get("B0USED0001"), 0)
+        self.assertEqual(prices.get("B0NEW00001"), 3000)
+
+    def test_per_asin_used_observation(self):
+        now = datetime(2026, 12, 2, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as d:
+            snap = pathlib.Path(d) / ASIN
+            snap.mkdir()
+            (snap / "amazon.json").write_text(json.dumps({
+                "asin": ASIN, "fetched_at": now.isoformat(),
+                "item": {"price": 0, "used_price": 4280, "condition": "used",
+                         "availability": amazon_condition.NEW_UNAVAILABLE_TEXT}}), encoding="utf-8")
+            obs = price_overlay.load_per_asin_observation(d, ASIN, now=now)
+            self.assertIsNone(obs.price)
+            self.assertEqual(obs.used_price, 4280)
+            self.assertEqual(obs.condition, "used")
 
 
 if __name__ == "__main__":

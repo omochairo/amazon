@@ -827,7 +827,8 @@ def _search_competitor_pool(api, target_item: dict, search_index: str, resources
         pool.append({
             "asin": asin,
             "title": _safe_get(it, "itemInfo", "title", "displayValue"),
-            "price": extract_price(it),
+            # 新品の出品が無く中古だけなら価格は不明扱い (中古の価格を比較に使わない)
+            "price": extract_price(it) if amazon_condition.is_new(extract_condition(it)) else 0,
             "features": extract_features(it),
             "url": f"https://www.amazon.co.jp/dp/{asin}/?tag={tag}",
             "image": _safe_get(it, "images", "primary", "large", "url") or _safe_get(it, "images", "primary", "medium", "url"),
@@ -1127,6 +1128,8 @@ def normalize_api_item(it: dict, tag: str, source: str) -> dict:
         normalized["condition"] = condition
         normalized["price"] = 0
         normalized["savings_percentage"] = 0
+        normalized["loyalty_points"] = 0
+        normalized["free_shipping"] = False
         normalized["availability"] = amazon_condition.NEW_UNAVAILABLE_TEXT
     browse_nodes = extract_browse_nodes(it)
     if browse_nodes:
@@ -1644,6 +1647,8 @@ def main():
             return False
         if is_low_stock_reseller_signal(it.get("availability") or ""):
             return False
+        if it.get("used_price"):
+            return False  # 新品の出品が無い (中古だけ) 商品は記事にしない
         if classify_genre(it.get("browse_nodes") or [], asin)[0] == "flag":
             return False
         return True
@@ -1755,6 +1760,12 @@ def main():
             continue
         if is_low_stock_reseller_signal(availability):
             logger.info(f"  reseller-drop {asin}: low-stock availability={availability!r}")
+            reseller_dropped += 1
+            continue
+        if it.get("used_price"):
+            # 中古だけが出品されている。以前は中古の「残り1点」で上の条件に
+            # 掛かっていたが、在庫の文言を「新品は在庫切れ」にしたので明示的に外す。
+            logger.info(f"  used-only-drop {asin}: condition={it.get('condition')!r}")
             reseller_dropped += 1
             continue
         verdict, cat_nodes = classify_genre(it.get("browse_nodes") or [], asin)

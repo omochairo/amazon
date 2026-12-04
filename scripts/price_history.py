@@ -114,6 +114,7 @@ def append_price_point(
         avail_text = availability.strip() if isinstance(availability, str) else ""
         has_used = (isinstance(used_price, int) and not isinstance(used_price, bool)
                     and used_price > 0 and not has_price)
+        condition = condition.strip() if isinstance(condition, str) and condition.strip() else None
         if not has_price and not avail_text and not has_used:
             return False
 

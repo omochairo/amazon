@@ -337,6 +337,9 @@ def apply_to_amazon_entry(amazon: dict, obs: PriceObservation | None) -> bool:
         # 見えるので 0 (価格不明) にし、中古の価格は used_price に分けて表示側に渡す。
         _set("price", 0)
         _set("savings_percentage", 0)
+        # ポイント還元・送料無料は新品の出品のバッジ。中古だけのときは出さない
+        _set("loyalty_points", 0)
+        _set("free_shipping", False)
     if obs.availability is not None:
         _set("availability", obs.availability)
     if obs.savings_percentage is not None and obs.used_price is None:
