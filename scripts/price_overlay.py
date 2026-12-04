@@ -111,6 +111,10 @@ class PriceObservation:
     availability: str | None
     observed_at: str | None
     source: str  # "price_watch" | "per_asin"
+    # 新品の出品が無く中古などが出ているときの、その価格と状態 ("used" 等)。
+    # このとき ``price`` は None (中古の価格を新品の価格として使わない)。
+    used_price: int | None = None
+    condition: str | None = None
 
 
 def _parse_iso8601(value: Any) -> Optional[datetime]:
@@ -206,7 +210,8 @@ def load_watch_index(
             continue
 
         price = _int_or_none(entry.get("p"))
-        if price is None:
+        used_price = _int_or_none(entry.get("used_p"))
+        if price is None and used_price is None:
             # 価格が取れない観測は使わない (在庫だけ入れても表示に使えない)。
             continue
 
@@ -222,6 +227,8 @@ def load_watch_index(
             availability=_str_or_none(entry.get("avail")),
             observed_at=ts_raw if isinstance(ts_raw, str) else None,
             source="price_watch",
+            used_price=used_price if price is None else None,
+            condition=_str_or_none(entry.get("cond")) if price is None else None,
         )
 
     return index
@@ -258,7 +265,8 @@ def load_per_asin_observation(
         return None
 
     price = _int_or_none(item.get("price"))
-    if price is None:
+    used_price = _int_or_none(item.get("used_price"))
+    if price is None and used_price is None:
         return None
 
     return PriceObservation(
@@ -268,6 +276,8 @@ def load_per_asin_observation(
         availability=_str_or_none(item.get("availability")),
         observed_at=fetched_raw if isinstance(fetched_raw, str) else None,
         source="per_asin",
+        used_price=used_price if price is None else None,
+        condition=_str_or_none(item.get("condition")) if price is None else None,
     )
 
 
@@ -322,10 +332,26 @@ def apply_to_amazon_entry(amazon: dict, obs: PriceObservation | None) -> bool:
 
     if obs.price is not None:
         _set("price", obs.price)
+    elif obs.used_price is not None:
+        # 新品の出品が無い。記事に凍結された新品の価格を残すと「今の価格」に
+        # 見えるので 0 (価格不明) にし、中古の価格は used_price に分けて表示側に渡す。
+        _set("price", 0)
+        _set("savings_percentage", 0)
+        # ポイント還元・送料無料は新品の出品のバッジ。中古だけのときは出さない
+        _set("loyalty_points", 0)
+        _set("free_shipping", False)
     if obs.availability is not None:
         _set("availability", obs.availability)
-    if obs.savings_percentage is not None:
+    if obs.savings_percentage is not None and obs.used_price is None:
         _set("savings_percentage", obs.savings_percentage)
+    if obs.used_price is not None:
+        _set("used_price", obs.used_price)
+        _set("condition", obs.condition or "used")
+    else:
+        for key in ("used_price", "condition"):
+            if key in amazon:
+                del amazon[key]
+                changed = True
 
     _set("price_source", obs.source)
     _set("price_observed_at", obs.observed_at)

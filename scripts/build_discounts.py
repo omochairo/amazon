@@ -133,6 +133,33 @@ def _load_price_watch_items(
     return items
 
 
+def _load_used_only_asins(
+    latest_path: pathlib.Path | str,
+    *,
+    watch_stale_days: int,
+    now: datetime,
+) -> set[str]:
+    """latest.json で新品の出品が無く中古だけ (``used_p`` あり) と観測された ASIN。
+
+    中古だけのときは ``off`` を書かないので ``_load_price_watch_items`` に載らず、
+    per_asin の古いスナップショット (新品だった頃の割引率) に戻ってしまう。
+    新鮮な観測がこう言っている ASIN は per_asin のフォールバックからも外す。
+    """
+    d = _load_json(str(latest_path))
+    raw_items = d.get("items") if isinstance(d, dict) else None
+    if not isinstance(raw_items, dict):
+        return set()
+    cutoff = now - timedelta(days=watch_stale_days)
+    out: set[str] = set()
+    for asin, entry in raw_items.items():
+        if not isinstance(asin, str) or not isinstance(entry, dict) or not entry.get("used_p"):
+            continue
+        ts = _parse_iso8601(entry.get("ts"))
+        if ts is not None and ts >= cutoff:
+            out.add(asin.strip().upper())
+    return out
+
+
 def _aggregate_per_asin(
     per_asin_root: pathlib.Path | str,
     *,
@@ -206,17 +233,19 @@ def aggregate(
     now = now or datetime.now(timezone.utc)
 
     watch_items: dict[str, dict[str, Any]] = {}
+    used_only: set[str] = set()
     if latest_path is not None:
         watch_items = _load_price_watch_items(
             latest_path, min_pct=min_pct, watch_stale_days=watch_stale_days, now=now
         )
+        used_only = _load_used_only_asins(latest_path, watch_stale_days=watch_stale_days, now=now)
 
     per_asin_items = _aggregate_per_asin(
         per_asin_root,
         min_pct=min_pct,
         stale_days=stale_days,
         now=now,
-        exclude=frozenset(watch_items.keys()),
+        exclude=frozenset(watch_items.keys()) | frozenset(used_only),
     )
 
     # price_watch を優先 (同一 ASIN は price_watch 側の値で上書きしない=

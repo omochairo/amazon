@@ -411,6 +411,12 @@ def overlay_current_prices(
             if obs.price is not None:
                 rec.price_amazon = obs.price
                 needs_recompute = True
+            elif obs.used_price is not None:
+                # 新品の出品が無く中古だけ。記事に凍結された新品の価格も中古の
+                # 価格も「今の新品の価格」として使わない。
+                rec.price_amazon = 0
+                rec.savings_percentage = 0  # 記事に残った旧 OFF 率を /deals/ に出さない
+                needs_recompute = True
             if obs.savings_percentage is not None:
                 rec.savings_percentage = obs.savings_percentage
             if obs.observed_at:

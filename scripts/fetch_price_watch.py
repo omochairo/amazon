@@ -80,6 +80,7 @@ from typing import Any, Optional
 # でも -m 実行でもどちらでも動くようにする)。
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import amazon_condition  # noqa: E402
 import price_history
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -99,6 +100,10 @@ SIDECAR_SUFFIXES = (".enrichment", ".seo", ".quality")
 PRICE_WATCH_RESOURCES = [
     "offersV2.listings.price",
     "offersV2.listings.availability",
+    # 新品在庫が切れると中古の出品が Buy Box を取り、その価格が listings[0] に
+    # 入る。condition で新品/中古を見分け、中古の価格を新品の値下げと取り違えない
+    # (amazon_condition.py)。Amazon 公式 SDK の GetItemsResource に同名の値がある。
+    "offersV2.listings.condition",
 ]
 
 
@@ -114,11 +119,21 @@ def _safe_get(obj: Any, *attrs: str, default: Any = None) -> Any:
     return cur if cur is not None else default
 
 
+def _listing(item: dict) -> Optional[dict]:
+    """使う出品 (新品を優先。新品が無ければ Buy Box の先頭) を返す。"""
+    return amazon_condition.pick_listing(item)[0]
+
+
+def extract_condition(item: dict) -> Optional[str]:
+    """使う出品の condition ("new" / "used" / ...)。取れなければ None (= 新品扱い)。"""
+    return amazon_condition.pick_listing(item)[1]
+
+
 def extract_price(item: dict) -> Optional[int]:
-    """offersV2.listings[0].price.money.amount を int で返す。取得不能なら None。"""
-    listings = _safe_get(item, "offersV2", "listings", default=[])
-    if listings:
-        money = _safe_get(listings[0], "price", "money", default={})
+    """使う出品の price.money.amount を int で返す。取得不能なら None。"""
+    listing = _listing(item)
+    if listing:
+        money = _safe_get(listing, "price", "money", default={})
         amount = money.get("amount") if isinstance(money, dict) else None
         if isinstance(amount, (int, float)) and not isinstance(amount, bool):
             return int(amount)
@@ -126,10 +141,10 @@ def extract_price(item: dict) -> Optional[int]:
 
 
 def extract_availability(item: dict) -> Optional[str]:
-    """offersV2.listings[0].availability.message を返す。無ければ None。"""
-    listings = _safe_get(item, "offersV2", "listings", default=[])
-    if listings:
-        msg = _safe_get(listings[0], "availability", "message")
+    """使う出品の availability.message を返す。無ければ None。"""
+    listing = _listing(item)
+    if listing:
+        msg = _safe_get(listing, "availability", "message")
         if isinstance(msg, str) and msg.strip():
             return msg.strip()
     return None
@@ -143,9 +158,9 @@ def extract_savings_percentage(item: dict) -> int:
     応答には savings も既に含まれているため、新規 resource の追加は不要
     (fetch_amazon.py の extract_savings_percentage と同じ抽出パス)。
     """
-    listings = _safe_get(item, "offersV2", "listings", default=[])
-    if listings:
-        pct = _safe_get(listings[0], "price", "savings", "percentage")
+    listing = _listing(item)
+    if listing:
+        pct = _safe_get(listing, "price", "savings", "percentage")
         try:
             return int(pct) if pct is not None else 0
         except (TypeError, ValueError):
@@ -256,10 +271,25 @@ def run(
             price = extract_price(it)
             availability = extract_availability(it)
             off = extract_savings_percentage(it)
+            condition = extract_condition(it)
+            used_price = None
+            if not amazon_condition.is_new(condition):
+                # 新品の出品が無く、中古などが Buy Box を取っている。中古の価格は
+                # 新品の価格 (p) に入れず used_p に分ける。在庫の文言は「新品は
+                # 在庫切れ」にして、新品の価格を読む側がすべて買えないと判断するようにする。
+                stats["used_only"] = stats.get("used_only", 0) + 1
+                used_price, price, off = price, None, 0
+                availability = amazon_condition.NEW_UNAVAILABLE_TEXT
             ts = datetime.now(timezone.utc)
-            if price_history.append_price_point(str(history_dir), asin, "amazon", price, availability):
+            if price_history.append_price_point(
+                str(history_dir), asin, "amazon", price, availability,
+                used_price=used_price, condition=None if used_price is None else condition,
+            ):
                 stats["history_appended"] += 1
             entry = {"p": price, "avail": availability, "ts": ts.isoformat()}
+            if used_price is not None:
+                entry["used_p"] = used_price
+                entry["cond"] = condition
             if off > 0:
                 # 0/欠損時はキー自体を出さない (latest.json を肥大させない・
                 # 後方互換の純粋な追加。build_discounts.py 側は off キーの
@@ -280,7 +310,8 @@ def run(
 
     logger.info(
         f"price watch done: requested={stats['requested']} found={stats['found']} "
-        f"missing={stats['missing']} history_appended={stats['history_appended']}"
+        f"missing={stats['missing']} history_appended={stats['history_appended']} "
+        f"used_only={stats.get('used_only', 0)}"
     )
     return result
 

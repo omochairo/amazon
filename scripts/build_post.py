@@ -1047,6 +1047,8 @@ def _current_amazon_price(
         obs = price_overlay.resolve(asin, per_asin_root=per_asin_root)
     if obs is not None and isinstance(obs.price, int) and obs.price > 0:
         return obs.price
+    if obs is not None and obs.used_price is not None:
+        return 0  # 新品の出品が無く中古だけ。凍結した新品の価格に戻さない
     if frozen_price > 0 and per_asin_root is not None:
         item = _load_per_asin_amazon(per_asin_root, asin)
         if item is not None:
@@ -3676,6 +3678,13 @@ def _apply_price_overlay(
 
     frozen_price = amazon.get("price")
     price_overlay.apply_to_amazon_entry(amazon, obs)
+    if obs.used_price is not None and product.get("best_platform") in ("Amazon", "", None):
+        # 新品の出品が無く中古だけ。記事に凍結された Amazon の最安値を残すと、
+        # 他のショップに価格が無いとき _recompute_best_price が何もせず
+        # JSON-LD やスコアに旧新品価格が出る。落としてから _attach_market_prices で
+        # 残ったショップから計算し直す。
+        product["best_price"] = 0
+        product["best_platform"] = ""
 
     # 本文中の価格リテラル (執筆時点の価格 = 上書き前の値) との乖離判定。
     try:
@@ -4127,11 +4136,17 @@ def _resolve_buy_offer(data: dict[str, Any]) -> dict[str, Any]:
               if _buy_entry_is_priced(entries[key])]
     ended = [short for key, _label, short in _BUY_SITES
              if entries[key].get("discontinued")]
+    # 新品の出品が無く中古だけ (price_overlay が used_price に分けた) のサイト。
+    # 「価格を確認できませんでした」ではなく、価格カードの中古表示と同じことを書く。
+    used_only = [short for key, _label, short in _BUY_SITES
+                 if short not in priced and short not in ended and entries[key].get("used_price")]
     not_found = [short for key, _label, short in _BUY_SITES
-                 if short not in priced and short not in ended]
+                 if short not in priced and short not in ended and short not in used_only]
     missing: list[str] = []
     if ended:
         missing.append(f"{'・'.join(ended)}は取り扱い終了")
+    if used_only:
+        missing.append(f"{'・'.join(used_only)}は新品の出品がなく中古のみ")
     if not_found:
         missing.append(f"{'・'.join(not_found)}では同じ商品の価格を確認できませんでした")
     missing_text = "、".join(missing) + "。" if missing else ""

@@ -806,6 +806,30 @@ header .logo a {
 }
 .post-content .amazon-effective-price strong { color: #14532d; }
 
+/* Amazon に新品の出品がなく中古などだけが出ているときの価格 (値下げではない) */
+.post-content .amazon-used-price {
+  font-size: 0.85rem;
+  color: #92400e;
+  margin: -2px 0 6px;
+  text-align: center;
+}
+.post-content .amazon-used-price-label {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 700;
+  font-size: 0.75rem;
+}
+.post-content .amazon-used-price-nowrap { white-space: nowrap; }
+.post-content .amazon-used-price-note {
+  font-size: 0.72rem;
+  color: #78716c;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
 /* 在庫切れカード: amount をグレーアウト + CTA を muted */
 .post-content .price-card.is-outofstock .price-card-amount {
   color: #94a3b8;
@@ -818,7 +842,19 @@ header .logo a {
 
 [data-theme="dark"] .post-content .amazon-effective-price { color: #86efac; }
 [data-theme="dark"] .post-content .amazon-effective-price strong { color: #bbf7d0; }
+[data-theme="dark"] .post-content .amazon-used-price { color: #fcd34d; }
+[data-theme="dark"] .post-content .amazon-used-price-label { background: #451a03; color: #fcd34d; }
+[data-theme="dark"] .post-content .amazon-used-price-note { color: #a8a29e; }
 [data-theme="dark"] .post-content .price-card.is-outofstock .price-card-amount { color: #64748b; }
+/* 「新品の出品なし」は在庫切れの取り消し線を付けない (中古の価格が下に続く)。
+   is-outofstock より後に置いて上書きする */
+.post-content .price-card.has-used .price-card-amount,
+.post-content .price-card.has-used .price-card-amount .price-card-tbd {
+  text-decoration: none;
+  color: #57534e;
+}
+[data-theme="dark"] .post-content .price-card.has-used .price-card-amount,
+[data-theme="dark"] .post-content .price-card.has-used .price-card-amount .price-card-tbd { color: #d6d3d1; }
 
 /* ---------- 画像 lightbox + ピンチズーム (epic #1365 Layer 4) ---------- */
 .post-content img.lightbox-trigger {

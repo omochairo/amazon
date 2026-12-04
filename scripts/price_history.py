@@ -27,6 +27,12 @@ Keepa 画像 (post.md.j2 の .keepa-graph) で提供済みだが画像なので�
 
   **過去の在庫切れ期間は遡って復元できない** (記録が存在しない)。ここから先に
   発生した期間だけが正しく描ける。
+
+中古の出品の記録:
+  新品の在庫が切れて中古が Buy Box を取った観測は、``price=None`` + 在庫の文言
+  (amazon_condition.NEW_UNAVAILABLE_TEXT) に ``used_price`` / ``condition`` を
+  添えた行にする。新品の価格を読む側は今までどおり「新品は在庫切れ」と読み、
+  中古の価格を値下げ・最安値に使わない。この記録より前の行には condition が無い。
 """
 from __future__ import annotations
 
@@ -75,6 +81,8 @@ def append_price_point(
     price: Any,
     availability: Any,
     ts: Optional[datetime] = None,
+    used_price: Any = None,
+    condition: Optional[str] = None,
 ) -> bool:
     """価格観測点を ``<price_history_dir>/<ASIN大文字>.jsonl`` に追記する。
 
@@ -86,6 +94,9 @@ def append_price_point(
             扱い、``availability`` があるときだけ ``price: null`` の行を残す (#5130)。
         availability: 在庫メッセージ文字列。無ければ null で記録する。
         ts: 観測時刻。省略時は呼び出し時点の UTC now。
+        used_price: 新品の出品が無く中古などが出ているときの、その価格 (円)。
+            新品の価格 ``price`` とは別の欄に残す。
+        condition: ``used_price`` の出品の状態 ("used" / "refurbished" 等)。
 
     Returns:
         追記したら True。スキップ (根拠のない欠測 / 重複抑制) や例外時は False。
@@ -101,7 +112,10 @@ def append_price_point(
         # (#5130)。メッセージも無い欠測は API エラーと区別できず、記録すると
         # 「在庫切れだった」という主張を捏造することになるので従来どおり捨てる。
         avail_text = availability.strip() if isinstance(availability, str) else ""
-        if not has_price and not avail_text:
+        has_used = (isinstance(used_price, int) and not isinstance(used_price, bool)
+                    and used_price > 0 and not has_price)
+        condition = condition.strip() if isinstance(condition, str) and condition.strip() else None
+        if not has_price and not avail_text and not has_used:
             return False
 
         now = ts if ts is not None else datetime.now(timezone.utc)
@@ -119,7 +133,11 @@ def append_price_point(
                 unchanged = last_price == price
             elif not has_price and not last_has_price:
                 last_avail = last.get("availability")
-                unchanged = (last_avail.strip() if isinstance(last_avail, str) else "") == avail_text
+                unchanged = (
+                    (last_avail.strip() if isinstance(last_avail, str) else "") == avail_text
+                    and last.get("used_price") == (used_price if has_used else None)
+                    and last.get("condition") == (condition if has_used else None)
+                )
             else:
                 unchanged = False  # 在庫切れ ⇄ 価格あり の遷移
             if unchanged:
@@ -138,6 +156,10 @@ def append_price_point(
             "price": price if has_price else None,
             "availability": avail_text or None,
         }
+        if has_used:
+            record["used_price"] = used_price
+            if condition:
+                record["condition"] = condition
         os.makedirs(price_history_dir, exist_ok=True)
         with open(path, "a", encoding="utf-8") as f:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
