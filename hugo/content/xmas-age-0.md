@@ -1,5 +1,5 @@
 ---
-title: "0歳のクリスマスプレゼント｜音・さわる遊びなど知育玩具のおすすめと選び方"
+title: "0歳のクリスマスプレゼント｜1万円以下の知育玩具を比較（価格・口コミ）"
 description: "0歳（0〜11ヶ月）のはじめてのクリスマスに贈りたい、最安値1万円までの知育玩具をまとめました。音や手触りに親しめるおもちゃを、独自の知育スコア（教育効果・安全性・長く遊べる・コスパの4軸）と月齢の合い方で選び、毎日自動で更新しています。"
 layout: "feature"
 url: /xmas-age-0/
@@ -9,6 +9,10 @@ ShowBreadCrumbs: true
 hidemeta: false
 disableShare: true
 params:
+  omcha_review_url: "https://omcha.jp/christmas-present-0year-ranking/"
+  omcha_review_title: "0歳のクリスマスプレゼント6選"
+  omcha_review_image: "https://omcha.jp/wp-content/uploads/2026/10/christmas-present-0year-ranking-20221220_144310416_ios_stamped-320x180.jpg"
+  omcha_review_desc: "「12月25日に生後何ヶ月か」と出産祝いの中身で選ぶ。月齢の早見表と6選を対象年齢つきで比較。"
   title_suffix_short: true
   feature_type: xmas-age-0
   feature_requires_data: true

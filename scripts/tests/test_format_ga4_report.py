@@ -29,8 +29,8 @@ def test_render_feature_events_includes_tables_and_zero_start_rate():
     assert "## 特集ページ・診断（月ごと）" in report
     assert "対象期間: 2026-10-01 〜 2026-11-14" in report
     assert "| 2026-11 | 0 | 1 | — | 0 | 0 |" in report
-    assert "| 月 | 診断 | ランキング | 予算別 | おトク | 値下げ | クリスマス | 合計 |" in report
-    assert "| 2026-11 | 0 | 0 | 0 | 0 | 2 | 0 | 2 |" in report
+    assert "| 月 | 診断 | ランキング | 予算別 | おトク | 値下げ | クリスマス | 誕生日 | 合計 |" in report
+    assert "| 2026-11 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 2 |" in report
     assert "今月は途中まで。" in report
 
 
@@ -53,7 +53,7 @@ def test_summarize_normalizes_query_and_counts_every_feature_page():
     ]
     month = summarize_feature_events(rows)[0]
     assert month["affiliate"] == {"/diagnosis/": 1, "/ranking/": 1, "/cospa/": 1, "/deals/": 1, "/price/": 1,
-                                  "/xmas-age-*/": 0}
+                                  "/xmas-age-*/": 0, "/birthday-age-*/": 0}
     assert month["affiliate_total"] == 5, "特集ページの配下 (/price/<asin>/) は数えない"
     assert month["diagnosis_pick_click"] == 3
     assert month["diagnosis_share"] == 2
@@ -82,4 +82,15 @@ def test_xmas_pages_are_summed_into_one_column():
     assert month["affiliate"]["/xmas-age-*/"] == 6
     assert month["affiliate_total"] == 6
     report = render({"feature_events": {"range": {"start": "2026-11-01", "end": "2026-12-20"}, "rows": rows}}, 20, 10)
-    assert "| 2026-12 | 0 | 0 | 0 | 0 | 0 | 6 | 6 |" in report
+    assert "| 2026-12 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 |" in report
+
+
+def test_birthday_pages_are_summed_into_one_column():
+    """誕生日 × 年齢のページ (/birthday-age-N/) は「誕生日」の 1 列にまとめる。"""
+    rows = [
+        {"yearMonth": "202612", "eventName": "affiliate_click", "pagePath": p, "eventCount": n}
+        for p, n in [("/birthday-age-1/", 2), ("/birthday-age-6", 3), ("/birthday-age-x/", 50)]
+    ]
+    month = summarize_feature_events(rows)[0]
+    assert month["affiliate"]["/birthday-age-*/"] == 5
+    assert month["affiliate_total"] == 5

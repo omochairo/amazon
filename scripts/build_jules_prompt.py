@@ -902,6 +902,19 @@ def _swap_sources_rules_for_no_web(prompt):
     return prompt[:a] + _SOURCES_RULES_NO_WEB + prompt[b:]
 
 
+def _series_note(asin, articles_dir="data/articles"):
+    """同じシリーズの型違い (本サイトで公開中) を how_to_choose で書き分けさせる注記 (navi-brain#211 L3)。
+
+    型違いが無い・判定できないときは空文字 (プロンプトは従来どおり)。
+    """
+    try:
+        import series_rewrite
+        return series_rewrite.prompt_note(asin, articles_dir)
+    except Exception as e:  # best-effort: 注記が作れなくてもプロンプトは出す
+        print(f"warning: series note failed: {e}", file=sys.stderr)
+        return ""
+
+
 def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
     """自己完結のプロンプトを返す。
 
@@ -935,6 +948,7 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
     experience_note = _experience_note(asin)
     first_party_note = _first_party_note(asin, no_web=no_web) if no_web else _first_party_note(asin)
     score_note = _score_note(asin)
+    series_note = _series_note(asin)
     if no_web:
         # Web 無しの書き手には出典の注記が要 (無ければ非販売の出典を選べない)。失敗は呼び出し側へ
         sources_note = _sources_note(asin, no_web=True, excerpts=excerpts, fetch=fetch)
@@ -969,6 +983,8 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
 {first_party_note}
 
 {score_note}
+
+{series_note}
 
 {sources_note}
 
@@ -1012,6 +1028,12 @@ product.name の通称ルール (最大 40 字) と機械検査項目は、下�
 """
     for name, data in per_asin.items():
         prompt += f"--- per_asin/{name} ---\n{_jdump(data)}\n"
+    if series_note:
+        prompt = prompt.replace(
+            "- competitors.json に無い商品名・ASIN・価格を比較に持ち出すことは禁止します (品質ゲートで機械検査されます)。",
+            "- competitors.json に無い商品名・ASIN・価格を比較に持ち出すことは禁止します (品質ゲートで機械検査されます)。"
+            "ただし上の【同じシリーズの型違い】に挙げた商品は、商品名と対象年齢に限って挙げて構いません。",
+        )
     if no_web:
         prompt = _swap_sources_rules_for_no_web(prompt)
     # navi-brain#165 (K の決定): 新発売の品は非販売の出典 1 サイトで足りる。本文の決まり文句の

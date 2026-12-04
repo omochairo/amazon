@@ -1,5 +1,5 @@
 ---
-title: "1歳のクリスマスプレゼント｜ブロック・ごっこ遊びなど知育玩具のおすすめと選び方"
+title: "1歳のクリスマスプレゼント｜1万円以下の知育玩具を比較（価格・口コミ）"
 description: "1歳（1歳〜1歳11ヶ月）のクリスマスプレゼントに選びたい、最安値1万円までの知育玩具をまとめました。ブロックや音の鳴るおもちゃ、お絵かきなどを、独自の知育スコア（教育効果・安全性・長く遊べる・コスパの4軸）と年齢の合い方で選び、毎日自動で更新しています。"
 layout: "feature"
 url: /xmas-age-1/
@@ -9,6 +9,10 @@ ShowBreadCrumbs: true
 hidemeta: false
 disableShare: true
 params:
+  omcha_review_url: "https://omcha.jp/christmas-present-1year-ranking/"
+  omcha_review_title: "1歳・1歳半のクリスマスプレゼント6選"
+  omcha_review_image: "https://omcha.jp/wp-content/uploads/2025/02/20250206_232002143_iOS-320x180.jpg"
+  omcha_review_desc: "12月時点の月齢と誕生日との近さで選ぶ。1歳前半・1歳半の早見表と6選、絵本の選び方も。"
   title_suffix_short: true
   feature_type: xmas-age-1
   feature_requires_data: true

@@ -1,5 +1,5 @@
 ---
-title: "3歳の男の子のクリスマスプレゼント｜購入者の声で選ぶ知育玩具のおすすめ"
+title: "3歳男の子のクリスマスプレゼント｜1万円以下の知育玩具を比較（価格・口コミ）"
 description: "3歳の男の子へのクリスマスプレゼントに選びたい、最安値1万円までの知育玩具をまとめました。おもちゃいろが集めた購入者の声で贈った相手として男の子と書かれていた商品を先に並べ、独自の知育スコアと年齢の合い方で選んで、毎日自動で更新しています。"
 layout: "feature"
 url: /xmas-age-3-boy/
@@ -9,6 +9,10 @@ ShowBreadCrumbs: true
 hidemeta: false
 disableShare: true
 params:
+  omcha_review_url: "https://omcha.jp/christmas-present-3years-ranking/"
+  omcha_review_title: "3歳のクリスマスプレゼント（男の子・女の子別）"
+  omcha_review_image: "https://omcha.jp/wp-content/uploads/2025/12/image-1-320x180.png"
+  omcha_review_desc: "男の子・女の子別に。マグネットブロック・トミカ・お世話人形など長く遊べるおもちゃ。"
   title_suffix_short: true
   feature_type: xmas-age-3-boy
   feature_requires_data: true

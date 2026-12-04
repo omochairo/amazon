@@ -8633,6 +8633,20 @@ a.sale-notice-main::after {
 .post-content .ip-intro[open] > summary::after { transform: rotate(180deg); }
 .post-content .ip-intro-hint { margin-left: auto; font-size: .78rem; font-weight: 400; color: var(--secondary); white-space: nowrap; }
 .post-content .ip-intro[open] .ip-intro-hint { display: none; }
+/* テーマ hub の年齢・遊び方の節 (partials/theme_sections.html)。閉じた折りたたみで、見出しに区切りを並べる */
+.post-content .theme-sections { margin: 1rem 0 1.6rem; }
+.post-content .theme-sec { margin: 0 0 .6rem; border: 1px solid var(--border); border-radius: 10px; background: var(--entry); }
+.post-content .theme-sec > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .7rem; padding: .7rem 2rem .7rem .9rem; cursor: pointer; list-style: none; position: relative; }
+.post-content .theme-sec > summary::-webkit-details-marker { display: none; }
+.post-content .theme-sec > summary::after { content: "▾"; position: absolute; right: .9rem; top: .7rem; color: var(--secondary); transition: transform .2s; }
+.post-content .theme-sec[open] > summary::after { transform: rotate(180deg); }
+.post-content .theme-sec-title { font-weight: 700; }
+.post-content .theme-sec-keys { font-size: .82rem; color: var(--secondary); line-height: 1.6; }
+.post-content .theme-sec[open] { padding-bottom: .4rem; }
+.post-content .theme-sec .ip-sub, .post-content .theme-sec .ip-cards { margin-left: .7rem; margin-right: .7rem; }
+.post-content .theme-sections > .ip-note { font-size: .82rem; color: var(--secondary); }
+.post-content .theme-sec .ip-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 600px) { .post-content .theme-sec .ip-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .post-content .ip-intro-body { padding: 0 .9rem .4rem; }
 .post-content .ip-intro-body > p:first-child { margin-top: 0; }
 
@@ -8948,6 +8962,16 @@ a.sale-notice-main::after {
 .post-content .xmas-matrix td a, .post-content .xmas-grades td a, .post-content .xmas-filter-diag a,
 .post-content .xmas-links-hub a, .post-content .xmas-more a, .post-content .xmas-hub-trends a { text-decoration: underline; text-underline-offset: .15em; }
 .post-content .xmas-gender-entry .tag-chip { min-height: 40px; box-sizing: border-box; display: inline-flex; align-items: center; }
+/* 本編へのカード (navi-brain#237)。押せる範囲はカード全体 (a::after)、リンクの文字は題名だけ */
+.post-content .xmas-omcha-review { position: relative; display: flex; gap: .75rem; align-items: center; margin: .6rem 0 1rem; padding: .6rem; border: 1px solid var(--border); border-radius: 10px; background: var(--entry); }
+.post-content .xmas-omcha-review:hover { border-color: var(--secondary); }
+.post-content .xmas-omcha-review-img { flex: 0 0 auto; width: 128px; height: 72px; object-fit: cover; border-radius: 6px; margin: 0; }
+.post-content .xmas-omcha-review-body { min-width: 0; }
+.post-content .xmas-omcha-review-label { margin: 0 0 .15rem; font-size: .78rem; color: var(--secondary); line-height: 1.4; }
+.post-content .xmas-omcha-review-title { display: block; font-weight: 700; font-size: .95rem; line-height: 1.45; text-decoration: underline; text-underline-offset: .15em; box-shadow: none; }
+.post-content .xmas-omcha-review-title::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.post-content .xmas-omcha-review-desc { margin: .2rem 0 0; font-size: .82rem; line-height: 1.5; color: var(--secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 480px) { .post-content .xmas-omcha-review-img { width: 96px; height: 54px; } }
 .post-content .xmas-filter .games-chip { min-height: 36px; }
 
 /* 同じシリーズの型違いの早見表 (navi-brain#211 L3)。行は build_post の _recommend_series_siblings。

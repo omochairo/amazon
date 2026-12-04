@@ -342,6 +342,37 @@ def pick(env, rows, state_dir, run_id, forced, max_rewrites=0, exclude=()):
     return rewrites + rest
 
 
+def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=None):
+    """出典が揃った未記事の商品 (sourced_backlog) を候補の形で返す (navi-brain#170 D1)。
+
+    pick と同じものを外す: 既存記事・open PR・ロック・直近の出典不足・出典の状態が待ち
+    (exclude)・マージされずに close された直後 (#9239)・今回の候補。
+    出典の状態 (status) か台帳にある商品は、まだ見ていない商品の後ろに回す。
+    """
+    import article_pick
+    import sourced_backlog
+    ex = (article_asins() | open_pr_asins(env) | locked_asins(env)
+          | recent_skips(rows, env.now()) | set(exclude) | {o["asin"] for o in origins})
+    # #9239 の冷却。closed_path は pick が write_closed_rows で書いたファイル
+    ex = article_pick.exclude_recently_failed(ex, path=str(closed_path) if closed_path else None)
+    try:
+        import genre_gate
+
+        def genre_flagged(a):
+            return genre_gate.is_flagged_snapshot("data/raw/per_asin", a)
+    except Exception:  # noqa: BLE001 — 判定できなければ外さない (article_pick と同じ)
+        genre_flagged = None
+    try:
+        import score_per_asin_info as scorer
+    except Exception:  # noqa: BLE001
+        scorer = None
+    asins = sourced_backlog.candidates(
+        ex, cap, blocked=article_pick.load_blocklist() | article_pick.load_quarantine(),
+        genre_flagged=genre_flagged, scorer=scorer,
+        checked=set(status or ()) | {r["asin"] for r in rows if r.get("asin")})
+    return [{"asin": a, "pool": sourced_backlog.POOL, "source_keyword": None} for a in asins]
+
+
 # ---------------------------------------------------------------- 出典の事前確認 (A4)
 
 def precheck(asin, fetch, cand=None):
@@ -634,6 +665,57 @@ def record_origin(env, prs, run_id, state_dir):
         back_to_main(env, branch)
 
 
+# navi-brain#211 L3: 型違いへの言及が無い記事を書き直しの待ちに積む量。待ちのうち今書ける
+# (出典の状態が待ちでない) 印がこの数になるまで足す。記事レーンの余り枠 (1 日 5〜8 本) を
+# 1 日で使い切れる量。12-rewrite-idle-fill の全マーカーの天井 (上限 12 の 2 倍) は超えない。
+SERIES_REWRITE_READY = 6
+SERIES_REWRITE_MARKER_CEILING = 24
+
+
+def series_rewrite_picks(status, articles_dir="data/articles", queue_dir=None,
+                         ready_target=SERIES_REWRITE_READY,
+                         ceiling=SERIES_REWRITE_MARKER_CEILING, impressions=None, clock=None):
+    """書き直しの待ちに足す、型違いへの言及が無い記事 (navi-brain#211 L3)。
+
+    待ちの印のうち今書けるもの (``consumable``) が ``ready_target`` 未満なら、その差の分だけ
+    ``series_rewrite.rewrite_candidates`` の先頭から、今書ける商品を選ぶ。今書けるとは、
+    出典の状態が待ちでない (source_status.waiting_asins)・商品データがある・生成側が待たせない
+    (rewrite_queue.pending_rewrite_candidates と同じ has_prompt_source / is_generatable)・
+    生成側が pick しない (blocklist 等) でないこと。書けない商品を積むと、印が消化されずに
+    枠だけを埋め、取り下げと積み直しを繰り返す (#5490 の形)。
+    """
+    import rewrite_queue
+    import select_rewrite_targets
+    import series_rewrite
+
+    queue_dir = queue_dir or rewrite_queue.QUEUE_DIR
+    # 記事レーンは recheck_after を JST の日付で書く
+    today = (clock or (lambda: dt.datetime.now(dt.timezone.utc)))().astimezone(JST).date()
+    waiting = source_status.waiting_asins(status or {}, today)
+
+    def consumable(asin):
+        return (asin not in waiting and rewrite_queue.has_prompt_source(asin)
+                and rewrite_queue.is_generatable(asin)
+                and not rewrite_queue.pick_excluded_asins({asin}))
+
+    markers = rewrite_queue.load_markers(queue_dir)
+    pending = rewrite_queue.eligible_rewrite_asins(articles_dir, queue_dir)
+    ready = [a for a in pending if consumable(a)]
+    room = min(ready_target - len(ready), ceiling - len(markers))
+    if room <= 0:
+        return []
+    if impressions is None:
+        impressions = select_rewrite_targets.page_impressions()
+    picks = []
+    for asin in series_rewrite.rewrite_candidates(articles_dir, impressions, set(markers) | waiting):
+        if not consumable(asin):
+            continue
+        picks.append(asin)
+        if len(picks) >= room:
+            break
+    return picks
+
+
 def publish_status(env, run_id, state_dir, status):
     """出典の状態を data/source_status.json に入れる PR を出す (候補供給 P1b, §4.1)。
 
@@ -660,6 +742,23 @@ def publish_status(env, run_id, state_dir, status):
                 apply_rewrite_targets.write_markers(todo, "data/articles", rewrite_queue.QUEUE_DIR,
                                                     rewrite_identity.LEDGER_PATH)
                 paths += [rewrite_queue.QUEUE_DIR, rewrite_identity.LEDGER_PATH]
+        # navi-brain#211 L3: 型違いに触れていない記事を、今書ける待ちが少ない分だけ足す
+        try:
+            series = series_rewrite_picks(merged, clock=env.now)
+            if series:
+                import apply_rewrite_targets
+                import rewrite_identity
+                import rewrite_queue
+                apply_rewrite_targets.write_markers(series, "data/articles", rewrite_queue.QUEUE_DIR,
+                                                    rewrite_identity.LEDGER_PATH)
+                paths += [rewrite_queue.QUEUE_DIR, rewrite_identity.LEDGER_PATH]
+                print(f"series rewrite marks: {' '.join(series)}")
+        except Exception as e:  # noqa: BLE001 — 足せなくても出典の状態の PR は出す
+            # 途中で落ちても、書けた印 (1 件 1 ファイル) と台帳の行 (1 行ずつ追記) はそれぞれ
+            # 正しい形なので戻さない。待ちに入るのが少なくなるだけ
+            print(f"series rewrite picks failed: {e}", file=sys.stderr)
+            paths += [p for p in ("data/rewrite_queue", "data/analytics/rewrite_identity.jsonl")
+                      if os.path.exists(p)]
         r = git(env, "add", "--", *paths)
         if r.returncode != 0:
             raise RuntimeError("git add failed")
@@ -680,7 +779,9 @@ def publish_status(env, run_id, state_dir, status):
         r = env.gh(["pr", "create", "-R", env.repo_slug, "--base", "main", "--head", branch,
                     "--title", title, "--body",
                     "K8 の記事レーンの出典の状態 (候補供給 P1b)。記事はあるが出典が足りなかった商品で、"
-                    "今は引用できる出典が届くものは書き直しの待ちに入れる。"])
+                    "今は引用できる出典が届くものは書き直しの待ちに入れる。"
+                    "同じシリーズの型違いがあるのに選び方の節で触れていない記事も、"
+                    "今書ける待ちが少ない分だけ入れる (navi-brain#211 L3)。"])
         if r.returncode != 0:
             raise RuntimeError("gh pr create failed")
         url = (r.stdout or "").strip().splitlines()[-1]
@@ -896,6 +997,19 @@ def cmd_run(args, env):
             today_d = dt.date.fromisoformat(today)
             skip = set() if args.asin else not_due_asins(status, today_d)
             origins = pick(env, rows, state, run_id, args.asin, args.max_rewrites, exclude=skip)
+            if not args.asin and args.max_backlog > 0:
+                # D1: 出典が揃った未記事の商品を候補の後ろに足す (通常の候補を見終わってから見る)
+                # 事前チェックの上限は通常の候補・書き直し (2 段目)・記事の点検の分を残して使う
+                cap = min(args.max_backlog, args.max_prechecks - len(origins) - args.max_rewrites
+                          - ARTICLE_RECHECKS)
+                try:
+                    more = backlog_origins(env, rows, origins, skip, cap, status,
+                                           closed_path=state / "closed_article_prs.json")
+                except Exception as e:  # noqa: BLE001 — 足す候補が組めなくても通常の候補は書く
+                    more = []
+                    ledger.add("error", stage="backlog", error=type(e).__name__, detail=str(e)[:500])
+                stats["backlog"] = len(more)
+                origins = origins + more
             stats["candidates"] = len(origins)
             seen = set()
 
@@ -983,8 +1097,69 @@ def _runs(rows):
     return runs
 
 
-def build_report(rows, pr_states, now, days=7):
-    """台帳から直近の集計を Markdown (日本語) にする。pr_states は {url: state} か None。"""
+# navi-brain#170 §7-2 (K 2026-12-03): agy の枠は「記事を優先」と先に決めず、毎週この数字で
+# 記事の上限を上げ下げする
+RULE_QUOTA_DAYS = 2   # 枠切れの日が週にこれ以上 → 上限を下げる
+RULE_CAP_DAYS = 3     # 枠切れ 0 かつ 上限に届いた日が週にこれ以上 → 上限を上げる
+
+
+def mcp_quota_days(path=None):
+    """agy MCP (Claude 側の依頼) が枠切れで失敗した日 (JST の日付) の集合。読めなければ空。"""
+    if path is None:
+        path = Path(os.environ.get("LOCALAPPDATA", "")) / "agy" / "usage.jsonl"
+    out = set()
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(r, dict):
+                    continue
+                err = str(r.get("error") or "").lower()
+                # 重いモデルの枠切れで軽いモデルにやり直して通ったものは数えない (ok が真)
+                if not r.get("ok") and ("quota" in err or "resource_exhausted" in err or "429" in err):
+                    out.add(str(r.get("ts") or "")[:10])  # ts は K8 の現地時刻 (JST)
+    except OSError:
+        return set()
+    return out
+
+
+def weekly_rule(rows, now, days=7, other_quota_days=()):
+    """週の基準 (navi-brain#170 §7-2) の 1 行。(枠切れの日, 上限に届いた日, 判定) を返す。"""
+    window = {jst_day(now - dt.timedelta(days=i)) for i in range(days)}
+    # 試運転の回は数えない。日をまたいだ枠切れの待ち (lane quota wait) は、その日も実際に
+    # 書けなかったので枠切れの日に数える
+    dry = {r.get("run_id") for r in rows if r.get("event") == "run_start" and r.get("dry_run")}
+    rows = [r for r in rows if r.get("run_id") not in dry or r.get("run_id") is None]
+    quota = {r.get("jst_date") for r in rows
+             if r.get("event") == "quota"
+             or (r.get("event") == "gate" and "quota" in str(r.get("reason") or ""))}
+    quota = (quota | set(other_quota_days)) & window
+    cap = set()
+    for day in window:
+        drows = [r for r in rows if r.get("jst_date") == day]
+        limits = [int(r.get("max_articles") or 0) for r in drows if r.get("event") == "run_start"]
+        prs = sum(1 for r in drows if r.get("event") == "pr")
+        if (limits and prs >= max(limits) > 0) or any(
+                r.get("event") == "gate" and str(r.get("reason") or "").startswith("daily articles")
+                for r in drows):
+            cap.add(day)
+    if len(quota) >= RULE_QUOTA_DAYS:
+        verdict = "記事の上限を下げる（Claude 側の agy の依頼も減らす）"
+    elif not quota and len(cap) >= RULE_CAP_DAYS:
+        verdict = "記事の上限を上げる"
+    else:
+        verdict = "据え置き"
+    return len(quota), len(cap), verdict
+
+
+def build_report(rows, pr_states, now, days=7, other_quota_days=()):
+    """台帳から直近の集計を Markdown (日本語) にする。pr_states は {url: state} か None。
+
+    other_quota_days: 記事レーン以外 (agy MCP) が枠切れで失敗した日。週の基準に足す。
+    """
     runs = _runs(rows)
     ends = [r for r in rows if r.get("event") == "run_end"]
     if not ends:
@@ -1021,7 +1196,9 @@ def build_report(rows, pr_states, now, days=7):
     gate = last_end.get("gate")
     lines += [
         f"- 種類: {'試運転 (PR を作らない)' if start.get('dry_run') else '本番'}・書き手 {start.get('backend')} / {start.get('model')}",
-        f"- 候補 {last_end.get('candidates', 0)}・出典を確かめた {last_end.get('prechecked', 0)}・"
+        f"- 候補 {last_end.get('candidates', 0)}（うち出典つき未記事 {last_end.get('backlog', 0)}・"
+        f"PR {sum(1 for r in last_rows if r.get('event') == 'pr' and r.get('pool') == 'sourced-backlog')}）・"
+        f"出典を確かめた {last_end.get('prechecked', 0)}・"
         f"出典不足で外した {last_end.get('skip_sources', 0)}・ロック中で飛ばした {last_end.get('lock_busy', 0)}",
         f"- 書き手の呼び出し {last_end.get('calls', 0)} 回・合格 {last_end.get('passed', 0)}・PR {last_end.get('prs', 0)}・"
         f"不合格 {last_end.get('failed', 0)}・エラー {last_end.get('errors', 0)}・枠切れ {'あり' if last_end.get('quota_stop') else 'なし'}",
@@ -1071,6 +1248,10 @@ def build_report(rows, pr_states, now, days=7):
                      f"{skips} | {top} | {quota} | {avg} | {toks} |")
     if pr_states is None:
         lines += ["", "（PR のその後は gh で取得できなかった）"]
+    nq, nc, verdict = weekly_rule(rows, now, 7, other_quota_days)
+    lines += ["", f"週の基準（直近 7 日・navi-brain#170 §7-2）: 枠切れの日 {nq}（Claude 側を含む）・"
+              f"上限に届いた日 {nc} → **{verdict}**"
+              f"（枠切れ {RULE_QUOTA_DAYS} 日以上で下げる／枠切れ 0 かつ上限 {RULE_CAP_DAYS} 日以上で上げる）"]
     lines += ["", "台帳: K8 の C:\\Users\\AIsys\\k8jobs\\navi-writer\\ledger.jsonl ・ navi-brain#170"]
     return "\n".join(lines) + "\n"
 
@@ -1083,7 +1264,7 @@ def cmd_report(args, env):
     prefix = PR_TITLE.split("{", 1)[0]
     pr_states = ({r.get("url"): r.get("state") for r in data if str(r.get("title") or "").startswith(prefix)}
                  if isinstance(data, list) else None)
-    text = build_report(rows, pr_states, env.now(), days=args.days)
+    text = build_report(rows, pr_states, env.now(), days=args.days, other_quota_days=mcp_quota_days())
     if not args.post:
         sys.stdout.write(text)
         return 0
@@ -1107,6 +1288,8 @@ def main(argv=None):
     r.add_argument("--max-prechecks", type=int, default=40)
     r.add_argument("--max-rewrites", type=int, default=0,
                    help="書き直し待ち (rewrite_queue) から選ぶ上限 (本数に含む)。0 なら新記事だけ")
+    r.add_argument("--max-backlog", type=int, default=30,
+                   help="出典が揃った未記事の商品 (sourced_backlog) を候補の後ろに足す上限。0 なら足さない")
     r.add_argument("--backend", choices=["agy", "ollama"], default="agy")
     r.add_argument("--model", default=DEFAULT_MODEL)
     r.add_argument("--timeout", type=int, default=900)

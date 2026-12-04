@@ -1,5 +1,5 @@
 ---
-title: "小学生のクリスマスプレゼント｜ブロック・科学など6〜12歳向け知育玩具のおすすめと選び方"
+title: "小学生のクリスマスプレゼント｜学年別に知育玩具を比較（1万5千円以下）"
 description: "小学生（6〜12歳）へのクリスマスプレゼントに選びたい知育玩具を、低学年・中学年・高学年に分けてまとめました。科学キットやプログラミング、ボードゲーム、ブロックなどを、独自の知育スコア（教育効果・安全性・長く遊べる・コスパの4軸）と年齢の合い方で選び、毎日自動で更新しています。"
 layout: "feature"
 url: /xmas-age-6/
@@ -9,6 +9,10 @@ ShowBreadCrumbs: true
 hidemeta: false
 disableShare: true
 params:
+  omcha_review_url: "https://omcha.jp/christmas-present-elementary-ranking/"
+  omcha_review_title: "小学生のクリスマスプレゼント8選（小1〜小6）"
+  omcha_review_image: "https://omcha.jp/wp-content/uploads/2026/10/christmas-present-elementary-ranking-20261016_132313527_ios-320x180.jpg"
+  omcha_review_desc: "小1〜小6の学年別に8選。高学年や男子・女子の選び方、サンタを何歳まで信じるかの調査も。"
   title_suffix_short: true
   feature_type: xmas-age-6
   feature_requires_data: true

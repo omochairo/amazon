@@ -1,5 +1,5 @@
 ---
-title: "3歳のクリスマスプレゼント｜ごっこ遊び・のりものなど知育玩具のおすすめと選び方"
+title: "3歳のクリスマスプレゼント｜1万円以下の知育玩具を比較（価格・口コミ）"
 description: "3歳（3歳〜3歳11ヶ月）のクリスマスプレゼントに選びたい、最安値1万円までの知育玩具をまとめました。乗り物やごっこ遊び、家族で遊べるゲームなどを、独自の知育スコア（教育効果・安全性・長く遊べる・コスパの4軸）と年齢の合い方で選び、毎日自動で更新しています。"
 layout: "feature"
 url: /xmas-age-3/
@@ -9,6 +9,10 @@ ShowBreadCrumbs: true
 hidemeta: false
 disableShare: true
 params:
+  omcha_review_url: "https://omcha.jp/christmas-present-3years-ranking/"
+  omcha_review_title: "3歳のクリスマスプレゼント（男の子・女の子別）"
+  omcha_review_image: "https://omcha.jp/wp-content/uploads/2025/12/image-1-320x180.png"
+  omcha_review_desc: "男の子・女の子別に。マグネットブロック・トミカ・お世話人形など長く遊べるおもちゃ。"
   title_suffix_short: true
   feature_type: xmas-age-3
   feature_requires_data: true

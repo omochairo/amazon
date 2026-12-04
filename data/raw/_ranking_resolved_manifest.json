@@ -1,69 +1,370 @@
 {
-  "jan_candidates_before_limit": 8,
-  "input_unmatched_jans": 8,
+  "jan_candidates_before_limit": 10,
+  "input_unmatched_jans": 10,
   "resolved": [
     {
-      "jan": "4904810098867",
-      "asin": "B0FNM41GWN",
-      "rank": 13,
-      "title": "すみっコぐらし チェキ 映画 空の王国とふたりのコ"
-    },
-    {
-      "jan": "4521718218434",
-      "asin": "B0FHKBQXTH",
+      "jan": "4901772505600",
+      "asin": "B0G2Y5TQ2K",
       "rank": null,
-      "title": "【お取り寄せ】アーテック グルグルルーラー 21843"
-    },
-    {
-      "jan": "4521718217833",
-      "asin": "B0FHKBSPQ7",
-      "rank": null,
-      "title": "【お取り寄せ】アーテック ふしぎに見えるトリックアートブックものの大きさ・ながさ 知育玩具 幼児玩具 おもちゃ ホビー ゲーム 誕プレ"
-    },
-    {
-      "jan": "4521718217857",
-      "asin": "B0FHK99TQG",
-      "rank": null,
-      "title": "【お取り寄せ】アーテック つないでひかる せいざブック 21785"
+      "title": "B5ぬりえ　仮面ライダーゼッツ"
     }
   ],
   "unresolved": [],
   "skipped_already_covered": [
     {
-      "jan": "4973107881253",
-      "asin": "B0D86VZTGW",
+      "jan": "4979750832444",
+      "asin": "B0H2LJW3N2",
       "rank": null
     },
     {
-      "jan": "4973107881239",
-      "asin": "B0D86J115Z",
+      "jan": "9791192361529",
+      "asin": "B0CVKVZCVZ",
       "rank": null
     },
     {
-      "jan": "4973107881246",
-      "asin": "B0D86P3LC2",
+      "jan": "9791192361437",
+      "asin": "B0CVKQ9KNC",
       "rank": null
     },
     {
-      "jan": "4521718217550",
-      "asin": "B0FHK9XCW2",
+      "jan": "9791192361499",
+      "asin": "B0CVKMN1NZ",
+      "rank": null
+    },
+    {
+      "jan": "9791192361468",
+      "asin": "B0CVKMN1NY",
+      "rank": null
+    },
+    {
+      "jan": "9791192361482",
+      "asin": "B0CVKKW7PV",
+      "rank": null
+    },
+    {
+      "jan": "9791192361505",
+      "asin": "B0CVKKGTF5",
+      "rank": null
+    },
+    {
+      "jan": "9791192361512",
+      "asin": "B0CVKG9MVP",
       "rank": null
     }
   ],
   "skipped_non_b0": [],
   "new_asins": [
-    "B0FNM41GWN",
-    "B0FHKBQXTH",
-    "B0FHKBSPQ7",
-    "B0FHK99TQG"
+    "B0G2Y5TQ2K",
+    "B0DHSCB8TD"
   ],
   "title_fuzzy": {
-    "title_fuzzy_candidates_before_limit": 12,
-    "title_fuzzy_input": 12,
-    "title_fuzzy_resolved": [],
+    "title_fuzzy_candidates_before_limit": 19,
+    "title_fuzzy_input": 19,
+    "title_fuzzy_resolved": [
+      {
+        "rank": 15,
+        "title": "レゴ(LEGO) ニンジャゴー ソースドラゴン・フォーカス アーク 71836(1個)【レゴ(LEGO)】[おもちゃ 玩具 プレゼント 9歳 10歳 11歳]",
+        "item_code": "netbaby:10048338",
+        "asin": "B0DHSCB8TD",
+        "match_method": "title_fuzzy",
+        "candidate_title": "レゴ(LEGO) ニンジャゴー ソースドラゴン・フォーカス：アーク 71836 おもちゃ 男の子 女の子 | 玩具 誕生日 プレゼント ブロック 9歳 10歳 11歳 小学生 対戦 ロボット ごっこ遊び おままごと 子供 869ピース",
+        "brand_match": true,
+        "rakuten_brand": "レゴ",
+        "candidate_brand": "レゴ",
+        "model_token_match": true,
+        "common_tokens": [
+          "71836"
+        ],
+        "spec_match": false,
+        "price_ok": true,
+        "rakuten_price": 11609.0,
+        "candidate_price": 11935.0,
+        "image_sim": null,
+        "vision_gate_mode": "shadow",
+        "vision_gate_passed": true
+      }
+    ],
     "title_fuzzy_rejected": [
       {
         "rank": 30,
+        "title": "【スーパーセール終了までポイント2倍！】【TV・雑誌掲載多数】3Dペン フィラメント 5m巻 40個 =200m&レビューでさらに15m！】低温3Dペン コードレス 3Dアート STEM 知育 立体工作 自由研究 ハロウィン クリスマス プレゼント 子供 誕生日 7歳以上推奨",
+        "reason": "no_guardrail_pass",
+        "candidates": []
+      },
+      {
+        "rank": 29,
+        "title": "〔☆〕 バンダイ たまごっち Tamagotchi Paradise【Orange Tropics Premium Set・White Glacier Premium Set】電子玩具 たまごっち 男の子 女の子 6歳 室内遊び プレゼント 誕生日 お祝い 贈り物 ブラックフライデー クリスマス",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0H1KQ5CMD",
+            "candidate_title": "[バンダイ(BANDAI)] Tamagotchi Paradise - White Glacier 対象年齢 6 才以上 | 2026Amazon トイオブザイヤー ベーシックトイ部門 1位 たまごっちパラダイス",
+            "candidate_price": 4985.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0H1KP4B3Z",
+            "candidate_title": "[バンダイ(BANDAI)] Tamagotchi Paradise - Orange Tropics 対象年齢 6 才以上 | 2026Amazon トイオブザイヤー ベーシックトイ部門 1位　たまごっちパラダイス",
+            "candidate_price": 4955.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0H1KNLKCX",
+            "candidate_title": "[バンダイ(BANDAI)] Tamagotchi Paradise - White Glacier Premium Set 対象年齢 6 才以上 | たまごっちパラダイス",
+            "candidate_price": 9300.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 28,
+        "title": "セガフェイブ ヘッドセットではいしん?!カメラもIN!マウスできせかえ! すみっコぐらしパソコンMYLIVE スミツコグラシパソコンLIVE [スミツコグラシパソコンLIVE]",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0C588TMJN",
+            "candidate_title": "セガフェイブ(SEGA FAVE) ヘッドセットではいしん カメラもIN マウスできせかえ すみっコぐらしパソコン MY LIVE",
+            "candidate_price": 21000.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B09DCPNS71",
+            "candidate_title": "セガトイズ（SEGA TOYS）カメラもIN マウスできせかえ すみっコぐらしパソコン プレミアム プラス 【日本おもちゃ大賞2022 ヒット・セールス賞】",
+            "candidate_price": 7980.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B094WKMGLC",
+            "candidate_title": "セガフェイブ(SEGA FAVE) カメラもIN マウスできせかえ すみっコぐらしパソコン プレミアム",
+            "candidate_price": 9800.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          }
+        ]
+      },
+      {
+        "rank": 26,
+        "title": "【3000円以上で送料無料】はむにぎり　マスコット　おもち　きなこ　みたらし　ごまきち　　ハムスター　 マスコット　ぬいぐるみマスコット　ぬい活　癒し　リラックス　605960",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0GYLZD694",
+            "candidate_title": "マスコット ハムスター かわいい ぬいぐるみ モチモチ 柔らかい 握れる ストレス発散 癒しグッズ インテリア お守り 携帯可能、全長約10cm (ごまきち)",
+            "candidate_price": 580.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0H6NWDN4D",
+            "candidate_title": "シナダ もちふにゃ ハムスター マスコット ぬいぐるみ もっちり触感",
+            "candidate_price": 1980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0C4K8F6JC",
+            "candidate_title": "エスケイジャパン(SK Japan) 忠犬もちしば チャーム付きぬいぐるみボールチェーン きなこ 16104",
+            "candidate_price": 1208.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 24,
+        "title": "【楽天ランキング1位獲得】3Dペン 子供用 3Dアートペン キッズ 知育玩具 立体 お絵かき 安全 プレゼント 誕生日 クリスマス 小学生 おもちゃ 女の子 男の子 初心者 テンプレート付き オリジナルアプリ付き 肉球ピンク、肉球ブルー　12月1日発送予定",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0FBWG7HV8",
+            "candidate_title": "【日本企画・国内正規品】はじめての3Dペン 子供も安心！先端が熱くならない 3Dペン LP061S｜安全設計＆簡単操作 WALKS JAPAN | はじめての3Dペン 子供 安全 低温 キッズ 立体ペン 熱くない 簡単操作 知育玩具 お絵描き 工作 夏休み 自由研究 キット フィラメント 付き 誕生日 プレゼント 男の子 女の子 小学生 夏休みの宿題 工作キット",
+            "candidate_price": 5920.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B09BLQLYL5",
+            "candidate_title": "【公式】3Doodler Start+ 3Dペン 低温設計 火傷しにくい 知育玩具 工作キット 6歳から プレゼント 男の子 女の子 正規品 | 【NEWモデル】もっと使いやすく。3Doodler Start+が大きく進化しました｜6歳からの3Dペン・知育玩具｜工作・自由研究・誕生日・クリスマスプレゼントに",
+            "candidate_price": 8330.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0GN5TLFDP",
+            "candidate_title": "ドリーミー３Dペン２ ３Dアートペン 立体 メイキングトイ キッズ おもちゃ 3D 知育 玩具 クリスマス フィラメント",
+            "candidate_price": 8980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          }
+        ]
+      },
+      {
+        "rank": 23,
+        "title": "【北海道・沖縄除く送料無料】キラ★ガチャシール ぷっくりドロップ DXセット サンリオキャラクターズ シール96個分 チャーム作り 6歳以上 タカラトミー",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0HG8P58W9",
+            "candidate_title": "タカラトミー(TAKARA TOMY) キラ★ガチャシール ぷっくりドロップ 専用別売りセット マイメロディ＆クロミ",
+            "candidate_price": 1444.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0D498ZBDN",
+            "candidate_title": "ビバリー【BEVERLY】パウチャーム サンリオキャラクターズ【ぷにぷにチャームがつくれちゃう！】",
+            "candidate_price": 4473.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0HMVM68X9",
+            "candidate_title": "ホイップる キャラクター 【 サンリオキャラクターズ ホイップチャームコレクション -Ice cream- Box 】 W-179 8歳以上 おもちゃ デコレーション パティシエ メイキングトイ Whipple エポック社 EPOCH 【6個入りBOX販売】",
+            "candidate_price": 4980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          }
+        ]
+      },
+      {
+        "rank": 20,
+        "title": "【公式】【技適有】LITTLE VIDEO TALK ビデオ通話 トランシーバー カメラ付きキッズトランシーバー子供用 2台セット 双方向 通信 玩具 おもちゃ 知育玩具 探検 キャンプ アウトドア 室内 屋外 男の子 女の子 5歳 6歳 7歳 小学生 誕生日 プレゼント ギフト クリスマス　x26",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0GY4HKB8F",
+            "candidate_title": "特定小電力 トランシーバー 2台セット 子供トランシーバー おもちゃ 長距離 省電力 無線機 免許不要 簡単操作 LCD ディスプレイ ネックストラップ・ベルトクリップ付属 災害・公園遊び・キャンプ等に対応 総務省技術基準適合商品 日本語取扱説明書，水緑青/薄赤ピンク 2台セット",
+            "candidate_price": 3197.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0GGH212S1",
+            "candidate_title": "OKUYOSHIキッズ トランシーバー2台セット画面 通信距離100m-150m ストラップ付き 子供用 キャンプ 玩具 キャンプ ハイキング 旅行 室内 冒険 ロールプレイ用 (ピンク∔ブルー)",
+            "candidate_price": 4122.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0GY42RLV6",
+            "candidate_title": "特定小電力 トランシーバー 2台セット 軽量 小型 多機能 子供トランシーバー おもちゃ 長距離 省電力 無線機 免許不要 簡単操作 LCD ディスプレイ ネックストラップ・ベルトクリップ付属 紛失防止 携帯便利 エコ素材 災害・公園遊び・キャンプ等に対応 総務省技術基準適合商品 日本語取扱説明書 (浅黄青/水緑青 2台セット)",
+            "candidate_price": 3196.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 19,
+        "title": "バンダイ　たまごっちパラダイス（Tamagotchi　Paradise）　ネオンプラネット（Neon　Planets）",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0HNVC7X53",
+            "candidate_title": "[バンダイ(BANDAI)] Tamagotchi Paradise - Neon Planets 対象年齢 6 才以上 | たまごっちパラダイス",
+            "candidate_price": 7980.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HNVD49W7",
+            "candidate_title": "[バンダイ(BANDAI)] Tamagotchi Paradise - Neon Planets（2026年11月特典2種付き） | 『たまごっちパラダイス カチューシャのアイカツ！カード』＆『たまラボステッカー：コズミっち』付属　 対象年齢 6 才以上　たまごっちパラダイス",
+            "candidate_price": 9160.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0HNV8WR77",
+            "candidate_title": "[バンダイ(BANDAI)] Tamagotchi Paradise - Neon Planets Premium Set 対象年齢 6 才以上 | たまごっちパラダイス",
+            "candidate_price": 9950.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          }
+        ]
+      },
+      {
+        "rank": 18,
+        "title": "【クーポン利用で1点23％OFF・2点26％OFF】【ギフトバッグおまけ】 マイクラ 磁石 ブロック マイクラ マグネットブロック マグネットキューブ 磁石ブロック基礎板 マインクラフト風 マイクラ 玩具 誕生日 クリスマス 入園ギフト 卒業プレゼント おもちゃ",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0FP26MR3C",
+            "candidate_title": "YOIKO マグネットブロック 180PCS テレポートテーマ マイクラ風 磁石ブロックセット | 2cm 発光ブロック15個付き 知育玩具 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント",
+            "candidate_price": 5132.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0F21QVJ1Z",
+            "candidate_title": "Vexolite マイクラ風 マグネットブロックセット 収納ケース付き 磁石おもちゃ DIY 磁石構築 積み木 磁気ブロック 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント (ランダム100PCS)",
+            "candidate_price": 3088.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0DMNXMQTB",
+            "candidate_title": "Vexolite マグネットブロック マイクラ風 磁石ブロック 積み木 マグネット 立体パズル 知育玩具 マグネットパズル 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント 212PCS 農場",
+            "candidate_price": 5839.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 17,
         "title": "【抽選で最大100%P】【全品21%,2点26%OFF】マグネット ブロック マインクラフト 磁石 100-1000pcsセット ランダム発送 2cmサイズ 通常版/強力版/超強力の3種類から選べる ミニフィグ8-107体付 プレゼント袋付 収納ボックス付 光るブロック付 キューブ おもちゃ",
         "reason": "no_guardrail_pass",
         "candidates": [
@@ -86,9 +387,9 @@
             "price_ok": false
           },
           {
-            "asin": "B0G967RXGF",
-            "candidate_title": "uxcell クラフト用木製キューブ 100個セット 2cm角 白無垢 天然木 DIYプロジェクト、パズル作成、文字・スタンプ用 ホームデコレーション",
-            "candidate_price": 2936.0,
+            "asin": "B0FVD3QTMT",
+            "candidate_title": "uxcell 木製キューブ50個2cm四角白色天然無垢木製クラフトブロックDIYプロジェクト パズル作成 手紙 スタンプ ホームデコレーション用",
+            "candidate_price": 2039.0,
             "brand_match": true,
             "model_token_match": false,
             "spec_match": false,
@@ -97,87 +398,10 @@
         ]
       },
       {
-        "rank": 29,
-        "title": "【予約販売 先着500名限定 3Dシール2枚プレゼント】 ポップコーンペン もこもこペン 3Dペン ジェリーペン 3D ぷっくりペン 膨らむペン 発泡アートペン ポップコーン ペン 熱でふくらむ お絵描き DIY デコレーション 子供 キッズ 親子工作 誕生日 クリスマス プレゼント",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0HSVK84LQ",
-            "candidate_title": "もこもこペン 12色 子供用 面白いDIY 3D立体バブルペン 熱でふくらむ】ぷっくり ポップコーン アートプロジェクト 教室用 [並行輸入品] | 3dレリーフアートペン、ポップコーンペ ンアート 子供用 3Dバブルペン お絵かき 工作 DIY カード作り 塗り絵 スクラップブック 知育玩具 家庭・学校・幼稚園で楽しめる創作おもちゃ 6色/12色",
-            "candidate_price": 980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0HKVYCH2W",
-            "candidate_title": "3Dペン もこもこペン 12本セット 立体アートマーカー【熱でふくらむ】3Dバブルペ ン ぷっくり ポップコーン 子供用 お絵描き [並行輸入品] | 3dレリーフアートペン、ポップコーンペ ンアート 子供用 3Dバブルペン お絵かき 工作 DIY カード作り 塗り絵 スクラップブック 知育玩具 家庭・学校・幼稚園で楽しめる創作おもちゃ 6色/12色",
-            "candidate_price": 1600.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0HKVL4CLL",
-            "candidate_title": "3Dペン もこもこペン 12本セット 立体アートマーカー【熱でふくらむ】3Dバブルペ ン ぷっくり ポップコーン 子供用 お絵描き [並行輸入品] | 3dレリーフアートペン、ポップコーンペ ンアート 子供用 3Dバブルペン お絵かき 工作 DIY カード作り 塗り絵 スクラップブック 知育玩具 家庭・学校・幼稚園で楽しめる創作おもちゃ 6色/12色",
-            "candidate_price": 1100.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          }
-        ]
-      },
-      {
-        "rank": 27,
-        "title": "Mellojoy メロジョイ 公式 ミニランド mini land スクイーズ 正規品",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0HQWCCQ4Y",
-            "candidate_title": "メロ ジョイ ミニランド 【公式替え袋付き・未開封品・正規品】スクイーズ ブラインドボックス 1箱 ランダム ミニランド クリスマスプレゼント | 公式替え袋付き, 未開封品, 正規品, クリスマスプレゼント",
-            "candidate_price": 8398.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0HN2V3VYH",
-            "candidate_title": "メロジョイ　スクイーズ　『特濃牛乳アイスクリーム 』ふわふわ やわらか触感 ASMR　もちもち　プレゼント　クリスマス　正月　ギフト [並行輸入品]",
-            "candidate_price": 9980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0GV42VH7Z",
-            "candidate_title": "【2026新登场】めろジョイ スクイーズ メロジョイ スクイーズ 新感触！水感もちもち ストレス解消 グッズ 癒し 握る玩具 耐久性TPR 洗える 伸縮自在 子供 大人 兼用 プレゼント柔らかいTPR素材 ゆっくり元に戻ります ストレス解消に 高弾性ラテックス おもちゃ かわいい粘着性 大人子供用 男女兼用 多场景适用",
-            "candidate_price": 577.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          }
-        ]
-      },
-      {
-        "rank": 23,
+        "rank": 13,
         "title": "【年間ランキング入賞】【クーポン利用で1個17%、2個22%OFF】磁石ブロック マインクラフト風 レゴ互換 マイクラ風 マグネットキューブ マイクラ風 知育玩具 誕生日プレゼント クリスマス 入園ギフト 卒業プレゼント マグネット 磁石 ブロック おもちゃ クリスマスプレゼント",
         "reason": "no_guardrail_pass",
         "candidates": [
-          {
-            "asin": "B0HQ6BZYRS",
-            "candidate_title": "RZM マイクラ風 マグネットブロックセット【2027年強化版ランダム150+3+3ピース 収納ボックス付き磁力】 磁石 おもちゃ マグブロックセット PX MASTER DIY 磁性構築ブロック ボードゲーム バランスゲーム 磁気プレイセット マグネットパズル ランダム 150+3+3ピース 収納ボックス付き クリスマス プレセントセット (156, GIHUTOBOX)",
-            "candidate_price": 4998.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
           {
             "asin": "B0FP26MR3C",
             "candidate_title": "YOIKO マグネットブロック 180PCS テレポートテーマ マイクラ風 磁石ブロックセット | 2cm 発光ブロック15個付き 知育玩具 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント",
@@ -188,9 +412,18 @@
             "price_ok": false
           },
           {
-            "asin": "B0DMNXMQTB",
-            "candidate_title": "Vexolite マグネットブロック マイクラ風 磁石ブロック 積み木 マグネット 立体パズル 知育玩具 マグネットパズル 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント 212PCS 農場",
-            "candidate_price": 5839.0,
+            "asin": "B0HQ6BZYRS",
+            "candidate_title": "RZM マイクラ風 マグネットブロックセット【2027年強化版ランダム150+3+3ピース 収納ボックス付き磁力】 磁石 おもちゃ マグブロックセット PX MASTER DIY 磁性構築ブロック ボードゲーム バランスゲーム 磁気プレイセット マグネットパズル ランダム 150+3+3ピース 収納ボックス付き クリスマス プレセントセット (156, GIHUTOBOX)",
+            "candidate_price": 4998.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0FPFNWSWQ",
+            "candidate_title": "YOIKO マグネットブロック 188PCS 桜の世界テーマ マイクラ風 磁石ブロックセット 2cm 発光ブロック8個付き 知育玩具 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント",
+            "candidate_price": 5132.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
@@ -199,32 +432,32 @@
         ]
       },
       {
-        "rank": 20,
-        "title": "ポケモンカードゲーム ハドウシーカー BOX MEGA 拡張パック 新品未開封 シュリンク付き",
+        "rank": 12,
+        "title": "【在庫あり！】はむにぎり マスコット ハムスター ねずみ ぬいぐるみ マスコット もちもち ふわふわ ぬいどり ぬい活 手のりサイズ 動物 アニマル 癒し かわいい",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B0HRHRL9P1",
-            "candidate_title": "【シュリンク付き未開封】MEGA 拡張パック ハドウシーカー BOX",
-            "candidate_price": 9980.0,
+            "asin": "B0GC4MQL8N",
+            "candidate_title": "りぶはあと マスコット はむにぎり おもち (全長約10cm) ハムスター かわいい ぬいどり モチモチ 47903-11",
+            "candidate_price": 2108.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
           },
           {
-            "asin": "B0H4PQ6LR5",
-            "candidate_title": "ポケモンカードゲーム MEGA 拡張パック ハドウシーカー BOX",
-            "candidate_price": 7345.0,
+            "asin": "B0GC3H61ZX",
+            "candidate_title": "りぶはあと マスコット はむにぎり みたらし (全長約10cm) ハムスター かわいい ぬいどり モチモチ 47903-43",
+            "candidate_price": 2109.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
           },
           {
-            "asin": "B0HPGNZJSF",
-            "candidate_title": "【シュリンク付き未開封BOX】MEGA拡張パック ハドウシーカー",
-            "candidate_price": 10500.0,
+            "asin": "B0GC1W2143",
+            "candidate_title": "りぶはあと マスコット はむにぎり きなこ (全長約10cm) ハムスター かわいい ぬいどり モチモチ 47903-13",
+            "candidate_price": 2109.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
@@ -233,47 +466,7 @@
         ]
       },
       {
-        "rank": 19,
-        "title": "【11/30〜12/1 先着！1000円OFFクーポン+12/1限定 ポイント最大5倍！】ピタゴラス 知育いっぱい！ボールコースターDX ブロック パズル 大きい 勉強 知育 教育 思考 学習 未就学児 セット コースター 作る 成長 ひらめき おもちゃ 知育 学習 パズル 1歳6ヶ月",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0B127CBMW",
-            "candidate_title": "ピープル ピタゴラス BASIC 知育いっぱい!ボールコースタ―サウンド [1歳半]から 遊べる つくれる ひらめきが育つ PGS-138",
-            "candidate_price": 5764.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B08WQW66Q5",
-            "candidate_title": "ピープル ピタゴラス BASIC 知育いっぱい!ボールコースターDX [1歳半] から 遊べる つくれる ひらめきが育つ PGS-132",
-            "candidate_price": 11088.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0CVLC387Y",
-            "candidate_title": "ピープル ピタゴラス 知育いっぱい!ボールコースターロング 磁石の力で 遊べる つくれる ひらめきが育つ PGS-147",
-            "candidate_price": 5800.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          }
-        ]
-      },
-      {
-        "rank": 16,
-        "title": "【11/30〜12/1 先着！1000円OFFクーポン+12/1限定 ポイント最大5倍！】おねがいアイプリスマホ プリズムセット おもちゃ 電子玩具 キッズ家電 6歳 プリティーリズム",
-        "reason": "no_guardrail_pass",
-        "candidates": []
-      },
-      {
-        "rank": 15,
+        "rank": 11,
         "title": "【オンライン限定価格】 パウチャーム サンリオキャラクターズ アクセサリー 手作り 誕生日 プレゼント ギフト 6歳 7歳 8歳",
         "reason": "no_guardrail_pass",
         "candidates": [
@@ -307,33 +500,33 @@
         ]
       },
       {
-        "rank": 14,
-        "title": "タカラトミー プラレールエアー 空をぐるっと! ANA旅客機セット Pレ-ルエア-ソラヲグルツトANAリヨカクキ [Pレ-ルエア-ソラヲグルツトANAリヨカクキ]",
+        "rank": 10,
+        "title": "月間優良ショップ受賞店タカラトミー(TAKARA TOMY) キラ★ガチャシール ぷっくりドロップ DXセット サンリオキャラクターズ　クリスマスプレゼント　今年一番人気 大人気おもちゃ",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B0HDN3DTCW",
-            "candidate_title": "タカラトミー(TAKARA TOMY) プラレール プラレールエアー 空をぐるっと! ANA 旅客機セット 電車 列車 おもちゃ 3歳以上",
-            "candidate_price": 10000.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B07M8G2NYG",
-            "candidate_title": "タカラトミー(TAKARA TOMY) 『 トミカワールド カーゴジェット ANA 』 ミニカー 車 おもちゃ unisex 3歳以上 玩具安全基準合格 STマーク認証 TOMICA",
-            "candidate_price": 2318.0,
+            "asin": "B0HG8P58W9",
+            "candidate_title": "タカラトミー(TAKARA TOMY) キラ★ガチャシール ぷっくりドロップ 専用別売りセット マイメロディ＆クロミ",
+            "candidate_price": 1444.0,
             "brand_match": true,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": false
           },
           {
-            "asin": "B009620BJI",
-            "candidate_title": "タカラトミー(TAKARA TOMY) 『 トミカ ギフト 787エアポートセット ANA 』 ミニカー 車 おもちゃ male 3歳以上 玩具安全基準合格 STマーク認証 TOMICA",
-            "candidate_price": 2000.0,
-            "brand_match": true,
+            "asin": "B0HT389X94",
+            "candidate_title": "2種セット [ クリスマスプレゼントラッピング（ギフト）] キラ★ガチャシール ぷっくりドロップ ＋キラ★ガチャシール ぷっくりドロップ 専用別売りセット 対象年齢:6歳～",
+            "candidate_price": 6380.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HN3NS34L",
+            "candidate_title": "キラ★ガチャシール ぷっくりドロップ",
+            "candidate_price": 4800.0,
+            "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": false
@@ -342,65 +535,13 @@
       },
       {
         "rank": 9,
-        "title": "【オンライン限定価格】 クロミ スマホ ワイド おもちゃスマホ コミュニケーション遊び 誕生日プレゼント 6歳 7歳 8歳",
+        "title": "「12/5 限定先着 トップバナーにて最大1000円クーポン配布中」【オンライン限定価格】 クロミ スマホ ワイド おもちゃスマホ コミュニケーション遊び 誕生日プレゼント 6歳 7歳 8歳",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B0FNM3S4WV",
-            "candidate_title": "タカラトミー(TAKARA TOMY) クロミ スマホ ワイド",
-            "candidate_price": 12082.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
             "asin": "B0G12NG1GW",
             "candidate_title": "タカラトミー(TAKARA TOMY) クロミ スマホ ワイド キッズスマホ ラッピング済 クロミスマホ クロミちゃんグッズ サンリオ くろみ おもちゃ プレゼント ギフト クリスマスプレゼント 女の子 男の子 子供 子供携帯 [並行輸入品]",
-            "candidate_price": 14151.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0GL11M18N",
-            "candidate_title": "[バンダイ(BANDAI)] ずっと×2なかよしケータイ サンリオキャラクターズ KUROMI Ver. 対象年齢 6 才以上",
-            "candidate_price": 6170.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          }
-        ]
-      },
-      {
-        "rank": 7,
-        "title": "【11/30〜12/1 先着！1000円OFFクーポン+12/1限定 ポイント最大5倍！】クロミ スマホ ワイド おもちゃ 電子玩具 キッズ家電 6歳 マイ メロディ",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0FNM3S4WV",
-            "candidate_title": "タカラトミー(TAKARA TOMY) クロミ スマホ ワイド",
-            "candidate_price": 12082.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0GL11M18N",
-            "candidate_title": "[バンダイ(BANDAI)] ずっと×2なかよしケータイ サンリオキャラクターズ KUROMI Ver. 対象年齢 6 才以上",
-            "candidate_price": 6170.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0G12NG1GW",
-            "candidate_title": "タカラトミー(TAKARA TOMY) クロミ スマホ ワイド キッズスマホ ラッピング済 クロミスマホ クロミちゃんグッズ サンリオ くろみ おもちゃ プレゼント ギフト クリスマスプレゼント 女の子 男の子 子供 子供携帯 [並行輸入品]",
-            "candidate_price": 14151.0,
+            "candidate_price": 13853.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
@@ -409,23 +550,48 @@
         ]
       },
       {
-        "rank": 4,
+        "rank": 6,
+        "title": "はむにぎり マスコット 正規品 ハムスター ぬいぐるみ 癒し 癒しグッズ リラックス もちもち ふわふわ 柔らかい 握る 手のりサイズ コンパクト キャラクター 動物 アニマル かわいい おしゃれ プレゼント ギフト 贈り物 りぶはあと / クリスマス",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0GC4J1BR4",
+            "candidate_title": "りぶはあと マスコット はむにぎり ごまきち (全長約10cm) ハムスター かわいい ぬいどり モチモチ 47903-72",
+            "candidate_price": 2109.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HS6NFY1L",
+            "candidate_title": "はむにぎり おもち (全長約10cm) ハムスター かわいい ぬいどり モチモチ 47903-13",
+            "candidate_price": 6198.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0HS4BRV5L",
+            "candidate_title": "はむにぎり きなこ (全長約10cm) ハムスター かわいい ぬいどり モチモチ 47903-13",
+            "candidate_price": 6198.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          }
+        ]
+      },
+      {
+        "rank": 3,
         "title": "メロジョイ Mellojoy ミニランド ミニ ブラインドボックス スクイーズ おもちゃ プレゼント ギフト 人気 ストレス発散 即納 正規品 公式 902121",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
             "asin": "B0HQWCCQ4Y",
             "candidate_title": "メロ ジョイ ミニランド 【公式替え袋付き・未開封品・正規品】スクイーズ ブラインドボックス 1箱 ランダム ミニランド クリスマスプレゼント | 公式替え袋付き, 未開封品, 正規品, クリスマスプレゼント",
-            "candidate_price": 8398.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0HPM8GG1R",
-            "candidate_title": "メロジ′ョイ　贅沢スフレ スクイーズトイ ブラインドボックスのおもちゃ ふわふわ肉球 [並行輸入品]",
-            "candidate_price": 9698.0,
+            "candidate_price": 8498.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
@@ -439,22 +605,249 @@
             "model_token_match": false,
             "spec_match": false,
             "price_ok": false
+          },
+          {
+            "asin": "B0H4GB68YH",
+            "candidate_title": "【1ピース】めろジョイ ミニランド ブラインドボックス ミニチュア かわいい おもちゃ コレクション",
+            "candidate_price": 7980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 2,
+        "title": "【予約販売 先着500名限定 3Dシール2枚プレゼント】 ポップコーンペン もこもこペン 3Dペン ジェリーペン 3D ぷっくりペン 膨らむペン 発泡アートペン ポップコーン ペン 熱でふくらむ お絵描き DIY デコレーション 子供 キッズ 親子工作 誕生日 クリスマス プレゼント",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0HSVK84LQ",
+            "candidate_title": "もこもこペン 12色 子供用 面白いDIY 3D立体バブルペン 熱でふくらむ】ぷっくり ポップコーン アートプロジェクト 教室用 [並行輸入品] | 3dレリーフアートペン、ポップコーンペ ンアート 子供用 3Dバブルペン お絵かき 工作 DIY カード作り 塗り絵 スクラップブック 知育玩具 家庭・学校・幼稚園で楽しめる創作おもちゃ 6色/12色",
+            "candidate_price": 980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HKVYCH2W",
+            "candidate_title": "3Dペン もこもこペン 12本セット 立体アートマーカー【熱でふくらむ】3Dバブルペ ン ぷっくり ポップコーン 子供用 お絵描き [並行輸入品] | 3dレリーフアートペン、ポップコーンペ ンアート 子供用 3Dバブルペン お絵かき 工作 DIY カード作り 塗り絵 スクラップブック 知育玩具 家庭・学校・幼稚園で楽しめる創作おもちゃ 6色/12色",
+            "candidate_price": 1600.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0HKVL4CLL",
+            "candidate_title": "3Dペン もこもこペン 12本セット 立体アートマーカー【熱でふくらむ】3Dバブルペ ン ぷっくり ポップコーン 子供用 お絵描き [並行輸入品] | 3dレリーフアートペン、ポップコーンペ ンアート 子供用 3Dバブルペン お絵かき 工作 DIY カード作り 塗り絵 スクラップブック 知育玩具 家庭・学校・幼稚園で楽しめる創作おもちゃ 6色/12色",
+            "candidate_price": 1100.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
           }
         ]
       }
     ],
-    "title_fuzzy_page_matches": []
+    "title_fuzzy_page_matches": [
+      {
+        "rank": 15,
+        "title": "レゴ(LEGO) ニンジャゴー ソースドラゴン・フォーカス アーク 71836(1個)【レゴ(LEGO)】[おもちゃ 玩具 プレゼント 9歳 10歳 11歳]",
+        "item_code": "netbaby:10048338",
+        "asin": "B0DHSCB8TD",
+        "match_method": "title_fuzzy",
+        "candidate_title": "レゴ(LEGO) ニンジャゴー ソースドラゴン・フォーカス：アーク 71836 おもちゃ 男の子 女の子 | 玩具 誕生日 プレゼント ブロック 9歳 10歳 11歳 小学生 対戦 ロボット ごっこ遊び おままごと 子供 869ピース",
+        "brand_match": true,
+        "rakuten_brand": "レゴ",
+        "candidate_brand": "レゴ",
+        "model_token_match": true,
+        "common_tokens": [
+          "71836"
+        ],
+        "spec_match": false,
+        "price_ok": true,
+        "rakuten_price": 11609.0,
+        "candidate_price": 11935.0,
+        "image_sim": null,
+        "vision_gate_mode": "shadow",
+        "vision_gate_passed": true
+      }
+    ]
   },
   "genre_gate_enabled": true,
-  "genre_gate_dropped": 0,
-  "genre_gate_dropped_items": [],
+  "genre_gate_dropped": 1,
+  "genre_gate_dropped_items": [
+    {
+      "asin": "B0HRK7JFML",
+      "rank": 8,
+      "title": "【予約／4月中旬以降より順次発送】アニメ『僕のヒーローアカデミア』 べびーしりー",
+      "roots": [
+        "ファッション"
+      ],
+      "match_method": "jan",
+      "jan": "4550726037546"
+    }
+  ],
   "yahoo_jan": {
-    "yahoo_jan_candidates_before_limit": 12,
-    "yahoo_jan_input": 12,
+    "yahoo_jan_candidates_before_limit": 19,
+    "yahoo_jan_input": 19,
     "yahoo_jan_adopted": 0,
     "yahoo_jan_entries": [
       {
         "rank": 30,
+        "title": "【スーパーセール終了までポイント2倍！】【TV・雑誌掲載多数】3Dペン フィラメント 5m巻 40個 =200m&レビューでさらに15m！】低温3Dペン コードレス 3Dアート STEM 知育 立体工作 自由研究 ハロウィン クリスマス プレゼント 子供 誕生日 7歳以上推奨",
+        "query": "3Dペン フィラメント 巻 =",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 29,
+        "title": "〔☆〕 バンダイ たまごっち Tamagotchi Paradise【Orange Tropics Premium Set・White Glacier Premium Set】電子玩具 たまごっち 男の子 女の子 6歳 室内遊び プレゼント 誕生日 お祝い 贈り物 ブラックフライデー クリスマス",
+        "query": "〔☆〕 バンダイ ブラックフライデー",
+        "jan": "",
+        "votes": {
+          "4545403584901": 3,
+          "4545403584918": 2,
+          "4545403584925": 2,
+          "4545403584895": 2,
+          "4550432286948": 1
+        },
+        "asin": "",
+        "adopted": false,
+        "reason": "close_second",
+        "tiebreak": []
+      },
+      {
+        "rank": 28,
+        "title": "セガフェイブ ヘッドセットではいしん?!カメラもIN!マウスできせかえ! すみっコぐらしパソコンMYLIVE スミツコグラシパソコンLIVE [スミツコグラシパソコンLIVE]",
+        "query": "セガフェイブ ヘッドセットではいしん カメラもIN マウスできせかえ",
+        "jan": "4979750813696",
+        "votes": {
+          "4979750813696": 8
+        },
+        "asin": "B0C588TMJN",
+        "adopted": false,
+        "reason": "already_covered",
+        "item_code": "edion:10817736",
+        "amazon_title": "セガフェイブ(SEGA FAVE) ヘッドセットではいしん カメラもIN マウスできせかえ すみっコぐらしパソコン MY LIVE",
+        "rakuten_brand": "セガ フェイブ",
+        "amazon_brand": "セガ フェイブ",
+        "common_codes": [],
+        "identity_ok": true,
+        "identity_reason": ""
+      },
+      {
+        "rank": 26,
+        "title": "【3000円以上で送料無料】はむにぎり　マスコット　おもち　きなこ　みたらし　ごまきち　　ハムスター　 マスコット　ぬいぐるみマスコット　ぬい活　癒し　リラックス　605960",
+        "query": "はむにぎり マスコット おもち きなこ 605960",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 24,
+        "title": "【楽天ランキング1位獲得】3Dペン 子供用 3Dアートペン キッズ 知育玩具 立体 お絵かき 安全 プレゼント 誕生日 クリスマス 小学生 おもちゃ 女の子 男の子 初心者 テンプレート付き オリジナルアプリ付き 肉球ピンク、肉球ブルー　12月1日発送予定",
+        "query": "3Dペン 子供用 3Dアートペン キッズ",
+        "jan": "",
+        "votes": {
+          "0817005023657": 2
+        },
+        "asin": "",
+        "adopted": false,
+        "reason": "too_few_votes"
+      },
+      {
+        "rank": 23,
+        "title": "【北海道・沖縄除く送料無料】キラ★ガチャシール ぷっくりドロップ DXセット サンリオキャラクターズ シール96個分 チャーム作り 6歳以上 タカラトミー",
+        "query": "キラ★ガチャシール ぷっくりドロップ サンリオキャラクターズ",
+        "jan": "4904810072034",
+        "votes": {
+          "4904810072034": 14,
+          "4904810058809": 2,
+          "4904810078357": 1
+        },
+        "asin": "B0HG8D1Q5F",
+        "adopted": false,
+        "reason": "already_covered",
+        "item_code": "trenditemshop:10073790",
+        "amazon_title": "タカラトミー(TAKARA TOMY) キラ★ガチャシール ぷっくりドロップ DXセット サンリオキャラクターズ",
+        "rakuten_brand": "タカラトミー",
+        "amazon_brand": "タカラトミー",
+        "common_codes": [],
+        "identity_ok": true,
+        "identity_reason": ""
+      },
+      {
+        "rank": 20,
+        "title": "【公式】【技適有】LITTLE VIDEO TALK ビデオ通話 トランシーバー カメラ付きキッズトランシーバー子供用 2台セット 双方向 通信 玩具 おもちゃ 知育玩具 探検 キャンプ アウトドア 室内 屋外 男の子 女の子 5歳 6歳 7歳 小学生 誕生日 プレゼント ギフト クリスマス　x26",
+        "query": "LITTLE VIDEO TALK ビデオ通話",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 19,
+        "title": "バンダイ　たまごっちパラダイス（Tamagotchi　Paradise）　ネオンプラネット（Neon　Planets）",
+        "query": "バンダイ たまごっちパラダイス ネオンプラネット",
+        "jan": "",
+        "votes": {
+          "4582770016536": 5,
+          "4582770020373": 5
+        },
+        "asin": "",
+        "adopted": false,
+        "reason": "tied",
+        "tiebreak": [
+          {
+            "jan": "4582770016536",
+            "votes": 5,
+            "asin": "B0HNVC7X53",
+            "amazon_title": "[バンダイ(BANDAI)] Tamagotchi Paradise - Neon Planets 対象年齢 6 才以上 | たまごっちパラダイス",
+            "identity_ok": true,
+            "core_missing": [
+              "ネオンプラネット"
+            ],
+            "rakuten_set": false,
+            "amazon_set": false,
+            "tiebreak_ok": true
+          },
+          {
+            "jan": "4582770020373",
+            "votes": 5,
+            "asin": "B0HNV8WR77",
+            "amazon_title": "[バンダイ(BANDAI)] Tamagotchi Paradise - Neon Planets Premium Set 対象年齢 6 才以上 | たまごっちパラダイス",
+            "identity_ok": true,
+            "core_missing": [
+              "ネオンプラネット"
+            ],
+            "rakuten_set": false,
+            "amazon_set": false,
+            "tiebreak_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 18,
+        "title": "【クーポン利用で1点23％OFF・2点26％OFF】【ギフトバッグおまけ】 マイクラ 磁石 ブロック マイクラ マグネットブロック マグネットキューブ 磁石ブロック基礎板 マインクラフト風 マイクラ 玩具 誕生日 クリスマス 入園ギフト 卒業プレゼント おもちゃ",
+        "query": "マイクラ 磁石 マグネットブロック",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 17,
         "title": "【抽選で最大100%P】【全品21%,2点26%OFF】マグネット ブロック マインクラフト 磁石 100-1000pcsセット ランダム発送 2cmサイズ 通常版/強力版/超強力の3種類から選べる ミニフィグ8-107体付 プレゼント袋付 収納ボックス付 光るブロック付 キューブ おもちゃ",
         "query": "マグネット ブロック マインクラフト 磁石",
         "jan": "",
@@ -464,27 +857,28 @@
         "reason": "no_jan_in_hits"
       },
       {
-        "rank": 29,
-        "title": "【予約販売 先着500名限定 3Dシール2枚プレゼント】 ポップコーンペン もこもこペン 3Dペン ジェリーペン 3D ぷっくりペン 膨らむペン 発泡アートペン ポップコーン ペン 熱でふくらむ お絵描き DIY デコレーション 子供 キッズ 親子工作 誕生日 クリスマス プレゼント",
-        "query": "ポップコーンペン もこもこペン 3Dペン ジェリーペン",
-        "jan": "",
-        "votes": {},
-        "asin": "",
+        "rank": 15,
+        "title": "レゴ(LEGO) ニンジャゴー ソースドラゴン・フォーカス アーク 71836(1個)【レゴ(LEGO)】[おもちゃ 玩具 プレゼント 9歳 10歳 11歳]",
+        "query": "レゴ ニンジャゴー ソースドラゴン・フォーカス 71836",
+        "jan": "5702017815701",
+        "votes": {
+          "5702017815701": 11
+        },
+        "asin": "B0DHSCB8TD",
         "adopted": false,
-        "reason": "no_jan_in_hits"
+        "reason": "duplicate",
+        "item_code": "netbaby:10048338",
+        "amazon_title": "レゴ(LEGO) ニンジャゴー ソースドラゴン・フォーカス：アーク 71836 おもちゃ 男の子 女の子 | 玩具 誕生日 プレゼント ブロック 9歳 10歳 11歳 小学生 対戦 ロボット ごっこ遊び おままごと 子供 869ピース",
+        "rakuten_brand": "レゴ",
+        "amazon_brand": "レゴ",
+        "common_codes": [
+          "71836"
+        ],
+        "identity_ok": true,
+        "identity_reason": ""
       },
       {
-        "rank": 27,
-        "title": "Mellojoy メロジョイ 公式 ミニランド mini land スクイーズ 正規品",
-        "query": "Mellojoy メロジョイ ミニランド mini",
-        "jan": "",
-        "votes": {},
-        "asin": "",
-        "adopted": false,
-        "reason": "no_jan_in_hits"
-      },
-      {
-        "rank": 23,
+        "rank": 13,
         "title": "【年間ランキング入賞】【クーポン利用で1個17%、2個22%OFF】磁石ブロック マインクラフト風 レゴ互換 マイクラ風 マグネットキューブ マイクラ風 知育玩具 誕生日プレゼント クリスマス 入園ギフト 卒業プレゼント マグネット 磁石 ブロック おもちゃ クリスマスプレゼント",
         "query": "磁石ブロック マインクラフト風 マグネットキューブ",
         "jan": "",
@@ -494,61 +888,17 @@
         "reason": "no_jan_in_hits"
       },
       {
-        "rank": 20,
-        "title": "ポケモンカードゲーム ハドウシーカー BOX MEGA 拡張パック 新品未開封 シュリンク付き",
-        "query": "ポケモンカードゲーム ハドウシーカー BOX MEGA",
-        "jan": "4521329462448",
-        "votes": {
-          "4521329462448": 17,
-          "4521329462431": 1
-        },
-        "asin": "B0H4PQ6LR5",
-        "adopted": false,
-        "reason": "no_brand_or_model_match",
-        "item_code": "yum-yum:10002255",
-        "amazon_title": "ポケモンカードゲーム MEGA 拡張パック ハドウシーカー BOX",
-        "rakuten_brand": "",
-        "amazon_brand": "",
-        "common_codes": [],
-        "identity_ok": false,
-        "identity_reason": "no_brand_or_model_match"
-      },
-      {
-        "rank": 19,
-        "title": "【11/30〜12/1 先着！1000円OFFクーポン+12/1限定 ポイント最大5倍！】ピタゴラス 知育いっぱい！ボールコースターDX ブロック パズル 大きい 勉強 知育 教育 思考 学習 未就学児 セット コースター 作る 成長 ひらめき おもちゃ 知育 学習 パズル 1歳6ヶ月",
-        "query": "ピタゴラス 知育いっぱい ボールコースターDX ブロック",
-        "jan": "4977489026844",
-        "votes": {
-          "4977489026844": 6,
-          "4977489028251": 3,
-          "4977489027605": 1
-        },
-        "asin": "B08WQW66Q5",
-        "adopted": false,
-        "reason": "no_brand_or_model_match",
-        "item_code": "es-toys:11885230",
-        "amazon_title": "ピープル ピタゴラス BASIC 知育いっぱい!ボールコースターDX [1歳半] から 遊べる つくれる ひらめきが育つ PGS-132",
-        "rakuten_brand": "",
-        "amazon_brand": "ピープル",
-        "common_codes": [],
-        "identity_ok": false,
-        "identity_reason": "no_brand_or_model_match"
-      },
-      {
-        "rank": 16,
-        "title": "【11/30〜12/1 先着！1000円OFFクーポン+12/1限定 ポイント最大5倍！】おねがいアイプリスマホ プリズムセット おもちゃ 電子玩具 キッズ家電 6歳 プリティーリズム",
-        "query": "おねがいアイプリスマホ プリズムセット プリティーリズム",
+        "rank": 12,
+        "title": "【在庫あり！】はむにぎり マスコット ハムスター ねずみ ぬいぐるみ マスコット もちもち ふわふわ ぬいどり ぬい活 手のりサイズ 動物 アニマル 癒し かわいい",
+        "query": "はむにぎり マスコット ハムスター ねずみ",
         "jan": "",
-        "votes": {
-          "4904810990055": 1,
-          "4907953783621": 1
-        },
+        "votes": {},
         "asin": "",
         "adopted": false,
-        "reason": "too_few_votes"
+        "reason": "no_jan_in_hits"
       },
       {
-        "rank": 15,
+        "rank": 11,
         "title": "【オンライン限定価格】 パウチャーム サンリオキャラクターズ アクセサリー 手作り 誕生日 プレゼント ギフト 6歳 7歳 8歳",
         "query": "パウチャーム サンリオキャラクターズ アクセサリー 手作り",
         "jan": "",
@@ -561,72 +911,55 @@
         "reason": "too_few_votes"
       },
       {
-        "rank": 14,
-        "title": "タカラトミー プラレールエアー 空をぐるっと! ANA旅客機セット Pレ-ルエア-ソラヲグルツトANAリヨカクキ [Pレ-ルエア-ソラヲグルツトANAリヨカクキ]",
-        "query": "タカラトミー プラレールエアー 空をぐるっと ANA旅客機セット",
-        "jan": "4904810098331",
-        "votes": {
-          "4904810098331": 18
-        },
-        "asin": "B0HDN3DTCW",
+        "rank": 10,
+        "title": "月間優良ショップ受賞店タカラトミー(TAKARA TOMY) キラ★ガチャシール ぷっくりドロップ DXセット サンリオキャラクターズ　クリスマスプレゼント　今年一番人気 大人気おもちゃ",
+        "query": "月間優良ショップ受賞店タカラトミー キラ★ガチャシール サンリオキャラクターズ",
+        "jan": "",
+        "votes": {},
+        "asin": "",
         "adopted": false,
-        "reason": "already_covered",
-        "item_code": "edion:10920118",
-        "amazon_title": "タカラトミー(TAKARA TOMY) プラレール プラレールエアー 空をぐるっと! ANA 旅客機セット 電車 列車 おもちゃ 3歳以上",
-        "rakuten_brand": "タカラトミー",
-        "amazon_brand": "タカラトミー",
-        "common_codes": [],
-        "identity_ok": true,
-        "identity_reason": ""
+        "reason": "no_jan_in_hits"
       },
       {
         "rank": 9,
-        "title": "【オンライン限定価格】 クロミ スマホ ワイド おもちゃスマホ コミュニケーション遊び 誕生日プレゼント 6歳 7歳 8歳",
-        "query": "クロミ スマホ ワイド おもちゃスマホ",
-        "jan": "4904810958000",
-        "votes": {
-          "4904810958000": 16,
-          "4573604195718": 2,
-          "4573604195787": 1
-        },
-        "asin": "B0FNM3S4WV",
+        "title": "「12/5 限定先着 トップバナーにて最大1000円クーポン配布中」【オンライン限定価格】 クロミ スマホ ワイド おもちゃスマホ コミュニケーション遊び 誕生日プレゼント 6歳 7歳 8歳",
+        "query": "12/5 限定先着 トップバナーにて最大1000円 クロミ",
+        "jan": "",
+        "votes": {},
+        "asin": "",
         "adopted": false,
-        "reason": "no_brand_or_model_match",
-        "item_code": "toysrus:10714955",
-        "amazon_title": "タカラトミー(TAKARA TOMY) クロミ スマホ ワイド",
-        "rakuten_brand": "",
-        "amazon_brand": "タカラトミー",
-        "common_codes": [],
-        "identity_ok": false,
-        "identity_reason": "no_brand_or_model_match"
+        "reason": "no_jan_in_hits"
       },
       {
-        "rank": 7,
-        "title": "【11/30〜12/1 先着！1000円OFFクーポン+12/1限定 ポイント最大5倍！】クロミ スマホ ワイド おもちゃ 電子玩具 キッズ家電 6歳 マイ メロディ",
-        "query": "クロミ スマホ ワイド 電子玩具",
-        "jan": "4904810958000",
+        "rank": 6,
+        "title": "はむにぎり マスコット 正規品 ハムスター ぬいぐるみ 癒し 癒しグッズ リラックス もちもち ふわふわ 柔らかい 握る 手のりサイズ コンパクト キャラクター 動物 アニマル かわいい おしゃれ プレゼント ギフト 贈り物 りぶはあと / クリスマス",
+        "query": "はむにぎり マスコット ハムスター ぬいぐるみ",
+        "jan": "",
         "votes": {
-          "4904810958000": 14,
-          "4573604195718": 2,
-          "4573604195787": 2,
-          "4573604195657": 1,
-          "4573604195688": 1
+          "4523251108876": 2,
+          "4523251108883": 2,
+          "4523251108906": 2,
+          "4523251108890": 2,
+          "4523251046215": 1
         },
-        "asin": "B0FNM3S4WV",
+        "asin": "",
         "adopted": false,
-        "reason": "no_brand_or_model_match",
-        "item_code": "es-toys:12174064",
-        "amazon_title": "タカラトミー(TAKARA TOMY) クロミ スマホ ワイド",
-        "rakuten_brand": "",
-        "amazon_brand": "タカラトミー",
-        "common_codes": [],
-        "identity_ok": false,
-        "identity_reason": "no_brand_or_model_match"
+        "reason": "too_few_votes"
       },
       {
-        "rank": 4,
+        "rank": 3,
         "title": "メロジョイ Mellojoy ミニランド ミニ ブラインドボックス スクイーズ おもちゃ プレゼント ギフト 人気 ストレス発散 即納 正規品 公式 902121",
         "query": "メロジョイ Mellojoy ブラインドボックス 902121",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 2,
+        "title": "【予約販売 先着500名限定 3Dシール2枚プレゼント】 ポップコーンペン もこもこペン 3Dペン ジェリーペン 3D ぷっくりペン 膨らむペン 発泡アートペン ポップコーン ペン 熱でふくらむ お絵描き DIY デコレーション 子供 キッズ 親子工作 誕生日 クリスマス プレゼント",
+        "query": "ポップコーンペン もこもこペン 3Dペン ジェリーペン",
         "jan": "",
         "votes": {},
         "asin": "",
@@ -637,6 +970,6 @@
     "mode": "enforce",
     "genre_gate_dropped_items": []
   },
-  "generated_at": "2026-12-02T15:25:45.642867+00:00",
-  "ranking_pool_size": 48
+  "generated_at": "2026-12-03T20:04:55.844179+00:00",
+  "ranking_pool_size": 50
 }

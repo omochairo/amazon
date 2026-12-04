@@ -481,11 +481,13 @@ def build_faq(page: dict[str, Any], *, prices: list[int], stockout: int, n_items
     label = page["label"]
     kind = page.get("kind", "age")
     budget = int(page.get("budget", 10000))
+    # 誕生日のページ (build_category_hubs.BDAY_PAGES) も同じ質問を使う。言葉だけ切り替える
+    occasion = page.get("occasion", "クリスマス")
     faq: list[dict[str, Any]] = []
     med = _median_price(prices)
     if med:
         faq.append({
-            "q": f"{label}のクリスマスプレゼントの予算の目安は？",
+            "q": f"{label}の{occasion}プレゼントの予算の目安は？",
             "a": (f"このページの{n_items}件の最安値は{_yen(min(prices))}〜{_yen(max(prices))}で、"
                   f"真ん中の値は約{_yen(med)}です。{budget_label(budget)}までの商品から選んでいます。"
                   "3,000円以下の小さな贈り物と組み合わせる方法もあります。"),
@@ -596,7 +598,8 @@ def build_faq(page: dict[str, Any], *, prices: list[int], stockout: int, n_items
             faq.append({
                 "q": "親子で一緒に遊べるものはありますか？",
                 "a": (f"このページでは「考える・ゲーム」のタイプが{think}件です。"
-                      "ボードゲームやパズルは冬休みに家族や祖父母と一緒に遊べます。"),
+                      + ("ボードゲームやパズルは冬休みに家族や祖父母と一緒に遊べます。" if occasion == "クリスマス"
+                       else "ボードゲームやパズルは家族や祖父母と一緒に遊べます。")),
             })
     return faq
 

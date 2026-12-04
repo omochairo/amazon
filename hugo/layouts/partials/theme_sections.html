@@ -1,0 +1,34 @@
+{{- /*
+  theme_sections.html (navi-brain#211 L2 のレビュー)
+  テーマ hub (/english-toys/ など) の「年齢で選ぶ」「遊び方で選ぶ」。feature.html が本文の直後・
+  ランキングの前に呼ぶ。入力はテーマ hub の JSON (build_category_hubs.theme_sections)。
+
+  ランキング (24 件) を下へ押し出さないよう、観点ごとに閉じた折りたたみにする
+  (キャラクターのページで K が「スマホのファーストビューの文字が多い」と指摘したのと同じ配慮)。
+  見出しに区切りの名前を並べ、開く前に何で分けてあるかが分かるようにする。
+  カードはキャラクターのページと同じ ip_card.html。
+*/ -}}
+{{- $d := . -}}
+{{- if or $d.age_sections $d.type_sections }}
+<section class="ip-section theme-sections" aria-label="年齢・遊び方で選ぶ">
+  {{- with $d.age_sections }}
+  <details class="theme-sec">
+    <summary><span class="theme-sec-title">年齢で選ぶ</span><span class="theme-sec-keys">{{ range $i, $s := . }}{{ if $i }} / {{ end }}{{ $s.label }}{{ end }}</span></summary>
+    {{- range . }}
+    <h3 class="ip-sub" id="theme-age-{{ .key }}">{{ .label }}<span class="ip-count">（{{ if gt .count (len .items) }}{{ .count }} 商品のうち上位 {{ len .items }}{{ else }}{{ .count }} 商品{{ end }}）</span></h3>
+    <div class="ip-cards">{{ range .items }}{{ partial "ip_card.html" . }}{{ end }}</div>
+    {{- end }}
+  </details>
+  {{- end }}
+  {{- with $d.type_sections }}
+  <details class="theme-sec">
+    <summary><span class="theme-sec-title">遊び方で選ぶ</span><span class="theme-sec-keys">{{ range $i, $s := . }}{{ if $i }} / {{ end }}{{ $s.label }}{{ end }}</span></summary>
+    {{- range . }}
+    <h3 class="ip-sub" id="theme-type-{{ .key }}">{{ .label }}<span class="ip-count">（{{ if gt .count (len .items) }}{{ .count }} 商品のうち上位 {{ len .items }}{{ else }}{{ .count }} 商品{{ end }}）</span></h3>
+    <div class="ip-cards">{{ range .items }}{{ partial "ip_card.html" . }}{{ end }}</div>
+    {{- end }}
+  </details>
+  {{- end }}
+  <p class="ip-note">各区切りで<a href="/about-score/">知育スコア</a>の高い順に並べています。全部の順位は下のランキングで見られます。</p>
+</section>
+{{- end }}

@@ -1,5 +1,5 @@
 ---
-title: "小学校中学年のクリスマスプレゼント｜8〜9歳向け知育玩具のおすすめと選び方"
+title: "小学校中学年のクリスマスプレゼント｜8〜9歳の知育玩具を比較（1万5千円以下）"
 description: "小学校中学年（3〜4年生・8〜9歳ごろ）へのクリスマスプレゼントに選びたい、最安値1万5千円までの知育玩具をまとめました。対象年齢の下限で学年に分け、独自の知育スコアと年齢の合い方で選んで、毎日自動で更新しています。"
 layout: "feature"
 url: /xmas-grade-mid/
@@ -9,6 +9,10 @@ ShowBreadCrumbs: true
 hidemeta: false
 disableShare: true
 params:
+  omcha_review_url: "https://omcha.jp/christmas-present-elementary-ranking/"
+  omcha_review_title: "小学生のクリスマスプレゼント8選（小1〜小6）"
+  omcha_review_image: "https://omcha.jp/wp-content/uploads/2026/10/christmas-present-elementary-ranking-20261016_132313527_ios-320x180.jpg"
+  omcha_review_desc: "小1〜小6の学年別に8選。高学年や男子・女子の選び方、サンタを何歳まで信じるかの調査も。"
   title_suffix_short: true
   feature_type: xmas-grade-mid
   feature_requires_data: true
