@@ -53,6 +53,7 @@ from brand_normalizer import _fold as _fold_brand_name
 from brand_normalizer import name_variants as brand_name_variants
 from brand_normalizer import normalize as normalize_brand
 from brand_normalizer import display_name as brand_display_name
+import page_scores
 import score_claims
 from buy_offer_rules import (
     BUY_SITES as _BUY_SITES,
@@ -4887,7 +4888,16 @@ def main() -> None:
                         help="#7954: path to append the per-page article-format transition log "
                              "(e.g. data/analytics/history/article_format.jsonl). Unset by default "
                              "so local/test builds never mutate committed history.")
+    parser.add_argument("--page-scores-out", default=None,
+                        help="記事ページに出した知育スコアの書き出し先 (page_scores.py)。既定では "
+                             "--src / --dst が本番 (data/articles → hugo/content/posts) のときだけ "
+                             "hugo/data/page_scores.json に書く (試しのビルドが本物を書き換えないように)")
     args = parser.parse_args()
+    page_scores_out: pathlib.Path | None = (
+        pathlib.Path(args.page_scores_out) if args.page_scores_out
+        else (page_scores.DEFAULT_PATH if page_scores.is_production_build(args.src, args.dst) else None)
+    )
+    rendered_scores: dict[str, dict[str, Any]] = {}
 
     # #5087: 他の処理より先に解決し、失敗するなら早期に落とす。テンプレへは
     # data["amazon_partner_tag"] として注入する (post.md.j2 の affiliate_url
@@ -5435,6 +5445,11 @@ def main() -> None:
 
             out_file = dst_path / f"{slug}.md"
             out_file.write_text(frontmatter.dumps(post, width=10000), encoding="utf-8")
+            # 特集・/price/・ブランドのページが同じ点数を出すように書き出す (page_scores.py)
+            _score_entry = page_scores.entry_from_meta(fm_meta)
+            _score_asin = str(_resolve_page_asin(data.get("product"), slug) or "").upper()
+            if _score_entry is not None and _score_asin:
+                rendered_scores[_score_asin] = _score_entry
             tag = "  [DRAFT: low quality]" if draft else ""
 
             if args.gate and evaluate_article is not None:
@@ -5455,6 +5470,10 @@ def main() -> None:
             rendered += 1
         except Exception as e:
             print(f"Error processing {f}: {e}")
+
+    if page_scores_out is not None:
+        written = page_scores.write(rendered_scores, page_scores_out)
+        print(f"page_scores: {len(rendered_scores)} ASIN(s) written to {written}")
 
     # #7954: 記事型ログ (差分行 or 月初スナップショット) の書き出し。
     format_log_rows_written = 0

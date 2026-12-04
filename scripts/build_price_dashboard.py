@@ -53,6 +53,7 @@ import price_overlay  # noqa: E402
 from product_image import resolve_product_image  # noqa: E402
 from score_calculator import calculate as calculate_score, compute_ivs_axes  # noqa: E402
 from card_reason import card_reason  # noqa: E402
+import page_scores  # noqa: E402
 
 logger = logging.getLogger("build_price_dashboard")
 
@@ -295,8 +296,13 @@ def enrich_items(
     article_meta: dict[str, dict[str, Any]],
     price_watch_dir: pathlib.Path | None = None,
     price_history_dir: pathlib.Path | None = None,
+    page_score_map: dict[str, dict] | None = None,
 ) -> None:
     """採択済み ``items`` (最大 _TOP_N_CAP 件) を in-place で enrich する。
+
+    点数は記事ページに出した値 (hugo/data/page_scores.json、page_scores.py) を使い、
+    無い ASIN だけ記事 JSON から計算する。``page_score_map`` を省くと全件計算する
+    (run() が本番の記事ディレクトリのときだけ page_scores.load_for で渡す)。
 
     追加するフィールド: age_min_months / amazon_url / ivs_100 / ivs_axes。
     build_feature_lists.py と同一の式で計算する (score_calculator 再計算)。
@@ -305,6 +311,7 @@ def enrich_items(
     1580件) でスコアを計算しないよう、呼出し側は top_n_cap 適用後にのみ
     このフィールドを呼ぶこと。
     """
+    page_score_map = page_score_map or {}
     for item in items:
         item.setdefault("age_min_months", None)
         item.setdefault("amazon_url", None)
@@ -339,7 +346,9 @@ def enrich_items(
 
         try:
             brand = normalize_brand(product.get("brand") or "")
-            sr = calculate_score(raw, brand, asin=item["asin"])
+            sr = page_scores.score_for(
+                page_score_map, item["asin"],
+                lambda: calculate_score(raw, brand, asin=item["asin"]))
             item["ivs_100"] = sr.total_100
             item["reason"] = card_reason(raw, sr.total_100)
             item["ivs_axes"] = compute_ivs_axes(sr.breakdown)
@@ -371,6 +380,7 @@ def build_items(
     price_history_dir: pathlib.Path,
     *,
     top_n_cap: int = _TOP_N_CAP,
+    page_score_map: dict[str, dict] | None = None,
 ) -> list[dict[str, Any]]:
     items_in = latest.get("items") or {}
     if not isinstance(items_in, dict):
@@ -430,7 +440,8 @@ def build_items(
     selected = out[:top_n_cap]
     # #3563: スコア計算 (enrich_items) は採択後の最大 top_n_cap 件だけに適用する
     # (全 1580 記事で毎回スコア再計算しないため top_n_cap 適用後に呼ぶ)。
-    enrich_items(selected, article_meta, price_watch_dir, price_history_dir)
+    enrich_items(selected, article_meta, price_watch_dir, price_history_dir,
+                 page_score_map=page_score_map)
     return selected
 
 
@@ -465,7 +476,8 @@ def run(
 ) -> dict[str, Any]:
     latest = load_latest(price_watch_dir)
     article_meta = load_article_meta(articles_dir)
-    items = build_items(latest, article_meta, price_watch_dir, price_history_dir)
+    items = build_items(latest, article_meta, price_watch_dir, price_history_dir,
+                        page_score_map=page_scores.load_for(articles_dir))
 
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
