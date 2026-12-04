@@ -93,6 +93,12 @@ class MatchedPassesQualityTest(unittest.TestCase):
             "工作キット SDGsキャッチボールセット 紙工作 エコ サスティナブル リユース ペーパークラフト"))
         self.assertFalse(market_prices.is_used_listing("ベイブレードX ブースター 新品未開封"))
 
+    def test_english_used_word_boundaries(self):
+        self.assertTrue(market_prices.is_used_listing("USED品 積み木"))
+        self.assertTrue(market_prices.is_used_listing("ＵＳＥＤ 積み木"))  # 全角
+        self.assertTrue(market_prices.is_used_listing("Building Blocks (Used)"))
+        self.assertFalse(market_prices.is_used_listing("Unused sticker sheet 積み木"))
+
     # === aggressive only / 旧来通り fail させ続けたい境界 ===
 
     def test_price_ratio_275_still_rejected(self):

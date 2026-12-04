@@ -317,8 +317,8 @@ _DROP_STATS: "collections.Counter[str]" = collections.Counter()
 
 
 def _is_used_listing(title: str) -> bool:
-    """タイトルが中古/ジャンク等のリセラー出品を自己申告しているか。"""
-    return bool(title) and bool(_USED_LISTING_RE.search(title))
+    """タイトルが中古/ジャンク等のリセラー出品を自己申告しているか (market_prices と同じ判定)。"""
+    return market_prices.is_used_listing(title)
 
 
 def _extract_model_tokens(title: str) -> set[str]:

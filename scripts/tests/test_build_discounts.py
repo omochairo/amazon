@@ -294,6 +294,19 @@ class TestPriceWatchPriority:
         payload = bd.aggregate(per_asin_root, latest_path=latest_path, now=NOW)
         assert payload["count"] == 0
 
+    def test_price_missing_without_stock_signal_keeps_per_asin_badge(self, tmp_path):
+        # 価格が取れなかっただけ (在庫切れとも言っていない) の観測では古い割引を消さない
+        per_asin_root = tmp_path / "per_asin"
+        _write_asin(
+            per_asin_root, "B0NOPRICE01",
+            pct=20, price=2000, fetched_at=_iso(NOW - timedelta(days=2)),
+        )
+        latest_path = _write_latest(tmp_path / "price_watch" / "latest.json", {
+            "B0NOPRICE01": {"p": None, "ts": _iso(NOW - timedelta(hours=6))},
+        })
+        payload = bd.aggregate(per_asin_root, latest_path=latest_path, now=NOW)
+        assert payload["items"]["B0NOPRICE01"]["pct"] == 20
+
     def test_per_asin_newer_than_price_watch_is_still_used(self, tmp_path):
         # 日次の観測のあとに週次で新しいセールを取った: そちらを出す
         per_asin_root = tmp_path / "per_asin"

@@ -328,3 +328,36 @@ def test_asin_keys_are_upper_normalized(tmp_path):
     _write_per_asin(per_asin, "B0875FV2BQ", item={"price": 2000}, fetched_at=_iso(NOW))
     obs = po.resolve("b0875fv2bq", watch_index={}, per_asin_root=per_asin, now=NOW)
     assert obs is not None and obs.asin == "B0875FV2BQ"
+
+
+def test_out_of_stock_observation_does_not_fall_back_to_in_stock_snapshot(tmp_path):
+    # 今日は在庫切れ。週次のスナップショットの「在庫あり・27% OFF」に戻さない
+    latest = _write_latest(
+        tmp_path / "price_watch" / "latest.json",
+        {"B001": {"p": None, "avail": "現在在庫切れです。", "ts": _iso(NOW)}},
+    )
+    per_asin = tmp_path / "per_asin"
+    _write_per_asin(per_asin, "B001", item={"price": 2000, "savings_percentage": 27,
+                                            "availability": "在庫あり。"},
+                    fetched_at=_iso(NOW - timedelta(days=3)))
+
+    idx = po.load_watch_index(latest, now=NOW, include_out_of_stock=True)
+    obs = po.resolve("B001", watch_index=idx, per_asin_root=per_asin, now=NOW)
+    assert obs.source == "price_watch"
+    assert obs.availability == "現在在庫切れです。"
+    assert obs.savings_percentage == 0
+    assert obs.price == 2000  # 価格だけ最後のものを添える (#5130 の表示と同じ形)
+
+    amazon = {"price": 1800, "savings_percentage": 27, "availability": "在庫あり。"}
+    po.apply_to_amazon_entry(amazon, obs)
+    assert amazon["savings_percentage"] == 0
+    assert amazon["availability"] == "現在在庫切れです。"
+
+
+def test_out_of_stock_observation_is_not_adopted_by_default(tmp_path):
+    # 在庫の判定 (stock_status) など、従来の呼び出し側は価格の無い観測を採らない
+    latest = _write_latest(
+        tmp_path / "price_watch" / "latest.json",
+        {"B001": {"p": None, "avail": "現在在庫切れです。", "ts": _iso(NOW)}},
+    )
+    assert "B001" not in po.load_watch_index(latest, now=NOW)

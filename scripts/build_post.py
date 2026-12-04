@@ -4964,7 +4964,7 @@ def main() -> None:
     print(f"market_prices: shop stale cutoff = {shop_stale_cutoff.isoformat() if shop_stale_cutoff else 'off'}")
     # #4007: 「現在の Amazon 価格」の日次観測 index。latest.json を 1 回読んで
     # 全記事と関連のおすすめの索引で使い回す (無い/古い場合は per_asin 週次レーンへ自動フォールバック)。
-    price_watch_index = price_overlay.load_watch_index()
+    price_watch_index = price_overlay.load_watch_index(include_out_of_stock=True)
     print(f"price_overlay: price_watch index = {len(price_watch_index)} ASIN")
 
     def prepare_prices(d: dict[str, Any]) -> tuple[Any, bool, bool]:

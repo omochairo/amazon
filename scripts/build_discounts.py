@@ -40,8 +40,12 @@ import glob
 import json
 import logging
 import pathlib
+import sys
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import price_overlay  # noqa: E402
 
 logger = logging.getLogger("build_discounts")
 
@@ -155,6 +159,11 @@ def _load_fresh_watch_asins(
     out: dict[str, datetime] = {}
     for asin, entry in raw_items.items():
         if not isinstance(asin, str) or not isinstance(entry, dict):
+            continue
+        # 割引なしと言える観測だけ: 新品の価格がある・中古だけ・在庫切れと明示。
+        # 価格が取れなかっただけの観測では古い割引を消さない
+        if not (isinstance(entry.get("p"), int) or entry.get("used_p")
+                or price_overlay.is_explicitly_unavailable(entry.get("avail"))):
             continue
         ts = _parse_iso8601(entry.get("ts"))
         if ts is not None and ts >= cutoff:

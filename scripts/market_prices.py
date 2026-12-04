@@ -42,14 +42,18 @@ _ASIN_IN_URL = re.compile(r"(?<![a-z0-9])b0[a-z0-9]{8}(?![a-z0-9])")
 # 中古の出品の書き方 (【リユース】・リユース品) だけにする。
 USED_LISTING_RE = re.compile(
     r"(中古|ジャンク|訳あり|わけあり|【リユース】|リユース品|リファービッシュ|"
-    r"再生品|アウトレット|展示品|開封済|used\b|refurb)",
+    r"再生品|アウトレット|展示品|開封済|(?<![a-z])used(?![a-z])|(?<![a-z])refurb)",
     re.IGNORECASE,
 )
 
 
 def is_used_listing(title: str) -> bool:
-    """タイトルが中古/ジャンク等のリセラー出品を自己申告しているか。"""
-    return bool(title) and bool(USED_LISTING_RE.search(title))
+    """タイトルが中古/ジャンク等のリセラー出品を自己申告しているか。
+
+    全角英字 (ＵＳＥＤ) も拾うよう NFKC で揃えてから見る。英単語は前後が英字でない
+    ときだけ (unused・reused を中古としない。「USED品」は拾う)。
+    """
+    return bool(title) and bool(USED_LISTING_RE.search(unicodedata.normalize("NFKC", title)))
 
 
 def is_used_match(matched: dict[str, Any] | None) -> bool:

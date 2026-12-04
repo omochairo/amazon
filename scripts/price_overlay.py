@@ -43,6 +43,7 @@ from __future__ import annotations
 import json
 import logging
 import pathlib
+import dataclasses
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
@@ -185,12 +186,19 @@ def load_watch_index(
     *,
     stale_days: int = DEFAULT_WATCH_STALE_DAYS,
     now: Optional[datetime] = None,
+    include_out_of_stock: bool = False,
 ) -> dict[str, PriceObservation]:
     """``data/price_watch/latest.json`` を 1 回読んで ASIN -> 観測の index を返す。
 
     呼び出し側 (build_post.py など) は記事を 1 件ずつ回すので、index を作って
     使い回す設計。latest.json が無い/壊れている場合は空 dict を返し、
     per_asin フォールバックのみで graceful に動作させる。
+
+    ``include_out_of_stock``: 価格が無く在庫切れと明示された観測 (``p`` も
+    ``used_p`` も無く ``avail`` が「在庫切れ」) も ``price=None`` の観測として採る。
+    採らないと ``resolve`` が週次のスナップショットに戻り、今日は在庫切れの商品に
+    「在庫あり」と古い「% OFF」を出す (実測 2026-12-04: 記事のある 51 件)。
+    在庫の判定 (stock_status) など price が要る呼び出し側は従来どおり False。
     """
     path = _DEFAULT_LATEST if latest_path is None else latest_path
     now = _now(now)
@@ -211,9 +219,13 @@ def load_watch_index(
 
         price = _int_or_none(entry.get("p"))
         used_price = _int_or_none(entry.get("used_p"))
+        out_of_stock_only = False
         if price is None and used_price is None:
             # 価格が取れない観測は使わない (在庫だけ入れても表示に使えない)。
-            continue
+            # ただし在庫切れと明示されたものは、頼まれたら採る (docstring)。
+            if not (include_out_of_stock and is_explicitly_unavailable(entry.get("avail"))):
+                continue
+            out_of_stock_only = True
 
         ts_raw = entry.get("ts")
         if not _fresh(ts_raw, stale_days=stale_days, now=now):
@@ -226,7 +238,7 @@ def load_watch_index(
             # キーが無いのを不明 (None) と読むと、セールが終わった商品に記事や週次の
             # スナップショットの古い「% OFF」が残る。範囲外の値だけ不明扱い。
             savings_percentage=(_int_or_none(entry.get("off"), minimum=0, maximum=100)
-                                if "off" in entry else 0),
+                                if "off" in entry and not out_of_stock_only else 0),
             availability=_str_or_none(entry.get("avail")),
             observed_at=ts_raw if isinstance(ts_raw, str) else None,
             source="price_watch",
@@ -304,6 +316,13 @@ def resolve(
     if watch_index:
         hit = watch_index.get(key)
         if hit is not None:
+            if hit.price is None and hit.used_price is None:
+                # 今日は在庫切れ (load_watch_index の include_out_of_stock)。在庫と割引は
+                # 今日の観測を正とし、価格だけ週次のスナップショットのものを添える
+                # (在庫切れでも最後の価格を出す既存の表示 (#5130) と同じ形にする)。
+                snap = load_per_asin_observation(per_asin_root, key, stale_days=stale_days, now=now)
+                if snap is not None and snap.price is not None:
+                    return dataclasses.replace(hit, price=snap.price)
             return hit
 
     return load_per_asin_observation(per_asin_root, key, stale_days=stale_days, now=now)
