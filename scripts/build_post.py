@@ -21,6 +21,7 @@ dead there anyway).
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import logging
 import pathlib
@@ -29,7 +30,7 @@ import unicodedata
 import tomllib
 import urllib.parse
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import frontmatter
 import jinja2
@@ -1062,6 +1063,7 @@ def _build_article_index(
     src_path: pathlib.Path,
     per_asin_root: pathlib.Path | None = None,
     watch_index: dict[str, "price_overlay.PriceObservation"] | None = None,
+    prepare_prices: Callable[[dict[str, Any]], Any] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Return {asin: {slug, ivs_score_100, ivs_score, name, image, amazon_price}}.
 
@@ -1077,6 +1079,12 @@ def _build_article_index(
     cross-article references (similar / same-price-band cards) would otherwise
     surface stale Jules-era values that disagree with the score on the target
     article's own page (#1089).
+
+    ``prepare_prices`` は main loop が記事ページの点数を出す前に当てる価格の補完
+    (:func:`_apply_price_inputs`) を同じ引数で当てる関数。渡されたときは記事の
+    写しに当ててから点数を計算する。点数の「楽天・Yahoo の取扱」「価格」の要素は
+    補完後の ``product.prices`` を読むので、当てないと 🆚 / 💴 のカードの点数が
+    相手の記事ページの点数とずれる (#2688 の見直しで全記事の約 3 分の 1)。
     """
     index: dict[str, dict[str, Any]] = {}
     if not src_path.exists():
@@ -1117,7 +1125,24 @@ def _build_article_index(
         nb = normalize_brand(raw_brand) if raw_brand else None
         if nb is not None:
             try:
-                sr = calculate_score(meta, nb, asin=asin)
+                score_src = meta
+                if prepare_prices is not None:
+                    score_src = copy.deepcopy(meta)
+                    score_product = score_src.setdefault("product", {})
+                    if not score_product.get("asin"):
+                        score_product["asin"] = asin
+                    # 記事ページは FAQ サイドカー (.seo.json) の faq_extended を足し、公式の
+                    # 手順が無い「遊び方」の FAQ を落としてから点数を出す。faq_extended の
+                    # 「公式の対象年齢なし」は年齢の要素を下げるので、カードの点数も同じ
+                    # 入力で出す (main loop の SEO_KEYS の _merge と filter_howto_faq と同じ)。
+                    _merge(score_src, _load_optional_json(src_path / f"{slug}.seo.json"), SEO_KEYS)
+                    if per_asin_root is not None:
+                        howto = official_howto.load(asin, per_asin_root)
+                        for faq_key in ("faq", "faq_extended"):
+                            score_src[faq_key], _ = official_howto.filter_howto_faq(
+                                score_src.get(faq_key), howto)
+                    prepare_prices(score_src)
+                sr = calculate_score(score_src, nb, asin=asin)
                 ivs_score_100 = int(sr.total_100)
                 ivs_score = float(sr.ivs_score)
             except Exception:
@@ -1159,6 +1184,39 @@ def _build_article_index(
             "series": _series_tags(brand, tags),
         }
     return index
+
+
+def _apply_price_inputs(
+    data: dict[str, Any],
+    *,
+    raw_amazon_index: Any,
+    price_watch_index: Any,
+    per_asin_root: pathlib.Path,
+    rakuten_matched_index: Any,
+    yahoo_matched_index: Any,
+    shop_stale_cutoff: Any,
+    amazon_partner_tag: str,
+) -> tuple[Any, bool, bool]:
+    """記事の ``product.prices`` を今の価格にそろえる補完をまとめて当てる。
+
+    main loop (記事ページ) と :func:`_build_article_index` (🆚 / 💴 のカードの点数) の
+    両方がこの 1 つの関数を通す。点数の「楽天・Yahoo の取扱」「価格」の要素は補完後の
+    価格を読むので、片方だけに手順を足すとカードとページの点数がずれる。
+
+    戻り値: (``_apply_price_overlay`` の出どころ, Amazon 取り扱い終了か,
+    凍結価格を落としたか)。集計は呼び出し側が行う。
+    """
+    _backfill_amazon_badges(data, raw_amazon_index, per_asin_root)
+    # #4007: 凍結した Amazon 価格を日次観測で上書き (_attach_market_prices の
+    # _recompute_best_price より前に置くことで最安バッジまで整合する)。
+    overlay_src = _apply_price_overlay(data, price_watch_index, per_asin_root)
+    _attach_price_freshness(data, per_asin_root)
+    _attach_market_prices(data, rakuten_matched_index, yahoo_matched_index, shop_stale_cutoff)
+    amazon_discontinued = _apply_amazon_discontinued(data, per_asin_root, amazon_partner_tag)
+    # 最新 snapshot が価格を返さない出品の凍結価格を落とす (2026-08-09)。
+    # _attach_market_prices の後・_apply_amazon_discontinued と同じ位置。
+    unpriced_cleared = bool(_apply_amazon_unpriced(data, per_asin_root))
+    return overlay_src, bool(amazon_discontinued), unpriced_cleared
 
 
 def _build_asin_to_slug_map(src_path: pathlib.Path) -> dict[str, str]:
@@ -4874,7 +4932,17 @@ def main() -> None:
     # 全記事と関連のおすすめの索引で使い回す (無い/古い場合は per_asin 週次レーンへ自動フォールバック)。
     price_watch_index = price_overlay.load_watch_index()
     print(f"price_overlay: price_watch index = {len(price_watch_index)} ASIN")
-    article_index = _build_article_index(src_path, per_asin_root, price_watch_index)
+
+    def prepare_prices(d: dict[str, Any]) -> tuple[Any, bool, bool]:
+        return _apply_price_inputs(
+            d, raw_amazon_index=raw_amazon_index, price_watch_index=price_watch_index,
+            per_asin_root=per_asin_root, rakuten_matched_index=rakuten_matched_index,
+            yahoo_matched_index=yahoo_matched_index, shop_stale_cutoff=shop_stale_cutoff,
+            amazon_partner_tag=amazon_partner_tag,
+        )
+
+    article_index = _build_article_index(src_path, per_asin_root, price_watch_index,
+                                         prepare_prices=prepare_prices)
     site_base_path = _site_base_path(pathlib.Path(args.hugo_config))
     git_history = _load_git_history(src_path)
     query_intent_map = _load_query_intent_map(pathlib.Path(args.query_intent))
@@ -5050,22 +5118,16 @@ def main() -> None:
                     q for q in data["faq_merged"]
                     if not faq_says_no_official_age({"faq": [q]})
                 ]
-            _backfill_amazon_badges(data, raw_amazon_index, per_asin_root)
-            # #4007: 凍結した Amazon 価格を日次観測で上書き (_attach_market_prices の
-            # _recompute_best_price より前に置くことで最安バッジまで整合する)。
-            overlay_src = _apply_price_overlay(data, price_watch_index, per_asin_root)
+            # 価格の補完。🆚 / 💴 のカードの点数 (_build_article_index) も同じ関数を
+            # 通すので、ここに手順を足すときは _apply_price_inputs の中に足す。
+            overlay_src, amazon_discontinued, unpriced_cleared = prepare_prices(data)
             if overlay_src:
                 price_overlay_stats[overlay_src] += 1
             else:
                 price_overlay_stats["none"] += 1
             if data.get("price_body_stale"):
                 price_overlay_stats["body_stale"] += 1
-            _attach_price_freshness(data, per_asin_root)
-            _attach_market_prices(data, rakuten_matched_index, yahoo_matched_index, shop_stale_cutoff)
-            amazon_discontinued = _apply_amazon_discontinued(data, per_asin_root, amazon_partner_tag)
-            # 最新 snapshot が価格を返さない出品の凍結価格を落とす (2026-08-09)。
-            # _attach_market_prices の後・_apply_amazon_discontinued と同じ位置。
-            if _apply_amazon_unpriced(data, per_asin_root):
+            if unpriced_cleared:
                 price_overlay_stats["unpriced_cleared"] += 1
             _attach_price_history(data, price_history_root, price_watch_history_root,
                                    price_watch_latest_path)
