@@ -56,6 +56,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from build_price_dashboard import load_merged_history  # noqa: E402
+import legacy_used  # noqa: E402
 from price_spark import (build_card_spark, load_out_of_stock_points,  # noqa: E402
                          merge_out_of_stock_points)
 
@@ -95,6 +96,10 @@ def build_sparks(price_watch_dir: pathlib.Path,
             out_of_stock = merge_out_of_stock_points(
                 load_out_of_stock_points(price_history_dir, asin),
                 load_out_of_stock_points(price_watch_dir / "history", asin),
+                # load_merged_history が外した 12-04 より前の中古の価格は、商品ページと
+                # 同じく「新品なし」の区間として描く
+                legacy_used.as_out_of_stock(
+                    legacy_used.suspect_points(asin, price_watch_dir / "history", price_history_dir)),
             )
             spark = build_card_spark(history, out_of_stock=out_of_stock)
         except Exception as e:  # noqa: BLE001 - fail-soft, 1 ASIN の失敗で全体を落とさない

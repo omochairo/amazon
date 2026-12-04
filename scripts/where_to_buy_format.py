@@ -28,6 +28,8 @@ import urllib.parse
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
+import amazon_condition
+import legacy_used
 import price_overlay
 import stock_status
 
@@ -684,6 +686,22 @@ def build_price_history_note(
         _load_amazon_observations(price_watch_root, asin) if price_watch_root is not None else [],
         _load_amazon_observations(price_history_root, asin) if price_history_root is not None else [],
     )
+    # 12-04 より前の行に混ざった中古の価格は最安値の候補にしない (legacy_used の docstring)。
+    # 新品が買えた記録ではないので、在庫切れの価格のように「買えていれば最安値」とも扱わない。
+    # 行を消すと窓の直前の新品の価格が窓の中へ引き継がれてしまうので、価格の無い
+    # 「新品なし」の観測に置き換える (商品ページのグラフと同じ扱い)。
+    suspects = {(s["ts"], s["price"]) for s in legacy_used.suspect_points(
+        asin,
+        pathlib.Path(price_history_root) if price_history_root is not None else None,
+        pathlib.Path(price_watch_root) if price_watch_root is not None else None,
+    )}
+    if suspects:
+        observations = [
+            {"ts": pt["ts"], "price": None, "availability": amazon_condition.NEW_UNAVAILABLE_TEXT,
+             "buyable": False}
+            if (pt["ts"], pt["price"]) in suspects else pt
+            for pt in observations
+        ]
     if sum(1 for pt in observations if pt["price"] is not None) < PRICE_HISTORY_MIN_POINTS:
         # 観測点そのものが少なすぎる (=単発の値しか知らない) ときは、
         # 「価格推移」を語れるだけの材料が無いので出さない。門番は在庫と無関係な

@@ -97,6 +97,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from price_spark import (build_spark, empty_spark, parse_ts, ARTICLE_GEOM,
                          load_out_of_stock_points as _load_out_of_stock_points,
                          merge_out_of_stock_points as _merge_out_of_stock_points)
+import legacy_used
 
 
 logger = logging.getLogger(__name__)
@@ -3187,6 +3188,10 @@ def _attach_price_history(data: dict[str, Any], price_history_root: pathlib.Path
         _load_price_history_points(price_history_root, asin),
         _load_price_history_points(price_watch_root, asin) if price_watch_root is not None else [],
     )
+    # 12-04 より前の行に混ざった中古の価格は新品の統計から外し、「新品なし」の
+    # 区間として描く (legacy_used の docstring)。ゲートは外した後の点で判定する。
+    points, legacy_used_oos = legacy_used.split_points(
+        points, legacy_used.suspect_points(asin, price_history_root, price_watch_root))
     if len(points) < _PRICE_HISTORY_MIN_POINTS:
         return False
     # #5130 項目2: 在庫切れ観測は描画専用に別で読む (価格の統計には混ぜない)。
@@ -3194,6 +3199,7 @@ def _attach_price_history(data: dict[str, Any], price_history_root: pathlib.Path
     out_of_stock = _merge_out_of_stock_points(
         _load_out_of_stock_points(price_history_root, asin),
         _load_out_of_stock_points(price_watch_root, asin) if price_watch_root is not None else [],
+        legacy_used_oos,
     )
     oldest_ts = points[0]["ts"]
     newest_ts = points[-1]["ts"]
@@ -3323,6 +3329,8 @@ def _attach_price_history(data: dict[str, Any], price_history_root: pathlib.Path
         "checked_daily": checked_daily,
         "last_checked_date": last_checked_date,
         "change_count": change_count,
+        # 最安値が 12-04 より前の極端な安値で、中古だったか確かめられないときの注記
+        "legacy_condition_note": legacy_used.needs_legacy_note(points, min_price_point),
     }
     return True
 
