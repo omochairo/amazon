@@ -69,6 +69,69 @@ class BuildArticleIndexTests(unittest.TestCase):
         self.assertNotEqual(recomputed, 99,
                             "ivs_detail.total_100 (Jules era cache) を bypass していない")
 
+    def test_prepare_prices_applied_before_scoring(self):
+        """カードの点数は記事ページと同じ価格の補完を当ててから計算する (#2688 見直し)。
+
+        楽天・Yahoo の価格が補完で付くと「取扱」の要素が上がる。補完後の写しで
+        計算した点数が、同じ写しを直接 calculate_score に掛けた点数 (= 記事ページの
+        点数の出し方) と一致し、元の記事 JSON は書き換えない。"""
+        article = _make_article("B0PREPARE01", 50, price=3000)
+        article["product"]["brand"] = "レゴ"
+
+        def prepare(d):
+            d["product"]["prices"]["rakuten"] = {"price": 2900, "url": "https://item.rakuten.co.jp/x/1/"}
+            d["product"]["prices"]["yahoo"] = {"price": 2950, "url": "https://store.shopping.yahoo.co.jp/x/1.html"}
+            seen.append(d)
+            return None, False, False
+
+        seen: list = []
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            (root / "a.json").write_text(json.dumps(article), encoding="utf-8")
+            plain = bp._build_article_index(root)["B0PREPARE01"]["ivs_score_100"]
+            prepared = bp._build_article_index(root, prepare_prices=prepare)["B0PREPARE01"]["ivs_score_100"]
+            on_disk = json.loads((root / "a.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(seen), 1)
+        page_way = bp.calculate_score(seen[0], bp.normalize_brand("レゴ"), asin="B0PREPARE01").total_100
+        self.assertEqual(prepared, page_way)
+        self.assertGreater(prepared, plain)
+        self.assertNotIn("rakuten", on_disk["product"]["prices"])
+
+    def test_seo_sidecar_faq_extended_used_for_card_score(self):
+        """FAQ サイドカーの faq_extended が「公式の対象年齢の記載は無い」と答えていると
+        記事ページは年齢の要素を下げる。カードの点数も同じ入力で出す。"""
+        article = _make_article("B0SIDECAR01", 50, price=3000)
+        article["product"]["brand"] = "レゴ"
+        article["product"]["target_age"] = "3歳以上"
+        sidecar = {"faq_extended": [{"question": "何歳から？",
+                                     "answer": "明確な対象年齢の記載はありませんが、3歳ごろから遊べます。"}]}
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            (root / "2026-05-30-B0SIDECAR01.json").write_text(json.dumps(article), encoding="utf-8")
+            with_sidecar_page = dict(article, **sidecar)
+            page_way = bp.calculate_score(with_sidecar_page, bp.normalize_brand("レゴ"),
+                                          asin="B0SIDECAR01").total_100
+            no_sidecar = bp._build_article_index(
+                root, root, prepare_prices=lambda d: (None, False, False))["B0SIDECAR01"]["ivs_score_100"]
+            (root / "2026-05-30-B0SIDECAR01.seo.json").write_text(json.dumps(sidecar), encoding="utf-8")
+            with_sidecar = bp._build_article_index(
+                root, root, prepare_prices=lambda d: (None, False, False))["B0SIDECAR01"]["ivs_score_100"]
+        self.assertEqual(with_sidecar, page_way)
+        self.assertLess(with_sidecar, no_sidecar)
+
+    def test_main_loop_and_index_share_price_inputs(self):
+        """main loop と索引が同じ補完関数 (_apply_price_inputs) を通していること。
+        片方にだけ手順を足すとカードとページの点数がずれるので、main loop に個別の
+        補完呼び出しが戻っていないかを見る。"""
+        src = pathlib.Path(bp.__file__).read_text(encoding="utf-8")
+        main_src = src[src.index("def main("):]
+        self.assertIn("_apply_price_inputs(", main_src)
+        self.assertIn("prepare_prices=prepare_prices", main_src)
+        for fn in ("_backfill_amazon_badges(data", "_attach_price_freshness(data",
+                   "_apply_price_overlay(data", "_attach_market_prices(data",
+                   "_apply_amazon_discontinued(data", "_apply_amazon_unpriced(data"):
+            self.assertNotIn(fn, main_src, f"{fn} は _apply_price_inputs の中だけで呼ぶ")
+
     def test_falls_back_to_cached_when_brand_missing(self):
         """brand が無いレア record では再計算できないので JSON の値を fallback で使う。"""
         with tempfile.TemporaryDirectory() as td:
