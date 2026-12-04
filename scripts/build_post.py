@@ -55,6 +55,7 @@ from brand_normalizer import normalize as normalize_brand
 from brand_normalizer import display_name as brand_display_name
 import page_scores
 import score_claims
+import release_tense
 from buy_offer_rules import (
     BUY_SITES as _BUY_SITES,
     amazon_stock_state,
@@ -5045,6 +5046,9 @@ def main() -> None:
     internal_links_dropped_total = 0
     # navi-brain#165 T1: closing の定型句を置き換えた記事 / 置き換え後も点数と食い違う記事
     score_claim_stats = {"closing_replaced": 0, "remaining": 0}
+    # navi-brain#239: 発売日を過ぎた「発売予定」を直した数
+    release_tense_stats = {"phrases": 0, "articles": 0}
+    release_today = datetime.now(_JST_TZ).date()
 
     # 充足率統計データの初期化
     stats = {
@@ -5233,6 +5237,13 @@ def main() -> None:
                 v = data.get(top_key)
                 if isinstance(v, str):
                     data[top_key] = _meta_re.sub("", v).strip()
+            # navi-brain#239: 発売前に書かれた「〜日に発売予定の」を、発売日を過ぎたら
+            # 過去の言い方にする (日付がすぐ前にある言い回しだけ・JST の今日と比べる)。
+            # 内部リンクの逐語一致より前に直す。
+            _, n_tense = release_tense.apply(data, release_today)
+            if n_tense:
+                release_tense_stats["phrases"] += n_tense
+                release_tense_stats["articles"] += 1
             # #11926: 冒頭から金額を外した結果、本文のどこにも金額が残らない記事では
             # 「本文中に書かれた価格は執筆時点のものです」の注記が指す先が無くなるので出さない。
             if data.get("price_body_stale") and not _body_has_price(data):
@@ -5585,6 +5596,10 @@ def main() -> None:
         f"score_claims: closing 置き換え {score_claim_stats['closing_replaced']} 記事 / "
         f"点数と食い違う言い切りが残る {score_claim_stats['remaining']} 記事 "
         f"(一覧は scripts/audit_score_claims.py)"
+    )
+    print(
+        f"release_tense: 発売日を過ぎた「発売予定」を {release_tense_stats['phrases']} か所 / "
+        f"{release_tense_stats['articles']} 記事で過去の言い方に"
     )
     print(
         f"price_overlay: {price_overlay_stats['price_watch']} price_watch / "
