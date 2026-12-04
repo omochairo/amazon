@@ -667,6 +667,23 @@ def _series_numbers(text: str) -> set:
             if not (m.group(1) == "第" and not m.group(3))}
 
 
+# 版の印 (navi-brain#238): 「DIGIVICE Ver.REVIVAL 石田ヤマトカラー」の記事に
+# 「デジヴァイス25th … 石田ヤマトカラー」の動画が載った。名前と色が同じで
+# 版だけが違う別商品は、語の一致だけでは見分けられない。ターゲット名と候補の
+# 両方に版の印 (Ver.X / 25th のような序数) があって 1 つも重ならないときだけ
+# 拒否に使う (候補に印が無いものは通す)。
+_EDITION_ORDINAL = re.compile(r"(?<![0-9a-z])(\d{1,3})(?:st|nd|rd|th)(?![a-z])")
+# 「version」「verde」などの語の一部は拾わない (Ver. の後ろは何でも・ver の直後は数字だけ)
+_EDITION_VER = re.compile(r"(?<![a-z])ver(?:\.\s*|\s*(?=\d))([0-9a-z][0-9a-z.]*)")
+
+
+def _edition_marks(text: str) -> set:
+    t = unicodedata.normalize("NFKC", text or "").lower()
+    marks = {f"{m.group(1)}th" for m in _EDITION_ORDINAL.finditer(t)}
+    marks |= {"ver:" + m.group(1).replace(".", "") for m in _EDITION_VER.finditer(t)}
+    return marks
+
+
 def _urls(items: list) -> set:
     return {it.get("url") or it.get("link") for it in items
             if isinstance(it, dict) and (it.get("url") or it.get("link"))}
@@ -800,6 +817,7 @@ def filter_items(raw_items: list, asin_brands: set, asin_series: set,
             if allows_title_only_path(candidate_chunks, pool_texts, amazon_title):
                 chunks = candidate_chunks
     target_series_nos = _series_numbers(asin_title) if strict >= 2 else set()
+    target_editions = _edition_marks(asin_title) if strict >= 2 else set()
     scored = []
     for item in raw_items:
         if not isinstance(item, dict):
@@ -835,6 +853,10 @@ def filter_items(raw_items: list, asin_brands: set, asin_series: set,
             if (target_series_nos and not (_series_numbers(text) & target_series_nos)
                     and not _model_in(asin_model, text)):
                 continue
+            if target_editions and not _model_in(asin_model, text):
+                cand_editions = _edition_marks(text)
+                if cand_editions and not (cand_editions & target_editions):
+                    continue
         elif strict and has_strong_anchor:
             strong = (signals.get("series") or signals.get("product_term")
                       or (signals.get("model") and signals.get("brand")))

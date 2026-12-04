@@ -395,3 +395,34 @@ def test_series_number_keeps_same_series():
 def test_series_number_model_match_is_exempt():
     # 型番まで一致する候補は番号表記が無くても通す
     assert _passes("レゴ ミニフィギュア シリーズ29 71048", "LEGO 71048 レゴ ミニフィギュア 開封")
+
+
+# --------------------------------------------------------------------------
+# navi-brain#238: 名前と色が同じで版だけ違う別商品 (Ver.REVIVAL と 25th) を弾く
+# --------------------------------------------------------------------------
+
+DIGIVICE_REVIVAL = ("[バンダイ(BANDAI)] DIGIVICE Ver.REVIVAL 石田ヤマトカラー 対象年齢 8 才以上 "
+                    "| デジモンアドベンチャー（DIGIMON ADVENTURE）")
+DIGIVICE_25TH_VIDEO = ("【これはライン超えてます...】デジヴァイス25thの出来が凄すぎる件について "
+                       "25th color evolution DXセット石田ヤマトカラー")
+
+
+def test_edition_marks_extraction():
+    assert frpa._edition_marks(DIGIVICE_REVIVAL) == {"ver:revival"}
+    assert frpa._edition_marks(DIGIVICE_25TH_VIDEO) == {"25th"}
+    assert frpa._edition_marks("ＤＩＧＩＶＩＣＥ　Ｖｅｒ．２．０") == {"ver:20"}
+    assert frpa._edition_marks("たまごっち 1st anniversary") == {"1th"}
+    # 序数でない数字・単語の一部は印にしない
+    assert frpa._edition_marks("4th grade 2026") == {"4th"}
+    assert frpa._edition_marks("smooth 300ml version") == set()
+    assert frpa._edition_marks("デジヴァイス 石田ヤマトカラー") == set()
+
+
+def test_edition_mismatch_rejects_other_edition():
+    assert not _passes(DIGIVICE_REVIVAL, DIGIVICE_25TH_VIDEO)
+
+
+def test_edition_same_or_absent_is_kept():
+    assert _passes(DIGIVICE_REVIVAL, "DIGIVICE Ver.REVIVAL 石田ヤマトカラー 開封レビュー")
+    # 候補に版の印が無いものは通す (拒否にだけ使う)
+    assert _passes(DIGIVICE_REVIVAL, "デジヴァイス 石田ヤマトカラー 開封レビュー DIGIVICE")
