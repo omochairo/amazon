@@ -19,7 +19,8 @@ _PHRASE = re.compile(
     r"(?P<date>(?P<y>\d{4})年(?P<m>\d{1,2})月(?:(?P<d>\d{1,2})日)?)"
     r"(?P<wd>[（(][月火水木金土日](?:・祝|祝)?[）)])?"
     r"(?P<ni>に)?"
-    r"(?P<verb>発売予定です|発売されます|発売される|発売予定)"
+    r"(?P<verb>発売予定です|発売されます|発売される(?!予定|見込み|はず|か)"
+    r"|発売予定で(?=[、,])|発売予定(?!だった|でした|日|が|は|を|延期))"
     r"(?P<no>の)?"
 )
 
@@ -27,6 +28,7 @@ _PHRASE = re.compile(
 _SKIP_KEYS = frozenset({
     "url", "link", "source_url", "asin", "image", "thumbnail", "href",
     "news", "youtube_embeds", "books", "omcha_related", "source_highlights", "prices",
+    "name", "name_full", "competitive_analysis",
 })
 
 
@@ -41,18 +43,21 @@ def _is_past(m: re.Match, today: _dt.date) -> bool:
 
 
 def _replace(m: re.Match) -> str:
-    head = m["date"] + (m["wd"] or "") + (m["ni"] or "")
+    # 「〜発売されました」の形にするときは必ず「に」を挟む
+    # (「2026年11月発売されました」は日本語として崩れる)。
+    date = m["date"] + (m["wd"] or "")
+    ni = m["ni"] or ""
     verb, no = m["verb"], m["no"] or ""
-    if verb == "発売予定です":
-        return head + "発売されました" + no
-    if verb == "発売されます":
-        return head + "発売されました" + no
+    if verb in ("発売予定です", "発売されます"):
+        return date + "に発売されました" + no
     if verb == "発売される":
-        return head + "発売された" + no
+        return date + "に発売された" + no
+    if verb == "発売予定で":
+        return date + ("に発売され" if ni else "発売で")
     # 発売予定
-    if m["ni"] and no:
-        return head + "発売された"  # 「〜日に発売予定の新作」→「〜日に発売された新作」
-    return head + "発売" + no
+    if ni and no:
+        return date + "に発売された"  # 「〜日に発売予定の新作」→「〜日に発売された新作」
+    return date + ni + "発売" + no
 
 
 def fix_text(text: str, today: _dt.date) -> str:

@@ -410,10 +410,13 @@ DIGIVICE_25TH_VIDEO = ("【これはライン超えてます...】デジヴァ�
 def test_edition_marks_extraction():
     assert frpa._edition_marks(DIGIVICE_REVIVAL) == {"ver:revival"}
     assert frpa._edition_marks(DIGIVICE_25TH_VIDEO) == {"25th"}
-    assert frpa._edition_marks("ＤＩＧＩＶＩＣＥ　Ｖｅｒ．２．０") == {"ver:20"}
+    assert frpa._edition_marks("ＤＩＧＩＶＩＣＥ　Ｖｅｒ．２．０") == {"ver:2"}
+    assert frpa._edition_marks("DIGIVICE Ver.2") == {"ver:2"}
+    assert frpa._edition_marks("Ver.1.5") != frpa._edition_marks("Ver.15")
     assert frpa._edition_marks("たまごっち 1st anniversary") == {"1th"}
-    # 序数でない数字・単語の一部は印にしない
-    assert frpa._edition_marks("4th grade 2026") == {"4th"}
+    assert frpa._edition_marks("20th Anniversary Edition") == {"20th"}
+    # 版と無関係な 1 桁の序数・語の一部は印にしない
+    assert frpa._edition_marks("1st review 4th grade 2026") == set()
     assert frpa._edition_marks("smooth 300ml version") == set()
     assert frpa._edition_marks("デジヴァイス 石田ヤマトカラー") == set()
 
@@ -426,3 +429,4 @@ def test_edition_same_or_absent_is_kept():
     assert _passes(DIGIVICE_REVIVAL, "DIGIVICE Ver.REVIVAL 石田ヤマトカラー 開封レビュー")
     # 候補に版の印が無いものは通す (拒否にだけ使う)
     assert _passes(DIGIVICE_REVIVAL, "デジヴァイス 石田ヤマトカラー 開封レビュー DIGIVICE")
+    assert _passes(DIGIVICE_REVIVAL, "【1st review】DIGIVICE 石田ヤマトカラー 開封レビュー")

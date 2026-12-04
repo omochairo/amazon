@@ -672,15 +672,23 @@ def _series_numbers(text: str) -> set:
 # 版だけが違う別商品は、語の一致だけでは見分けられない。ターゲット名と候補の
 # 両方に版の印 (Ver.X / 25th のような序数) があって 1 つも重ならないときだけ
 # 拒否に使う (候補に印が無いものは通す)。
-_EDITION_ORDINAL = re.compile(r"(?<![0-9a-z])(\d{1,3})(?:st|nd|rd|th)(?![a-z])")
+# 序数は「25th」のような 2 桁以上か、anniversary / edition / 周年 が続くものだけ
+# (「1st review」「4th grade」のような版と無関係な序数で正しい動画を落とさない)。
+_EDITION_ORDINAL = re.compile(
+    r"(?<![0-9a-z])(?:(\d{2,3})(?:st|nd|rd|th)(?![a-z])"
+    r"|(\d)(?:st|nd|rd|th)\s*(?=anniv|edition|周年))")
 # 「version」「verde」などの語の一部は拾わない (Ver. の後ろは何でも・ver の直後は数字だけ)
 _EDITION_VER = re.compile(r"(?<![a-z])ver(?:\.\s*|\s*(?=\d))([0-9a-z][0-9a-z.]*)")
 
 
 def _edition_marks(text: str) -> set:
     t = unicodedata.normalize("NFKC", text or "").lower()
-    marks = {f"{m.group(1)}th" for m in _EDITION_ORDINAL.finditer(t)}
-    marks |= {"ver:" + m.group(1).replace(".", "") for m in _EDITION_VER.finditer(t)}
+    marks = {f"{m.group(1) or m.group(2)}th" for m in _EDITION_ORDINAL.finditer(t)}
+    # 「Ver.2.0」と「Ver.2」は同じ版。末尾の「.0」と区切りの「.」だけ落とす
+    # (「Ver.1.5」と「Ver.15」は別のまま)。
+    for m in _EDITION_VER.finditer(t):
+        v = re.sub(r"(?:\.0+)+$", "", m.group(1).rstrip("."))
+        marks.add("ver:" + v)
     return marks
 
 
