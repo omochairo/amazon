@@ -1617,6 +1617,43 @@ def _recommend_nearby_competitors(
         })
 
 
+# compare.js の MAX と同じ (本品 + 似た商品 3 件)。
+_COMPARE_LINK_MAX = 4
+
+
+def _attach_compare_url(data: dict[str, Any], site_base_path: str) -> None:
+    """🆚 の似た商品をまとめて /compare/ で開くリンクを ``data["compare_url"]`` に入れる (#2688)。
+
+    対象は 🆚 のカードのうちサイト内の記事がある商品 (``internal_url`` 付き) だけ。
+    /compare/ は index.json にある商品しか表示できないため、記事の無い Amazon の
+    競合は入れない。並びは 🆚 のカードの順、本品を先頭に最大 ``_COMPARE_LINK_MAX`` 件。
+    似た商品が 1 件も無ければ (比べる相手がいなければ) 何も入れない。
+    ``data["compare_count"]`` は本品を除いた件数 (文言用)。
+    """
+    data.pop("compare_url", None)
+    data.pop("compare_count", None)
+    product = data.get("product") if isinstance(data.get("product"), dict) else None
+    self_asin = str(product.get("asin") or "").strip().upper() if product else ""
+    if not re.fullmatch(r"[A-Z0-9]{10}", self_asin):
+        return
+    ca = data.get("competitive_analysis")
+    if not isinstance(ca, list):
+        return
+    asins = [self_asin]
+    for c in ca:
+        if len(asins) >= _COMPARE_LINK_MAX:
+            break
+        if not isinstance(c, dict) or not c.get("internal_url"):
+            continue
+        asin = str(c.get("asin") or "").strip().upper()
+        if re.fullmatch(r"[A-Z0-9]{10}", asin) and asin not in asins:
+            asins.append(asin)
+    if len(asins) < 2:
+        return
+    data["compare_url"] = f"{site_base_path}/compare/?asins={','.join(asins)}"
+    data["compare_count"] = len(asins) - 1
+
+
 _SAME_PRICE_BAND_LIMIT = 4
 
 
@@ -5164,6 +5201,7 @@ def main() -> None:
                 data, article_index, site_base_path, amazon_partner_tag,
                 self_score=fresh_sr.total_100 if fresh_sr is not None else None,
             )
+            _attach_compare_url(data, site_base_path)
             _recommend_same_price_band(data, article_index, site_base_path)
             _recommend_next_steps(data, article_index, site_base_path)
             _recommend_alternatives(
