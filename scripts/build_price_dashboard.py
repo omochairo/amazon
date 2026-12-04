@@ -50,6 +50,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from brand_normalizer import normalize as normalize_brand  # noqa: E402
 from build_feature_lists import age_min_months_from_article  # noqa: E402
 import price_overlay  # noqa: E402
+import legacy_used  # noqa: E402
 from product_image import resolve_product_image  # noqa: E402
 from score_calculator import calculate as calculate_score, compute_ivs_axes  # noqa: E402
 from card_reason import card_reason  # noqa: E402
@@ -197,7 +198,11 @@ def load_merged_history(
         _read_history_file(price_watch_dir / "history" / f"{asin}.jsonl")
         + _read_history_file(price_history_dir / f"{asin}.jsonl")
     )
-    dedup = sorted(set(points), key=lambda p: p[0])
+    # 12-04 より前の行に混ざった中古の価格は「ふだんの価格」・過去最安値・
+    # スパークから外す (legacy_used の docstring)。
+    suspects = legacy_used.suspect_datetime_keys(
+        legacy_used.suspect_points(asin, price_watch_dir / "history", price_history_dir))
+    dedup = sorted(set(points) - suspects, key=lambda p: p[0])
     return dedup
 
 
