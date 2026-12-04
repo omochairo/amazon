@@ -1,60 +1,157 @@
 {
-  "generated_at": "2026-11-27T04:44:24Z",
-  "source_week": "2026-W48",
+  "generated_at": "2026-12-04T11:37:41Z",
+  "source_week": "2026-W49",
   "model": "gemma4:26b-a4b-it-qat",
   "num_ctx": 8192,
   "seed": 20260914,
   "limit": 40,
-  "since": "2026-11-20",
-  "until": "2026-11-27T04:02:29",
+  "since": "2026-11-27",
+  "until": "2026-12-04T11:07:48",
   "target_asins": [
     "B0HNVC7X53",
-    "B0CHM2NMPN",
-    "B0DYCT24L1",
-    "B0HLD5SSW3",
-    "B0DXTWSYD3",
-    "B07N2HXM2M",
-    "B0H6HLBV2Z",
-    "B0HJYN2JV3",
-    "B07J55X8H9",
-    "B0H5JK2L1B",
-    "B08XB9J647",
-    "B0DDWYD764",
-    "B0HQYW2TFL",
-    "B0HQG9M35F",
-    "B0GZTB5NBH",
-    "B0H3NSRBHC",
-    "B07YG39XKD",
-    "B00RMLUWGW",
-    "B0DY74WJX2",
-    "B00BHBHTCS",
-    "B0CHM437TS",
-    "B0CTHHD8VB",
-    "B08RBHD2FC",
-    "B0C5R53MMW",
-    "B0CTHVQVCP",
-    "B0H1HFLTRT",
-    "B0FPXD9B3S",
-    "B0FRLTRJJ1",
-    "B0H97HGS6X",
-    "B08LN5KSP2",
-    "B0H4YHDF1Q",
-    "B0C13HKPQH",
-    "B0FLCR38WK",
-    "B01MYVG86M",
-    "B0H98R7YDH",
-    "B0H69ZK9JT",
-    "B0CD16GFMG",
-    "B0H6997WB1",
-    "B0DJ2J73PQ",
-    "B0HLYRXGK6"
+    "B0DWF1T6CZ",
+    "B0009J58TU",
+    "B0HFVMYWZM",
+    "B0H4PQ29JS",
+    "B0HDBBHZDY",
+    "B0HG8PP5MM",
+    "B08KHLW7TX",
+    "B0HSMSVVJB",
+    "B00HVUCNNE",
+    "B0DB5GT2T2",
+    "B0HPDNN3MS",
+    "B08S4VG514",
+    "B0GMDYS21K",
+    "B0FPXD52M2",
+    "B0DHSC4841",
+    "B0GCJJ4KY6",
+    "B0HNSBZL91",
+    "B0002U3I5C",
+    "B0HJ1CG6JB",
+    "B0GPPHGC52",
+    "B0HB39MBVW",
+    "B0HLRLDNZK",
+    "B0HSMMJRXG",
+    "B0H7B9NPWG"
   ],
   "articles": [
     {
       "asin": "B0HNVC7X53",
       "category": "想像",
       "sentence_count": 28,
-      "unique_and_supported_count": 6,
+      "unique_and_supported_count": 4,
+      "unsupported_count": 24,
+      "unresolved_count": 0,
+      "unsupported_classification": {
+        "rhetorical_or_time_dependent": 13,
+        "factual_claim": 11,
+        "unresolved": 0
+      },
+      "cache_hit": false,
+      "has_experience_material": true,
+      "elapsed_seconds": 116.448
+    },
+    {
+      "asin": "B0DWF1T6CZ",
+      "category": "STEM",
+      "sentence_count": 29,
+      "unique_and_supported_count": 9,
+      "unsupported_count": 17,
+      "unresolved_count": 0,
+      "unsupported_classification": {
+        "rhetorical_or_time_dependent": 14,
+        "factual_claim": 3,
+        "unresolved": 0
+      },
+      "cache_hit": false,
+      "has_experience_material": true,
+      "elapsed_seconds": 78.213
+    },
+    {
+      "asin": "B0009J58TU",
+      "category": "運動",
+      "sentence_count": 27,
+      "unique_and_supported_count": 5,
+      "unsupported_count": 21,
+      "unresolved_count": 0,
+      "unsupported_classification": {
+        "rhetorical_or_time_dependent": 15,
+        "factual_claim": 6,
+        "unresolved": 0
+      },
+      "cache_hit": false,
+      "has_experience_material": false,
+      "elapsed_seconds": 69.804
+    },
+    {
+      "asin": "B0HFVMYWZM",
+      "category": "想像",
+      "sentence_count": 27,
+      "unique_and_supported_count": 10,
+      "unsupported_count": 16,
+      "unresolved_count": 0,
+      "unsupported_classification": {
+        "rhetorical_or_time_dependent": 11,
+        "factual_claim": 5,
+        "unresolved": 0
+      },
+      "cache_hit": false,
+      "has_experience_material": true,
+      "elapsed_seconds": 65.147
+    },
+    {
+      "asin": "B0H4PQ29JS",
+      "category": "想像",
+      "sentence_count": 29,
+      "unique_and_supported_count": 21,
+      "unsupported_count": 8,
+      "unresolved_count": 0,
+      "unsupported_classification": {
+        "rhetorical_or_time_dependent": 7,
+        "factual_claim": 1,
+        "unresolved": 0
+      },
+      "cache_hit": false,
+      "has_experience_material": false,
+      "elapsed_seconds": 58.113
+    },
+    {
+      "asin": "B0HDBBHZDY",
+      "category": "想像",
+      "sentence_count": 27,
+      "unique_and_supported_count": 14,
+      "unsupported_count": 13,
+      "unresolved_count": 0,
+      "unsupported_classification": {
+        "rhetorical_or_time_dependent": 10,
+        "factual_claim": 3,
+        "unresolved": 0
+      },
+      "cache_hit": false,
+      "has_experience_material": false,
+      "elapsed_seconds": 61.707
+    },
+    {
+      "asin": "B0HG8PP5MM",
+      "category": "想像",
+      "sentence_count": 28,
+      "unique_and_supported_count": 12,
+      "unsupported_count": 15,
+      "unresolved_count": 0,
+      "unsupported_classification": {
+        "rhetorical_or_time_dependent": 9,
+        "factual_claim": 6,
+        "unresolved": 0
+      },
+      "cache_hit": false,
+      "has_experience_material": true,
+      "elapsed_seconds": 62.101
+    },
+    {
+      "asin": "B08KHLW7TX",
+      "category": "STEM",
+      "sentence_count": 26,
+      "unique_and_supported_count": 0,
       "unsupported_count": 22,
       "unresolved_count": 0,
       "unsupported_classification": {
@@ -63,30 +160,78 @@
         "unresolved": 0
       },
       "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 94.739
+      "has_experience_material": false,
+      "elapsed_seconds": 68.781
     },
     {
-      "asin": "B0CHM2NMPN",
-      "category": "STEM",
+      "asin": "B0HSMSVVJB",
+      "category": "運動",
       "sentence_count": 27,
-      "unique_and_supported_count": 15,
-      "unsupported_count": 12,
+      "unique_and_supported_count": 11,
+      "unsupported_count": 16,
       "unresolved_count": 0,
       "unsupported_classification": {
-        "rhetorical_or_time_dependent": 9,
-        "factual_claim": 3,
+        "rhetorical_or_time_dependent": 14,
+        "factual_claim": 2,
         "unresolved": 0
       },
       "cache_hit": false,
       "has_experience_material": false,
-      "elapsed_seconds": 62.153
+      "elapsed_seconds": 65.93
     },
     {
-      "asin": "B0DYCT24L1",
-      "category": "STEM",
+      "asin": "B00HVUCNNE",
+      "category": "運動",
       "sentence_count": 27,
       "unique_and_supported_count": 10,
+      "unsupported_count": 14,
+      "unresolved_count": 0,
+      "unsupported_classification": {
+        "rhetorical_or_time_dependent": 10,
+        "factual_claim": 4,
+        "unresolved": 0
+      },
+      "cache_hit": false,
+      "has_experience_material": true,
+      "elapsed_seconds": 65.188
+    },
+    {
+      "asin": "B0DB5GT2T2",
+      "category": "想像",
+      "sentence_count": 27,
+      "unique_and_supported_count": 9,
+      "unsupported_count": 18,
+      "unresolved_count": 0,
+      "unsupported_classification": {
+        "rhetorical_or_time_dependent": 11,
+        "factual_claim": 7,
+        "unresolved": 0
+      },
+      "cache_hit": false,
+      "has_experience_material": false,
+      "elapsed_seconds": 70.192
+    },
+    {
+      "asin": "B0HPDNN3MS",
+      "category": "想像",
+      "sentence_count": 27,
+      "unique_and_supported_count": 11,
+      "unsupported_count": 14,
+      "unresolved_count": 0,
+      "unsupported_classification": {
+        "rhetorical_or_time_dependent": 11,
+        "factual_claim": 3,
+        "unresolved": 0
+      },
+      "cache_hit": false,
+      "has_experience_material": true,
+      "elapsed_seconds": 65.227
+    },
+    {
+      "asin": "B08S4VG514",
+      "category": "STEM",
+      "sentence_count": 28,
+      "unique_and_supported_count": 11,
       "unsupported_count": 17,
       "unresolved_count": 0,
       "unsupported_classification": {
@@ -96,29 +241,29 @@
       },
       "cache_hit": false,
       "has_experience_material": true,
-      "elapsed_seconds": 65.396
+      "elapsed_seconds": 81.285
     },
     {
-      "asin": "B0HLD5SSW3",
+      "asin": "B0GMDYS21K",
       "category": "unknown",
-      "sentence_count": 28,
-      "unique_and_supported_count": 14,
-      "unsupported_count": 12,
+      "sentence_count": 27,
+      "unique_and_supported_count": 3,
+      "unsupported_count": 23,
       "unresolved_count": 0,
       "unsupported_classification": {
-        "rhetorical_or_time_dependent": 11,
-        "factual_claim": 1,
+        "rhetorical_or_time_dependent": 17,
+        "factual_claim": 6,
         "unresolved": 0
       },
       "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 62.267
+      "has_experience_material": true,
+      "elapsed_seconds": 83.266
     },
     {
-      "asin": "B0DXTWSYD3",
-      "category": "運動",
+      "asin": "B0FPXD52M2",
+      "category": "STEM",
       "sentence_count": 27,
-      "unique_and_supported_count": 11,
+      "unique_and_supported_count": 9,
       "unsupported_count": 16,
       "unresolved_count": 0,
       "unsupported_classification": {
@@ -128,29 +273,13 @@
       },
       "cache_hit": false,
       "has_experience_material": true,
-      "elapsed_seconds": 65.309
+      "elapsed_seconds": 80.912
     },
     {
-      "asin": "B07N2HXM2M",
-      "category": "運動",
-      "sentence_count": 26,
-      "unique_and_supported_count": 12,
-      "unsupported_count": 14,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 12,
-        "factual_claim": 2,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 63.297
-    },
-    {
-      "asin": "B0H6HLBV2Z",
+      "asin": "B0DHSC4841",
       "category": "STEM",
       "sentence_count": 27,
-      "unique_and_supported_count": 11,
+      "unique_and_supported_count": 9,
       "unsupported_count": 16,
       "unresolved_count": 0,
       "unsupported_classification": {
@@ -160,555 +289,171 @@
       },
       "cache_hit": false,
       "has_experience_material": false,
-      "elapsed_seconds": 62.529
+      "elapsed_seconds": 75.697
     },
     {
-      "asin": "B0HJYN2JV3",
+      "asin": "B0GCJJ4KY6",
       "category": "運動",
-      "sentence_count": 30,
-      "unique_and_supported_count": 10,
-      "unsupported_count": 20,
+      "sentence_count": 29,
+      "unique_and_supported_count": 12,
+      "unsupported_count": 17,
       "unresolved_count": 0,
       "unsupported_classification": {
-        "rhetorical_or_time_dependent": 14,
-        "factual_claim": 6,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 68.768
-    },
-    {
-      "asin": "B07J55X8H9",
-      "category": "運動",
-      "sentence_count": 28,
-      "unique_and_supported_count": 5,
-      "unsupported_count": 23,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 16,
-        "factual_claim": 7,
+        "rhetorical_or_time_dependent": 13,
+        "factual_claim": 4,
         "unresolved": 0
       },
       "cache_hit": false,
       "has_experience_material": false,
-      "elapsed_seconds": 71.479
+      "elapsed_seconds": 74.58
     },
     {
-      "asin": "B0H5JK2L1B",
+      "asin": "B0HNSBZL91",
       "category": "運動",
       "sentence_count": 27,
-      "unique_and_supported_count": 13,
-      "unsupported_count": 13,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 11,
-        "factual_claim": 2,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 60.952
-    },
-    {
-      "asin": "B08XB9J647",
-      "category": "STEM",
-      "sentence_count": 28,
       "unique_and_supported_count": 14,
-      "unsupported_count": 14,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 11,
-        "factual_claim": 3,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 59.531
-    },
-    {
-      "asin": "B0DDWYD764",
-      "category": "想像",
-      "sentence_count": 26,
-      "unique_and_supported_count": 4,
-      "unsupported_count": 21,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 18,
-        "factual_claim": 3,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 67.28
-    },
-    {
-      "asin": "B0HQYW2TFL",
-      "category": "想像",
-      "sentence_count": 31,
-      "unique_and_supported_count": 16,
-      "unsupported_count": 15,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 10,
-        "factual_claim": 5,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 64.947
-    },
-    {
-      "asin": "B0HQG9M35F",
-      "category": "運動",
-      "sentence_count": 26,
-      "unique_and_supported_count": 7,
-      "unsupported_count": 19,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 12,
-        "factual_claim": 7,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 63.847
-    },
-    {
-      "asin": "B0GZTB5NBH",
-      "category": "unknown",
-      "sentence_count": 27,
-      "unique_and_supported_count": 13,
-      "unsupported_count": 11,
+      "unsupported_count": 12,
       "unresolved_count": 0,
       "unsupported_classification": {
         "rhetorical_or_time_dependent": 8,
-        "factual_claim": 3,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 57.48
-    },
-    {
-      "asin": "B0H3NSRBHC",
-      "category": "運動",
-      "sentence_count": 27,
-      "unique_and_supported_count": 11,
-      "unsupported_count": 16,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 12,
         "factual_claim": 4,
         "unresolved": 0
       },
       "cache_hit": false,
       "has_experience_material": false,
-      "elapsed_seconds": 61.638
+      "elapsed_seconds": 66.895
     },
     {
-      "asin": "B07YG39XKD",
-      "category": "想像",
-      "sentence_count": 27,
-      "unique_and_supported_count": 10,
-      "unsupported_count": 15,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 11,
-        "factual_claim": 4,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 62.581
-    },
-    {
-      "asin": "B00RMLUWGW",
-      "category": "運動",
-      "sentence_count": 27,
-      "unique_and_supported_count": 13,
-      "unsupported_count": 14,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 10,
-        "factual_claim": 4,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 64.57
-    },
-    {
-      "asin": "B0DY74WJX2",
-      "category": "STEM",
-      "sentence_count": 27,
-      "unique_and_supported_count": 8,
-      "unsupported_count": 19,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 11,
-        "factual_claim": 8,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 66.889
-    },
-    {
-      "asin": "B00BHBHTCS",
-      "category": "運動",
-      "sentence_count": 29,
-      "unique_and_supported_count": 13,
-      "unsupported_count": 16,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 12,
-        "factual_claim": 4,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 64.908
-    },
-    {
-      "asin": "B0CHM437TS",
-      "category": "STEM",
-      "sentence_count": 28,
-      "unique_and_supported_count": 18,
+      "asin": "B0002U3I5C",
+      "category": "unknown",
+      "sentence_count": 26,
+      "unique_and_supported_count": 16,
       "unsupported_count": 10,
       "unresolved_count": 0,
       "unsupported_classification": {
-        "rhetorical_or_time_dependent": 7,
-        "factual_claim": 3,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 60.002
-    },
-    {
-      "asin": "B0CTHHD8VB",
-      "category": "STEM",
-      "sentence_count": 26,
-      "unique_and_supported_count": 15,
-      "unsupported_count": 9,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 9,
-        "factual_claim": 0,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 56.069
-    },
-    {
-      "asin": "B08RBHD2FC",
-      "category": "STEM",
-      "sentence_count": 28,
-      "unique_and_supported_count": 20,
-      "unsupported_count": 7,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 6,
-        "factual_claim": 1,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 54.201
-    },
-    {
-      "asin": "B0C5R53MMW",
-      "category": "運動",
-      "sentence_count": 27,
-      "unique_and_supported_count": 4,
-      "unsupported_count": 23,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 18,
-        "factual_claim": 5,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 70.929
-    },
-    {
-      "asin": "B0CTHVQVCP",
-      "category": "STEM",
-      "sentence_count": 27,
-      "unique_and_supported_count": 10,
-      "unsupported_count": 17,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 13,
-        "factual_claim": 4,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 65.278
-    },
-    {
-      "asin": "B0H1HFLTRT",
-      "category": "運動",
-      "sentence_count": 26,
-      "unique_and_supported_count": 18,
-      "unsupported_count": 5,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 4,
-        "factual_claim": 1,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 52.062
-    },
-    {
-      "asin": "B0FPXD9B3S",
-      "category": "STEM",
-      "sentence_count": 27,
-      "unique_and_supported_count": 13,
-      "unsupported_count": 11,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 7,
-        "factual_claim": 4,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 59.127
-    },
-    {
-      "asin": "B0FRLTRJJ1",
-      "category": "運動",
-      "sentence_count": 28,
-      "unique_and_supported_count": 12,
-      "unsupported_count": 15,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 10,
-        "factual_claim": 5,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 61.669
-    },
-    {
-      "asin": "B0H97HGS6X",
-      "category": "unknown",
-      "sentence_count": 27,
-      "unique_and_supported_count": 5,
-      "unsupported_count": 21,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 19,
+        "rhetorical_or_time_dependent": 8,
         "factual_claim": 2,
         "unresolved": 0
       },
       "cache_hit": false,
       "has_experience_material": true,
-      "elapsed_seconds": 70.17
+      "elapsed_seconds": 67.833
     },
     {
-      "asin": "B08LN5KSP2",
+      "asin": "B0HJ1CG6JB",
       "category": "想像",
       "sentence_count": 27,
-      "unique_and_supported_count": 13,
-      "unsupported_count": 13,
+      "unique_and_supported_count": 8,
+      "unsupported_count": 18,
       "unresolved_count": 0,
       "unsupported_classification": {
-        "rhetorical_or_time_dependent": 12,
-        "factual_claim": 1,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 60.833
-    },
-    {
-      "asin": "B0H4YHDF1Q",
-      "category": "unknown",
-      "sentence_count": 27,
-      "unique_and_supported_count": 17,
-      "unsupported_count": 7,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 5,
+        "rhetorical_or_time_dependent": 16,
         "factual_claim": 2,
         "unresolved": 0
       },
       "cache_hit": false,
       "has_experience_material": true,
-      "elapsed_seconds": 53.862
+      "elapsed_seconds": 79.068
     },
     {
-      "asin": "B0C13HKPQH",
-      "category": "運動",
-      "sentence_count": 28,
-      "unique_and_supported_count": 18,
-      "unsupported_count": 9,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 9,
-        "factual_claim": 0,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 57.723
-    },
-    {
-      "asin": "B0FLCR38WK",
-      "category": "unknown",
-      "sentence_count": 28,
+      "asin": "B0GPPHGC52",
+      "category": "STEM",
+      "sentence_count": 27,
       "unique_and_supported_count": 10,
-      "unsupported_count": 17,
+      "unsupported_count": 16,
       "unresolved_count": 0,
       "unsupported_classification": {
         "rhetorical_or_time_dependent": 11,
+        "factual_claim": 5,
+        "unresolved": 0
+      },
+      "cache_hit": false,
+      "has_experience_material": true,
+      "elapsed_seconds": 66.206
+    },
+    {
+      "asin": "B0HB39MBVW",
+      "category": "STEM",
+      "sentence_count": 28,
+      "unique_and_supported_count": 12,
+      "unsupported_count": 13,
+      "unresolved_count": 0,
+      "unsupported_classification": {
+        "rhetorical_or_time_dependent": 9,
+        "factual_claim": 4,
+        "unresolved": 0
+      },
+      "cache_hit": false,
+      "has_experience_material": true,
+      "elapsed_seconds": 68.93
+    },
+    {
+      "asin": "B0HLRLDNZK",
+      "category": "unknown",
+      "sentence_count": 30,
+      "unique_and_supported_count": 8,
+      "unsupported_count": 22,
+      "unresolved_count": 0,
+      "unsupported_classification": {
+        "rhetorical_or_time_dependent": 16,
         "factual_claim": 6,
         "unresolved": 0
       },
       "cache_hit": false,
       "has_experience_material": true,
-      "elapsed_seconds": 65.02
+      "elapsed_seconds": 71.109
     },
     {
-      "asin": "B01MYVG86M",
-      "category": "STEM",
-      "sentence_count": 26,
-      "unique_and_supported_count": 15,
-      "unsupported_count": 6,
+      "asin": "B0HSMMJRXG",
+      "category": "運動",
+      "sentence_count": 27,
+      "unique_and_supported_count": 11,
+      "unsupported_count": 15,
       "unresolved_count": 0,
       "unsupported_classification": {
-        "rhetorical_or_time_dependent": 4,
+        "rhetorical_or_time_dependent": 13,
+        "factual_claim": 2,
+        "unresolved": 0
+      },
+      "cache_hit": false,
+      "has_experience_material": false,
+      "elapsed_seconds": 62.242
+    },
+    {
+      "asin": "B0H7B9NPWG",
+      "category": "運動",
+      "sentence_count": 27,
+      "unique_and_supported_count": 11,
+      "unsupported_count": 15,
+      "unresolved_count": 0,
+      "unsupported_classification": {
+        "rhetorical_or_time_dependent": 13,
         "factual_claim": 2,
         "unresolved": 0
       },
       "cache_hit": false,
       "has_experience_material": true,
-      "elapsed_seconds": 54.716
-    },
-    {
-      "asin": "B0H98R7YDH",
-      "category": "STEM",
-      "sentence_count": 30,
-      "unique_and_supported_count": 13,
-      "unsupported_count": 14,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 10,
-        "factual_claim": 4,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 62.083
-    },
-    {
-      "asin": "B0H69ZK9JT",
-      "category": "unknown",
-      "sentence_count": 30,
-      "unique_and_supported_count": 13,
-      "unsupported_count": 15,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 14,
-        "factual_claim": 1,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 65.982
-    },
-    {
-      "asin": "B0CD16GFMG",
-      "category": "言語",
-      "sentence_count": 27,
-      "unique_and_supported_count": 14,
-      "unsupported_count": 13,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 10,
-        "factual_claim": 3,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 60.979
-    },
-    {
-      "asin": "B0H6997WB1",
-      "category": "STEM",
-      "sentence_count": 27,
-      "unique_and_supported_count": 12,
-      "unsupported_count": 15,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 9,
-        "factual_claim": 6,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": true,
-      "elapsed_seconds": 63.231
-    },
-    {
-      "asin": "B0DJ2J73PQ",
-      "category": "言語",
-      "sentence_count": 23,
-      "unique_and_supported_count": 20,
-      "unsupported_count": 3,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 2,
-        "factual_claim": 1,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 45.794
-    },
-    {
-      "asin": "B0HLYRXGK6",
-      "category": "unknown",
-      "sentence_count": 27,
-      "unique_and_supported_count": 5,
-      "unsupported_count": 17,
-      "unresolved_count": 0,
-      "unsupported_classification": {
-        "rhetorical_or_time_dependent": 13,
-        "factual_claim": 4,
-        "unresolved": 0
-      },
-      "cache_hit": false,
-      "has_experience_material": false,
-      "elapsed_seconds": 64.079
+      "elapsed_seconds": 65.889
     }
   ],
   "failed": [],
   "summary": {
-    "target_count": 40,
-    "processed_count": 40,
+    "target_count": 25,
+    "processed_count": 25,
     "failed_count": 0,
     "failure_ratio": 0.0,
-    "median_unique_and_supported_count": 13.0,
-    "median_unique_and_supported_rate": 0.4464,
+    "median_unique_and_supported_count": 10,
+    "median_unique_and_supported_rate": 0.3704,
     "by_experience_material": {
       "with_material": {
-        "count": 21,
-        "median_unique_and_supported_count": 12,
-        "median_unique_and_supported_rate": 0.4615
+        "count": 15,
+        "median_unique_and_supported_count": 10,
+        "median_unique_and_supported_rate": 0.3704
       },
       "without_material": {
-        "count": 19,
-        "median_unique_and_supported_count": 13,
-        "median_unique_and_supported_rate": 0.4333
+        "count": 10,
+        "median_unique_and_supported_count": 11.0,
+        "median_unique_and_supported_rate": 0.4074
       },
       "unknown": {
         "count": 0,
@@ -717,20 +462,20 @@
       }
     },
     "unsupported_classification_totals": {
-      "rhetorical_or_time_dependent": 432,
-      "factual_claim": 140,
+      "rhetorical_or_time_dependent": 301,
+      "factual_claim": 107,
       "unresolved": 0
     },
-    "median_elapsed_seconds": 62.56,
-    "total_elapsed_seconds": 2514.37,
+    "median_elapsed_seconds": 68.78,
+    "total_elapsed_seconds": 1790.76,
     "aborted_remaining": 0,
     "zero_target_articles": false
   },
   "run_ok": true,
   "cache": {
     "hits": 0,
-    "misses": 40,
-    "total": 40,
+    "misses": 25,
+    "total": 25,
     "hit_rate_pct": 0
   }
 }
