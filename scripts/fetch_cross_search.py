@@ -309,11 +309,7 @@ def _select_median_priced_item(items):
 # 中古 / ジャンク / 訳あり 等のリセラー出品はタイトルでほぼ自己申告するので、
 # テキストマッチ候補から除外して check_no_reseller_pricing の偽陽性 (分岐1・2)
 # を上流で消す。半角/全角の表記ゆれを吸収するため lower + NFKC 相当の素引き。
-_USED_LISTING_RE = re.compile(
-    r"(中古|ジャンク|訳あり|わけあり|リユース|リファービッシュ|"
-    r"再生品|アウトレット|展示品|開封済|used\b|refurb)",
-    re.IGNORECASE,
-)
+_USED_LISTING_RE = market_prices.USED_LISTING_RE  # 表示側 (build_post) と同じ 1 つ
 
 # 上流マッチャの drop 内訳カウンタ ([[feedback-omochairo-reseller-drop-overfilter]]:
 # over-filter で unique 大量 drop した教訓を踏まえ、理由別件数を必ず残す)。
@@ -1081,9 +1077,13 @@ def _save_misses(path: pathlib.Path, misses: dict, keep_asins=None) -> int:
 
 
 def _has_live_match(index: dict, asin: str) -> bool:
-    """マッチがあり、商品ページが消えた印 (_gone_at) が付いていないか。"""
+    """マッチがあり、商品ページが消えた印 (_gone_at) が付いておらず、中古等の出品でないか。
+
+    中古等の出品は表示で外す (market_prices.is_unusable) ので、マッチ無しと同じに
+    探し直す。refresh_shop_prices.py は同じ出品を確かめ直すだけで入れ替えないため。
+    """
     entry = index.get(asin)
-    return bool(entry) and not entry.get("_gone_at")
+    return bool(entry) and not market_prices.is_unusable(entry)
 
 
 def _consumes_re_search_slot(

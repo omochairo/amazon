@@ -149,14 +149,21 @@ def test_unparsable_timestamps_are_rejected_not_treated_as_fresh(tmp_path):
 # 5 / 7: off / savings_percentage の扱い
 # ---------------------------------------------------------------------------
 
-def test_entry_without_off_key_is_still_adopted_with_none_savings(tmp_path):
+def test_entry_without_off_key_means_no_discount(tmp_path):
+    # fetch_price_watch は割引が 0 のとき off を書かない。不明 (None) と読むと、
+    # セールが終わった商品に記事や週次の古い「% OFF」が残る
     latest = _write_latest(
         tmp_path / "price_watch" / "latest.json",
         {"B001": {"p": 3149, "ts": _iso(NOW)}},
     )
     idx = po.load_watch_index(latest, now=NOW)
     assert idx["B001"].price == 3149
-    assert idx["B001"].savings_percentage is None
+    assert idx["B001"].savings_percentage == 0
+
+    amazon = {"price": 2500, "savings_percentage": 26}
+    assert po.apply_to_amazon_entry(amazon, idx["B001"])
+    assert amazon["price"] == 3149
+    assert amazon["savings_percentage"] == 0
     assert idx["B001"].availability is None
 
 

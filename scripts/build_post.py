@@ -3960,9 +3960,10 @@ def _attach_market_prices(
     for key, index in (("rakuten", rakuten_index), ("yahoo", yahoo_index)):
         existing = prices.get(key) if isinstance(prices.get(key), dict) else None
         matched = index.get(asin)
-        if market_prices.is_gone(matched):
+        if market_prices.is_unusable(matched):
             hidden_shop = True
-            # 商品ページが消えた。記事に写された URL もたいてい同じ出品なので使わない
+            # 商品ページが消えた・中古等の出品だった。記事に写された URL もたいてい
+            # 同じ出品なので使わない
             builder = _SEARCH_URL_BUILDERS.get(key)
             search_url = builder(product_name) if (product_name and builder) else ""
             prices[key] = {"price": 0, "url": search_url, "is_search": True}

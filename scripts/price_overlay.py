@@ -222,8 +222,11 @@ def load_watch_index(
         index[asin.strip().upper()] = PriceObservation(
             asin=asin.strip().upper(),
             price=price,
-            # off は 0 のときキー自体が無い = 「割引なし」。範囲外は不明扱い。
-            savings_percentage=_int_or_none(entry.get("off"), minimum=0, maximum=100),
+            # off は 0 のときキー自体が無い = 「割引なし」(fetch_price_watch が書かない)。
+            # キーが無いのを不明 (None) と読むと、セールが終わった商品に記事や週次の
+            # スナップショットの古い「% OFF」が残る。範囲外の値だけ不明扱い。
+            savings_percentage=(_int_or_none(entry.get("off"), minimum=0, maximum=100)
+                                if "off" in entry else 0),
             availability=_str_or_none(entry.get("avail")),
             observed_at=ts_raw if isinstance(ts_raw, str) else None,
             source="price_watch",

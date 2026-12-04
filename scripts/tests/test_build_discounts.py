@@ -256,7 +256,8 @@ class TestPriceWatchPriority:
         assert item["src"] == "per_asin"
         assert item["pct"] == 30
 
-    def test_price_watch_below_min_pct_falls_back_to_per_asin(self, tmp_path):
+    def test_price_watch_below_min_pct_does_not_fall_back_to_older_per_asin(self, tmp_path):
+        # 日次の観測が「5% OFF」と言っているのに、同じ時刻かそれより古い週次の 25% に戻さない
         per_asin_root = tmp_path / "per_asin"
         _write_asin(
             per_asin_root, "B0LOWWATCH1",
@@ -266,10 +267,45 @@ class TestPriceWatchPriority:
             "B0LOWWATCH1": {"off": 5, "p": 1900, "ts": _iso(NOW - timedelta(days=1))},
         })
         payload = bd.aggregate(per_asin_root, latest_path=latest_path, now=NOW)
-        assert payload["count"] == 1
-        item = payload["items"]["B0LOWWATCH1"]
-        assert item["src"] == "per_asin"
-        assert item["pct"] == 25
+        assert payload["count"] == 0
+
+    def test_sale_ended_in_price_watch_drops_old_per_asin_badge(self, tmp_path):
+        # セールが終わり日次の観測に off が無い (= 割引なし)。週次の古い 26% OFF を出さない
+        per_asin_root = tmp_path / "per_asin"
+        _write_asin(
+            per_asin_root, "B0SALEEND01",
+            pct=26, price=8537, fetched_at=_iso(NOW - timedelta(days=5)),
+        )
+        latest_path = _write_latest(tmp_path / "price_watch" / "latest.json", {
+            "B0SALEEND01": {"p": 13538, "avail": "在庫あり。", "ts": _iso(NOW - timedelta(hours=6))},
+        })
+        payload = bd.aggregate(per_asin_root, latest_path=latest_path, now=NOW)
+        assert payload["count"] == 0
+
+    def test_out_of_stock_in_price_watch_drops_old_per_asin_badge(self, tmp_path):
+        per_asin_root = tmp_path / "per_asin"
+        _write_asin(
+            per_asin_root, "B0OOSWATCH1",
+            pct=31, price=2273, fetched_at=_iso(NOW - timedelta(days=5)),
+        )
+        latest_path = _write_latest(tmp_path / "price_watch" / "latest.json", {
+            "B0OOSWATCH1": {"p": None, "avail": "現在在庫切れです。", "ts": _iso(NOW - timedelta(hours=6))},
+        })
+        payload = bd.aggregate(per_asin_root, latest_path=latest_path, now=NOW)
+        assert payload["count"] == 0
+
+    def test_per_asin_newer_than_price_watch_is_still_used(self, tmp_path):
+        # 日次の観測のあとに週次で新しいセールを取った: そちらを出す
+        per_asin_root = tmp_path / "per_asin"
+        _write_asin(
+            per_asin_root, "B0NEWSALE01",
+            pct=20, price=2000, fetched_at=_iso(NOW - timedelta(hours=1)),
+        )
+        latest_path = _write_latest(tmp_path / "price_watch" / "latest.json", {
+            "B0NEWSALE01": {"p": 2500, "ts": _iso(NOW - timedelta(days=1))},
+        })
+        payload = bd.aggregate(per_asin_root, latest_path=latest_path, now=NOW)
+        assert payload["items"]["B0NEWSALE01"]["pct"] == 20
 
     def test_missing_latest_file_is_graceful_and_uses_per_asin_only(self, tmp_path):
         per_asin_root = tmp_path / "per_asin"
