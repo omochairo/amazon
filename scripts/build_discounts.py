@@ -40,8 +40,12 @@ import glob
 import json
 import logging
 import pathlib
+import sys
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import price_overlay  # noqa: E402
 
 logger = logging.getLogger("build_discounts")
 
@@ -133,30 +137,37 @@ def _load_price_watch_items(
     return items
 
 
-def _load_used_only_asins(
+def _load_fresh_watch_asins(
     latest_path: pathlib.Path | str,
     *,
     watch_stale_days: int,
     now: datetime,
-) -> set[str]:
-    """latest.json で新品の出品が無く中古だけ (``used_p`` あり) と観測された ASIN。
+) -> dict[str, datetime]:
+    """latest.json に新鮮な観測がある ASIN とその観測時刻 (割引の有無にかかわらず)。
 
-    中古だけのときは ``off`` を書かないので ``_load_price_watch_items`` に載らず、
-    per_asin の古いスナップショット (新品だった頃の割引率) に戻ってしまう。
-    新鮮な観測がこう言っている ASIN は per_asin のフォールバックからも外す。
+    日次の観測は割引が無い・在庫切れ・中古だけのとき ``off`` を書かないので
+    ``_load_price_watch_items`` に載らない。そこで per_asin の古いスナップショット
+    (セール中・新品だった頃の割引率) に戻ると、セールが終わった商品に古い
+    「% OFF」が残る (実測 2026-12-04: 111 件。うち在庫切れ 51 件)。新鮮な観測が
+    ある ASIN は、それより古い per_asin のスナップショットに戻さない。
     """
     d = _load_json(str(latest_path))
     raw_items = d.get("items") if isinstance(d, dict) else None
     if not isinstance(raw_items, dict):
-        return set()
+        return {}
     cutoff = now - timedelta(days=watch_stale_days)
-    out: set[str] = set()
+    out: dict[str, datetime] = {}
     for asin, entry in raw_items.items():
-        if not isinstance(asin, str) or not isinstance(entry, dict) or not entry.get("used_p"):
+        if not isinstance(asin, str) or not isinstance(entry, dict):
+            continue
+        # 割引なしと言える観測だけ: 新品の価格がある・中古だけ・在庫切れと明示。
+        # 価格が取れなかっただけの観測では古い割引を消さない
+        if not (isinstance(entry.get("p"), int) or entry.get("used_p")
+                or price_overlay.is_explicitly_unavailable(entry.get("avail"))):
             continue
         ts = _parse_iso8601(entry.get("ts"))
         if ts is not None and ts >= cutoff:
-            out.add(asin.strip().upper())
+            out[asin.strip().upper()] = ts
     return out
 
 
@@ -167,10 +178,13 @@ def _aggregate_per_asin(
     stale_days: int,
     now: datetime,
     exclude: frozenset[str] = frozenset(),
+    newer_than: Optional[dict[str, datetime]] = None,
 ) -> dict[str, dict[str, Any]]:
     """``data/raw/per_asin/*/amazon.json`` を走査し ASIN -> {pct, price, fetched_at, src} を返す。
 
     ``exclude`` に含まれる ASIN (= price_watch で既に採択済み) はスキップする。
+    ``newer_than`` (ASIN -> 日次の観測時刻) にある ASIN は、スナップショットが
+    その観測より新しいときだけ採る (古いスナップショットの割引率で新しい観測を覆さない)。
     """
     cutoff = now - timedelta(days=stale_days)
 
@@ -192,6 +206,8 @@ def _aggregate_per_asin(
         fetched_at_raw = d.get("fetched_at")
         fetched_at = _parse_iso8601(fetched_at_raw)
         if fetched_at is None or fetched_at < cutoff:
+            continue
+        if newer_than and asin in newer_than and fetched_at <= newer_than[asin]:
             continue
 
         item = d.get("item")
@@ -233,19 +249,20 @@ def aggregate(
     now = now or datetime.now(timezone.utc)
 
     watch_items: dict[str, dict[str, Any]] = {}
-    used_only: set[str] = set()
+    fresh_watch: dict[str, datetime] = {}
     if latest_path is not None:
         watch_items = _load_price_watch_items(
             latest_path, min_pct=min_pct, watch_stale_days=watch_stale_days, now=now
         )
-        used_only = _load_used_only_asins(latest_path, watch_stale_days=watch_stale_days, now=now)
+        fresh_watch = _load_fresh_watch_asins(latest_path, watch_stale_days=watch_stale_days, now=now)
 
     per_asin_items = _aggregate_per_asin(
         per_asin_root,
         min_pct=min_pct,
         stale_days=stale_days,
         now=now,
-        exclude=frozenset(watch_items.keys()) | frozenset(used_only),
+        exclude=frozenset(watch_items.keys()),
+        newer_than=fresh_watch,
     )
 
     # price_watch を優先 (同一 ASIN は price_watch 側の値で上書きしない=

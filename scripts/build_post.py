@@ -3960,9 +3960,10 @@ def _attach_market_prices(
     for key, index in (("rakuten", rakuten_index), ("yahoo", yahoo_index)):
         existing = prices.get(key) if isinstance(prices.get(key), dict) else None
         matched = index.get(asin)
-        if market_prices.is_gone(matched):
+        if market_prices.is_unusable(matched):
             hidden_shop = True
-            # 商品ページが消えた。記事に写された URL もたいてい同じ出品なので使わない
+            # 商品ページが消えた・中古等の出品だった。記事に写された URL もたいてい
+            # 同じ出品なので使わない
             builder = _SEARCH_URL_BUILDERS.get(key)
             search_url = builder(product_name) if (product_name and builder) else ""
             prices[key] = {"price": 0, "url": search_url, "is_search": True}
@@ -4963,7 +4964,7 @@ def main() -> None:
     print(f"market_prices: shop stale cutoff = {shop_stale_cutoff.isoformat() if shop_stale_cutoff else 'off'}")
     # #4007: 「現在の Amazon 価格」の日次観測 index。latest.json を 1 回読んで
     # 全記事と関連のおすすめの索引で使い回す (無い/古い場合は per_asin 週次レーンへ自動フォールバック)。
-    price_watch_index = price_overlay.load_watch_index()
+    price_watch_index = price_overlay.load_watch_index(include_out_of_stock=True)
     print(f"price_overlay: price_watch index = {len(price_watch_index)} ASIN")
 
     def prepare_prices(d: dict[str, Any]) -> tuple[Any, bool, bool]:

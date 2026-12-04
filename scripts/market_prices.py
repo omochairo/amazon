@@ -35,6 +35,32 @@ from typing import Any
 _ASIN_IN_URL = re.compile(r"(?<![a-z0-9])b0[a-z0-9]{8}(?![a-z0-9])")
 
 
+# 中古 / ジャンク / 訳あり 等のリセラー出品。楽天・Yahoo の出品は状態をタイトルで
+# ほぼ自己申告する (API で新品だけに絞る手段が楽天には無い)。照合 (fetch_cross_search)
+# と表示 (build_post ほか) の両方がこの 1 つを使う。
+# 「リユース」単独は SDGs の工作キット (「エコ リユース ペーパークラフト」) に当たるので、
+# 中古の出品の書き方 (【リユース】・リユース品) だけにする。
+USED_LISTING_RE = re.compile(
+    r"(中古|ジャンク|訳あり|わけあり|【リユース】|リユース品|リファービッシュ|"
+    r"再生品|アウトレット|展示品|開封済|(?<![a-z])used(?![a-z])|(?<![a-z])refurb)",
+    re.IGNORECASE,
+)
+
+
+def is_used_listing(title: str) -> bool:
+    """タイトルが中古/ジャンク等のリセラー出品を自己申告しているか。
+
+    全角英字 (ＵＳＥＤ) も拾うよう NFKC で揃えてから見る。英単語は前後が英字でない
+    ときだけ (unused・reused を中古としない。「USED品」は拾う)。
+    """
+    return bool(title) and bool(USED_LISTING_RE.search(unicodedata.normalize("NFKC", title)))
+
+
+def is_used_match(matched: dict[str, Any] | None) -> bool:
+    """照合済みの出品が中古等か。新品の価格として出さない (Amazon の #12569 と同じ考え)。"""
+    return bool(matched) and is_used_listing(str(matched.get("title") or ""))
+
+
 def other_asin_in_url(url: str, asin: str) -> bool:
     """照合済みとされた販売ページの URL に、別の ASIN が埋まっているか (#9239 / #9244)。
 
@@ -264,8 +290,9 @@ def matched_passes_quality(
 
     ``_gone_at`` (refresh_shop_prices.py が「商品ページが 2 回続けて見つからない」と
     付けた印) があるものは不合格にする (#12305)。価格・最安値・購入ボタンから外れる。
+    中古・ジャンク等の出品 (``is_used_listing``) も不合格にする。
     """
-    if matched.get("_gone_at"):
+    if matched.get("_gone_at") or is_used_match(matched):
         return False
     title = matched.get("title") or ""
     try:
@@ -405,6 +432,14 @@ def is_gone(matched: dict[str, Any] | None) -> bool:
     return bool(matched) and bool(matched.get("_gone_at"))
 
 
+def is_unusable(matched: dict[str, Any] | None) -> bool:
+    """照合済みの出品を価格に使えないか (消えた・中古等)。
+
+    どちらも記事 JSON に写された価格がたいてい同じ出品なので、それにも戻さない。
+    """
+    return is_gone(matched) or is_used_match(matched)
+
+
 def is_stale(matched: dict[str, Any] | None, cutoff: datetime | None) -> bool:
     """確認日が cutoff より古いか (確認日が無いものも古い扱い)。cutoff が None なら False。"""
     if cutoff is None or not matched:
@@ -436,8 +471,8 @@ def resolve_price(
       3. それ以外 (matched が gate 落ち かつ existing が extreme、または
          existing が無い) → 0 (= 最安候補から外れる)。
     """
-    # 消えた商品は、記事に写された古い価格 (たいてい同じ出品) も使わない (#12305)
-    if is_gone(matched):
+    # 消えた商品・中古等の出品は、記事に写された古い価格 (たいてい同じ出品) も使わない (#12305)
+    if is_unusable(matched):
         return 0
     if matched and matched_passes_quality(matched, amazon_price, amazon_title=amazon_title):
         if is_stale(matched, cutoff):

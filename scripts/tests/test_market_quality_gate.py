@@ -18,6 +18,7 @@ if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
 import build_post  # noqa: E402
+import market_prices  # noqa: E402
 
 
 class MarketQualityGateConstantsTest(unittest.TestCase):
@@ -63,13 +64,40 @@ class MatchedPassesQualityTest(unittest.TestCase):
         ))
 
     def test_price_ratio_210_rescued(self):
-        """B0875FV2BQ: ロンビー中古プレミア、ratio=2.10 (旧 2.0 で fail)。"""
+        """B0875FV2BQ: ロンビー、ratio=2.10 (旧 2.0 で fail)。
+
+        実例の題名は【中古】付きだったが、中古の出品は価格帯に関係なく外すように
+        なった (test_used_listing_rejected)。ここは価格帯の境界だけを見る。
+        """
         self.assertTrue(self._check(
+            title="トイオブザイヤー2025受賞 ロンビー (Lon-Bi) 自分でつくる屋内遊具",
+            price=6613,
+            kw="トイオブザイヤー2025受賞 ロンビー 自分でつくる屋内遊具 室内遊び",
+            amazon_price=3149,
+        ))
+
+    def test_used_listing_rejected(self):
+        """楽天・Yahoo の中古等の出品は、価格帯・題名が合っていても新品の価格に使わない。"""
+        self.assertFalse(self._check(
             title="【中古】トイオブザイヤー2025受賞 ロンビー (Lon-Bi) 自分でつくる屋内遊具",
             price=6613,
             kw="トイオブザイヤー2025受賞 ロンビー 自分でつくる屋内遊具 室内遊び",
             amazon_price=3149,
         ))
+
+    def test_reuse_word_in_product_name_is_not_used_listing(self):
+        """「リユース」は SDGs の工作キットの商品名にも出るので、それだけでは中古としない。"""
+        self.assertTrue(market_prices.is_used_listing("【リユース】積み木セット"))
+        self.assertTrue(market_prices.is_used_listing("積み木セット リユース品"))
+        self.assertFalse(market_prices.is_used_listing(
+            "工作キット SDGsキャッチボールセット 紙工作 エコ サスティナブル リユース ペーパークラフト"))
+        self.assertFalse(market_prices.is_used_listing("ベイブレードX ブースター 新品未開封"))
+
+    def test_english_used_word_boundaries(self):
+        self.assertTrue(market_prices.is_used_listing("USED品 積み木"))
+        self.assertTrue(market_prices.is_used_listing("ＵＳＥＤ 積み木"))  # 全角
+        self.assertTrue(market_prices.is_used_listing("Building Blocks (Used)"))
+        self.assertFalse(market_prices.is_used_listing("Unused sticker sheet 積み木"))
 
     # === aggressive only / 旧来通り fail させ続けたい境界 ===
 

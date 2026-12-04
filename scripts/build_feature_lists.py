@@ -394,7 +394,7 @@ def overlay_current_prices(
     として既存値を破棄した ``market_extreme_dropped``)。
     """
     if watch_index is None:
-        watch_index = price_overlay.load_watch_index(now=now)
+        watch_index = price_overlay.load_watch_index(now=now, include_out_of_stock=True)
     stats = {
         "price_watch": 0,
         "per_asin": 0,
