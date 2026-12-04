@@ -159,6 +159,19 @@ class DetectTest(LanesMixin, unittest.TestCase):
         self.write(self.w, rows)
         self.assertEqual(self.suspects(), [3000])
 
+    def test_out_of_stock_before_first_used_is_skipped(self):
+        rows = [priced(days_before_cut(10), 3000), oos(CUT + timedelta(hours=1)),
+                used(CUT + timedelta(days=1), 3000)]
+        self.write(self.w, rows)
+        self.assertEqual(self.suspects(), [3000])
+
+    def test_post_cutover_out_of_stock_counts_toward_gap(self):
+        rows = [priced(days_before_cut(3), 3000), oos(days_before_cut(1)),
+                used(CUT + timedelta(days=6.5), 3000)]
+        self.write(self.w, rows)
+        # 在庫切れ 7.5 日 (切替前から切替後へ続く) → 止める
+        self.assertEqual(self.suspects(), [])
+
     def test_trigger_after_seven_days_is_ignored(self):
         rows = [priced(days_before_cut(10), 3000), used(CUT + timedelta(days=8), 3000)]
         self.write(self.w, rows)

@@ -144,7 +144,10 @@ def _new_signal(availability: Optional[str]) -> bool:
 
 def detect_suspects(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """2 レーンをマージした行 (``_read_lane`` の形、dt 昇順) から中古の疑いの行を返す。"""
-    after = [r for r in rows if r["dt"] >= CUTOVER]
+    # 切替後の最初の「売られていた」観測 (新品の価格か中古の価格)。在庫切れの行は
+    # どちらとも言わないので飛ばす (在庫切れ → 中古、の順でも判定する)
+    after = [r for r in rows if r["dt"] >= CUTOVER
+             and (r["price"] is not None or _is_used_row(r))]
     if not after:
         return []
     first = after[0]
@@ -156,6 +159,8 @@ def detect_suspects(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             break
         used_prices.add(r["used_price"])
     trig = first["dt"]
+    # 切替後・最初の中古より前の在庫切れは、切替前から続く在庫切れの一部として長さに数える
+    post_oos = [r["dt"] for r in rows if CUTOVER <= r["dt"] < trig and r["price"] is None]
 
     legacy = [r for r in rows if r["dt"] < CUTOVER]
     lower = trig - LOOKBACK
@@ -163,7 +168,7 @@ def detect_suspects(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     # 在庫切れの長さ = 在庫切れの最初の観測 〜 その次の観測 (価格の行か最初の中古の観測)。
     # 記録は変化点だけなので、最後の在庫切れの行から測ると長い在庫切れを短く見誤る。
     next_dt = trig
-    oos_earliest: Optional[datetime] = None
+    oos_earliest: Optional[datetime] = post_oos[0] if post_oos else None
     for r in reversed(legacy):
         if r["dt"] < lower:
             break
