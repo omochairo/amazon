@@ -479,11 +479,15 @@ def build_faq(entries: list[dict[str, Any]], *, stockout: int, when: str) -> lis
 def build_payload(records, raw_index: dict[str, dict[str, Any]], mm_index: dict[str, int],
                   brand_index: dict[str, str] | None, *, min_ivs: float, generated_at: str,
                   rank_days_threshold: int, prioritize=None, serialize=None,
-                  extras_kwargs: dict[str, Any] | None = None) -> dict[str, Any]:
+                  extras_kwargs: dict[str, Any] | None = None,
+                  amazon_item_of=None) -> dict[str, Any]:
     """family-games.json の中身。年齢帯が 1 つも MIN_ITEMS に届かなければ items は空 (noindex)。
 
     prioritize: 楽天ランキングの売れ筋を前に出す関数 (build_category_hubs.prioritize_ranked を部分適用したもの)
     serialize: rec, rank → dict (build_feature_lists._record_to_payload_common)
+    amazon_item_of: ASIN → Amazon の商品情報 (amazon.json の item)。渡すと、記事に無い
+        遊べる人数・遊ぶ時間を記事ページの基本スペック表と同じく Amazon から補う
+        (記事ページには出ているのにこの一覧には出ない食い違いがあった。2026-12-06)
     """
     extras_kwargs = extras_kwargs or {}
     entries: list[dict[str, Any]] = []
@@ -515,6 +519,9 @@ def build_payload(records, raw_index: dict[str, dict[str, Any]], mm_index: dict[
                 entry["rank_days_30"] = rec.rank_days_30
                 entry["best_rank_30"] = rec.best_rank_30
             raw = raw_index.get(rec.asin) or {}
+            if amazon_item_of is not None:
+                import amazon_specs  # 循環 import を避ける (amazon_specs が本モジュールを読む)
+                raw = amazon_specs.with_amazon_specs(raw, amazon_item_of(rec.asin))
             x = per.get(rec.asin) or {}
             x["players"] = (players_of(raw) or {}).get("label")
             x["play_time"] = play_time_of(raw)
