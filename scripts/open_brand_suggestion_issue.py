@@ -49,15 +49,9 @@ def has_open_suggestion_issue(repo: str) -> bool:
 
 
 def render_candidate_rows(candidates: list[dict]) -> list[str]:
-    rows = []
-    for c in candidates:
-        token = c["token"]
-        imp = c["impressions_sum"]
-        qc = c["query_count"]
-        examples = c.get("queries") or []
-        ex_str = ", ".join(f"`{q['query']}` ({q['impressions']})" for q in examples[:3])
-        rows.append(f"| `{token}` | {imp} | {qc} | {ex_str} |")
-    return rows
+    # このリポジトリは public。GSC の表示回数・検索語は本文に書かない (CLAUDE.md
+    # 「ここに書かないもの」)。候補の語だけを並べ、数値は data/analytics の json を見る
+    return [f"- `{c['token']}`" for c in candidates]
 
 
 def render_yaml_diff_hint(candidates: list[dict]) -> str:
@@ -67,7 +61,7 @@ def render_yaml_diff_hint(candidates: list[dict]) -> str:
              "# data/brand_taxonomy.yaml に追加する案 (人間が canonical と alias を決定):",
              ""]
     for c in candidates:
-        lines.append(f"  # {c['token']} (imp={c['impressions_sum']}, queries={c['query_count']})")
+        lines.append(f"  # {c['token']}")
         lines.append(f"  - canonical: {c['token']}")
         lines.append(f"    aliases: [{c['token']}]  # 表記ゆれがあれば足す")
         lines.append(f"    tier: D  # 仮、調査後に S/A/B/C/D を決定")
@@ -91,11 +85,11 @@ def render_suppressed_section(suppressed: list[dict]) -> list[str]:
              "1 クエリから新規 token が多数出た行 (商品タイトルの丸ごと検索とみなす)。"
              "候補表には出していないが、ブランド名が紛れていないか目視すること。",
              "",
-             "| クエリ | impressions | 新規 token |",
-             "|---|---:|---|"]
+             ]
+    # 検索語そのものと表示回数は書かない (public)。抑制した行に含まれていた新規 token だけ並べる
     for r in suppressed:
         toks = ", ".join(f"`{t}`" for t in r.get("tokens", []))
-        lines.append(f"| `{r.get('query','')}` | {r.get('impressions', 0)} | {toks} |")
+        lines.append(f"- {toks}")
     return lines
 
 
@@ -126,10 +120,11 @@ def render_body(data: dict) -> str:
         "",
         f"## 追加候補 ({len(candidates)} 件)",
         "",
-        "| token | impressions_sum | query_count | 代表クエリ (上位 3) |",
-        "|---|---:|---:|---|",
+        "表示回数・代表クエリは `data/analytics/brand_taxonomy_suggestions.json` を見る"
+        " (このリポジトリは public なので Issue 本文には書かない)。",
+        "",
     ]
-    parts.extend(render_candidate_rows(candidates) or ["| (none) | - | - | - |"])
+    parts.extend(render_candidate_rows(candidates) or ["- (none)"])
     parts.extend(render_suppressed_section(data.get("suppressed_long_queries") or []))
     parts.extend([
         "",

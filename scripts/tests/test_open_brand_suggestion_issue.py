@@ -14,7 +14,8 @@ from scripts.open_brand_suggestion_issue import (
 )
 
 
-def test_render_candidate_rows_formats_token_imp_count_examples():
+def test_render_candidate_rows_has_token_but_no_gsc_numbers_or_queries():
+    # このリポジトリは public。GSC の表示回数・検索語を Issue 本文に書かない (CLAUDE.md)
     cs = [{
         "token": "ロンビー",
         "impressions_sum": 150,
@@ -27,9 +28,23 @@ def test_render_candidate_rows_formats_token_imp_count_examples():
     rows = render_candidate_rows(cs)
     assert len(rows) == 1
     assert "ロンビー" in rows[0]
-    assert "150" in rows[0]
-    assert "2" in rows[0]
-    assert "ロンビー 知育" in rows[0]
+    assert "150" not in rows[0]
+    assert "ロンビー 知育" not in rows[0]
+
+
+def test_whole_body_has_no_gsc_numbers_or_queries():
+    data = {
+        "source_range": {"start": "2026-11-26", "end": "2026-12-03"},
+        "params": {"min_impressions": 10},
+        "candidates": [{"token": "ロンビー", "impressions_sum": 987, "query_count": 2,
+                        "queries": [{"query": "ロンビー どこで売ってる", "impressions": 654}]}],
+        "suppressed_long_queries": [{"query": "長い 商品名 丸ごと 検索", "impressions": 321,
+                                     "tokens": ["丸ごと"]}],
+    }
+    body = render_body(data)
+    for leaked in ("987", "654", "321", "どこで売ってる", "長い 商品名"):
+        assert leaked not in body, leaked
+    assert "`ロンビー`" in body and "`丸ごと`" in body
 
 
 def test_render_yaml_diff_hint_emits_canonical_aliases_skeleton():
