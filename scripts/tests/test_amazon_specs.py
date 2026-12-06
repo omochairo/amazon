@@ -1,0 +1,134 @@
+"""Amazon の商品情報から基本スペック表に補う項目 (scripts/amazon_specs.py)。
+
+固定すること:
+  - ブロック・パズルは title / features のピース数を「ピース数: N ピース」で足す
+  - 型番の末尾・色ごとの数・「×3」の掛け算は拾わない。候補が 2 つ以上に割れたら足さない
+  - 記事の technical_specs に既にピース数・人数・時間があれば足さない
+  - ゲームは遊べる人数・遊ぶ時間を足す。ゲーム以外の種類には足さない
+  - build_post._attach_amazon_specs は technical_specs.other の末尾に足し、無ければ作る
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+import tempfile
+import unittest
+
+THIS_DIR = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(THIS_DIR.parent))
+
+import amazon_specs  # noqa: E402
+import build_post  # noqa: E402
+
+BLOCKS = [{"id": "x1", "name": "ブロック", "root": "おもちゃ"}]
+GAMES = [{"id": "x2", "name": "ボードゲーム", "root": "おもちゃ"}]
+DOLLS = [{"id": "x3", "name": "ぬいぐるみ", "root": "おもちゃ"}]
+
+
+def _item(title, features=(), nodes=BLOCKS):
+    return {"title": title, "features": list(features), "browse_nodes": nodes}
+
+
+def _data(name="商品", specs=None):
+    d = {"product": {"asin": "B000TEST01", "name": name}}
+    if specs is not None:
+        d["technical_specs"] = specs
+    return d
+
+
+class PieceCountTest(unittest.TestCase):
+    def test_title_and_features(self):
+        self.assertEqual(amazon_specs.piece_count(_item("Geomag ゲオマグ 274 クラシック 142pcs")), "142ピース")
+        self.assertEqual(amazon_specs.piece_count(_item("つみき", ["セット内容: 240ピース"])), "240ピース")
+        self.assertEqual(amazon_specs.piece_count(_item("ブロック 88パーツ")), "88パーツ".replace("パーツ", "ピース"))
+
+    def test_not_model_number_or_per_color(self):
+        self.assertIsNone(amazon_specs.piece_count(_item("脳ストレッチ TBB-05 ピースを取り出し")))
+        self.assertIsNone(amazon_specs.piece_count(_item("LaQ", ["3色各20pcs入り"])))
+        self.assertIsNone(amazon_specs.piece_count(_item("マグネット 20pcs×3")))
+
+    def test_comma_range_and_circled(self):
+        self.assertEqual(amazon_specs.piece_count(_item("ジグソーパズル 1,000ピース")), "1000ピース")
+        self.assertIsNone(amazon_specs.piece_count(_item("パズル 16〜20ピース")))
+        self.assertIsNone(amazon_specs.piece_count(_item("パズル 8/12/16ピース")))
+        self.assertIsNone(amazon_specs.piece_count(_item("マグネット 3×20pcs")))
+        self.assertIsNone(amazon_specs.piece_count(_item("LaQ", ["各 20pcs入り"])))
+        self.assertIsNone(amazon_specs.piece_count(_item("パズル", ["②ピースを外して遊ぶ"])))
+
+    def test_agy_checked_cases(self):
+        # 2026-12-06 に agy が全 212 件を照合して誤りと判定した型
+        self.assertEqual(amazon_specs.piece_count(_item("ブロック 400ピース以上")), "400ピース以上")
+        self.assertEqual(amazon_specs.piece_count(_item("ブロック ランダム500g 90ピース相当")), "約90ピース")
+        self.assertIsNone(amazon_specs.piece_count(_item("アイロンビーズ 480ピース+40枚増量中")))
+        self.assertIsNone(amazon_specs.piece_count(_item("頭、服、ズボンの3パーツを組み替える")))
+
+    def test_ambiguous_is_none(self):
+        self.assertIsNone(amazon_specs.piece_count(_item("パズル（16ピース／20ピース）")))
+        self.assertIsNone(amazon_specs.piece_count(_item("交換パーツ付き")))
+
+    def test_same_number_twice_is_fine(self):
+        self.assertEqual(amazon_specs.piece_count(_item("150ピース", ["150 ピース入り"])), "150ピース")
+
+
+class MissingLinesTest(unittest.TestCase):
+    def test_blocks_add_piece_count(self):
+        self.assertEqual(amazon_specs.missing_spec_lines(_data(), _item("ブロック 122ピース")),
+                         ["ピース数: 122ピース"])
+
+    def test_already_written_is_skipped(self):
+        d = _data(specs={"other": ["ピース数: 122"]})
+        self.assertEqual(amazon_specs.missing_spec_lines(d, _item("ブロック 122ピース")), [])
+        d = _data(specs={"other": ["122パーツ"]})
+        self.assertEqual(amazon_specs.missing_spec_lines(d, _item("ブロック 122ピース")), [])
+
+    def test_players_written_in_other_style_is_skipped(self):
+        item = _item("カードゲーム", ["プレイ人数:2~4人", "プレイ時間:約15分"], nodes=GAMES)
+        d = _data(specs={"other": ["プレイ人数: 2人", "プレイ時間: 15分程度"]})
+        self.assertEqual(amazon_specs.missing_spec_lines(d, item), [])
+
+    def test_games_players_and_time(self):
+        item = _item("カードゲーム", ["プレイ人数:2~4人", "プレイ時間:約15分"], nodes=GAMES)
+        self.assertEqual(amazon_specs.missing_spec_lines(_data(), item),
+                         ["遊べる人数: 2〜4人", "遊ぶ時間: 約15分"])
+        d = _data(specs={"other": ["プレイ人数: 2〜4人"]})
+        self.assertEqual(amazon_specs.missing_spec_lines(d, item), ["遊ぶ時間: 約15分"])
+
+    def test_players_and_time_agy_checked_cases(self):
+        self.assertEqual(amazon_specs.players(_item("ビンゴ", ["2人以上のプレイヤー向け", "最大12人のプレイヤー"], GAMES)),
+                         "2〜12人")
+        self.assertIsNone(amazon_specs.players(_item("ビンゴ", ["24人用のビンゴカード"], GAMES)))
+        self.assertEqual(amazon_specs.play_time(_item("ゲーム", ["プレイ時間は15分～20分程度"])), "15〜20分")
+        self.assertEqual(amazon_specs.play_time(_item("ゲーム", ["プレイ時間：15分～　プレイ人数：2～4人"])), "15分〜")
+        self.assertEqual(amazon_specs.play_time(_item("ゲーム", ["プレイ時間:約10分"])), "約10分")
+
+    def test_other_types_untouched(self):
+        self.assertEqual(amazon_specs.missing_spec_lines(_data(), _item("ぬいぐるみ 2ピース", nodes=DOLLS)), [])
+
+    def test_no_item(self):
+        self.assertEqual(amazon_specs.missing_spec_lines(_data(), None), [])
+
+
+class AttachTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+
+    def test_creates_specs(self):
+        d = _data()
+        idx = {"B000TEST01": _item("ブロック 122ピース")}
+        self.assertEqual(build_post._attach_amazon_specs(d, idx, self.tmp), ["ピース数: 122ピース"])
+        self.assertEqual(d["technical_specs"], {"other": ["ピース数: 122ピース"]})
+
+    def test_appends_to_existing_other(self):
+        d = _data(specs={"weight": "500g", "other": "日本製"})
+        idx = {"B000TEST01": _item("ブロック 122ピース")}
+        build_post._attach_amazon_specs(d, idx, self.tmp)
+        self.assertEqual(d["technical_specs"], {"weight": "500g", "other": ["日本製", "ピース数: 122ピース"]})
+
+    def test_nothing_found_leaves_data(self):
+        d = _data()
+        self.assertEqual(build_post._attach_amazon_specs(d, {}, self.tmp), [])
+        self.assertNotIn("technical_specs", d)
+
+
+if __name__ == "__main__":
+    unittest.main()
