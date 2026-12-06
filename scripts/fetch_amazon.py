@@ -816,7 +816,7 @@ def _search_competitor_pool(api, target_item: dict, search_index: str, resources
     try:
         res = api.search_items(keywords=kw, search_index=search_index, item_count=max_n, item_page=1, resources=resources)
     except Exception as e:
-        logger.warning(f"  SearchItems failed for target {target_item.get('asin')} kw='{kw}': {e}")
+        logger.warning(f"  SearchItems failed for target {target_item.get('asin')} kw=<redacted>: {e}")
         return []
     found = _safe_get(res, "searchResult", "items", default=[]) or []
     pool: list = []
@@ -1677,7 +1677,8 @@ def main():
             if not mandatory and new_for_jules >= args.min_new:
                 done = True
                 break
-            logger.info(f"  '{kw}' page={page} (new={new_for_jules}/{args.min_new})")
+            # 検索語 (需要枠は GSC 由来) は public のログに出さない。番号だけ
+            logger.info(f"  kw#{idx + 1}/{len(keywords)} page={page} (new={new_for_jules}/{args.min_new})")
             try:
                 res = api.search_items(
                     keywords=kw, search_index=args.search_index,
@@ -1687,7 +1688,7 @@ def main():
             except Exception as e:
                 # PA-API can return TooManyRequests / no-results errors per page;
                 # log and continue rather than aborting the whole pipeline.
-                logger.warning(f"  search failed for '{kw}' p{page}: {e}")
+                logger.warning(f"  search failed for kw#{idx + 1} p{page}: {e}")
                 time.sleep(1.1)
                 continue
             for it in found_items:

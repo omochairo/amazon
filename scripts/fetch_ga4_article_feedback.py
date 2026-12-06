@@ -204,8 +204,8 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     logger.info(
-        "wrote %s (%d rows, %d total events, rating_dimension_available=%s)",
-        out, result["totals"]["rows"], result["totals"]["eventCount_sum"],
+        "wrote %s (%d rows, rating_dimension_available=%s)",
+        out, result["totals"]["rows"],
         result["rating_dimension_available"],
     )
     return 0

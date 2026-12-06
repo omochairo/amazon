@@ -300,12 +300,10 @@ def main() -> int:
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     t = result["totals"]
     logger.info(
-        "wrote %s (%d queries, %d pages, %d combos, %d top-page clicks, %d opportunity; "
-        "sitewide clicks=%s impressions=%s ctr=%s position=%s "
+        "wrote %s (%d queries, %d pages, %d combos, %d opportunity; "
         "truncated_pages=%s truncated_queries=%s truncated_combos=%s)",
-        out, t["queries"], t["pages"], t["combos"], t["clicks_sum"],
+        out, t["queries"], t["pages"], t["combos"],
         len(result["opportunity_pages"]),
-        t["clicks_sitewide"], t["impressions_sitewide"], t["ctr_sitewide"], t["position_sitewide"],
         t["truncated_pages"], t["truncated_queries"], t["truncated_combos"],
     )
     return 0

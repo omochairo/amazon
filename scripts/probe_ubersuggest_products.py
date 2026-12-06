@@ -566,15 +566,18 @@ def load_targets(demand_path: pathlib.Path, limit: int) -> list[dict[str, Any]]:
 
 
 def run(demand_path: pathlib.Path, out_path: pathlib.Path, limit: int, search_index: str,
-        item_count: int, dry_run: bool, api=None, sleeper=time.sleep) -> dict[str, Any]:
+        item_count: int, dry_run: bool, api=None, sleeper=time.sleep,
+        verbose: bool = False) -> dict[str, Any]:
     entries = load_targets(demand_path, limit)
     params = {"limit": limit, "search_index": search_index, "item_count": item_count}
 
     if dry_run:
         logger.info("[dry-run] API を呼ばずに終了する。対象語 %d 件", len(entries))
-        for e in entries[:20]:
-            logger.info("  %-24s volume=%s sites=%s", e["query"][:24], e.get("volume"),
-                        ",".join(e.get("sites") or []))
+        # クエリ・volume・競合サイト名は public の Actions ログに出さない (--verbose のときだけ)
+        if verbose:
+            for e in entries[:20]:
+                logger.info("  %-24s volume=%s sites=%s", e["query"][:24], e.get("volume"),
+                            ",".join(e.get("sites") or []))
         return {
             "generated_at": _now_iso(),
             "params": params,
@@ -596,18 +599,21 @@ def run(demand_path: pathlib.Path, out_path: pathlib.Path, limit: int, search_in
         r = probe_keyword(api, e["query"], e["raw_query"], e.get("volume") or 0,
                           e.get("sites") or [], search_index, item_count)
         results.append(r)
-        logger.info("  [%3d/%3d] %-24s hits=%2d genre_pass=%2d overlap=%.2f verdict=%-11s %s",
-                    i + 1, len(entries), e["query"][:24], r["hits"], r["genre_pass_hits"],
-                    r["title_overlap"], r["verdict"], r["error"] or "")
+        if verbose:
+            logger.info("  [%3d/%3d] %-24s hits=%2d genre_pass=%2d overlap=%.2f verdict=%-11s %s",
+                        i + 1, len(entries), e["query"][:24], r["hits"], r["genre_pass_hits"],
+                        r["title_overlap"], r["verdict"], r["error"] or "")
+        elif (i + 1) % 20 == 0 or i + 1 == len(entries):
+            logger.info("  進行 %d/%d 語", i + 1, len(entries))
         if i + 1 < len(entries):
             sleeper(SLEEP_SECONDS)
 
     summary = summarize(results)
     report = {"generated_at": _now_iso(), "params": params, "summary": summary, "results": results}
 
-    logger.info("product %d 語 (volume合計 %d) / non_product %d 語 / ambiguous %d 語 / "
+    logger.info("product %d 語 / non_product %d 語 / ambiguous %d 語 / "
                 "エラー %d 語",
-                summary["product"], summary["product_volume_sum"], summary["non_product"],
+                summary["product"], summary["non_product"],
                 summary["ambiguous"], summary["error_count"])
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -625,6 +631,8 @@ def main() -> int:
     ap.add_argument("--search-index", default=DEFAULT_SEARCH_INDEX)
     ap.add_argument("--item-count", type=int, default=DEFAULT_ITEM_COUNT)
     ap.add_argument("--dry-run", action="store_true", help="API を一切呼ばない")
+    ap.add_argument("--verbose", action="store_true",
+                    help="語ごとの行を出す (public のログでは使わない)")
     ap.add_argument("--recompute", metavar="PROBE_JSON", default=None,
                      help="既存の実査 JSON を API を呼ばず新しいタイトル照合ロジックで"
                           "再採点する (#2686 PR-E)。指定時は他の実査系引数は無視される")
@@ -636,13 +644,11 @@ def main() -> int:
         out_path = pathlib.Path(args.recompute_out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        logger.info("recompute: before=%s after=%s changed=%d wrote %s",
-                    report["summary_before"], report["summary_after"],
-                    report["changed_count"], out_path)
+        logger.info("recompute: changed=%d wrote %s", report["changed_count"], out_path)
         return 0
 
     run(pathlib.Path(args.demand), pathlib.Path(args.out), args.limit, args.search_index,
-        args.item_count, args.dry_run)
+        args.item_count, args.dry_run, verbose=args.verbose)
     return 0
 
 

@@ -33,9 +33,9 @@ def test_skip_reason_separates_open_and_dismissed(tmp_path, caplog):
         assert m.main() == 0
 
     msgs = [r.getMessage() for r in caplog.records]
-    assert "skip (already open): open-q" in msgs
-    # open と wontfix の両方にあるキーは、開いている方を言う
-    assert "skip (already open): both-q" in msgs
-    assert "skip (dismissed as wontfix): dismissed-q" in msgs
-    assert any(s.startswith("would create:") and "new-q" in s for s in msgs)
+    # 検索語は public のログに出さない。理由ごとの件数で言い分けを確かめる
+    assert msgs.count("skip (already open)") == 2  # open-q と both-q (両方にあるキーは open と言う)
+    assert msgs.count("skip (dismissed as wontfix)") == 1
+    assert msgs.count("would create 1 Issue") == 1
+    assert not any("-q" in x for x in msgs)
     assert "existing cannibalization open Issues: 2 (+1 dismissed as wontfix)" in msgs

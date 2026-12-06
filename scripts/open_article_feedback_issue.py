@@ -248,8 +248,8 @@ def main() -> int:
     title = f"[article_feedback] 月次ワーストページ集計 ({month})"
     body = render_body(report, month=month)
     if args.dry_run:
-        logger.info("[dry-run] would create: %s", title)
-        logger.info("body preview:\n%s", body[:800])
+        # 本文は GA4 のページ別の数を含む。public の Actions ログには出さない
+        logger.info("[dry-run] would create 1 Issue (%d chars)", len(body))
         return 0
 
     url = create_issue(args.repo, title, body)

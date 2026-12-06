@@ -62,7 +62,7 @@ GSC / GA4 の値と検索語を含む出力（`data/analytics/gsc_history/`・`h
 - 使う workflow は checkout の直後に `python3 scripts/private_analytics.py pull`、書いたら `push`（トークンは `secrets.NAVI_BRAIN_DATA_PAT`）。スクリプトは今まで通り同じパスを読み書きすればよい
 - 手元（K8）では `gh` の認証で `pull` できる。K8 の記事レーンは走るたびに自分で `pull` する
 - 配信ビルド（GitLab）が読む `query_intent.json`・`demand_gaps.json` は、`40-mirror-to-gitlab.yml` が GitLab の `analytics-data` ブランチへ写し、`pages` ジョブが取り込む
-- **public の Actions のログ・job summary・artifact も全世界に見える。** 検索語や GSC の数値をそこに出さない
+- **public の Actions のログ・job summary・artifact も全世界に見える。** 検索語や GSC の数値をそこに出さない（スクリプトの既定のログは件数と進み具合だけ。語の一覧は `--verbose` のときだけ出す）
 - 過去の分は public の履歴と第三者のミラーに残っている（消せない）
 
 ## TODO は Issues に置く

@@ -144,11 +144,10 @@ def main() -> int:
         for item in expired:
             number, expiry = item["number"], item["expiry"]
             if args.dry_run:
-                logger.info("would close #%d (expired %s): %s",
-                            number, expiry.isoformat(), item["title"])
+                logger.info("would close #%d (expired %s)", number, expiry.isoformat())
                 continue
             close_issue(args.repo, number, expiry)
-            logger.info("closed #%d (expired %s): %s", number, expiry.isoformat(), item["title"])
+            logger.info("closed #%d (expired %s)", number, expiry.isoformat())
             closed += 1
             # 閉じた Issue が押さえていた重複防止キーを opener へ渡す。search 索引が
             # まだ open を返しても、opener がこれを差し引いて立て直せるようにするため。
