@@ -42,6 +42,7 @@ class FakeWorld:
         self.pr_count = 0
         self.closed = []
         self.open_titles = []
+        self.private_rc = 0
 
     def __call__(self, argv, input=None, **kw):
         self.calls.append((list(argv), input))
@@ -55,6 +56,8 @@ class FakeWorld:
             return proc(self.gate_rc, self.gate_out)
         if "record_asin_origin.py" in " ".join(argv):
             return proc()
+        if "private_analytics.py" in " ".join(argv):
+            return proc(self.private_rc, "", "clone failed")
         raise AssertionError(f"unexpected command {argv}")
 
     def gh(self, a, input_text):
@@ -220,6 +223,18 @@ def test_pass_first_try_makes_pr_and_keeps_lock(lane):
     assert len(lane.world.gh_cmds("pr", "merge")) == 1
     end = events(lane, "run_end")[-1]
     assert end["prs"] == 1 and end["calls"] == 1
+
+
+def test_private_analytics_pulled_and_failure_does_not_stop_lane(lane, capsys):
+    """GSC の表示回数は private の置き場から取り込む。取れなくても記事は書き、記録と警告を残す。"""
+    lane.world.private_rc = 1
+    w = Writer([wresult(article(A1))])
+    assert lane.run(w, "--max-articles", "1") == 0
+    assert any("private_analytics.py" in " ".join(c) and c[-1] == "pull" for c, _ in lane.world.calls)
+    ev = events(lane, "private_analytics")
+    assert ev and ev[0]["ok"] is False
+    assert len(events(lane, "pr")) == 1
+    assert "private analytics" in capsys.readouterr().err
 
 
 def test_rewrite_with_feedback_then_pass(lane):

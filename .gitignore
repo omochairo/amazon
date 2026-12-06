@@ -99,3 +99,25 @@ repomix-output.xml
 # #8002: タカラトミー取説の JAN 索引 (約 650KB)。週次 workflow が毎回作り直すので
 # コミットしない (毎週この大きさの差分を公開リポの履歴に積まない)。
 data/raw/takaratomy_manual_index.json
+
+# GSC / GA4 の値と検索語を含む出力は private の置き場 (navi-brain の analytics-data ブランチ) に置く。
+# workflow が scripts/private_analytics.py pull / push で同じパスに取り込む。一覧の正本は同スクリプトの PRIVATE_PATHS
+/data/analytics/gsc_history/
+/data/analytics/history/gsc_by_page.jsonl
+/data/analytics/history/gsc_by_query.jsonl
+/data/analytics/history/gsc_totals.jsonl
+/data/analytics/history/gsc_wp_by_page.jsonl
+/data/analytics/history/gsc_wp_by_query.jsonl
+/data/analytics/history/gsc_wp_totals.jsonl
+/data/analytics/history/ga4_pages.jsonl
+/data/analytics/history/ga4_totals.jsonl
+/data/analytics/query_intent.json
+/data/analytics/demand_gaps.json
+/data/analytics/demand_topics.json
+/data/analytics/demand_supply_probe.json
+/data/analytics/ubersuggest_demand.json
+/data/analytics/ubersuggest_llm_judge.json
+/data/analytics/ubersuggest_product_probe.json
+/data/analytics/ubersuggest_product_probe_recompute.json
+/data/analytics/answerability_audit.json
+/data/demand_keywords.json

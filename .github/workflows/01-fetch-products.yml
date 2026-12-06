@@ -47,6 +47,12 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           ref: main
 
+      # GSC / GA4 の値と検索語を含む出力は private の置き場にある (scripts/private_analytics.py)。
+      - name: Pull private analytics data
+        env:
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
+        run: python3 scripts/private_analytics.py pull
+
       - name: Setup Python
         uses: actions/setup-python@v7
         with:

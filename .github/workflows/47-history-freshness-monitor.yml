@@ -52,6 +52,12 @@ jobs:
           ref: main
           fetch-depth: 1
 
+      # GSC / GA4 の値と検索語を含む出力は private の置き場にある (scripts/private_analytics.py)。
+      - name: Pull private analytics data
+        env:
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
+        run: python3 scripts/private_analytics.py pull
+
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'

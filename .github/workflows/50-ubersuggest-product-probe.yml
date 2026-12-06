@@ -66,6 +66,12 @@ jobs:
           ref: main
           fetch-depth: 1
 
+      # GSC / GA4 の値と検索語を含む出力は private の置き場にある (scripts/private_analytics.py)。
+      - name: Pull private analytics data
+        env:
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
+        run: python3 scripts/private_analytics.py pull
+
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
@@ -134,39 +140,17 @@ jobs:
           s = d["summary"]
           print("## Ubersuggest 需要語の Amazon 実査 (#2686 shadow)\n")
           print(f"- 観測 {s['keywords_probed']} 語")
-          print(f"- product: **{s['product']}** 語 (volume合計 {s['product_volume_sum']})")
+          print(f"- product: **{s['product']}** 語")
           print(f"- non_product: {s['non_product']} 語")
           print(f"- ambiguous: {s['ambiguous']} 語 (owner レビュー対象)")
           print(f"- API エラー: {s['error_count']} 語\n")
-          print("| volume | query | verdict | reason |")
-          print("|---:|---|---|---|")
-          for r in d["results"][:30]:
-              print(f"| {r['volume']} | {r['query']} | {r['verdict']} | {r['verdict_reason']} |")
+          # Actions のログは public。語ごとの表 (検索語・需要の数値) は出さない。件数だけ。
           PY
 
-      - name: Commit back report
+      - name: Push report to the private store
         if: github.event.inputs.dry_run != 'true'
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
+        # GSC の値・検索語を含むので public の amazon には置かず、private の置き場へ送る。
         run: |
-          set -e
-          REPORT=data/analytics/ubersuggest_product_probe.json
-          BRANCH="data/ubersuggest-product-probe-${{ github.run_id }}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$BRANCH"
-          # `git diff --quiet -- <path>` は未追跡ファイルを検知しないので、
-          # レポートがまだ main に無い初回 run では必ず「差分なし」になり、
-          # レポートが永久に commit されない (49-demand-supply-probe.yml で
-          # 2026-08-10 に踏んだ実績あり)。add してから --cached で判定する。
-          git add "$REPORT"
-          if git diff --cached --quiet -- "$REPORT"; then
-            echo "no change; nothing to commit"
-            exit 0
-          fi
-          git commit -m "data(analytics): ubersuggest product probe (run ${{ github.run_id }})"
-          git push origin "$BRANCH"
-          gh pr create --base main --head "$BRANCH" \
-            --title "data(analytics): ubersuggest product probe (run ${{ github.run_id }})" \
-            --body "Ubersuggest 需要語の Amazon 実査観測 (#2686 shadow レーン)。観測のみで記事・CI には影響しない。" \
-            --repo "${{ github.repository }}"
+          python3 scripts/private_analytics.py push -m "data(analytics): ubersuggest product probe (run ${{ github.run_id }})"

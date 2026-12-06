@@ -959,6 +959,27 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
     return ""
 
 
+def pull_private_analytics(env, ledger):
+    """GSC の表示回数 (書き直しの選定が読む gsc_by_page.jsonl) などを private の置き場から取り込む。
+
+    public の amazon には置かない (scripts/private_analytics.py)。K8 では gh の認証を使う。
+    取れなくても記事は書く (選定が表示回数抜きになるだけ) が、黙らずに記録と警告を残す。
+    """
+    script = str(Path(__file__).resolve().parent / "private_analytics.py")
+    try:
+        r = env.run([env.python, script, "pull"], timeout=300)
+    except (subprocess.TimeoutExpired, OSError) as e:
+        r = subprocess.CompletedProcess([], 1, "", f"{type(e).__name__}: {e}")
+    if r.returncode == 0:
+        ledger.add("private_analytics", ok=True)
+        return True
+    msg = (r.stderr or r.stdout or "").strip()[-300:]
+    ledger.add("private_analytics", ok=False, error=msg)
+    print(f"WARN private analytics を取り込めなかった。書き直しの選定は表示回数抜きになる: {msg}",
+          file=sys.stderr)
+    return False
+
+
 def cmd_run(args, env):
     state = Path(args.state_dir)
     state.mkdir(parents=True, exist_ok=True)
@@ -971,6 +992,7 @@ def cmd_run(args, env):
              "quota_stop": False, "gate": ""}
     ledger.add("run_start", dry_run=args.dry_run, backend=args.backend, model=args.model,
                max_articles=args.max_articles)
+    pull_private_analytics(env, ledger)
     locks = LockSession(env)
     prs = []
     code = 0

@@ -57,6 +57,12 @@ jobs:
           ref: main
           fetch-depth: 1
 
+      # GSC / GA4 の値と検索語を含む出力は private の置き場にある (scripts/private_analytics.py)。
+      - name: Pull private analytics data
+        env:
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
+        run: python3 scripts/private_analytics.py pull
+
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
@@ -151,7 +157,10 @@ jobs:
           exit 0
 
       - name: Append to history JSONL
+        id: append
         if: steps.ga4.outputs.available == 'true' || steps.gsc.outputs.available == 'true'
+        env:
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
         run: |
           set -e
           GA4_ARG=""
@@ -167,6 +176,8 @@ jobs:
             GSC_ARG="--gsc "
           fi
           python scripts/append_analytics_history.py $GA4_ARG $GSC_ARG
+          # gsc_*/ga4_* の JSONL は private の置き場へ。seen_dates.json などは下の PR で public へ。
+          python3 scripts/private_analytics.py push -m "data(analytics): daily history append (run ${{ github.run_id }})"
 
       - name: Create history update PR + auto-merge
         # #7954: article_format.jsonl は GA4/GSC の available フラグと独立に
@@ -179,6 +190,13 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -e
+          # JSONL を private の置き場へ送れなかった日は、その日を「済み」と記録した
+          # seen_dates.json を public に入れない (入れると次の run がその日を飛ばし、
+          # private 側の行が永久に欠ける)。article_format.jsonl などはそのまま入れる。
+          if [ "${{ steps.append.outcome }}" = "failure" ]; then
+            echo "::warning::history の追記か private への送信が失敗した。seen_dates.json は戻して次の run でやり直す"
+            git checkout -- data/analytics/history/seen_dates.json || true
+          fi
           git add data/analytics/history/ || true
 
           if git diff --cached --quiet; then
@@ -205,7 +223,7 @@ jobs:
 
           PR_URL=$(gh pr create \
             --title "data(analytics): daily history append (run ${{ github.run_id }})" \
-            --body "Automated daily GA4/GSC history accumulation. Adds JSONL rows for the previous fetched day under data/analytics/history/. Idempotent via seen_dates.json — re-runs for the same date are no-op. See data/analytics/history/schema.json for field documentation. Refs #1357 B-0." \
+            --body "Automated daily history accumulation (public part). The GA4/GSC JSONL rows themselves go to the private store (scripts/private_analytics.py); this PR carries seen_dates.json and the other non-GSC history files. Idempotent via seen_dates.json — re-runs for the same date are no-op. See data/analytics/history/schema.json for field documentation. Refs #1357 B-0." \
             --base main \
             --head "$BRANCH")
           echo "Created: $PR_URL"
