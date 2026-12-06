@@ -78,6 +78,7 @@ from age_semantics import (
 import series_siblings
 from candidate_priority import match_character
 from build_feature_lists import PRICE_BANDS, parse_min_months
+import amazon_specs
 import build_category_hubs
 import family_games_page
 import ip_hubs
@@ -2848,6 +2849,37 @@ def _attach_source_highlights(
         data["source_highlights"] = picked
 
 
+def _attach_amazon_specs(
+    data: dict[str, Any],
+    raw_index: dict[str, dict[str, Any]],
+    per_asin_root: pathlib.Path,
+) -> list[str]:
+    """記事の「基本スペック」表に無いピース数・遊べる人数・遊ぶ時間を、
+    Amazon の商品情報 (title / features) から technical_specs.other に足す。
+
+    記事ファイルは書き換えない (ビルドのたびに足す)。足した行を返す。
+    """
+    product = data.get("product") if isinstance(data.get("product"), dict) else None
+    asin = product.get("asin") if product else None
+    if not asin:
+        return []
+    item = raw_index.get(asin) or _load_per_asin_amazon(per_asin_root, asin)
+    lines = amazon_specs.missing_spec_lines(data, item)
+    if not lines:
+        return []
+    specs = data.get("technical_specs")
+    if not isinstance(specs, dict):
+        specs = {}
+        data["technical_specs"] = specs
+    other = specs.get("other")
+    if isinstance(other, str):
+        other = [other] if other.strip() else []
+    elif not isinstance(other, list):
+        other = []
+    specs["other"] = list(other) + lines
+    return lines
+
+
 def _load_per_asin_amazon(per_asin_root: pathlib.Path, asin: str) -> dict[str, Any] | None:
     """Return the per-ASIN amazon snapshot dict, or None if absent/malformed.
 
@@ -5023,6 +5055,7 @@ def main() -> None:
 
     price_overlay_stats = {"price_watch": 0, "per_asin": 0, "none": 0, "body_stale": 0,
                            "unpriced_cleared": 0}
+    amazon_spec_added = 0
 
     # #2686 / #4964: 「どこで買える/在庫」記事型。stock_index は price_watch の
     # latest.json を 1 回読んで全記事で使い回す (price_watch_index と別読み
@@ -5173,6 +5206,8 @@ def main() -> None:
             # amazon.json の画像で product.image を強制上書きしてから gallery を補完。
             image_overwritten = _enforce_amazon_image(data, raw_amazon_index, per_asin_root)
             _backfill_product_images(data, raw_amazon_index, per_asin_root)
+            if _attach_amazon_specs(data, raw_amazon_index, per_asin_root):
+                amazon_spec_added += 1
             _override_competitive_analysis(data, per_asin_root, retired_asins)
             _fallback_news_books(data, per_asin_root)
             _fallback_youtube_embeds(data, per_asin_root)
@@ -5608,6 +5643,7 @@ def main() -> None:
         f"({price_overlay_stats['body_stale']} flagged 本文価格乖離, "
         f"{price_overlay_stats['unpriced_cleared']} 凍結価格を無価格化)"
     )
+    print(f"amazon_specs: {amazon_spec_added} 記事の基本スペック表にピース数・人数・時間を補った")
     print(f"stock_title (#2686): {stock_title_applied} page(s) rendered with 「どこで買える」format")
     print(
         f"rewrite_identity (#165 T16): 元の題・商品名・date で出した記事 {rewrite_identity_applied} / "
