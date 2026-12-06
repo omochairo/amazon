@@ -98,8 +98,16 @@ _PLAYERS_MIN_RE = re.compile(r"(\d{1,2})\s*人以上")
 _PLAYERS_ONE_RE = re.compile(r"(\d{1,2})\s*人(?:用|で遊)")
 _PLAYERS_ANY_RE = re.compile(r"何人でも")
 _PLAYERS_HINT_RE = re.compile(r"人数|人用|プレイ|遊べ|何人")
-_TIME_RE = re.compile(r"(?:プレイ時間|所要時間|ゲーム時間|遊ぶ時間|1ゲーム)[^0-9\n]{0,6}(\d{1,3})(?:" + _DASH
-                      + r"(\d{1,3}))?\s*分")
+# 「分」の付いた値だけ読む (「プレイ時間15秒」「プレイ時間: 2〜4人」を分にしない)。
+#   15分 / 15分〜 / 15分〜20分 / 15〜20分 (「15分〜」を「約15分」と言い換えない)
+_TIME_RE = re.compile(r"(?:プレイ時間|所要時間|ゲーム時間|遊ぶ時間|1ゲーム)[^0-9\n]{0,6}(\d{1,3})\s*"
+                      r"(?:分(?:" + _DASH + r"(?:(\d{1,3})\s*分)?|(?![〜~\-－ー–]))"
+                      r"|" + _DASH + r"(\d{1,3})\s*分)")
+_TIME_OPEN_RE = re.compile(r"分" + _DASH + r"$")
+# 「2人以上」と別の行の「最大12人」を合わせて 2〜12人 にする
+_PLAYERS_MAX_RE = re.compile(r"最大\s*(\d{1,2})\s*人")
+# 「24人用のビンゴカード」「40人用」はカードの枚数で、その人数ちょうどで遊ぶ意味ではない
+PLAYERS_ONE_MAX = 6
 
 
 def _spec_strings(raw: dict[str, Any]) -> list[str]:
@@ -119,8 +127,22 @@ def _spec_strings(raw: dict[str, Any]) -> list[str]:
 
 
 def players_of(raw: dict[str, Any]) -> dict[str, Any] | None:
-    """{"min": 2, "max": 6 (無ければ None), "label": "2〜6人"}。書いていなければ None。"""
-    for s in _spec_strings(raw):
+    """{"min": 2, "max": 6 (無ければ None), "label": "2〜6人"}。書いていなければ None。
+
+    「2人以上」だけのときは、別の文の「最大12人」で上限を補う。「24人用」のような
+    1 つだけの大きな人数 (PLAYERS_ONE_MAX 超) は枚数の言い方なので読まない。
+    """
+    strings = _spec_strings(raw)
+    p = _players_first(strings)
+    if p and p["max"] is None and p["label"] != "何人でも":
+        hi = next((int(m.group(1)) for t in strings for m in _PLAYERS_MAX_RE.finditer(t)), None)
+        if hi and hi > p["min"]:
+            return {"min": p["min"], "max": hi, "label": f"{p['min']}〜{hi}人"}
+    return p
+
+
+def _players_first(strings: list[str]) -> dict[str, Any] | None:
+    for s in strings:
         if not _PLAYERS_HINT_RE.search(s):
             continue
         if _PLAYERS_ANY_RE.search(s):
@@ -134,20 +156,23 @@ def players_of(raw: dict[str, Any]) -> dict[str, Any] | None:
         if m and int(m.group(1)) > 0:
             return {"min": int(m.group(1)), "max": None, "label": f"{int(m.group(1))}人以上"}
         m = _PLAYERS_ONE_RE.search(s)
-        if m and int(m.group(1)) > 0:
+        if m and 0 < int(m.group(1)) <= PLAYERS_ONE_MAX:
             n = int(m.group(1))
             return {"min": n, "max": n, "label": f"{n}人"}
     return None
 
 
 def play_time_of(raw: dict[str, Any]) -> str | None:
-    """「約10分」「15〜30分」。書いていなければ None。"""
+    """「約10分」「15〜30分」「15分〜」。書いていなければ None。"""
     for s in _spec_strings(raw):
         m = _TIME_RE.search(s)
         if m:
             lo = int(m.group(1))
-            if m.group(2):
-                return f"{lo}〜{int(m.group(2))}分"
+            hi = m.group(2) or m.group(3)
+            if hi:
+                return f"{lo}〜{int(hi)}分"
+            if _TIME_OPEN_RE.search(m.group(0)):
+                return f"{lo}分〜"
             return f"約{lo}分"
     return None
 
