@@ -1443,7 +1443,8 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
         _write_family_games(records, mm_index, new_brand_index, out_hugo, generated_at, counts,
                             min_ivs=min_ivs, ranking_history=ranking_history, today=today,
                             raw_index=raw_index, price_watch_dir=price_watch_dir,
-                            price_history_dir=price_history_dir, raw_root=raw_root)
+                            price_history_dir=price_history_dir, raw_root=raw_root,
+                            per_asin_dir=per_asin_dir)
     if ip_hubs:
         if mm_index is None:
             mm_index = build_min_months_index(articles_dir)
@@ -1712,10 +1713,11 @@ def _write_family_games(records, mm_index, brand_index, out_hugo: Path, generate
                         counts: dict[str, int], *, min_ivs: float, ranking_history, today,
                         raw_index: dict[str, dict[str, Any]],
                         price_watch_dir: Path | None = None, price_history_dir: Path | None = None,
-                        raw_root: Path | None = None) -> None:
+                        raw_root: Path | None = None, per_asin_dir: Path | None = None) -> None:
     """navi-brain#216 案 A: 家族で遊べるゲーム (年齢別) /family-games/ の JSON を書く (scripts/family_games_page.py)。"""
     import family_games_page as fg
     import market_prices
+    import product_image
     extras: dict[str, Any] = {k: v for k, v in (("price_watch_dir", price_watch_dir),
                                                 ("price_history_dir", price_history_dir)) if v is not None}
     if raw_root is not None:
@@ -1725,7 +1727,8 @@ def _write_family_games(records, mm_index, brand_index, out_hugo: Path, generate
         records, raw_index, mm_index, brand_index, min_ivs=min_ivs, generated_at=generated_at,
         rank_days_threshold=RANK_DAYS_PRIORITY_THRESHOLD,
         prioritize=lambda items: prioritize_ranked(items, ranking_history, today),
-        serialize=_record_to_payload_common, extras_kwargs=extras)
+        serialize=_record_to_payload_common, extras_kwargs=extras,
+        amazon_item_of=lambda asin: product_image.load_amazon_item(per_asin_dir, asin))
     (out_hugo / f"{fg.PAGE_KEY}.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     counts[fg.PAGE_KEY] = payload["count"]

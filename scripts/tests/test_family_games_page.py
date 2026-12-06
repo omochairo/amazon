@@ -199,6 +199,27 @@ class PayloadTest(unittest.TestCase):
         self.assertNotIn("4歳でも遊べるボードゲームは？", qs)  # 4〜5 歳の帯が無い
         self.assertEqual([k["key"] for k in gp["kinds"]], ["karuta", "board"])
 
+    def test_amazon_specs_fill_players_and_time_like_article_page(self):
+        # 記事に人数・時間が無くても、記事ページの基本スペック表と同じく Amazon から補う
+        recs, raw, mm = [], {}, {}
+        for i in range(8):
+            a = f"A{i:02d}"
+            recs.append(_rec(a, ivs_100=90 - i, best_price=800 + i * 400))
+            raw[a] = _raw(f"game-{a}", ["ボードゲーム"])
+            mm[a] = 36
+        items = {"A03": {"title": "game-A03 ボードゲーム", "features": ["プレイ人数:2〜4人", "プレイ時間:約15分"]}}
+        with tempfile.TemporaryDirectory() as td:
+            payload = fg.build_payload(
+                recs, raw, mm, None, min_ivs=3.8, generated_at="2026-11-26T03:00:00+00:00",
+                rank_days_threshold=3, serialize=_record_to_payload_common,
+                extras_kwargs={"price_watch_dir": Path(td), "price_history_dir": Path(td)},
+                amazon_item_of=items.get)
+        got = {e["asin"]: e["xmas"] for e in payload["items"]}
+        self.assertEqual(got["A03"]["players"], "2〜4人")
+        self.assertEqual(got["A03"]["play_time"], "約15分")
+        self.assertIsNone(got["A01"]["players"])
+        self.assertNotIn("technical_specs", raw["A03"])  # 記事の dict は書き換えない
+
     def test_no_band_means_empty_items(self):
         payload = fg.build_payload([], {}, {}, None, min_ivs=3.8, generated_at="2026-11-26T03:00:00+00:00",
                                    rank_days_threshold=3, serialize=_record_to_payload_common)

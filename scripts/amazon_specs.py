@@ -146,3 +146,23 @@ def missing_spec_lines(data: dict[str, Any], item: dict[str, Any] | None) -> lis
             if t:
                 lines.append(f"遊ぶ時間: {t}")
     return lines
+
+
+def with_amazon_specs(data: dict[str, Any], item: dict[str, Any] | None) -> dict[str, Any]:
+    """missing_spec_lines の行を technical_specs.other に足した「写し」を返す (元の dict は変えない)。
+
+    記事ページ (build_post._attach_amazon_specs) と同じ行を、記事ページ以外の一覧
+    (/family-games/ の人数・時間) でも使うため。足す行が無ければ data をそのまま返す。
+    """
+    lines = missing_spec_lines(data, item)
+    if not lines:
+        return data
+    specs = data.get("technical_specs") if isinstance(data.get("technical_specs"), dict) else {}
+    other = specs.get("other")
+    if isinstance(other, str):
+        other = [other] if other.strip() else []
+    elif not isinstance(other, list):
+        other = []
+    out = dict(data)
+    out["technical_specs"] = {**specs, "other": list(other) + lines}
+    return out
