@@ -28,7 +28,10 @@ def amazon_stock_state(availability: Any) -> str:
     text = availability.strip()
     if not text:
         return "unknown"
-    if "在庫切れ" in text or "入荷時期は未定" in text or "取扱い終了" in text:
+    # 「この商品は現在お取り扱いできません。」「入荷未定」も買えない観測 (stock_status #5483・
+    # price_overlay.UNAVAILABLE_MARKERS と同じ語。2026-12-06 の latest.json に前者が 20 件)
+    if ("在庫切れ" in text or "入荷時期は未定" in text or "取扱い終了" in text
+            or "取り扱いできません" in text or "入荷未定" in text):
         return "outofstock"
     if "発売予定日" in text or "予約受付" in text:
         return "preorder"

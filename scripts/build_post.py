@@ -4093,12 +4093,19 @@ def _attach_market_prices(
 
 
 def _recompute_best_price(product: dict[str, Any]) -> None:
-    """全プラットフォーム最安を ``product.best_price`` / ``best_platform`` に反映。"""
+    """全プラットフォーム最安を ``product.best_price`` / ``best_platform`` に反映。
+
+    在庫のあるサイトがあれば、その中の最安にする。全部在庫切れのときだけ在庫切れも
+    含める (知育スコアの価格 score_calculator と同じ規則)。在庫切れの Amazon の
+    価格を「最安」と強調すると、在庫のある楽天より目立って買えないカードへ誘う
+    (2026-12-06 実例: B004KUEHDW。在庫切れの観測で週次の価格を添えるようになって増えた)。
+    """
     prices = product.get("prices")
     if not isinstance(prices, dict):
         return
     labels = (("amazon", "Amazon"), ("rakuten", "楽天市場"), ("yahoo", "Yahoo!ショッピング"))
     candidates: list[tuple[int, str]] = []
+    in_stock: list[tuple[int, str]] = []
     for key, label in labels:
         entry = prices.get(key)
         if not isinstance(entry, dict):
@@ -4109,9 +4116,14 @@ def _recompute_best_price(product: dict[str, Any]) -> None:
             p = 0
         if p > 0:
             candidates.append((p, label))
+            if not _buy_entry_out_of_stock(key, entry):
+                in_stock.append((p, label))
+    # 価格カードの「最安」印は価格の一致で付くので、在庫のある最安と同額の在庫切れカードにも
+    # 付いてしまう。在庫のある最安があるときは在庫切れのカードに付けない目印 (post.md.j2)
+    product["best_in_stock"] = bool(in_stock)
     if not candidates:
         return
-    best = min(candidates, key=lambda x: x[0])
+    best = min(in_stock or candidates, key=lambda x: x[0])
     product["best_price"] = best[0]
     product["best_platform"] = best[1]
 

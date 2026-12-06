@@ -366,6 +366,12 @@ def apply_to_amazon_entry(amazon: dict, obs: PriceObservation | None) -> bool:
         _set("availability", obs.availability)
     if obs.savings_percentage is not None and obs.used_price is None:
         _set("savings_percentage", obs.savings_percentage)
+    if obs.used_price is None and is_explicitly_unavailable(obs.availability):
+        # 今は買えない。割引・ポイント還元・送料無料は売られている出品のバッジなので、
+        # 週次のスナップショットや記事に残った値を在庫切れのカードに出さない
+        _set("savings_percentage", 0)
+        _set("loyalty_points", 0)
+        _set("free_shipping", False)
     if obs.used_price is not None:
         _set("used_price", obs.used_price)
         _set("condition", obs.condition or "used")
