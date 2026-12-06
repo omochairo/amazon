@@ -68,6 +68,17 @@ class PieceCountTest(unittest.TestCase):
 
     def test_same_number_twice_is_fine(self):
         self.assertEqual(amazon_specs.piece_count(_item("150ピース", ["150 ピース入り"])), "150ピース")
+        # 同じ文で言い直すだけなら読む
+        self.assertEqual(amazon_specs.piece_count(_item("x", ["【157ピースの大ボリューム】157ピース入り"])), "157ピース")
+        self.assertEqual(amazon_specs.piece_count(
+            _item("x", ["ひらがな76ピース:あいうえおから濁音・半濁音まで、ひらがな76ピースを収録"])), "76ピース")
+
+    def test_breakdown_list_is_none(self):
+        # 読点で区切った内訳は全体の数ではない (ドミノ 240 個を 120 と読んでいた)
+        self.assertIsNone(amazon_specs.piece_count(
+            _item("ドミノ 合計240個", ["セット内容:ドミノ 小さいサイズ120ピース、大きいサイズ120ピース 、ギミック24種類"])))
+        self.assertIsNone(amazon_specs.piece_count(
+            _item("x", ["分数パズル円ピース 55ピース、分数パズルバーピース 55ピース、ガイドブック 1冊"])))
 
 
 class MissingLinesTest(unittest.TestCase):

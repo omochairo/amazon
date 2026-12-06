@@ -513,6 +513,30 @@ def _raw_age_text(data: dict[str, Any]) -> Any:
     return ""
 
 
+def _persona_age_text(data: dict[str, Any]) -> str | None:
+    """冒頭「この記事はこんな方へ」に出す対象年齢の文字列 (確認済みの年齢が無いとき)。
+
+    書き手の persona_fit.age_range をそのまま出していたため、商品カード・比較表
+    (front matter の age_min_months = product.target_age 優先) と食い違う記事があった。
+    例: 冒頭「3歳〜6歳」、カードは「6歳〜」(2026-12-06 の実測で 30 本)。
+    下限が食い違うときは、age_min_months と同じ文字列 (_raw_age_text) を出す。
+    節句・正月の飾り物は年齢を出さない (「0歳〜」は遊ぶ年齢ではない。#9186)。
+    """
+    persona = data.get("persona_fit") if isinstance(data.get("persona_fit"), dict) else {}
+    text = persona.get("age_range")
+    if not text:
+        return None
+    if is_seasonal_decoration(*seasonal_names(data)):
+        return None
+    resolved = _resolve_age_min_months(data)
+    shown = _parse_age_min_months_or_none(text)
+    if resolved is not None and shown is not None and shown != resolved:
+        raw = _raw_age_text(data)
+        if raw and _parse_age_min_months_or_none(raw) == resolved:
+            return str(raw)
+    return str(text)
+
+
 def _resolve_age_min_months(data: dict[str, Any]) -> int | None:
     """記事の対象年齢の下限 (月齢)。不明なら None。
 
@@ -5482,6 +5506,8 @@ def main() -> None:
             data["age_is_estimate"] = age_is_estimate(data)
             # メーカー公表の年齢 (data/age_overrides.json) があれば、冒頭はそれを出す
             data["age_override_label"] = override_age_label(data)
+            # 確認済みの年齢が無いときの冒頭の年齢。商品カードと同じ下限にそろえる
+            data["persona_age_text"] = _persona_age_text(data)
             # #165 T16: 書き直しで消えた旧 slug の転送 (rewrite_ledger の old_slug すべてと台帳の slug)
             old_aliases = rewrite_identity.old_slug_aliases(page_asin, slug, rewrite_old_slugs, rewrite_ident)
             if old_aliases:

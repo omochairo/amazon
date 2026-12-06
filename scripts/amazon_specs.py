@@ -67,6 +67,10 @@ def piece_count(item: dict[str, Any] | None) -> str | None:
             after = s[m.end():m.end() + 4]
             if re.match(r"\s*[+＋]", after):  # 「480ピース+40枚増量」: 全体の数ではない
                 return None
+            # 「小さいサイズ120ピース、大きいサイズ120ピース」「円ピース 55ピース、バーピース 55ピース」:
+            # 読点で区切った内訳の一覧。全体の数ではない (2026-12-06。ドミノ 240 個を 120 と読んでいた)
+            if re.match(r"\s*[、,，]", after) and _PIECE_RE.search(s, m.end(), m.end() + 40):
+                return None
             n = int(m.group(1).replace(",", ""))
             # 「頭・服・ズボンの3パーツ」のような部品の説明は全体の数ではない
             if n < 2 or ("パーツ" in m.group(0) and n < 10):
