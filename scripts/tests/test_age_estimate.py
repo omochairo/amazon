@@ -84,6 +84,41 @@ class AgeFitScoreEstimateTest(unittest.TestCase):
         r = self._score(_article("対象年齢は3歳以上です。"))
         self.assertEqual(r.breakdown["age_fit"], 10)
 
+    def test_persona_only_age_is_estimate_not_missing(self):
+        # 商品の項目に年齢が無く「こんな方へ」にだけある: 冒頭に年齢が出るので
+        # 「商品ページに準じます」(4) ではなく、目安 (6) として採点する (2026-12-06)
+        raw = {"product": {"asin": "B000TEST09"}, "persona_fit": {"age_range": "3歳〜6歳"}}
+        self.assertTrue(age_semantics.age_is_estimate(raw))
+        r = self._score(raw)
+        self.assertEqual(r.breakdown["age_fit"], 6)
+        self.assertTrue(any("『3歳〜6歳』は目安" in x for x in r.rationale))
+
+    def test_spec_table_age_is_stated(self):
+        # 基本スペック表に「対象年齢」の行があれば、それで採点する (目安ではない)
+        raw = {"product": {"asin": "B000TEST10"}, "persona_fit": {"age_range": "6歳以上"},
+               "technical_specs": {"other": ["対象年齢: 6才以上"]}}
+        self.assertFalse(age_semantics.age_is_estimate(raw))
+        self.assertEqual(self._score(raw).breakdown["age_fit"], 10)
+
+    def test_non_age_text_stays_missing(self):
+        # 「対象年齢の記載なし」で採点しない (agy の指摘。実データに 1 本)
+        raw = {"product": {"asin": "B000TEST12"}, "persona_fit": {"age_range": "対象年齢の記載なし"},
+               "technical_specs": {"other": ["対象年齢の記載なし"]}}
+        self.assertEqual(self._score(raw).breakdown["age_fit"], 4)
+        self.assertFalse(age_semantics.age_is_estimate(raw))
+
+    def test_spec_other_as_string(self):
+        # technical_specs.other が 1 行の文字列でも 1 文字ずつ読まない
+        raw = {"product": {"asin": "B000TEST13"}, "technical_specs": {"other": "対象年齢: 3才以上"}}
+        self.assertEqual(age_semantics.article_age_text(raw), "対象年齢: 3才以上")
+
+    def test_seasonal_decoration_has_no_play_age(self):
+        # 五月人形の「0歳〜」で「安全に遊び始められる年齢が明確」と書かない (#9186)
+        raw = {"product": {"asin": "B000TEST11", "name": "五月人形 兜飾り", "target_age": "0歳〜"}}
+        r = self._score(raw)
+        self.assertEqual(r.breakdown["age_fit"], 4)
+        self.assertFalse(any("明確" in x for x in r.rationale))
+
 
 class OverrideReachesHeaderAndScoreTest(unittest.TestCase):
     """#9217: override は年齢で絞る機能だけでなく、表示・点数・FAQ にも効く。"""

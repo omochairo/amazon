@@ -68,6 +68,7 @@ from card_reason import card_reason
 from age_semantics import (
     ADULT_AGE_MONTHS,
     age_is_estimate,
+    article_age_text,
     faq_says_no_official_age,
     is_seasonal_decoration,
     override_age_label,
@@ -477,40 +478,12 @@ def _parse_age_min_months_or_none(raw: Any) -> int | None:
     return None
 
 
-_NAME_FULL_AGE_RE = re.compile(r"(\d+)\s*(歳|才|ヶ月|ヶ月以上|歳以上)")
-
-
 def _raw_age_text(data: dict[str, Any]) -> Any:
     """記事 JSON から対象年齢の文字列を拾う (front matter の age_min_months と同じ順番)。
 
-    product の target_age → age_range → age → age_band、無ければ persona_fit /
-    technical_specs の age_range、technical_specs.other の年齢らしい行、
-    最後に name_full の「N歳」。
+    順番は age_semantics.article_age_text にだけ書く (知育スコアも同じ文字列で採点する)。
     """
-    product = data.get("product") if isinstance(data.get("product"), dict) else {}
-    raw_age = (
-        product.get("target_age")
-        or product.get("age_range")
-        or product.get("age")
-        or product.get("age_band")
-        or ""
-    )
-    if raw_age:
-        return raw_age
-    persona = data.get("persona_fit") if isinstance(data.get("persona_fit"), dict) else {}
-    specs = data.get("technical_specs") if isinstance(data.get("technical_specs"), dict) else {}
-    raw_age = persona.get("age_range") or specs.get("age_range") or ""
-    if raw_age:
-        return raw_age
-    for spec in specs.get("other") or []:
-        if isinstance(spec, str) and ("年齢" in spec or "才" in spec):
-            return spec
-    name_full = product.get("name_full")
-    if name_full:
-        match = _NAME_FULL_AGE_RE.search(str(name_full))
-        if match:
-            return match.group(0)
-    return ""
+    return article_age_text(data)
 
 
 def _persona_age_text(data: dict[str, Any]) -> str | None:
@@ -535,6 +508,18 @@ def _persona_age_text(data: dict[str, Any]) -> str | None:
         if raw and _parse_age_min_months_or_none(raw) == resolved:
             return str(raw)
     return str(text)
+
+
+def _is_real_brand(raw_brand: Any) -> bool:
+    """構造化データ (JSON-LD) の brand に出してよい名前か。
+
+    「ノーブランド」「不明」はブランドの名前ではないので出さない (32 本に出ていた。
+    2026-12-06)。表記ゆれの正規化 (レゴ(LEGO) → レゴ) はしない: 「フィッシャープライス」
+    → 「マテル」のようにブランドをメーカー名へ寄せる正規化は、brand としては元の方が正しい。
+    """
+    if not raw_brand or not str(raw_brand).strip():
+        return False
+    return brand_display_name(raw_brand, normalize_brand(raw_brand)) != "ノーブランド"
 
 
 def _resolve_age_min_months(data: dict[str, Any]) -> int | None:
@@ -757,7 +742,7 @@ def _build_review_jsonld(
     if image:
         item_reviewed["image"] = image
     raw_brand = product.get("brand")
-    if raw_brand:
+    if _is_real_brand(raw_brand):
         item_reviewed["brand"] = {"@type": "Brand", "name": raw_brand}
     # GSC 商品スニペット要件: itemReviewed の Product 自体も
     # offers / review / aggregateRating のいずれかを持たないと
@@ -4407,7 +4392,7 @@ def _fill_jsonld(data: dict[str, Any]) -> None:
     
     # brand の補正
     raw_brand = product_data.get("brand")
-    if raw_brand and "brand" not in product_ld:
+    if _is_real_brand(raw_brand) and "brand" not in product_ld:
         product_ld["brand"] = {
             "@type": "Brand",
             "name": raw_brand

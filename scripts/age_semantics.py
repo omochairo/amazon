@@ -120,14 +120,95 @@ def override_age_label(raw: dict[str, Any], path: Path | None = None) -> str | N
     return months_label(months) if months is not None else None
 
 
+def _product_age_text(raw: dict[str, Any]) -> str:
+    product = raw.get("product") if isinstance(raw.get("product"), dict) else {}
+    return str(product.get("target_age") or product.get("age_range")
+               or product.get("age") or product.get("age_band") or "").strip()
+
+
+_AGE_NUMBER_RE = re.compile(r"\d\s*(?:歳|才|ヶ月|か月|カ月|ケ月|ヵ月|月)")
+_NAME_FULL_AGE_RE = re.compile(r"(\d+)\s*(歳|才|ヶ月|ヶ月以上|歳以上)")
+
+
+def has_age_text(text: Any) -> bool:
+    """年齢を言っている文字列か (「3歳〜」「幼児」は真、「対象年齢の記載なし」「全年齢」は偽)。"""
+    if not text:
+        return False
+    import unicodedata
+    s = unicodedata.normalize("NFKC", str(text))
+    return bool(_AGE_NUMBER_RE.search(s)) or min_months_from_words(s) is not None
+
+
+def _spec_lines(specs: dict[str, Any]) -> list[str]:
+    other = specs.get("other") or []
+    if isinstance(other, str):  # 1 行だけ文字列で入っている記事もある
+        other = [other]
+    return [s for s in other if isinstance(s, str) and ("年齢" in s or "才" in s)]
+
+
+def article_age_text(raw: dict[str, Any]) -> Any:
+    """記事 JSON から対象年齢の文字列を拾う。ページの年齢 (front matter の age_min_months・
+    冒頭) と知育スコアが同じ文字列を使うよう、順番はここにだけ書く。
+
+    product の target_age → age_range → age → age_band、無ければ persona_fit /
+    technical_specs の age_range、technical_specs.other の年齢らしい行、
+    最後に name_full の「N歳」。
+    """
+    product = raw.get("product") if isinstance(raw.get("product"), dict) else {}
+    found = (product.get("target_age") or product.get("age_range")
+             or product.get("age") or product.get("age_band") or "")
+    if found:
+        return found
+    persona = raw.get("persona_fit") if isinstance(raw.get("persona_fit"), dict) else {}
+    specs = raw.get("technical_specs") if isinstance(raw.get("technical_specs"), dict) else {}
+    found = persona.get("age_range") or specs.get("age_range") or ""
+    if found:
+        return found
+    lines = _spec_lines(specs)
+    if lines:
+        return lines[0]
+    name_full = product.get("name_full")
+    if name_full:
+        m = _NAME_FULL_AGE_RE.search(str(name_full))
+        if m:
+            return m.group(0)
+    return ""
+
+
+def spec_age_text(raw: dict[str, Any]) -> str:
+    """基本スペック表 (technical_specs) にある年齢の行 (「対象年齢: 6才以上」)。無ければ空。"""
+    specs = raw.get("technical_specs") if isinstance(raw.get("technical_specs"), dict) else {}
+    if specs.get("age_range"):
+        return str(specs["age_range"]).strip()
+    lines = _spec_lines(specs)
+    return lines[0].strip() if lines else ""
+
+
+def persona_only_age_text(raw: dict[str, Any]) -> str:
+    """年齢が書き手の「こんな方へ」(persona_fit.age_range) にしか無いとき、その文字列。
+
+    商品の項目 (product.target_age 等) にも基本スペック表にも年齢が無い記事は、
+    冒頭の年齢が書き手の見立てでしかない。Amazon の表記を読めた 3 本のうち 2 本は
+    食い違っていた (2026-12-06)。この場合は目安として扱う。
+    「対象年齢の記載なし」のような年齢でない文字列は空を返す。
+    """
+    if _product_age_text(raw) or has_age_text(spec_age_text(raw)):
+        return ""
+    persona = raw.get("persona_fit") if isinstance(raw.get("persona_fit"), dict) else {}
+    text = str(persona.get("age_range") or "").strip()
+    return text if has_age_text(text) else ""
+
+
 def age_is_estimate(raw: dict[str, Any], path: Path | None = None) -> bool:
     """記事 json の対象年齢が、メーカーの表記ではなく生成時の目安か (#9217)。
 
-    FAQ が「公式の記載は無い」と答えていて、data/age_overrides.json に出典付きの
-    値も無いとき真。真なら、ページの「対象年齢」は目安と書き、知育スコアも明記扱い
-    にしない (推測で埋めないための約束。#9186)。
+    FAQ が「公式の記載は無い」と答えているか、年齢が書き手の「こんな方へ」にしか
+    無くて、data/age_overrides.json に出典付きの値も無いとき真。真なら、ページの
+    「対象年齢」は目安と書き、知育スコアも明記扱いにしない (推測で埋めないための約束。#9186)。
     """
-    return override_age_months(raw, path) is None and faq_says_no_official_age(raw)
+    if override_age_months(raw, path) is not None:
+        return False
+    return faq_says_no_official_age(raw) or bool(persona_only_age_text(raw))
 
 
 # Amazon の商品情報 (amazon.json の title / features) の「対象年齢: 3歳以上」「対象年齢 6才から」
