@@ -990,11 +990,20 @@ def _is_baby_targeted_age(raw: Any) -> bool:
     return _parse_age_min_months(raw_str) <= _BABY_REGISTRY_MAX_AGE_MONTHS
 
 
-def _build_baby_registry_context(raw_age: Any, url: str) -> dict[str, Any] | None:
-    """対象年齢が乳児帯なら記事末 CTA のコンテキスト、そうでなければ None。"""
-    if not url or not _is_baby_targeted_age(raw_age):
+def _build_baby_registry_context(raw_age: Any, url: str,
+                                 override_months: int | None = None) -> dict[str, Any] | None:
+    """対象年齢が乳児帯なら記事末 CTA のコンテキスト、そうでなければ None。
+
+    data/age_overrides.json に人が確かめた対象年齢があれば、記事の表記よりそちらで決める
+    (記事が「0歳〜」でもメーカーが 4 歳以上としている物に乳児向けの導線を出さない)。
+    """
+    if not url:
         return None
-    return {"url": url}
+    if override_months is not None:
+        baby = override_months <= _BABY_REGISTRY_MAX_AGE_MONTHS
+    else:
+        baby = _is_baby_targeted_age(raw_age)
+    return {"url": url} if baby else None
 
 
 _TRAILING_BRACKET_RE = re.compile(r"\s*[（(\[【][^）)\]】]*[）)\]】]\s*$")
@@ -5377,7 +5386,7 @@ def main() -> None:
 
             # omcha-ops#19 P2: 乳児帯の記事だけ、記事末にらくらくベビー導線を出す。
             data["baby_registry"] = _build_baby_registry_context(
-                target_age_raw, baby_registry_url
+                target_age_raw, baby_registry_url, override
             )
 
             # Issue #515: link_report_flag macro が記事 URL 構築用に slug を参照する。

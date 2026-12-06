@@ -86,6 +86,19 @@ class SpecsTest(unittest.TestCase):
         self.assertEqual(fg.play_time_of(_raw("x", specs={"other": ["プレイ時間約10分"]})), "約10分")
         self.assertEqual(fg.play_time_of(_raw("x", specs={"other": ["プレイ時間：15〜30分"]})), "15〜30分")
         self.assertIsNone(fg.play_time_of(_raw("x", specs={"other": ["電池不要"]})))
+        # 2026-12-06: 「5分〜」を「約5分」と言い換えていた (B00SGX3BTU / B0FLD2JF84)
+        self.assertEqual(fg.play_time_of(_raw("x", specs={"other": ["所要時間 5分〜"]})), "5分〜")
+        self.assertEqual(fg.play_time_of(_raw("x", specs={"other": ["プレイ時間は15分～20分程度"]})), "15〜20分")
+        # 分の付かない値は読まない
+        self.assertIsNone(fg.play_time_of(_raw("x", specs={"other": ["プレイ時間15秒"]})))
+        self.assertIsNone(fg.play_time_of(_raw("x", specs={"other": ["プレイ時間: 2〜4人"]})))
+
+    def test_players_max_and_card_count(self):
+        got = fg.players_of(_raw("x", specs={"other": ["2人以上のプレイヤー向け", "最大12人まで"]}))
+        self.assertEqual(got, {"min": 2, "max": 12, "label": "2〜12人"})
+        # 「40人用」はビンゴカードの枚数 (B0F5Q7W1FC)
+        self.assertIsNone(fg.players_of(_raw("x", specs={"other": ["40人用"]})))
+        self.assertEqual(fg.players_of(_raw("x", specs={"other": ["2人用"]}))["label"], "2人")
 
 
 class SelectTest(unittest.TestCase):

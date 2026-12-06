@@ -130,6 +130,38 @@ def age_is_estimate(raw: dict[str, Any], path: Path | None = None) -> bool:
     return override_age_months(raw, path) is None and faq_says_no_official_age(raw)
 
 
+# Amazon の商品情報 (amazon.json の title / features) の「対象年齢: 3歳以上」「対象年齢 6才から」
+# 「対象年齢】24ヶ月から」。下限だけを読む: 上限の表記 (「お誕生~36カ月」「3歳未満」「36ヶ月まで」)、
+# 「1歳半」、数の後ろにすぐ別の数が続くものは読まない (「3歳以上 6歳まで」の 3 歳は下限なので読む)。
+_AMAZON_AGE_RE = re.compile(
+    r"対象年齢\s*(?:</?b>)?\s*[:：】]?\s*(?:</?b>)?\s*(\d{1,2})\s*(歳|才|ヶ月|か月|カ月|ケ月|ヵ月|月)"
+    r"\s*(?:以上|から|〜|~|-)?(?!\s*\d)(?!\s*(?:半|未満|まで))")
+
+
+def amazon_min_months(item: dict[str, Any] | None) -> tuple[int, str] | None:
+    """Amazon の商品情報に書かれた対象年齢の下限 (月齢, 引用) 。
+
+    読めない・食い違う値が 2 つ以上あるときは None (推測で決めない)。
+    品質ゲート (記事の年齢が Amazon より低くないか) が使う。
+    """
+    import unicodedata
+
+    if not isinstance(item, dict):
+        return None
+    texts = [item.get("title")] + list(item.get("features") or [])
+    found: dict[int, str] = {}
+    for s in texts:
+        if not isinstance(s, str):
+            continue
+        s = unicodedata.normalize("NFKC", s)
+        for m in _AMAZON_AGE_RE.finditer(s):
+            n = int(m.group(1)) * (12 if m.group(2) in ("歳", "才") else 1)
+            found.setdefault(n, m.group(0))
+    if len(found) != 1:
+        return None
+    return next(iter(found.items()))
+
+
 def seasonal_names(raw: dict[str, Any]) -> tuple[Any, ...]:
     """記事 json から、is_seasonal_decoration に渡す商品名を集める。"""
     product = raw.get("product") or {}

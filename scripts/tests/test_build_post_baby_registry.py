@@ -67,6 +67,13 @@ class BuildBabyRegistryContextTests(unittest.TestCase):
     def test_empty_url_disables_the_cta(self):
         self.assertIsNone(_build_baby_registry_context("6ヶ月〜", ""))
 
+    def test_override_age_wins_over_article_text(self):
+        # 記事は「0歳〜」でも、age_overrides.json でメーカーが 4 歳以上なら出さない
+        self.assertIsNone(_build_baby_registry_context("0歳〜", _BABY_REGISTRY_URL_DEFAULT, 48))
+        # 逆に記事の表記が読めなくても、確かめた年齢が乳児帯なら出す
+        self.assertEqual(_build_baby_registry_context("", _BABY_REGISTRY_URL_DEFAULT, 6),
+                         {"url": _BABY_REGISTRY_URL_DEFAULT})
+
 
 class LoadBabyRegistryUrlTests(unittest.TestCase):
     def _config(self, body: str) -> pathlib.Path:

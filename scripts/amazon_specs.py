@@ -87,47 +87,15 @@ def _as_raw(item: dict[str, Any] | None) -> dict[str, Any]:
     return {"technical_specs": {"other": _texts(item)}}
 
 
-_MAX_PLAYERS_RE = re.compile(r"最大\s*(\d{1,2})\s*人")
-# 「分」の付いた値だけ読む (「プレイ時間15秒」「プレイ時間: 2〜4人」を分にしない)。
-#   15分 / 15分~ / 15分~20分 / 15~20分
-_TIME_RE = re.compile(r"(?:プレイ時間|所要時間|ゲーム時間|遊ぶ時間|1ゲーム)[^0-9\n]{0,6}(\d{1,3})\s*"
-                      r"(?:分\s*(?:([~〜\-－])\s*(?:(\d{1,3})\s*分)?)?"
-                      r"|[~〜\-－]\s*(\d{1,3})\s*分)")
-
-
 def players(item: dict[str, Any] | None) -> str | None:
-    """「2〜4人」「2〜12人」「何人でも」。書いていなければ・迷うものは None。"""
+    """「2〜4人」「2〜12人」「何人でも」。書いていなければ・迷うものは None (読み方は family_games_page)。"""
     p = family_games_page.players_of(_as_raw(item))
-    if not p:
-        return None
-    if p["max"] is None and p["min"] > 0:
-        # 「2人以上」と「最大12人」が別の行にある (B0DM1XMBLG)
-        m = next((m for s in _texts(item) for m in _MAX_PLAYERS_RE.finditer(s)), None)
-        if m and int(m.group(1)) > p["min"]:
-            return f"{p['min']}〜{int(m.group(1))}人"
-    if p["min"] == p["max"] and p["min"] >= 7:
-        # 「24人用のビンゴカード」はカードの枚数で、24 人ちょうどで遊ぶ意味ではない
-        return None
-    return p["label"]
+    return p["label"] if p else None
 
 
 def play_time(item: dict[str, Any] | None) -> str | None:
-    """「約10分」「15〜20分」「15分〜」。書いていなければ None。
-
-    family_games_page の正規表現は「15分~20分」の上限と「15分~」の「〜」を落とすので、ここで読み直す。
-    """
-    for s in _texts(item):
-        m = _TIME_RE.search(s)
-        if not m:
-            continue
-        lo = int(m.group(1))
-        hi = m.group(3) or m.group(4)
-        if hi:
-            return f"{lo}〜{int(hi)}分"
-        if m.group(2):
-            return f"{lo}分〜"
-        return f"約{lo}分"
-    return None
+    """「約10分」「15〜20分」「15分〜」。書いていなければ None (読み方は family_games_page)。"""
+    return family_games_page.play_time_of(_as_raw(item))
 
 
 def types_of(item: dict[str, Any] | None, data: dict[str, Any]) -> list[str]:

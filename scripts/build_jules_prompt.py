@@ -921,6 +921,35 @@ def _series_note(asin, articles_dir="data/articles"):
         return ""
 
 
+def _age_note(asin, path=None):
+    """data/age_overrides.json にメーカー公式で確かめた対象年齢があれば、それに合わせさせる注記。
+
+    ページの表示は override で上書きされるが、本文・FAQ は書き手の文のまま残る
+    (2026-12-06: 表示は 3 歳以上なのに本文が「0歳から」の記事があった)。無ければ空文字。
+    """
+    try:
+        from pathlib import Path
+
+        import age_semantics
+        p = Path(path) if path else age_semantics.AGE_OVERRIDES_PATH
+        entry = (json.loads(p.read_text(encoding="utf-8")).get("overrides") or {}).get(asin)
+        months = entry.get("age_min_months") if isinstance(entry, dict) else None
+        if not isinstance(months, int) or not entry.get("source"):
+            return ""
+        label = age_semantics.months_label(months)
+    except Exception as e:  # best-effort: 注記が作れなくてもプロンプトは出す
+        print(f"warning: age note failed: {e}", file=sys.stderr)
+        return ""
+    quote = entry.get("quote") or ""
+    return (
+        "【対象年齢 (メーカー公式で確認済み・最優先)】\n"
+        f"- この商品の対象年齢は **{label}** (出典: {entry['source']} 「{quote}」)。\n"
+        f"- product.target_age は「{label}」にする。本文・FAQ・おすすめの年齢もこれより低く書かない"
+        " (低く書くと誤飲の危険がある物を小さい子向けに勧めてしまう)。"
+        "口コミや他サイトに低い年齢があっても採らない。"
+    )
+
+
 def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
     """自己完結のプロンプトを返す。
 
@@ -955,6 +984,7 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
     first_party_note = _first_party_note(asin, no_web=no_web) if no_web else _first_party_note(asin)
     score_note = _score_note(asin)
     series_note = _series_note(asin)
+    age_note = _age_note(asin)
     if no_web:
         # Web 無しの書き手には出典の注記が要 (無ければ非販売の出典を選べない)。失敗は呼び出し側へ
         sources_note = _sources_note(asin, no_web=True, excerpts=excerpts, fetch=fetch)
@@ -991,6 +1021,8 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
 {score_note}
 
 {series_note}
+
+{age_note}
 
 {sources_note}
 

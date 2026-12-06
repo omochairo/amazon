@@ -2097,6 +2097,44 @@ def check_product_image_matches_amazon(
     )
 
 
+TARGET_AGE_BELOW_AMAZON_SCORE = 0.5
+
+
+def check_target_age_vs_amazon(
+    data: dict, per_asin_root: pathlib.Path | str | None = None,
+) -> CheckResult:
+    """Warn-only: 記事の対象年齢が、Amazon の商品情報の「対象年齢 N歳以上」より低くないか。
+
+    低く書くと、誤飲の危険がある物を小さい子向けに出してしまう (2026-12-06 の全件照合で 13 本)。
+    ただし Amazon の表記もメーカー公式と食い違うことがある (公式で確かめた 9 件中 3 件は
+    Amazon の方が高かった) ので、落とさず減点だけにして quality_census で件数を追う。
+    直すときはメーカー公式で確かめて data/age_overrides.json に書く (#9186 の約束)。
+    """
+    try:
+        import age_semantics
+        from build_feature_lists import age_min_months_from_article
+    except ModuleNotFoundError:  # package 形式 (scripts.quality_gate) では読めないので判定しない
+        return CheckResult("target_age_vs_amazon", True, 1.0, "OK (判定モジュールを読めない: 判定不能)")
+
+    product = data.get("product") or {}
+    if not isinstance(product, dict):
+        return CheckResult("target_age_vs_amazon", True, 1.0, "OK (no product)")
+    if age_semantics.override_age_months(data) is not None:
+        return CheckResult("target_age_vs_amazon", True, 1.0, "OK (age_overrides.json で確認済み)")
+    amz = age_semantics.amazon_min_months(
+        product_image.load_amazon_item(per_asin_root, product.get("asin")))
+    if amz is None:
+        return CheckResult("target_age_vs_amazon", True, 1.0, "OK (Amazon の対象年齢を読めない: 判定不能)")
+    art = age_min_months_from_article(data)
+    if art is None or art >= amz[0]:
+        return CheckResult("target_age_vs_amazon", True, 1.0, "OK")
+    return CheckResult(
+        "target_age_vs_amazon", True, TARGET_AGE_BELOW_AMAZON_SCORE,
+        f"target-age-below-amazon (warn-only): 記事は {age_semantics.months_label(art)}、"
+        f"Amazon の商品情報は「{amz[1]}」。メーカー公式で確かめて data/age_overrides.json へ",
+    )
+
+
 def _derive_verified_status(
     data: dict,
     rakuten_idx: dict[str, Any] | None,
@@ -2190,6 +2228,7 @@ def evaluate_article(
     report.checks.append(check_stock_where_to_buy(data, md_text, stock_index=stock_index))
     report.checks.append(check_howto_title_promise(data))
     report.checks.append(check_product_image_matches_amazon(data))
+    report.checks.append(check_target_age_vs_amazon(data))
     return report
 
 
