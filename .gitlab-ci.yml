@@ -178,6 +178,17 @@ build-site:
     - hugo version
     - pip install -r requirements.txt
   script:
+    # GSC 由来の入力 2 つは public の GitHub に置かず、private の置き場にある。GitHub の
+    # 40-mirror-to-gitlab.yml がこのプロジェクトの analytics-data ブランチへ写している。
+    # 取れなくてもビルドは続ける (build_post は CTA の並びを既定に、build_age_concerns は空にするだけ)。
+    - |
+      if git fetch --quiet --depth 1 origin analytics-data; then
+        for f in data/analytics/query_intent.json data/analytics/demand_gaps.json; do
+          git checkout FETCH_HEAD -- "$f" || echo "WARN $f が analytics-data に無い。無いままビルドする"
+        done
+      else
+        echo "WARN analytics-data を取れなかった。query_intent / demand_gaps 無しでビルドする"
+      fi
     - python scripts/build_post.py
     - python scripts/build_brand_hub_stats.py
     - python scripts/build_price_dashboard.py

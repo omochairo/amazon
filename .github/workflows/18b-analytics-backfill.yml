@@ -60,6 +60,12 @@ jobs:
           ref: main
           fetch-depth: 1
 
+      # GSC / GA4 の値と検索語を含む出力は private の置き場にある (scripts/private_analytics.py)。
+      - name: Pull private analytics data
+        env:
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
+        run: python3 scripts/private_analytics.py pull
+
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
@@ -72,6 +78,7 @@ jobs:
 
       - name: Backfill GA4 + GSC history (per-day, idempotent)
         env:
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
           GA4_SA_JSON: ${{ secrets.GA4_SA_JSON }}
           GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
           GSC_OAUTH_CLIENT_ID: ${{ secrets.GSC_OAUTH_CLIENT_ID }}
@@ -97,6 +104,8 @@ jobs:
           python -m scripts.backfill_analytics_history \
             --start-date "$INPUT_START_DATE" \
             --end-date "$INPUT_END_DATE"
+          # gsc_*/ga4_* の JSONL は private の置き場へ。残り (seen_dates.json など) は下の PR で public へ。
+          python3 scripts/private_analytics.py push -m "chore(analytics): backfill history ${INPUT_START_DATE}..${INPUT_END_DATE}"
 
       - name: Create PR with backfilled history
         env:

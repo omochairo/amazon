@@ -92,6 +92,13 @@ jobs:
           ref: main
           fetch-depth: 1
 
+      # GSC / GA4 の値と検索語を含む出力は private の置き場にある (scripts/private_analytics.py)。
+      # 検出器が読む gsc_history/ と前回の query_intent.json をここで同じパスに取り込む。
+      - name: Pull private analytics data
+        env:
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
+        run: python3 scripts/private_analytics.py pull
+
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
@@ -173,9 +180,8 @@ jobs:
           END=$(python -c "import json; print(json.load(open('data/analytics/ga4_weekly.json'))['range']['end'])")
           echo "range_start=$START" >> "$GITHUB_OUTPUT"
           echo "range_end=$END" >> "$GITHUB_OUTPUT"
-          echo "--- preview ---"
-          head -60 /tmp/report.md
-          echo "--- end ---"
+          # Actions のログは public。レポート本文 (GA4/GSC の実数値・検索語) は出さない。
+          echo "report: $(wc -l < /tmp/report.md) lines (${START}..${END})"
 
       - name: Detect low-CTR pages (A-1, epic #1356)
         id: low_ctr
@@ -290,6 +296,7 @@ jobs:
         if: steps.gsc.outputs.available == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
         run: |
           set -e
           python - <<'PY'
@@ -304,10 +311,9 @@ jobs:
           print("snapshot:", out)
           PY
 
-          git add data/analytics/gsc_history/ || true
-          if [ -f data/analytics/query_intent.json ]; then
-            git add data/analytics/query_intent.json || true
-          fi
+          # gsc_history/ と query_intent.json は public の amazon に置かず、private の置き場へ送る。
+          python3 scripts/private_analytics.py push -m "data(analytics): GSC weekly snapshot + query_intent (run ${{ github.run_id }})"
+
           # #5941: 母数の履歴。検出器の出力 JSON 自体は tracked ではないので、
           # 「前回の eligible」の唯一の出どころがこの 1 本になる。ここを commit
           # し損ねると 2 週連続判定が永久に成立しない。
@@ -315,7 +321,7 @@ jobs:
             git add data/analytics/history/detector_eligibility.jsonl || true
           fi
           if git diff --cached --quiet; then
-            echo "No snapshot changes to commit (same week already accumulated?); skipping PR."
+            echo "No detector eligibility change to commit; skipping PR."
             exit 0
           fi
 
@@ -332,12 +338,12 @@ jobs:
           git config user.name "omochairo-fetch-bot[bot]"
           git config user.email "omochairo-fetch-bot[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
-          git commit -m "data(analytics): GSC weekly snapshot (by_combo) for #1329 + query_intent for #1980 + detector eligibility for #5941"
+          git commit -m "data(analytics): detector eligibility for #5941"
           git push -u origin "$BRANCH"
 
           PR_URL=$(gh pr create \
-            --title "data(analytics): GSC weekly snapshot (by_combo) for #1329 + query_intent for #1980 + detector eligibility for #5941" \
-            --body "Automated weekly snapshot of data/analytics/gsc_weekly.json (includes by_combo = query×page) under data/analytics/gsc_history/<YYYY-Www>.json, plus the current data/analytics/query_intent.json (A-7 classification, #1980 CTA layout switch input). The daily JSONL history (data/analytics/history/, #1357 B-0) splits by_query/by_page and drops the combo, which #1329 (GSC queries → 14-brand-narrative prompt, page_path match) needs. Also appends one row to data/analytics/history/detector_eligibility.jsonl (per-detector eligible/detected counts, #5941) - the detector output JSONs themselves are not tracked, so this file is the only source of the previous run's eligible. Refs #1329, #1980, #5941." \
+            --title "data(analytics): detector eligibility for #5941" \
+            --body "Automated weekly row of data/analytics/history/detector_eligibility.jsonl (per-detector eligible/detected counts, #5941). The GSC snapshot and query_intent.json are kept in the private store (scripts/private_analytics.py), not in this public repo." \
             --base main \
             --head "$BRANCH")
           echo "Created: $PR_URL"
@@ -355,23 +361,8 @@ jobs:
         # 見えない (#4793 項目2 の方針 (c))。01 / 19 で 08-18〜08-24 の連続
         # グリーンを確認したうえで残り 8 本へ広げたもの。
 
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: analytics-weekly-${{ steps.summary.outputs.range_end }}
-          path: |
-            data/analytics/ga4_weekly.json
-            data/analytics/gsc_weekly.json
-            data/analytics/low_ctr_pages.json
-            data/analytics/opportunity_pages.json
-            data/analytics/brand_taxonomy_suggestions.json
-            data/analytics/catalog_brand_candidates.json
-            data/analytics/cannibalization.json
-            data/analytics/engagement_drop.json
-            data/analytics/orphan_pages.json
-            data/analytics/query_intent.json
-          retention-days: 90
-          if-no-files-found: warn
+      # 以前はここで gsc_weekly.json などを artifact に上げていたが、public リポジトリの
+      # artifact は誰でも取れるので上げない (GSC の値は private の置き場だけに置く)。
 
       # 以降の Issue 起票の前に、private 側へ書ける資格情報があることを確かめる。
       #

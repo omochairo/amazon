@@ -129,6 +129,29 @@ jobs:
             fi
           fi
 
+      # 配信ビルドが読む GSC 由来の入力 (query_intent.json・demand_gaps.json) は public の
+      # amazon に置かず、private の置き場 (navi-brain の analytics-data ブランチ) にある
+      # (scripts/private_analytics.py)。GitLab の omocha/navi は private なので、その中身を
+      # 親の無い 1 コミットにして GitLab の analytics-data ブランチへ写し、pages ジョブが取り込む。
+      # このブランチに当たるジョブは無いので、GitLab にパイプラインは作られない。
+      # 写せなくてもビルドは 2 つの入力が無いまま続く (CTA の並びの切り替えと年齢の悩みの枠が
+      # 出ないだけ) ので、main の転送は止めず、最後に赤くして気づかせる。
+      # main より先に写す (main の push で GitLab の pages ジョブが走り、このブランチを読むため)。
+      - name: Mirror private build inputs to GitLab
+        id: inputs
+        if: steps.gate.outputs.go == 'true'
+        # 写せなくても main の転送は止めない。最後の step で赤にする
+        continue-on-error: true
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          NAVI_BRAIN_PAT: ${{ secrets.NAVI_BRAIN_PAT }}
+        run: |
+          set -euo pipefail
+          git -c http.https://github.com/.extraheader= fetch --quiet --depth 1 "https://x-access-token:${NAVI_BRAIN_PAT}@github.com/omochairo/amazon-navi-brain.git" analytics-data
+          snap="$(git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
+            commit-tree 'FETCH_HEAD^{tree}' -m "snapshot of amazon-navi-brain@analytics-data $(git rev-parse --short FETCH_HEAD)")"
+          git push --quiet --force "https://oauth2:${GITLAB_TOKEN}@gitlab.com/omocha/navi.git" "${snap}:refs/heads/analytics-data"
+
       - name: Push main to GitLab
         if: steps.gate.outputs.go == 'true'
         env:
@@ -136,3 +159,9 @@ jobs:
         run: |
           set -e
           git push "https://oauth2:${GITLAB_TOKEN}@gitlab.com/omocha/navi.git" HEAD:main
+
+      - name: Fail if private build inputs were not mirrored
+        if: steps.inputs.outcome == 'failure'
+        run: |
+          echo "::error::GitLab へ analytics-data を写せなかった。配信ビルドは query_intent / demand_gaps 無しで焼かれる"
+          exit 1

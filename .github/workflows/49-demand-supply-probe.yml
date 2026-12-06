@@ -64,6 +64,12 @@ jobs:
           ref: main
           fetch-depth: 1
 
+      # GSC / GA4 の値と検索語を含む出力は private の置き場にある (scripts/private_analytics.py)。
+      - name: Pull private analytics data
+        env:
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
+        run: python3 scripts/private_analytics.py pull
+
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
@@ -140,10 +146,7 @@ jobs:
               print("> **警告**: 全語が 0 件でエラーも無い。供給の実態ではなく")
               print("> レスポンス解釈のバグを疑うこと (2026-08-10 に searchResult.items の")
               print("> 読み違いで 98/98 が 0 件になった実績あり)。\n")
-          print("| 需要 imp | keyword | hits | new |")
-          print("|---:|---|---:|---:|")
-          for r in d["results"][:30]:
-              print(f"| {r.get('wp_impressions', 0)} | {r['keyword']} | {r['hits']} | {len(r['new_asins'])} |")
+          # Actions のログは public。語ごとの表 (検索語・需要の数値) は出さない。件数だけ。
           PY
 
       # 誤った結論 (「需要語に商品が無い」) を静かに commit させない。
@@ -161,29 +164,10 @@ jobs:
               sys.exit(1)
           PY
 
-      - name: Commit back report
+      - name: Push report to the private store
         if: github.event.inputs.dry_run != 'true'
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
+        # GSC の値・検索語を含むので public の amazon には置かず、private の置き場へ送る。
         run: |
-          set -e
-          REPORT=data/analytics/demand_supply_probe.json
-          BRANCH="data/demand-supply-probe-${{ github.run_id }}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$BRANCH"
-          # `git diff --quiet -- <path>` は **未追跡ファイルを検知しない**ので、
-          # レポートがまだ main に無い初回 run では必ず「差分なし」になり、
-          # レポートが永久に commit されない (2026-08-10 の run 31354476552 で発生)。
-          # add してから --cached で判定する。
-          git add "$REPORT"
-          if git diff --cached --quiet -- "$REPORT"; then
-            echo "no change; nothing to commit"
-            exit 0
-          fi
-          git commit -m "data(analytics): demand keyword supply probe (run ${{ github.run_id }})"
-          git push origin "$BRANCH"
-          gh pr create --base main --head "$BRANCH" \
-            --title "data(analytics): demand keyword supply probe (run ${{ github.run_id }})" \
-            --body "需要キーワードの Amazon 供給観測 (#2686 shadow レーン)。観測のみで記事・CI には影響しない。" \
-            --repo "${{ github.repository }}"
+          python3 scripts/private_analytics.py push -m "data(analytics): demand keyword supply probe (run ${{ github.run_id }})"
