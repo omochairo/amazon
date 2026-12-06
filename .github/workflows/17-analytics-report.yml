@@ -61,9 +61,10 @@ jobs:
       # CLAUDE.md と同リポジトリ Issue #2 で定義済みで、collaborator も 2 名に限定されている。
       #
       # **実数値を含まない Issue はこれまでどおり public に立てる。** A-6
-      # (brand_taxonomy 追加候補) と P3 (カタログ未登録ブランド候補) は件数と ASIN だけで
-      # GA4 / GSC 由来の指標を持たず、かつ「TODO は Issues に置く」で一次管理する作業項目
-      # なので、private に移すと公開側の TODO 一覧から消えて追跡できなくなる。
+      # (brand_taxonomy 追加候補) と P3 (カタログ未登録ブランド候補) は「TODO は Issues に
+      # 置く」で一次管理する作業項目なので、private に移すと公開側の TODO 一覧から消えて
+      # 追跡できなくなる。A-6 は本文に GSC の表示回数と検索語を載せていたので、候補の語
+      # だけを書くようにした (2026-12-06。open_brand_suggestion_issue.render_body)。
       ANALYTICS_ISSUE_REPO: omochairo/amazon-navi-brain
       # 掃除 step が閉じた Issue の重複防止キーを、同じ run の opener 群へ渡すファイル。
       # GitHub の検索索引は非同期更新で、close 直後に `is:open` が旧状態を返しうる。
