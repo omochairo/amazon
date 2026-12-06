@@ -43,6 +43,7 @@ from typing import Any, Iterable
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import market_prices  # noqa: E402
 import price_overlay  # noqa: E402
+from buy_offer_rules import amazon_stock_state  # noqa: E402
 import product_image  # noqa: E402
 from age_semantics import (  # noqa: E402
     is_seasonal_decoration,
@@ -309,7 +310,9 @@ _BEST_PLATFORM_LABELS = (
 def _recompute_best_price(rec: ArticleRecord) -> None:
     """全プラットフォーム最安を ``best_price`` / ``best_platform`` に反映する。
 
-    build_post._recompute_best_price と同じラベル・同じ規則 (0/None は候補外)。
+    build_post._recompute_best_price と同じラベル・同じ規則 (0/None は候補外・在庫のある
+    サイトを優先し、全部在庫切れのときだけ在庫切れも含める)。ただし ``rec`` に在庫が残るのは
+    Amazon だけ (``rec.availability``) なので、楽天/Yahoo は在庫ありとして扱う。
     """
     candidates = [
         (getattr(rec, attr), label)
@@ -318,7 +321,10 @@ def _recompute_best_price(rec: ArticleRecord) -> None:
     ]
     if not candidates:
         return
-    best = min(candidates, key=lambda x: x[0])
+    # 価格カード (post.md.j2) と同じ判定語で見る
+    amazon_oos = amazon_stock_state(rec.availability) == "outofstock"
+    in_stock = [c for c in candidates if not (amazon_oos and c[1] == "Amazon")]
+    best = min(in_stock or candidates, key=lambda x: x[0])
     rec.best_price = best[0]
     rec.best_platform = best[1]
 

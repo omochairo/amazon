@@ -146,9 +146,9 @@
 
 {{ buy_offer.price_intro if buy_offer else '当サイトが自動観測した最新価格をAmazon・楽天・Yahoo!ショッピングで横断比較しました。' }}
 
-{% set is_amazon_best = product.prices.amazon.price > 0 and product.prices.amazon.price == product.best_price %}
-{% set is_rakuten_best = product.prices.rakuten.price > 0 and product.prices.rakuten.price == product.best_price %}
-{% set is_yahoo_best = product.prices.yahoo.price > 0 and product.prices.yahoo.price == product.best_price %}
+{% set is_amazon_best = product.prices.amazon.price > 0 and product.prices.amazon.price == product.best_price and not (product.best_in_stock and (product.prices.amazon.availability|amazon_stock_state) == 'outofstock') %}
+{% set is_rakuten_best = product.prices.rakuten.price > 0 and product.prices.rakuten.price == product.best_price and not (product.best_in_stock and product.prices.rakuten.availability == 'outofstock') %}
+{% set is_yahoo_best = product.prices.yahoo.price > 0 and product.prices.yahoo.price == product.best_price and not (product.best_in_stock and product.prices.yahoo.availability == 'outofstock') %}
 <div class="price-cta-grid">
 {% set amazon_stock = product.prices.amazon.availability|amazon_stock_state %}
 {% set amazon_used_price = product.prices.amazon.get('used_price') or 0 %}
