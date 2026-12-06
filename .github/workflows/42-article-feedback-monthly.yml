@@ -113,11 +113,13 @@ jobs:
             --max-results "$INPUT_MAX_RESULTS"
           # GA4 のページ別の数は public のログ・artifact に出さない (preview / artifact upload を廃止)
 
+      # Issue の本文は GA4 のページ別の数を含む。public の amazon ではなく private の
+      # navi-brain に立てる (17-analytics-report.yml の数値を含む Issue と同じ置き場)。
       - name: Open or update monthly Issue
         if: steps.fetch.outputs.available == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.NAVI_BRAIN_PAT }}
+          REPO: omochairo/amazon-navi-brain
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -e

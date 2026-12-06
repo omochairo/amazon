@@ -86,6 +86,8 @@ class FakeWorld:
                     return proc(1, "", "no data")
                 Path(argv[argv.index("--out") + 1]).write_text(json.dumps(self.qc, ensure_ascii=False), encoding="utf-8")
                 return proc()
+            if argv[1].endswith("private_analytics.py"):
+                return proc()
             raise AssertionError("unexpected script %s" % argv)
         if argv[0] == "git":
             return proc()
