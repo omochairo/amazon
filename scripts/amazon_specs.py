@@ -88,8 +88,11 @@ def _as_raw(item: dict[str, Any] | None) -> dict[str, Any]:
 
 
 _MAX_PLAYERS_RE = re.compile(r"最大\s*(\d{1,2})\s*人")
-_TIME_RE = re.compile(r"(?:プレイ時間|所要時間|ゲーム時間|遊ぶ時間|1ゲーム)[^0-9\n]{0,6}"
-                      r"(\d{1,3})\s*分?\s*(?:([~〜\-－])\s*(?:(\d{1,3})\s*分)?)?")
+# 「分」の付いた値だけ読む (「プレイ時間15秒」「プレイ時間: 2〜4人」を分にしない)。
+#   15分 / 15分~ / 15分~20分 / 15~20分
+_TIME_RE = re.compile(r"(?:プレイ時間|所要時間|ゲーム時間|遊ぶ時間|1ゲーム)[^0-9\n]{0,6}(\d{1,3})\s*"
+                      r"(?:分\s*(?:([~〜\-－])\s*(?:(\d{1,3})\s*分)?)?"
+                      r"|[~〜\-－]\s*(\d{1,3})\s*分)")
 
 
 def players(item: dict[str, Any] | None) -> str | None:
@@ -118,8 +121,9 @@ def play_time(item: dict[str, Any] | None) -> str | None:
         if not m:
             continue
         lo = int(m.group(1))
-        if m.group(3):
-            return f"{lo}〜{int(m.group(3))}分"
+        hi = m.group(3) or m.group(4)
+        if hi:
+            return f"{lo}〜{int(hi)}分"
         if m.group(2):
             return f"{lo}分〜"
         return f"約{lo}分"

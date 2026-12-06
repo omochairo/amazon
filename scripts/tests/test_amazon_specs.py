@@ -100,6 +100,10 @@ class MissingLinesTest(unittest.TestCase):
         self.assertEqual(amazon_specs.play_time(_item("ゲーム", ["プレイ時間は15分～20分程度"])), "15〜20分")
         self.assertEqual(amazon_specs.play_time(_item("ゲーム", ["プレイ時間：15分～　プレイ人数：2～4人"])), "15分〜")
         self.assertEqual(amazon_specs.play_time(_item("ゲーム", ["プレイ時間:約10分"])), "約10分")
+        self.assertEqual(amazon_specs.play_time(_item("ゲーム", ["プレイ時間:10~20分"])), "10〜20分")
+        # 分の付かない値は読まない (Codex の指摘)
+        self.assertIsNone(amazon_specs.play_time(_item("ゲーム", ["プレイ時間15秒"])))
+        self.assertIsNone(amazon_specs.play_time(_item("ゲーム", ["プレイ時間: 2〜4人"])))
 
     def test_other_types_untouched(self):
         self.assertEqual(amazon_specs.missing_spec_lines(_data(), _item("ぬいぐるみ 2ピース", nodes=DOLLS)), [])
