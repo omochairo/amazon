@@ -26,7 +26,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Optional
 
-from age_semantics import age_is_estimate, months_label, override_age_months
+from age_semantics import (age_is_estimate, is_seasonal_decoration, months_label, override_age_months,
+                           persona_only_age_text, seasonal_names, spec_age_text)
 from brand_normalizer import NormalizedBrand
 from buy_offer_rules import cheapest_purchasable, priced_site_keys
 from filter_raw_per_asin import exclude_title_only
@@ -589,6 +590,20 @@ def calculate(
     bt, br = _brand_tier_score(brand)
     sf, sr = _safety_score(brand, product)
     ag, ar, age_range = _age_fit_score(product)
+    # 商品の項目に年齢が無くても、ページには基本スペック表や冒頭「こんな方へ」の年齢が出る。
+    # 「対象年齢の詳細は商品ページに準じます」と書くと食い違うので、同じ文字列で採点する
+    # (2026-12-06: 96 本)。「こんな方へ」にしか無い年齢は、下の目安の扱いで 6 になる。
+    shown_age = str(product.get("target_age") or product.get("age") or product.get("age_band") or "").strip()
+    if not shown_age:
+        shown_age = (str(product.get("age_range") or "").strip()
+                     or spec_age_text(article) or persona_only_age_text(article))
+        if shown_age:
+            ag, ar, age_range = _age_fit_score({"target_age": shown_age})
+    # 節句・正月の飾り物の「0歳〜」は初節句の赤ちゃんを指し、遊ぶ年齢ではない (#9186)。
+    # 年齢は無い扱い (4) にし、「安全に遊び始められる年齢が明確」とは書かない
+    if is_seasonal_decoration(*seasonal_names(article)):
+        ag, age_range = 4, None
+        ar = "節句・正月の飾り物で、遊ぶための対象年齢はありません。"
     # #9217: メーカー公表の年齢が data/age_overrides.json にある商品は、記事の表記に
     # 関わらず明記 (10) として採点する (記事側は「記載なし」と書いていることが多い)。
     ov_months = override_age_months(article, repo_root / "data" / "age_overrides.json")
@@ -600,9 +615,8 @@ def calculate(
     # 目安でしかない。明記 (10) の扱いをやめ、数字の無い表記と同じ 6 にする。
     # age_range (コスパの年数) は目安として使い続ける。
     if ag > 6 and age_is_estimate(article, repo_root / "data" / "age_overrides.json"):
-        shown = str(product.get("target_age") or product.get("age") or product.get("age_band") or "").strip()
         ag = 6
-        ar = f"メーカーの対象年齢の表記は見つかっていません。『{shown[:20]}』は目安です。お子さまの月齢・発達状況に合わせてご検討ください。"
+        ar = f"メーカーの対象年齢の表記は見つかっていません。『{shown_age[:20]}』は目安です。お子さまの月齢・発達状況に合わせてご検討ください。"
     ev, er = _edu_value_score(article, brand)
     me, mr = _media_exposure_score(asin, brand, repo_root)
     mm, mmr = _multi_market_score(asin, brand, repo_root, product)

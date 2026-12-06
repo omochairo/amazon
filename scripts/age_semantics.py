@@ -120,14 +120,46 @@ def override_age_label(raw: dict[str, Any], path: Path | None = None) -> str | N
     return months_label(months) if months is not None else None
 
 
+def _product_age_text(raw: dict[str, Any]) -> str:
+    product = raw.get("product") if isinstance(raw.get("product"), dict) else {}
+    return str(product.get("target_age") or product.get("age_range")
+               or product.get("age") or product.get("age_band") or "").strip()
+
+
+def spec_age_text(raw: dict[str, Any]) -> str:
+    """基本スペック表 (technical_specs) にある年齢の行 (「対象年齢: 6才以上」)。無ければ空。"""
+    specs = raw.get("technical_specs") if isinstance(raw.get("technical_specs"), dict) else {}
+    if specs.get("age_range"):
+        return str(specs["age_range"]).strip()
+    for spec in specs.get("other") or []:
+        if isinstance(spec, str) and ("年齢" in spec or "才" in spec):
+            return spec.strip()
+    return ""
+
+
+def persona_only_age_text(raw: dict[str, Any]) -> str:
+    """年齢が書き手の「こんな方へ」(persona_fit.age_range) にしか無いとき、その文字列。
+
+    商品の項目 (product.target_age 等) にも基本スペック表にも年齢が無い記事は、
+    冒頭の年齢が書き手の見立てでしかない。Amazon の表記を読めた 3 本のうち 2 本は
+    食い違っていた (2026-12-06)。この場合は目安として扱う。
+    """
+    if _product_age_text(raw) or spec_age_text(raw):
+        return ""
+    persona = raw.get("persona_fit") if isinstance(raw.get("persona_fit"), dict) else {}
+    return str(persona.get("age_range") or "").strip()
+
+
 def age_is_estimate(raw: dict[str, Any], path: Path | None = None) -> bool:
     """記事 json の対象年齢が、メーカーの表記ではなく生成時の目安か (#9217)。
 
-    FAQ が「公式の記載は無い」と答えていて、data/age_overrides.json に出典付きの
-    値も無いとき真。真なら、ページの「対象年齢」は目安と書き、知育スコアも明記扱い
-    にしない (推測で埋めないための約束。#9186)。
+    FAQ が「公式の記載は無い」と答えているか、年齢が書き手の「こんな方へ」にしか
+    無くて、data/age_overrides.json に出典付きの値も無いとき真。真なら、ページの
+    「対象年齢」は目安と書き、知育スコアも明記扱いにしない (推測で埋めないための約束。#9186)。
     """
-    return override_age_months(raw, path) is None and faq_says_no_official_age(raw)
+    if override_age_months(raw, path) is not None:
+        return False
+    return faq_says_no_official_age(raw) or bool(persona_only_age_text(raw))
 
 
 # Amazon の商品情報 (amazon.json の title / features) の「対象年齢: 3歳以上」「対象年齢 6才から」

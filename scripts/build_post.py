@@ -537,6 +537,18 @@ def _persona_age_text(data: dict[str, Any]) -> str | None:
     return str(text)
 
 
+def _is_real_brand(raw_brand: Any) -> bool:
+    """構造化データ (JSON-LD) の brand に出してよい名前か。
+
+    「ノーブランド」「不明」はブランドの名前ではないので出さない (32 本に出ていた。
+    2026-12-06)。表記ゆれの正規化 (レゴ(LEGO) → レゴ) はしない: 「フィッシャープライス」
+    → 「マテル」のようにブランドをメーカー名へ寄せる正規化は、brand としては元の方が正しい。
+    """
+    if not raw_brand or not str(raw_brand).strip():
+        return False
+    return brand_display_name(raw_brand, normalize_brand(raw_brand)) != "ノーブランド"
+
+
 def _resolve_age_min_months(data: dict[str, Any]) -> int | None:
     """記事の対象年齢の下限 (月齢)。不明なら None。
 
@@ -757,7 +769,7 @@ def _build_review_jsonld(
     if image:
         item_reviewed["image"] = image
     raw_brand = product.get("brand")
-    if raw_brand:
+    if _is_real_brand(raw_brand):
         item_reviewed["brand"] = {"@type": "Brand", "name": raw_brand}
     # GSC 商品スニペット要件: itemReviewed の Product 自体も
     # offers / review / aggregateRating のいずれかを持たないと
@@ -4407,7 +4419,7 @@ def _fill_jsonld(data: dict[str, Any]) -> None:
     
     # brand の補正
     raw_brand = product_data.get("brand")
-    if raw_brand and "brand" not in product_ld:
+    if _is_real_brand(raw_brand) and "brand" not in product_ld:
         product_ld["brand"] = {
             "@type": "Brand",
             "name": raw_brand
