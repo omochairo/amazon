@@ -68,6 +68,7 @@ from card_reason import card_reason
 from age_semantics import (
     ADULT_AGE_MONTHS,
     age_is_estimate,
+    article_age_text,
     faq_says_no_official_age,
     is_seasonal_decoration,
     override_age_label,
@@ -477,40 +478,12 @@ def _parse_age_min_months_or_none(raw: Any) -> int | None:
     return None
 
 
-_NAME_FULL_AGE_RE = re.compile(r"(\d+)\s*(歳|才|ヶ月|ヶ月以上|歳以上)")
-
-
 def _raw_age_text(data: dict[str, Any]) -> Any:
     """記事 JSON から対象年齢の文字列を拾う (front matter の age_min_months と同じ順番)。
 
-    product の target_age → age_range → age → age_band、無ければ persona_fit /
-    technical_specs の age_range、technical_specs.other の年齢らしい行、
-    最後に name_full の「N歳」。
+    順番は age_semantics.article_age_text にだけ書く (知育スコアも同じ文字列で採点する)。
     """
-    product = data.get("product") if isinstance(data.get("product"), dict) else {}
-    raw_age = (
-        product.get("target_age")
-        or product.get("age_range")
-        or product.get("age")
-        or product.get("age_band")
-        or ""
-    )
-    if raw_age:
-        return raw_age
-    persona = data.get("persona_fit") if isinstance(data.get("persona_fit"), dict) else {}
-    specs = data.get("technical_specs") if isinstance(data.get("technical_specs"), dict) else {}
-    raw_age = persona.get("age_range") or specs.get("age_range") or ""
-    if raw_age:
-        return raw_age
-    for spec in specs.get("other") or []:
-        if isinstance(spec, str) and ("年齢" in spec or "才" in spec):
-            return spec
-    name_full = product.get("name_full")
-    if name_full:
-        match = _NAME_FULL_AGE_RE.search(str(name_full))
-        if match:
-            return match.group(0)
-    return ""
+    return article_age_text(data)
 
 
 def _persona_age_text(data: dict[str, Any]) -> str | None:

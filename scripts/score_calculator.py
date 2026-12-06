@@ -26,8 +26,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Optional
 
-from age_semantics import (age_is_estimate, is_seasonal_decoration, months_label, override_age_months,
-                           persona_only_age_text, seasonal_names, spec_age_text)
+from age_semantics import (age_is_estimate, article_age_text, has_age_text, is_seasonal_decoration,
+                           months_label, override_age_months, seasonal_names)
 from brand_normalizer import NormalizedBrand
 from buy_offer_rules import cheapest_purchasable, priced_site_keys
 from filter_raw_per_asin import exclude_title_only
@@ -595,9 +595,10 @@ def calculate(
     # (2026-12-06: 96 本)。「こんな方へ」にしか無い年齢は、下の目安の扱いで 6 になる。
     shown_age = str(product.get("target_age") or product.get("age") or product.get("age_band") or "").strip()
     if not shown_age:
-        shown_age = (str(product.get("age_range") or "").strip()
-                     or spec_age_text(article) or persona_only_age_text(article))
-        if shown_age:
+        fallback = str(article_age_text(article) or "").strip()
+        # 「対象年齢の記載なし」のような年齢でない文字列では採点しない (記載なし = 4 のまま)
+        if has_age_text(fallback):
+            shown_age = fallback
             ag, ar, age_range = _age_fit_score({"target_age": shown_age})
     # 節句・正月の飾り物の「0歳〜」は初節句の赤ちゃんを指し、遊ぶ年齢ではない (#9186)。
     # 年齢は無い扱い (4) にし、「安全に遊び始められる年齢が明確」とは書かない

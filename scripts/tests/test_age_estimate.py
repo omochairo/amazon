@@ -100,6 +100,18 @@ class AgeFitScoreEstimateTest(unittest.TestCase):
         self.assertFalse(age_semantics.age_is_estimate(raw))
         self.assertEqual(self._score(raw).breakdown["age_fit"], 10)
 
+    def test_non_age_text_stays_missing(self):
+        # 「対象年齢の記載なし」で採点しない (agy の指摘。実データに 1 本)
+        raw = {"product": {"asin": "B000TEST12"}, "persona_fit": {"age_range": "対象年齢の記載なし"},
+               "technical_specs": {"other": ["対象年齢の記載なし"]}}
+        self.assertEqual(self._score(raw).breakdown["age_fit"], 4)
+        self.assertFalse(age_semantics.age_is_estimate(raw))
+
+    def test_spec_other_as_string(self):
+        # technical_specs.other が 1 行の文字列でも 1 文字ずつ読まない
+        raw = {"product": {"asin": "B000TEST13"}, "technical_specs": {"other": "対象年齢: 3才以上"}}
+        self.assertEqual(age_semantics.article_age_text(raw), "対象年齢: 3才以上")
+
     def test_seasonal_decoration_has_no_play_age(self):
         # 五月人形の「0歳〜」で「安全に遊び始められる年齢が明確」と書かない (#9186)
         raw = {"product": {"asin": "B000TEST11", "name": "五月人形 兜飾り", "target_age": "0歳〜"}}
