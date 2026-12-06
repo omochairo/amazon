@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-05T02:25:27Z",
+  "generated_at": "2026-12-06T01:42:31Z",
   "model": "gemma4:26b-a4b-it-qat",
   "source_week": "2026-W48",
   "baseline_ctr": 0.031926769368162536,
@@ -7,7 +7,7 @@
     {
       "page": "https://navi.omcha.jp/products/b0h86rpr71/",
       "asin": "B0H86RPR71",
-      "page_coverage_avg": 0.38,
+      "page_coverage_avg": 0.3,
       "queries": [
         {
           "query": "バター スクイーズ 本物 どこで 売っ てる",
@@ -66,14 +66,11 @@
           "query": "バタースクイーズ どこで買える",
           "impressions": 2,
           "position": 11.5,
-          "answered": true,
-          "coverage": 0.7,
-          "missing_aspects": [
-            "実店舗での販売状況（100均、雑貨店など）",
-            "その他のオンラインショップ（楽天、Yahoo!ショッピングなど）の具体的な情報"
-          ],
-          "note": "Amazonが最安値であることは明記されていますが、他の購入手段（実店舗など）に関する情報が不足しています。",
-          "error": null
+          "answered": null,
+          "coverage": null,
+          "missing_aspects": [],
+          "note": "",
+          "error": "500 Server Error: Internal Server Error for url: http://host.docker.internal:11434/api/generate"
         }
       ]
     },
@@ -89,9 +86,7 @@
           "answered": true,
           "coverage": 0.8,
           "missing_aspects": [
-            "他のECサイト（楽天、Yahoo!ショッピング等）の具体的な価格比較",
-            "送料の有無",
-            "中古価格やセール情報の有無"
+            "他のECサイト（楽天、Yahoo!ショッピング等）の具体的な価格比較情報"
           ],
           "note": "Amazonの価格を提示し、最安値圏であることには触れていますが、比較対象となる他のサイトの具体的な価格が示されていないため、完全な「徹底比較」には至っていません。",
           "error": null
@@ -108,7 +103,7 @@
             "価格.comでの価格推移グラフ",
             "価格.comにおけるショップごとの価格比較"
           ],
-          "note": "ユーザーは価格.comでの価格比較や評価を求めていますが、記事はAmazonの価格情報に限定されており、価格.comに関する情報が一切含まれていません。",
+          "note": "ユーザーは価格.comでの価格比較や情報を求めていますが、記事はAmazonの価格情報に限定されており、価格.comに関する記述がありません。",
           "error": null
         },
         {
