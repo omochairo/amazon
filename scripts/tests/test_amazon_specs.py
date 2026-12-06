@@ -68,6 +68,29 @@ class PieceCountTest(unittest.TestCase):
 
     def test_same_number_twice_is_fine(self):
         self.assertEqual(amazon_specs.piece_count(_item("150ピース", ["150 ピース入り"])), "150ピース")
+        # 同じ文で言い直すだけなら読む
+        self.assertEqual(amazon_specs.piece_count(_item("x", ["【157ピースの大ボリューム】157ピース入り"])), "157ピース")
+        self.assertEqual(amazon_specs.piece_count(
+            _item("x", ["ひらがな76ピース:あいうえおから濁音・半濁音まで、ひらがな76ピースを収録"])), "76ピース")
+
+    def test_breakdown_list_is_none(self):
+        # 読点で区切った内訳は全体の数ではない (ドミノ 240 個を 120 と読んでいた)
+        self.assertIsNone(amazon_specs.piece_count(
+            _item("ドミノ 合計240個", ["セット内容:ドミノ 小さいサイズ120ピース、大きいサイズ120ピース 、ギミック24種類"])))
+        self.assertIsNone(amazon_specs.piece_count(
+            _item("x", ["分数パズル円ピース 55ピース、分数パズルバーピース 55ピース、ガイドブック 1冊"])))
+        # 内訳だけ読み飛ばし、全体の数は読む (agy の指摘)
+        self.assertEqual(amazon_specs.piece_count(
+            _item("ドミノ 合計240ピース", ["セット内容:小さいサイズ120ピース、大きいサイズ120ピース"])), "240ピース")
+        # 全体の数になりえない「3パーツ」「1ピース」は内訳の相手に数えない
+        self.assertEqual(amazon_specs.piece_count(_item("x", ["ブロック 150ピース、基本の3パーツ"])), "150ピース")
+        self.assertEqual(amazon_specs.piece_count(_item("x", ["150ピース、1ピースあたり約3cm"])), "150ピース")
+        # 2 つのパズルの組 (「39+23ピース」) は決めない
+        self.assertIsNone(amazon_specs.piece_count(
+            _item("パズル 39+23ピース", ["【ピース数】スーパーマリオ:39ピース、土管:23ピース"])))
+        # シリーズの一覧 (「30ピース、55ピース、80ピースと成長に合わせて」) は読み飛ばし、商品名の数を読む
+        self.assertEqual(amazon_specs.piece_count(
+            _item("はじめてのパズル55ピース", ["30ピース、55ピース、80ピースと成長に合わせて"])), "55ピース")
 
 
 class MissingLinesTest(unittest.TestCase):

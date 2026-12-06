@@ -33,8 +33,9 @@ GAME_TYPES = {"games"}
 _PIECE_RE = re.compile(
     r"(?<![\d.,\-A-Za-z])(?<!各)(?<!各\s)(\d{1,3}(?:,\d{3})+|\d{1,5})\s*"
     r"(?:ピース|pcs|PCS|Pcs|パーツ)(?!\s*[×xX]\s*\d)")
-# 数の直前がこれなら範囲・一覧・掛け算の一部。1 つでもあれば、その商品のピース数は決めない
-_LIST_MARK_RE = re.compile(r"[~〜/・×]\s*$")
+# 数の直前がこれなら範囲・一覧・掛け算・足し算 (「39+23ピース」) の一部。
+# 1 つでもあれば、その商品のピース数は決めない
+_LIST_MARK_RE = re.compile(r"[~〜/・×+＋]\s*$")
 # 箇条書きの丸数字 (「②ピースを…」) は NFKC で数字になるので、正規化の前に消す
 _CIRCLED_RE = re.compile(r"[①-⑳⓪-⓿❶-➓]")
 # 記事の表に既にピース数があるかの判定 (「ピース数: 150」「88パーツ」「150個のパーツ」も含める)
@@ -57,20 +58,35 @@ def _texts(item: dict[str, Any] | None) -> list[str]:
     return [unicodedata.normalize("NFKC", _CIRCLED_RE.sub(" ", s)) for s in out]
 
 
+def _could_be_total(m: re.Match[str]) -> bool:
+    # 「頭・服・ズボンの3パーツ」のような部品の説明・「1ピース」は全体の数ではない
+    n = int(m.group(1).replace(",", ""))
+    return not (n < 2 or ("パーツ" in m.group(0) and n < 10))
+
+
 def piece_count(item: dict[str, Any] | None) -> str | None:
     """「150ピース」「400ピース以上」「約90ピース」。候補が無い・2 つ以上に割れる・迷うものは None。"""
     found: dict[int, str] = {}
     for s in _texts(item):
-        for m in _PIECE_RE.finditer(s):
+        # 「1ピースあたり」「基本の3パーツ」のような全体の数になりえない表記は、内訳の判定にも数えない
+        matches = [m for m in _PIECE_RE.finditer(s) if _could_be_total(m)]
+        # 「小さいサイズ120ピース、大きいサイズ120ピース」「円ピース 55ピース、バーピース 55ピース」:
+        # 読点で区切って次のピース表記が続く内訳の一覧。全体の数ではないので、その項目だけ読み飛ばす
+        # (同じ商品のタイトルの「合計240ピース」は読む。2026-12-06。ドミノ 240 個を 120 と読んでいた)
+        breakdown: set[int] = set()
+        for i in range(len(matches) - 1):
+            cur, nxt = matches[i], matches[i + 1]
+            if re.match(r"\s*[、,，]", s[cur.end():cur.end() + 3]) and nxt.start() - cur.end() <= 40:
+                breakdown.update((i, i + 1))
+        for i, m in enumerate(matches):
+            if i in breakdown:
+                continue
             if _LIST_MARK_RE.search(s[max(0, m.start() - 3):m.start()]):
                 return None
             after = s[m.end():m.end() + 4]
             if re.match(r"\s*[+＋]", after):  # 「480ピース+40枚増量」: 全体の数ではない
                 return None
             n = int(m.group(1).replace(",", ""))
-            # 「頭・服・ズボンの3パーツ」のような部品の説明は全体の数ではない
-            if n < 2 or ("パーツ" in m.group(0) and n < 10):
-                continue
             if after.startswith("以上"):
                 found[n] = f"{n}ピース以上"
             elif after.startswith("相当"):
