@@ -147,7 +147,7 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
 
 def run(keywords_path: pathlib.Path, articles_dir: pathlib.Path, out_path: pathlib.Path,
         limit: int, search_index: str, item_count: int, dry_run: bool,
-        api=None, sleeper=time.sleep) -> dict[str, Any]:
+        api=None, sleeper=time.sleep, verbose: bool = False) -> dict[str, Any]:
     payload = json.loads(keywords_path.read_text(encoding="utf-8"))
     entries = payload.get("keywords") or []
     if limit > 0:
@@ -156,8 +156,10 @@ def run(keywords_path: pathlib.Path, articles_dir: pathlib.Path, out_path: pathl
     logger.info("既存記事 ASIN: %d 件 / 需要キーワード: %d 語", len(existing), len(entries))
 
     if dry_run:
-        logger.info("[dry-run] API を呼ばずに終了する。対象語: %s",
-                    ", ".join(e["keyword"] for e in entries[:5]))
+        # 対象語は GSC 由来の検索語。public の Actions ログには --verbose のときだけ出す。
+        if verbose:
+            logger.info("[dry-run] 対象語: %s", ", ".join(e["keyword"] for e in entries[:5]))
+        logger.info("[dry-run] API を呼ばずに終了する")
         return {"summary": {"keywords_probed": 0}, "results": []}
 
     if api is None:
@@ -169,9 +171,12 @@ def run(keywords_path: pathlib.Path, articles_dir: pathlib.Path, out_path: pathl
         r = probe_keyword(api, e["keyword"], existing, search_index, item_count)
         r["wp_impressions"] = e.get("wp_impressions", 0)
         results.append(r)
-        logger.info("  [%3d/%3d] %-24s hits=%2d new=%2d %s",
-                    i + 1, len(entries), e["keyword"][:24], r["hits"],
-                    len(r["new_asins"]), r["error"] or "")
+        if verbose:
+            logger.info("  [%3d/%3d] %-24s hits=%2d new=%2d %s",
+                        i + 1, len(entries), e["keyword"][:24], r["hits"],
+                        len(r["new_asins"]), r["error"] or "")
+        elif (i + 1) % 20 == 0 or i + 1 == len(entries):
+            logger.info("  進行 %d/%d 語", i + 1, len(entries))
         if i + 1 < len(entries):
             sleeper(SLEEP_SECONDS)
 
@@ -205,9 +210,11 @@ def main() -> int:
     ap.add_argument("--search-index", default=DEFAULT_SEARCH_INDEX)
     ap.add_argument("--item-count", type=int, default=DEFAULT_ITEM_COUNT)
     ap.add_argument("--dry-run", action="store_true", help="API を一切呼ばない")
+    ap.add_argument("--verbose", action="store_true", help="検索語ごとの行を出す (public のログでは使わない)")
     args = ap.parse_args()
     run(pathlib.Path(args.keywords), pathlib.Path(args.articles_dir), pathlib.Path(args.out),
-        args.limit, args.search_index, args.item_count, args.dry_run)
+        args.limit, args.search_index, args.item_count, args.dry_run,
+        verbose=args.verbose)
     return 0
 
 

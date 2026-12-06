@@ -15,7 +15,7 @@ name: Article Feedback Monthly Rollup
 #   - GA4 custom dimension `rating` が未登録の間は rating 内訳なしで
 #     event 件数のみのレポートに自動 degrade する (scripts/fetch_ga4_article_feedback.py)。
 #   - main への data commit は行わない (data/analytics/ 配下の他 detect_*.json と
-#     同様、artifact upload のみ。App token 不要)。
+#     同様、commit も artifact も無し。GA4 の数を public に残さない。App token 不要)。
 #   - Issue 起票は「月 1 件」: 同月の open Issue があれば新規作成せずコメント追記
 #     (scripts/open_article_feedback_issue.py の marker guard)。
 #
@@ -111,20 +111,7 @@ jobs:
           python scripts/detect_article_feedback_worst_pages.py \
             --min-total "$INPUT_MIN_TOTAL" \
             --max-results "$INPUT_MAX_RESULTS"
-          echo "--- preview (data/analytics/article_feedback_worst_pages.json) ---"
-          python -c "import json; d=json.load(open('data/analytics/article_feedback_worst_pages.json',encoding='utf-8')); print(json.dumps(d, ensure_ascii=False, indent=2)[:2000])"
-          echo "--- end preview ---"
-
-      - name: Upload artifacts
-        if: steps.fetch.outputs.available == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: article-feedback-monthly-${{ github.run_id }}
-          path: |
-            data/analytics/article_feedback_monthly.json
-            data/analytics/article_feedback_worst_pages.json
-          retention-days: 90
-          if-no-files-found: warn
+          # GA4 のページ別の数は public のログ・artifact に出さない (preview / artifact upload を廃止)
 
       - name: Open or update monthly Issue
         if: steps.fetch.outputs.available == 'true'

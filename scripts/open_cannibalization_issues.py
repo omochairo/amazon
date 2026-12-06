@@ -151,13 +151,13 @@ def main() -> int:
         query = d["query"]
         if query in taken:
             reason = "dismissed as wontfix" if query in dismissed else "already open"
-            logger.info("skip (%s): %s", reason, query)
+            logger.info("skip (%s)", reason)
             continue
         title = (f"[A-3] Query cannibalization: \"{query}\" "
                  f"({d['competing_page_count']} URLs, imp={d['total_impressions']})")
         body = render_body(d, src_range=src_range)
         if args.dry_run:
-            logger.info("would create: %s", title)
+            logger.info("would create 1 Issue")
             continue
         url = create_issue(args.repo, title, body)
         logger.info("created: %s", url)

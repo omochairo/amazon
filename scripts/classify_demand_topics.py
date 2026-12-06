@@ -207,8 +207,8 @@ def run(
     logger.info("WP 由来 需要クエリ %d 件 (wp_imp>=%d)", report["total_queries"], min_wp_impressions)
     for name in list(BUCKET_ORDER) + [UNCLASSIFIED]:
         s = report["summary"][name]
-        logger.info("  %-13s %4d 件 / imp %8d  (%s)",
-                    name, s["queries"], s["wp_impressions"], s["label"])
+        # 表示回数は GSC の実数値なので public のログには出さない (件数だけ)
+        logger.info("  %-13s %4d 件  (%s)", name, s["queries"], s["label"])
 
     if not dry_run:
         out_path.parent.mkdir(parents=True, exist_ok=True)

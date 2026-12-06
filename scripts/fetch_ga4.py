@@ -355,9 +355,8 @@ def main() -> int:
     out = pathlib.Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-    logger.info("wrote %s (%d page rows, %d total PV)",
-                out, result["totals"]["rows_by_page"],
-                result["totals"]["screenPageViews_sum"])
+    # PV の合計は public のログに出さない (行数だけ)
+    logger.info("wrote %s (%d page rows)", out, result["totals"]["rows_by_page"])
     return 0
 
 

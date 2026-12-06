@@ -677,22 +677,19 @@ def run(terms_path: pathlib.Path, topics_path: pathlib.Path, out_path: pathlib.P
                    ubersuggest_missing_inputs=ubersuggest_missing)
 
     s = result["summary"]
-    logger.info("検索キーワード %d 件 / 需要 %d imp (buckets=%s)",
-                s["keywords"], s["wp_impressions"], ",".join(buckets))
-    logger.info("  除外 %d 語 / %d imp (Amazon 非販売など)",
-                s["excluded_terms"], s["excluded_wp_impressions"])
+    # 表示回数・クリック数・volume は public の Actions ログに出さない (語数だけ)
+    logger.info("検索キーワード %d 件 (buckets=%s)", s["keywords"], ",".join(buckets))
+    logger.info("  除外 %d 語 (Amazon 非販売など)", s["excluded_terms"])
     logger.info("  修飾語を落として空になった需要クエリ: %d 件", s["dropped_empty_after_strip"])
-    logger.info("  供給 probe で 0 件だった語 (商品名として通らない): %d 語 / %d imp",
-                s["dropped_no_supply"], s["dropped_no_supply_wp_impressions"])
+    logger.info("  供給 probe で 0 件だった語 (商品名として通らない): %d 語",
+                s["dropped_no_supply"])
     if rank_guard_enabled and not wp_rank_stats:
         logger.warning("  WP順位ガード: 履歴データが無いため無効 (fail-open)")
     else:
-        logger.info("  WP順位ガードで除外 %d 語 (WP保護クリック %d, WP順位履歴 最終 %s)",
-                    s["dropped_wp_ranked"], s["dropped_wp_ranked_clicks"],
-                    wp_history_last or "-")
-    logger.info("  Ubersuggest 由来 %d 語 (volume 合計 %d, ガード除外 %d)",
-                s["ubersuggest_keywords"], s["ubersuggest_volume"],
-                s["ubersuggest_dropped_wp_ranked"])
+        logger.info("  WP順位ガードで除外 %d 語 (WP順位履歴 最終 %s)",
+                    s["dropped_wp_ranked"], wp_history_last or "-")
+    logger.info("  Ubersuggest 由来 %d 語 (ガード除外 %d)",
+                s["ubersuggest_keywords"], s["ubersuggest_dropped_wp_ranked"])
     if s["ubersuggest_missing_inputs"]:
         logger.warning("  Ubersuggest 入力欠損 (fail-open): %s",
                        ",".join(s["ubersuggest_missing_inputs"]))
