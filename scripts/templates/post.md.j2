@@ -99,7 +99,7 @@
 {{ buy_box('buy-top', 'top') }}
 </section>
 
-{% if persona_fit %}
+{% if persona_fit %}{# persona_age_text は build_post._persona_age_text (商品カードと同じ下限にそろえた年齢)。未定義なら書き手の値 #}{% set persona_age_text = persona_age_text if persona_age_text is defined else persona_fit.age_range %}
 <aside class="persona-fit"><strong>この記事はこんな方へ</strong>{% if age_override_label %}<span class="persona-fit__age">対象年齢：<strong>{{ age_override_label }}</strong>（メーカー公表）</span>{% elif persona_age_text %}<span class="persona-fit__age">{% if age_is_estimate %}対象年齢（目安）：{% else %}対象年齢：{% endif %}<strong>{{ persona_age_text }}</strong></span>{% endif %}<ul>{% for r in persona_fit.recommended_for %}<li>{{ r }}</li>{% endfor %}</ul>{% if persona_fit.not_recommended_for %}<div class="persona-fit__caution"><strong>🤔 逆に、こんな方は別の商品も検討を</strong><ul>{% for n in persona_fit.not_recommended_for %}<li>{{ n }}</li>{% endfor %}</ul></div>{% endif %}</aside>
 {% endif %}
 
