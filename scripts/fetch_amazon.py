@@ -1717,8 +1717,11 @@ def main():
                 normalized = normalize_api_item(it, tag, "Amazon")
                 # ASIN 出自台帳 (#4964 観察項目3) 用。この検索ループの外では
                 # kw (検索語) が失われるため、item に残せるのはここだけ。
-                normalized["source_keyword"] = kw
                 normalized["lane"] = classify_keyword_lane(kw, user_keywords, demand_kws, cluster_kws)
+                # 需要枠の語は本家 omcha.jp の GSC の検索語から作ったもの。data/raw/ は public に
+                # コミットされるので、需要枠では語を残さない (使うのは lane だけ。CLAUDE.md
+                # 「GSC / GA4 の出力は private の置き場にある」)
+                normalized["source_keyword"] = None if normalized["lane"] == "demand" else kw
                 items.append(normalized)
                 if _is_jules_eligible(normalized):
                     new_for_jules += 1

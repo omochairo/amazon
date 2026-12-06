@@ -219,16 +219,15 @@ def detect(gsc: dict[str, Any], *,
     totals = gsc.get("totals", {})
     baseline, baseline_source = compute_baseline_ctr(totals)
     threshold = max(baseline * ratio, abs_min_threshold)
-    logger.info("baseline_ctr=%.4f (source=%s), threshold=%.4f (ratio=%.2f, abs_min=%.4f)",
-                baseline, baseline_source, threshold, ratio, abs_min_threshold)
+    # CTR の実数値は public の Actions ログに出さない (出どころと設定だけ)
+    logger.info("baseline_ctr computed (source=%s, ratio=%.2f)", baseline_source, ratio)
     usable_bands = {
         band: v for band, v in (band_ctr or {}).items()
         if v.get("impressions", 0) >= MIN_BAND_IMPRESSIONS
     }
     if band_ctr is not None:
-        logger.info("position-band expected CTR: %s (alpha=%.3f, min_band_imp=%d)",
-                    {b: round(v["ctr"], 4) for b, v in usable_bands.items()},
-                    alpha, MIN_BAND_IMPRESSIONS)
+        logger.info("position-band expected CTR: %d band(s) usable (alpha=%.3f, min_band_imp=%d)",
+                    len(usable_bands), alpha, MIN_BAND_IMPRESSIONS)
 
     queries_by_page = collect_top_queries_by_page(gsc.get("by_combo", []), top_queries_per_page)
     known_by_page = sum_known_query_impressions(gsc.get("by_combo", []))
@@ -356,8 +355,7 @@ def main() -> int:
     out = pathlib.Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-    logger.info("wrote %s (%d detected, baseline_ctr=%.4f)",
-                out, len(result["detected"]), result["baseline_ctr"])
+    logger.info("wrote %s (%d detected)", out, len(result["detected"]))
     return 0
 
 

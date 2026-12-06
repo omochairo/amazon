@@ -528,6 +528,9 @@ def generate(args, env, state, ledger, stats, today, today_iso, calls, tokens):
     """対象を選び、書いて、PR (dry-run なら保存) まで。戻り値は終了コード。"""
     repo = Path(args.repo_dir)
     run_dir = state / "runs" / (ledger.run_id)
+    # build_brand_query_context.py が読む gsc_history/ は private の置き場にある (記事レーンと同じ取り込み)。
+    # 開いた PR や枠で止まる回は取り込まない
+    wl.pull_private_analytics(env, ledger)
     r = env.run([env.python, "scripts/build_brand_hub_stats.py"])
     if r.returncode != 0:
         raise RuntimeError("build_brand_hub_stats failed: %s" % (r.stderr or r.stdout or "").strip()[-300:])
