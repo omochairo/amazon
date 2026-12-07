@@ -138,13 +138,13 @@ def main() -> int:
         url = d["url"]
         if url in taken:
             reason = "dismissed as wontfix" if url in dismissed else "already open"
-            logger.info("skip (%s): %s", reason, url)
+            logger.info("skip (%s)", reason)
             continue
         title = (f"[A-5] Internal-link orphan: {url} "
                  f"(entrance {d['entrance_ratio']*100:.0f}%, internal={d['internal_pageviews']})")
         body = render_body(d, src_range=src_range)
         if args.dry_run:
-            logger.info("would create: %s", title)
+            logger.info("would create 1 Issue")
             continue
         u = create_issue(args.repo, title, body)
         logger.info("created: %s", u)
