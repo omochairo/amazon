@@ -85,19 +85,19 @@
  "B000LVJSLK": {
   "sites": 0,
   "need": 2,
-  "checked_at": "2026-12-07",
+  "checked_at": "2026-12-08",
   "checked_urls": [
    "https://4line.kokera.net",
+   "https://heiwa-kogyo.net/receipt",
    "https://kakaku.com/item/S0000363765",
    "https://www.eurobus.jp?pid=31464144",
    "https://www.roomie.jp/2024/10/1301057",
-   "https://www.smartschool.jp/products/detail.php?product_id=41222&small_category_id=469",
-   "https://www.youtube.com/watch?v=qYeUfNdG_kg"
+   "https://www.smartschool.jp/products/detail.php?product_id=41222&small_category_id=469"
   ],
-  "checks": 1,
+  "checks": 2,
   "first_seen": "2026-07-13",
   "state": "article_short",
-  "recheck_after": "2027-01-06"
+  "recheck_after": "2027-01-07"
  },
  "B000P4LG2W": {
   "sites": 0,
@@ -123,6 +123,20 @@
   "checks": 1,
   "state": "insufficient",
   "recheck_after": "2027-03-04"
+ },
+ "B001FB6GEW": {
+  "sites": 1,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "http://www.yarucan.jp/item/4521718712321",
+   "https://tavily.com/knowledge/company/cx8o0zpxtsPu",
+   "https://www.artec-kk.co.jp/goods/bousai?product-id=071232",
+   "https://www.bousaikan.jp/444043.html"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
  },
  "B002EL4D2O": {
   "sites": 0,
@@ -491,6 +505,18 @@
   "state": "insufficient",
   "recheck_after": "2027-02-23"
  },
+ "B00LTJV1AY": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://www.segatoys.co.jp/toy/741",
+   "https://www.youtube.com/watch?v=v0NXctQY6vI"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
+ },
  "B00PVBUQFC": {
   "sites": 0,
   "need": 2,
@@ -534,6 +560,18 @@
   "checks": 1,
   "state": "insufficient",
   "recheck_after": "2027-02-25"
+ },
+ "B01C5LE6I8": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://www.kagunosato.com/c/goods/goods_0144/goods_0159/f1-0028",
+   "https://www.youtube.com/watch?v=hy_InEvyH78"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
  },
  "B01C5LE886": {
   "sites": 0,
@@ -708,6 +746,18 @@
   "state": "insufficient",
   "recheck_after": "2027-02-22"
  },
+ "B07F6KF286": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://chachacha-toy.com/column/2yr-anpanman-toys",
+   "https://www.joypalette.co.jp/products-toy/%E3%81%8A%E3%81%B5%E3%82%8D%E3%81%A7%E3%83%94%E3%83%83%E3%83%94%EF%BC%81%E3%82%A2%E3%83%B3%E3%83%91%E3%83%B3%E3%83%9E%E3%83%B3%E3%81%AE10%E3%81%BE%E3%81%A7%E3%81%8B%E3%81%9E%E3%81%88%E3%82%8B%E3%81%88.html"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
+ },
  "B07FB5JR7F": {
   "sites": 0,
   "need": 2,
@@ -754,6 +804,20 @@
  "B07H3SGVV2": {
   "state": "written",
   "checked_at": "2026-12-07"
+ },
+ "B07HYX68Q6": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://ameblo.jp/nonntaponn/entry-11368664353.html",
+   "https://nihongoraku.co.jp/goods/brand/boomwhackers-doremi-pipe",
+   "https://www.koyodogakki.co.jp/boomwhacker.htm",
+   "https://www.youtube.com/watch?v=y4xEmAXHi9Y"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
  },
  "B07J55X8H9": {
   "state": "written",
@@ -877,9 +941,66 @@
   "state": "insufficient",
   "recheck_after": "2027-03-04"
  },
+ "B07PK2BWGS": {
+  "sites": 2,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://tavily.com/knowledge/company/dWbkyCddGIrr",
+   "https://www.kawada-toys.com/brand/hape/catalog/e3739",
+   "https://www.youtube.com/watch?v=KYZ-UxzK_Hw"
+  ],
+  "checks": 1,
+  "state": "writable",
+  "material_requested": "2026-12-08",
+  "material_wait_until": "2026-12-10",
+  "material_pool": "sourced-backlog",
+  "material_source_keyword": null
+ },
+ "B07PQRBV8V": {
+  "sites": 2,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://achikochi-data.com/product_popularity_ranking_2189086051",
+   "https://cocoro-hare.net/karakaratumiki/",
+   "https://karakaratsumiki.com/products/%E3%81%8B%E3%82%89%E3%81%8B%E3%82%89%E3%81%A4%E3%81%BF%E3%81%8D108%E3%80%8A9x27x108mm%E3%80%8B-2",
+   "https://ramune-kids.com/blogs/news/tsumiki-guide",
+   "https://tomomiko-nikoniko.net/kapla-karakaratsumiki-chigai",
+   "https://toysub.net/times/article/tumiki-longtime-omocha",
+   "https://www.miyazaki-karakara.com/about-karakaratsumiki/",
+   "https://www.youtube.com/watch?v=DWN_KDu1uPM",
+   "https://www.yurumoku.online/からからつみき：木育にもぴったり！遊びと学び/"
+  ],
+  "checks": 1,
+  "first_seen": "2026-07-13",
+  "state": "writable_article",
+  "material_requested": "2026-12-08",
+  "material_wait_until": "2026-12-10",
+  "material_pool": "rewrite-queue",
+  "material_source_keyword": null
+ },
  "B07SQPJGK3": {
   "state": "written",
   "checked_at": "2026-12-07"
+ },
+ "B07V4Q2MG2": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://arclightgames.jp/product/ito",
+   "https://boardgamegeek.com/boardgame/327778/ito",
+   "https://boku-boardgame.net/ito",
+   "https://group.kadokawa.co.jp/information/promotional_topics/article-15142.html",
+   "https://kakaku.com/item/S0000994716",
+   "https://note.com/tomoaki25/n/n19ebe01513ea",
+   "https://www.arcanewonders.com/product/ito",
+   "https://www.youtube.com/watch?v=LVFR5eCDvP4"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
  },
  "B07VNRSNBS": {
   "state": "written",
@@ -908,6 +1029,18 @@
   "checks": 1,
   "state": "insufficient",
   "recheck_after": "2027-02-23"
+ },
+ "B0837KJWD4": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://rikei-logistics.com/sankyu",
+   "https://www.legacystation.com/hape-e3168-toddler-bread-basket-48698"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
  },
  "B083JSTW38": {
   "sites": 0,
@@ -999,6 +1132,24 @@
   "checks": 1,
   "state": "insufficient",
   "recheck_after": "2027-03-04"
+ },
+ "B08GM26LSC": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://kakaku.com/item/S0000911112",
+   "https://newscast.jp/news/0168183",
+   "https://note.com/marikko_handmade/n/n6192eda711b7",
+   "https://wellulu.com/moderate-exercise/fitness/3608",
+   "https://www.atpress.ne.jp/news/0168183",
+   "https://www.oisixradaichi.co.jp/news/posts/20180720_kit_flavoredwater",
+   "https://www.takaratomy.co.jp/products/sumikko/goods/feltymichine.html",
+   "https://www.youtube.com/watch?v=K9IVyTztORw"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
  },
  "B08KVYS3R7": {
   "sites": 0,
@@ -1302,6 +1453,15 @@
   "state": "insufficient",
   "recheck_after": "2027-02-26"
  },
+ "B09T3GTTH4": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
+ },
  "B09VBZWNW7": {
   "sites": 0,
   "need": 2,
@@ -1337,6 +1497,24 @@
   "checks": 1,
   "state": "insufficient",
   "recheck_after": "2027-03-01"
+ },
+ "B09ZB21G3W": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://cocreco.kodansha.co.jp/genki/news/vc2cs",
+   "https://ja.wikipedia.org/wiki/%E3%83%99%E3%82%A4%E3%83%93%E3%83%BC%E3%82%B7%E3%83%A3%E3%83%BC%E3%82%AF%E3%83%BB%E3%83%93%E3%83%83%E3%82%B0%E3%83%BB%E3%82%B7%E3%83%A7%E3%83%BC",
+   "https://prtimes.jp/main/html/rd/p/000000026.000010750.html",
+   "https://web.archive.org/web/20221210043558/https://www.bsjapanext.co.jp/program/babyshark",
+   "https://www.agatsuma.co.jp/product/pinocchio/1809.php",
+   "https://www.pinkfong.com/ja/characters?filter=baby_shark",
+   "https://www.worldfolksong.com/sp/kids/song/baby-shark.html",
+   "https://www.youtube.com/watch?v=jjBh6n7ziFk"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
  },
  "B0B3QXGKY9": {
   "sites": 0,
@@ -1543,6 +1721,19 @@
   "state": "insufficient",
   "recheck_after": "2027-02-23"
  },
+ "B0BYC5BJ1R": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://chiiku-bu.com/natuyasumi-jiyuukenkyu-osusume-kousaku-preschool-natu",
+   "https://wisely-slow.com?p=12541",
+   "https://www.youtube.com/watch?v=rZ4gAaHjSGg"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
+ },
  "B0C1J6T8PJ": {
   "state": "written",
   "checked_at": "2026-12-07"
@@ -1564,6 +1755,18 @@
   "first_seen": "2026-07-13",
   "state": "article_short",
   "recheck_after": "2026-12-26"
+ },
+ "B0C27VZMBL": {
+  "sites": 1,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://puzzle.epoch.jp/kids/picture-puzzle/details/25-242",
+   "https://toysub.net/nenrei/3sai/2096"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
  },
  "B0C426GV4S": {
   "sites": 0,
@@ -1872,6 +2075,34 @@
   "state": "insufficient",
   "recheck_after": "2027-02-22"
  },
+ "B0CNP7JKJW": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://www.inoverhome.de/dp/a5190121495004",
+   "https://www.mocco.jp"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
+ },
+ "B0CNP88C6Q": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://kakaku.com/item/S0000363590",
+   "https://kousaku.raku-uru.jp/item-list?categoryId=76500",
+   "https://www.eurobus.jp?mode=grp&gid=586731",
+   "https://www.instagram.com/heiwa_mocco_insta",
+   "https://www.satofull.jp/products/detail.php?product_id=3387388",
+   "https://zenplus.jp/hk/heiwa-kogyo-mocco-wooden-craft-kit-airplane-wooden-toy-craft-vehicle-ages-6-and-u/p/smile-factory-japan:f7126d3a-2e36-4fee-b4d1-06980ab13dc7"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
+ },
  "B0CP8P47ZL": {
   "state": "written",
   "checked_at": "2026-12-07"
@@ -1925,6 +2156,23 @@
   "state": "insufficient",
   "recheck_after": "2027-02-26"
  },
+ "B0CXPNKBG5": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://en.wikipedia.org/wiki/Lite-Brite",
+   "https://www.basicfun.com/product/lite-brite-classic",
+   "https://www.facebook.com/VintageAdsRetro/videos/lite-brite-1970s/909287471750963",
+   "https://www.farmandhomesupply.com/basic-fun-lite-brite-classic-favorite-retro-toy.html",
+   "https://www.ohssupply-japan.com/litebrite",
+   "https://www.pinterest.com/pin/243968504802550340",
+   "https://www.youtube.com/watch?v=yN21Ex9JeHc"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
+ },
  "B0CYL3C3Q6": {
   "sites": 0,
   "need": 2,
@@ -1937,6 +2185,18 @@
   "checks": 1,
   "state": "insufficient",
   "recheck_after": "2027-03-04"
+ },
+ "B0D16T1DQP": {
+  "sites": 1,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://akadepamizutani.net/product-list/detail/an_osusi",
+   "https://www.anpanman.jp/goods/7kj1z5hqltvdacjm.html"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
  },
  "B0D1GB6JML": {
   "sites": 0,
@@ -2135,6 +2395,23 @@
   "state": "insufficient",
   "recheck_after": "2027-03-04"
  },
+ "B0D95DBWG7": {
+  "sites": 3,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://cocreco.kodansha.co.jp/cocreco/general/life/BHEKd",
+   "https://tavily.com/knowledge/company/vc8JCzb6vTtq",
+   "https://www.agatsuma.co.jp/product/loveami",
+   "https://www.youtube.com/watch?v=r3TcQbTMXm4"
+  ],
+  "checks": 1,
+  "state": "writable",
+  "material_requested": "2026-12-08",
+  "material_wait_until": "2026-12-10",
+  "material_pool": "sourced-backlog",
+  "material_source_keyword": null
+ },
  "B0D9JD9NNF": {
   "sites": 1,
   "need": 2,
@@ -2153,18 +2430,17 @@
  "B0D9XG6RHM": {
   "sites": 0,
   "need": 2,
-  "checked_at": "2026-11-24",
+  "checked_at": "2026-12-08",
   "checked_urls": [
    "https://amazone.staba.jp/aiai/2026/09/22/%E3%82%AA%E3%83%B3%E3%83%80onda-%E7%8E%A9%E5%85%B7-%E3%81%8A%E3%81%BE%E3%81%BE%E3%81%94%E3%81%A8-%E3%81%84%E3%82%8D%E3%81%84%E3%82%8D%E3%83%91%E3%83%B3%E3%81%AE%E3%81%A4%E3%82%81%E3%81%82%E3%82%8F",
-   "https://www.instagram.com/ondahanabi",
-   "https://www.toysonda.co.jp/_files/ugd/d16d54_f442dd8ae90241f6812cd0b6e32ec013.pdf?index=true",
-   "https://www.youtube.com/watch?v=G8O_axqhmIY",
-   "https://x.com/toysonda/status/1872496724759167148"
+   "https://hugkum.sho.jp/94534",
+   "https://www.atpress.ne.jp/news/319787",
+   "https://www.youtube.com/watch?v=G8O_axqhmIY"
   ],
-  "checks": 1,
+  "checks": 2,
   "first_seen": "2026-07-13",
   "state": "article_short",
-  "recheck_after": "2026-12-24"
+  "recheck_after": "2027-01-07"
  },
  "B0DB572GLR": {
   "sites": 0,
@@ -2264,6 +2540,37 @@
   "checks": 1,
   "state": "insufficient",
   "recheck_after": "2027-02-23"
+ },
+ "B0DKTDNFK3": {
+  "sites": 2,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "http://caruncoron.com/product.php?id=391761",
+   "https://www.ensky.co.jp/item/27226.html"
+  ],
+  "checks": 1,
+  "state": "writable",
+  "material_requested": "2026-12-08",
+  "material_wait_until": "2026-12-10",
+  "material_pool": "sourced-backlog",
+  "material_source_keyword": null
+ },
+ "B0DKTJY7G2": {
+  "sites": 2,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://hobby.dengeki.com/news/2387014",
+   "https://www.ensky.co.jp/item/27230.html",
+   "https://www.ndw.jp/mario-goods-240807"
+  ],
+  "checks": 1,
+  "state": "writable",
+  "material_requested": "2026-12-08",
+  "material_wait_until": "2026-12-10",
+  "material_pool": "sourced-backlog",
+  "material_source_keyword": null
  },
  "B0DMNHR2YN": {
   "sites": 1,
@@ -2394,6 +2701,22 @@
   "state": "insufficient",
   "recheck_after": "2027-02-23"
  },
+ "B0DYCSQJGM": {
+  "sites": 1,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://dtimes.jp/post-1125570",
+   "https://prtimes.jp/main/html/rd/p/000000076.000076359.html",
+   "https://puzzle-pedia.com/yanoman-70-20",
+   "https://tavily.com/knowledge/company/s6o2jm8ST6Yk",
+   "https://www.ake-labo.com/products/4979817070307",
+   "https://www.yanoman.co.jp/topic/copain"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
+ },
  "B0DYJ9NS7B": {
   "sites": 0,
   "need": 2,
@@ -2435,6 +2758,21 @@
   "first_seen": "2026-07-13",
   "state": "article_short",
   "recheck_after": "2027-01-05"
+ },
+ "B0F4QJSJ98": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://keepon-web.com?pid=186112772",
+   "https://tavily.com/knowledge/company/RIm1ufGztV8r",
+   "https://www.cocodecow.com/coco/gi/CD860M",
+   "https://www.forest.co.jp/Forestway/gi/J690TN",
+   "https://www.yumegazai.com/Product/tc-21771"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
  },
  "B0F59NM7KM": {
   "sites": 1,
@@ -2681,23 +3019,8 @@
   "recheck_after": "2027-03-06"
  },
  "B0FHVH6JML": {
-  "sites": 6,
-  "need": 2,
-  "checked_at": "2026-12-06",
-  "checked_urls": [
-   "https://art-play.or.jp/archives/1date/2025/08",
-   "https://buralog.jp/amazon-b0fhvh6jml-buying-guide",
-   "https://digitalpr.jp/r/120167",
-   "https://edu.watch.impress.co.jp/docs/news/2064500.html",
-   "https://toyfoundation.org/ttf/ttf/events/toty/awards/recap.aspx",
-   "https://www.hmv.co.jp/artist_%E4%B8%96%E7%95%8C%E3%81%AE%E8%B3%9E%E5%8F%96%E6%9D%90%E7%8F%AD_000000000859424/item_%E5%A5%BD%E3%81%8D%E3%81%8B%E3%82%89%E3%81%AF%E3%81%98%E3%81%BE%E3%82%8B-%E6%9C%AA%E6%9D%A5%E3%81%AB%E3%81%A4%E3%81%AA%E3%81%8C%E3%82%8B%E3%80%8C%E4%B8%96%E7%95%8C%E3%81%AE%E8%B3%9E%E3%80%8D-2-%E3%83%A2%E3%83%8E%E3%81%A5%E3%81%8F%E3%82%8A%E3%81%AB%E5%A4%A2%E4%B8%AD%E3%81%AA%E3%81%8D%E3%81%BF%E3%81%B8_11567151",
-   "https://www.hokkyodai.ac.jp/info_topics_hue/honbu/detail/20604.html",
-   "https://www.spielwarenmesse.de/en/mag/toy-market-news/the-toy-foundation-announces-2025-toy-of-the-year-award-finalists",
-   "https://www.u-presscenter.jp/article/5334"
-  ],
-  "checks": 2,
-  "first_seen": "2026-07-13",
-  "state": "writable_article"
+  "state": "written",
+  "checked_at": "2026-12-08"
  },
  "B0FKSKKDM5": {
   "sites": 0,
@@ -2814,6 +3137,24 @@
   "state": "written",
   "checked_at": "2026-11-24"
  },
+ "B0FSJZW73G": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://baike.baidu.com/ja/item/PAW%20Patrol/1566257",
+   "https://heim.jp/magazine/247100",
+   "https://hobby.dengeki.com/news/720421",
+   "https://ja.alegsaonline.com/art/75259",
+   "https://my-best.com/categories/1460",
+   "https://w.atwiki.jp/aniwotawiki/pages/43386.html",
+   "https://www.tv-tokyo.co.jp/information/2019/03/05/214264.html",
+   "https://www.youtube.com/watch?v=HZ72ery0H00"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
+ },
  "B0FTM26PRG": {
   "sites": 0,
   "need": 2,
@@ -2836,6 +3177,15 @@
   "checks": 1,
   "state": "insufficient",
   "recheck_after": "2027-02-25"
+ },
+ "B0FTX2GX3N": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
  },
  "B0FVF6R1KJ": {
   "sites": 0,
@@ -2892,6 +3242,19 @@
   "state": "insufficient",
   "recheck_after": "2027-03-04"
  },
+ "B0FXG5CTC8": {
+  "sites": 1,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://jigsaw.tenyo.jp",
+   "https://tenyo.jp/series/childkid",
+   "https://tenyo.store/collections/jigsaw"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
+ },
  "B0FXWRM3SJ": {
   "sites": 0,
   "need": 2,
@@ -2916,6 +3279,21 @@
   "checks": 1,
   "state": "insufficient",
   "recheck_after": "2027-02-24"
+ },
+ "B0FXZZX9M1": {
+  "sites": 0,
+  "need": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://review.tanabeconsulting.co.jp/modelcompanies/54054",
+   "https://toy.bandai.co.jp/ja/series/anpanman/item?c=ap-firstblock",
+   "https://tsunagarujp.mext.go.jp",
+   "https://www.kantei.go.jp/jp/mail/pdf/2021/0412_01.pdf",
+   "https://www.youtube.com/watch?v=t0964rS2CJU"
+  ],
+  "checks": 1,
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
  },
  "B0G2TGVFF9": {
   "sites": 0,
@@ -3014,6 +3392,10 @@
   "state": "insufficient",
   "recheck_after": "2027-02-25"
  },
+ "B0G5HLGT1Y": {
+  "state": "written",
+  "checked_at": "2026-12-08"
+ },
  "B0G5YMFYX3": {
   "sites": 0,
   "need": 1,
@@ -3042,6 +3424,19 @@
   "state": "written",
   "checked_at": "2026-12-01"
  },
+ "B0GFTZPPMT": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://kodomo-booster.com/articles/383",
+   "https://www.youtube.com/watch?v=_sFTNeEZCy8"
+  ],
+  "checks": 1,
+  "first_seen": "2026-11-07",
+  "state": "waiting_new",
+  "recheck_after": "2027-01-06"
+ },
  "B0GGSTTS1R": {
   "sites": 0,
   "need": 1,
@@ -3056,6 +3451,10 @@
   "state": "written",
   "checked_at": "2026-12-06"
  },
+ "B0GJWYCRHB": {
+  "state": "written",
+  "checked_at": "2026-12-08"
+ },
  "B0GKZSKGND": {
   "sites": 0,
   "need": 1,
@@ -3067,14 +3466,21 @@
   "recheck_after": "2027-02-24"
  },
  "B0GKZSN3N2": {
-  "sites": 0,
+  "sites": 4,
   "need": 1,
-  "checked_at": "2026-11-24",
-  "checked_urls": [],
-  "checks": 1,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://aquwa.co.jp/2026/03/26/kaechaoh-misterdonut",
+   "https://greenbeans.com/products/14977554617615/details",
+   "https://prtimes.jp/main/html/rd/p/000000063.000045551.html",
+   "https://www.appbank.net/tag/%E3%83%9F%E3%82%B9%E3%82%BF%E3%83%BC%E3%83%89%E3%83%BC%E3%83%8A%E3%83%84",
+   "https://www.jpubb.com/press/4438529",
+   "https://www.pilot-toy.com",
+   "https://www.youtube.com/watch?v=OsjpdnV0ylc"
+  ],
+  "checks": 2,
   "first_seen": "2026-10-18",
-  "state": "waiting_new",
-  "recheck_after": "2026-12-17"
+  "state": "writable"
  },
  "B0GLX274WW": {
   "sites": 0,
@@ -3194,6 +3600,57 @@
   "first_seen": "2026-11-10",
   "state": "waiting_new",
   "recheck_after": "2026-12-10"
+ },
+ "B0GSFXDVXS": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://dailynewsagency.com/2013/09/02/the-rise-of-live-action-mih",
+   "https://green-summit.jp/gokko-asobi-19",
+   "https://kakuyomu.jp/works/1177354054887380284/episodes/1177354054887783425",
+   "https://note.com/25202199/n/n974d4f4fc39f",
+   "https://prtimes.jp/main/html/rd/p/000000038.000070555.html",
+   "https://vocadb.net/S/792919",
+   "https://worksight.substack.com/p/106",
+   "https://yanyantukeboono.hatenablog.com/entry/2019/02/17/190008"
+  ],
+  "checks": 1,
+  "first_seen": "2026-07-15",
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
+ },
+ "B0GSG2TXBN": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://dailynewsagency.com/2013/09/02/the-rise-of-live-action-mih",
+   "https://netmall.hardoff.co.jp/hashtag/%E3%83%AD%E3%83%BC%E3%83%AB%E3%83%97%E3%83%AC%E3%82%A4%E3%83%B3%E3%82%B0%E3%82%B2%E3%83%BC%E3%83%A0?p=3",
+   "https://note.com/25202199/n/n974d4f4fc39f",
+   "https://prtimes.jp/main/html/rd/p/000000038.000070555.html",
+   "https://worksight.substack.com/p/106",
+   "https://www.instagram.com/reel/Dc-hyeHJP0C",
+   "https://www.reddit.com/r/rpg/comments/1hvh1p2/rpgs_for_hyperactive_small_kids_35?tl=ja",
+   "https://yanyantukeboono.hatenablog.com/entry/2019/02/17/190008"
+  ],
+  "checks": 1,
+  "first_seen": "2026-07-27",
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
+ },
+ "B0GSTGFW15": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://sakidori.co/article/1073863",
+   "https://www.magaseek.com/commodity/SBRE2022D/BE5554DW075588"
+  ],
+  "checks": 1,
+  "first_seen": "2026-11-29",
+  "state": "waiting_new",
+  "recheck_after": "2026-12-13"
  },
  "B0GSVBSTCQ": {
   "sites": 0,
@@ -3378,9 +3835,11 @@
  "B0H1QY4R3G": {
   "sites": 0,
   "need": 1,
-  "checked_at": "2026-11-29",
-  "checked_urls": [],
-  "checks": 2,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://www.atpress.ne.jp/news/5875063"
+  ],
+  "checks": 3,
   "first_seen": "2026-11-13",
   "state": "waiting_new",
   "recheck_after": "2026-12-13"
@@ -3432,17 +3891,30 @@
   "state": "article_short",
   "recheck_after": "2026-12-23"
  },
+ "B0H2XLZ4PQ": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://hobby.watch.impress.co.jp/docs/news/2100902.html"
+  ],
+  "checks": 1,
+  "first_seen": "2026-12-07",
+  "state": "waiting_new",
+  "recheck_after": "2026-12-21"
+ },
  "B0H2XT3TDS": {
   "sites": 0,
   "need": 1,
-  "checked_at": "2026-12-01",
+  "checked_at": "2026-12-08",
   "checked_urls": [
-   "https://eiga.com/movie/56877/"
+   "https://hobby.dengeki.com/news/2934431/",
+   "https://hugkum.sho.jp/794790"
   ],
-  "checks": 2,
+  "checks": 3,
   "first_seen": "2026-10-03",
-  "state": "waiting_new",
-  "recheck_after": "2026-12-02"
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
  },
  "B0H336JG9C": {
   "sites": 0,
@@ -3563,20 +4035,22 @@
  "B0H69KYCYN": {
   "sites": 0,
   "need": 1,
-  "checked_at": "2026-11-23",
+  "checked_at": "2026-12-08",
   "checked_urls": [
-   "http://www.yoshiritsu.com/english/LaQ.html",
-   "https://leadiq.com/c/twi-laq-industries/5a1dac592300005b00a195b4/employee-directory",
+   "http://www.yoshiritsu.com/english/Company_Growth.html",
+   "https://joseibukai.narakko.jp/laq-yoshiritsu",
+   "https://mementravel.wixsite.com/japan/single-post/laq-by-yoshiritsu-co-ltd",
+   "https://note.com/kommyhat/n/n0312b41979f0",
    "https://note.com/ssionblog/n/n2c051986e2ee?hl=en",
+   "https://www.joom.com/lt/products/6a75ccd6efe00901fdd38801",
    "https://www.laq.co.jp/en/product",
-   "https://www.ubuy.com.bh/en/productjp/U6KOE6SE8-laq-dinosaur-world-dino-legion-1220pcs-sp16pcs-l009876",
-   "https://www.youtube.com/watch?v=jSP5vufHMJc"
+   "https://www.laq.co.jp/en/whats_laq/history"
   ],
-  "checks": 1,
+  "checks": 2,
   "first_seen_approx": true,
   "first_seen": "2026-11-23",
   "state": "article_short",
-  "recheck_after": "2026-12-23"
+  "recheck_after": "2027-01-07"
  },
  "B0H69PK7YT": {
   "sites": 0,
@@ -3675,12 +4149,16 @@
  "B0H8NQXG32": {
   "sites": 0,
   "need": 1,
-  "checked_at": "2026-11-25",
-  "checked_urls": [],
-  "checks": 1,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://www.ndw.jp/pokemon-goods-260313-02/",
+   "https://www.ndw.jp/pokemon-goods-260713/",
+   "https://www.ndw.jp/pokemon-goods-261031-02/"
+  ],
+  "checks": 2,
   "first_seen": "2026-11-20",
   "state": "waiting_new",
-  "recheck_after": "2026-12-04"
+  "recheck_after": "2026-12-20"
  },
  "B0H98LF8JW": {
   "state": "written",
@@ -3884,6 +4362,26 @@
   "state": "insufficient",
   "recheck_after": "2027-03-03"
  },
+ "B0HG8VBDQB": {
+  "state": "written",
+  "checked_at": "2026-12-08"
+ },
+ "B0HGPVBQ2H": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://note.com/lumistre/n/n847b492d243b",
+   "https://tavily.com/knowledge/company/QvuQKeVhdFTs",
+   "https://www.instagram.com/reel/DSE1SkEkr9A",
+   "https://www.tiktok.com/@mikechi0/video/7573619741793766664",
+   "https://www.youtube.com/watch?v=zj0FbNgPueE"
+  ],
+  "checks": 1,
+  "first_seen": "2026-11-23",
+  "state": "waiting_new",
+  "recheck_after": "2026-12-23"
+ },
  "B0HH828ZWG": {
   "sites": 0,
   "need": 1,
@@ -3936,6 +4434,36 @@
   "first_seen": "2026-10-29",
   "state": "waiting_new",
   "recheck_after": "2026-11-28"
+ },
+ "B0HJ4VGHLQ": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://tavily.com/knowledge/company/TyajnxWuIDdk",
+   "https://www.sun-star-st.jp/items_tag/%E4%BB%AE%E9%9D%A2%E3%83%A9%E3%82%A4%E3%83%80%E3%83%BC%E3%83%9E%E3%82%A4%E3%82%B9"
+  ],
+  "checks": 1,
+  "first_seen": "2026-09-20",
+  "state": "insufficient",
+  "recheck_after": "2027-03-08"
+ },
+ "B0HJ51HL3W": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://heim.jp/magazine/1050018",
+   "https://my-best.com/17191",
+   "https://quartett.co.jp/products/detail.php?product_id=676",
+   "https://www.soopsori.jp/product/512",
+   "https://www.tiktok.com/@moca.0304/video/7490539799661792520",
+   "https://www.youtube.com/watch?v=tRtVZ6ROtNw"
+  ],
+  "checks": 1,
+  "first_seen": "2026-11-08",
+  "state": "waiting_new",
+  "recheck_after": "2027-01-07"
  },
  "B0HKH9WKF4": {
   "sites": 3,
@@ -4023,6 +4551,19 @@
   "first_seen": "2026-10-11",
   "state": "waiting_new",
   "recheck_after": "2026-12-10"
+ },
+ "B0HMGJCGVN": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://hobby.watch.impress.co.jp/docs/news/2119075.html",
+   "https://kai-you.net/article/96104"
+  ],
+  "checks": 1,
+  "first_seen": "2026-10-15",
+  "state": "waiting_new",
+  "recheck_after": "2026-12-14"
  },
  "B0HN4LDVPQ": {
   "state": "written",
@@ -4129,22 +4670,23 @@
  "B0HQYW2TFL": {
   "sites": 0,
   "need": 1,
-  "checked_at": "2026-11-23",
+  "checked_at": "2026-12-08",
   "checked_urls": [
    "https://jyw-tmgc.com/products/tamagotchi-paradise-all",
    "https://newscast.jp/news/8853728",
    "https://tamagotchi.fandom.com/wiki/Tamagotchi_Paradise",
    "https://thetoyinsider.com/bandai-tamagotchi-paradise-review",
+   "https://wego.jp/products/lg26ss07-g0004",
    "https://www.atpress.ne.jp/news/593561",
    "https://www.facebook.com/tamagotchiusa/posts/-another-big-win-for-tamagotchi-paradisetamagotchi-paradise-has-been-named-a-202/1806425921123112",
    "https://www.instagram.com/reel/DRd0IKEkmZJ",
    "https://www.youtube.com/watch?v=qcVGSMv8lUE"
   ],
-  "checks": 1,
+  "checks": 2,
   "first_seen_approx": true,
   "first_seen": "2026-11-23",
   "state": "article_short",
-  "recheck_after": "2026-12-23"
+  "recheck_after": "2027-01-07"
  },
  "B0HR4GF4ZH": {
   "sites": 0,
@@ -4184,11 +4726,13 @@
  "B0HRVSY6DG": {
   "sites": 0,
   "need": 1,
-  "checked_at": "2026-12-04",
+  "checked_at": "2026-12-08",
   "checked_urls": [
-   "https://wego.jp/products/lg26as09-g0023"
+   "https://tamagotchi-official.com/jp/news/01_1447/",
+   "https://wego.jp/products/lg26as11-g0006",
+   "https://wego.jp/products/lg26ss07-g0004"
   ],
-  "checks": 1,
+  "checks": 2,
   "first_seen": "2026-12-01",
   "state": "waiting_new",
   "recheck_after": "2026-12-15"
@@ -4251,16 +4795,8 @@
   "recheck_after": "2026-12-15"
  },
  "B0HSMMR4VN": {
-  "sites": 0,
-  "need": 1,
-  "checked_at": "2026-12-04",
-  "checked_urls": [
-   "https://www.takaratomy.co.jp/release/product/2026/16188.html"
-  ],
-  "checks": 1,
-  "first_seen": "2026-12-01",
-  "state": "waiting_new",
-  "recheck_after": "2026-12-15"
+  "state": "written",
+  "checked_at": "2026-12-08"
  },
  "B0HSMSNGBV": {
   "sites": 0,
@@ -4297,6 +4833,20 @@
   "state": "waiting_new",
   "recheck_after": "2026-12-19"
  },
+ "B0HT2GS1RH": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://ameblo.jp/sunnymama-blog/entry-12959131793.html",
+   "https://n-baby.jp/products/%E3%82%A8%E3%83%87%E3%83%A5%E3%83%86-%E3%82%A2%E3%82%A4%E3%83%A0%E3%83%88%E3%82%A4-%E3%82%BD%E3%83%BC%E3%83%88-%E3%82%AB%E3%82%A6%E3%83%B3%E3%83%88%E3%82%B7%E3%83%86%E3%82%A3",
+   "https://tanp.jp/products/view/48846"
+  ],
+  "checks": 1,
+  "first_seen": "2026-12-07",
+  "state": "waiting_new",
+  "recheck_after": "2026-12-21"
+ },
  "B0HT9QKN2X": {
   "state": "written",
   "checked_at": "2026-12-06"
@@ -4308,5 +4858,21 @@
  "B0HT9X6RDH": {
   "state": "written",
   "checked_at": "2026-12-07"
+ },
+ "B0HTH5M8YR": {
+  "state": "written",
+  "checked_at": "2026-12-08"
+ },
+ "B0HTM6GHLQ": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-08",
+  "checked_urls": [
+   "https://wego.jp/products/lg26ss07-g0004"
+  ],
+  "checks": 1,
+  "first_seen": "2026-12-07",
+  "state": "waiting_new",
+  "recheck_after": "2026-12-21"
  }
 }
