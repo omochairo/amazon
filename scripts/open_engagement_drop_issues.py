@@ -137,14 +137,14 @@ def main() -> int:
         url = d["url"]
         if url in taken:
             reason = "dismissed as wontfix" if url in dismissed else "already open"
-            logger.info("skip (%s): %s", reason, url)
+            logger.info("skip (%s)", reason)
             continue
         title = (f"[A-4] Engagement drop: {url} "
                  f"(PV={d['screen_page_views']}, eng={d['engagement_rate']*100:.0f}%, "
                  f"{d['avg_session_duration']:.0f}s)")
         body = render_body(d, src_range=src_range)
         if args.dry_run:
-            logger.info("would create: %s", title)
+            logger.info("would create 1 Issue")
             continue
         u = create_issue(args.repo, title, body)
         logger.info("created: %s", u)
