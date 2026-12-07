@@ -18,6 +18,7 @@
 
 {{- with .page.Content }}<div class="ip-intro-body">{{ . }}</div>{{ end }}
 
+{{- /* Amazon へのリンクは出典であっても amazon_affiliate_url.html を通す (配信ビルドの check_affiliate_tags.py がタグ無しで止める) */ -}}
 {{- /* 1. 一覧: まず 4 つを写真で見せる。押すと型ごとの節へ */}}
 <section class="cmp-section" aria-labelledby="cmp-lineup-title">
   <h2 id="cmp-lineup-title">👀 {{ len $items }}つの型をひと目で</h2>
@@ -163,7 +164,7 @@
     {{- end }}
   </ul>
   <div class="cmp-callout">
-    <p class="cmp-callout-title">💡 セットや特別な型を選ぶ境目</p>
+    <p class="cmp-callout-title">💡 {{ $cp.upgrade_title | default "どの型を選ぶかの境目" }}</p>
     <p>{{ $cp.upgrade }}</p>
   </div>
 </section>
@@ -172,6 +173,24 @@
   <h2 id="cmp-notfor-title">⚠️ 選ぶ前に気をつけたいこと</h2>
   <ul class="cmp-warn">{{ range $cp.not_for }}<li>{{ . }}</li>{{ end }}</ul>
 </section>
+
+{{- /* 6b. (文字の節のあいだに置く) 型ではないが記事のある関連品 (別売りソフトなど)。比べる対象には入れずカードで並べる */}}
+{{- with $cp.extras }}{{ if .items }}
+<section class="cmp-section" aria-labelledby="cmp-extras-title">
+  <h2 id="cmp-extras-title">{{ .title }}</h2>
+  {{- with .note }}<p class="cmp-note">{{ . }}</p>{{ end }}
+  <div class="cmp-final">
+    {{- range .items }}
+    <div class="cmp-final-card cmp-extra-card">
+      <a href="{{ .url_internal }}">{{ with .image }}<img src="{{ . }}" alt="" loading="lazy" decoding="async" width="96" height="96">{{ end }}<span class="cmp-final-name">{{ .name }}</span></a>
+      <span class="cmp-final-price">{{ if and .in_stock .best_price }}￥{{ lang.FormatNumberCustom 0 .best_price }}{{ with .best_platform }} <small>{{ . }}</small>{{ end }}{{ else }}品切れ{{ end }}</span>
+      {{- if and .amazon_url (eq .best_platform "Amazon") }}{{ partial "amazon_mini_link.html" (dict "url" .amazon_url "slot" "cmp-extra") }}{{ end }}
+      <a class="cmp-final-more" href="{{ .url_internal }}">記事を読む →</a>
+    </div>
+    {{- end }}
+  </div>
+</section>
+{{- end }}{{ end }}
 
 {{- /* 7. 本編 (omcha.jp) の記事。実際に使った写真のある記事 */}}
 {{- with $cp.omcha }}
@@ -227,6 +246,7 @@
     <li>当サイトに記事のある{{ $label }}を、型ごとに 1 つずつ並べています。同じ型の別の出品は 1 つにまとめています。</li>
     <li>違いの説明は、各商品の記事が集めたメーカーの情報・購入者の声・レビュー記事の要約から書いています。詳しい根拠は各商品の記事にあります。価格は毎日自動で集め直しています。</li>
     {{- with $cp.hub }}<li>同じキャラクターのほかのおもちゃとあわせて選ぶなら、<a href="{{ .url }}">{{ .label }}</a>へ。</li>{{ end }}
+    {{- with $cp.sources }}<li>各商品の記事に無かった事実（内蔵のコンテンツ・同梱物など）は、次の出典から確かめて足しています：{{ range $i, $s := . }}{{ if $i }}／{{ end }}{{ if in $s.url "amazon.co.jp" }}<a href="{{ partial "amazon_affiliate_url.html" $s.url }}" rel="sponsored nofollow noopener" target="_blank">{{ $s.label }}</a>{{ else }}<a href="{{ $s.url }}" rel="noopener nofollow" target="_blank">{{ $s.label }}</a>{{ end }}{{ end }}</li>{{ end }}
     <li>実際に使った体験のレビューは<a href="https://omcha.jp/" rel="noopener" target="_blank">おもちゃいろ本編</a>にあります。</li>
   </ul>
   <p class="ranking-disclaimer">※ 知育スコアと価格は集計時点のものです。価格・在庫・配送日はリンク先で必ずご確認ください。このページの店へのリンクには、Amazon アソシエイト・楽天アフィリエイト・バリューコマースの広告を含みます。</p>

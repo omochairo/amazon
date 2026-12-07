@@ -58,6 +58,50 @@ SERIES_COMPARE: dict[str, dict[str, Any]] = {
         # 本体ではない物 (保護フィルム・ケースなど) と互換品は型に当てない
         "exclude": r"互換|フィルム|ケース|カバー|シール|ステッカー|収納",
         "hub": {"url": "/anpanman-toys/", "label": "アンパンマンのおもちゃの選び方", "series": "ことばずかん"},
+        "upgrade_title": "セットや特別な型を選ぶ境目",
+    },
+    "cmp-dreamswitch": {
+        "label": "ドリームスイッチ",
+        "upgrade_title": "新モデルと初代を選ぶ境目",
+        "url": "/dreamswitch-hikaku/",
+        "models": [
+            {"label": "ベーシックセット（新モデル）", "pattern": r"ベーシックセット"},
+            # 旧シリーズにはキャラクター版 (ディズニー&ピクサー等) や 2 もあるので、それらは初代に混ぜない
+            {"label": "初代ドリームスイッチ",
+             "pattern": r"^(?!.*(ディズニー|ピクサー|disney|pixar|ドリームスイッチ\s*2|dream\s*switch\s*2)).*動く絵本"},
+        ],
+        "require": r"ドリーム\s*スイッチ|dream\s*switch",
+        "exclude": r"専用ソフト|互換|フィルム|ケース|カバー|シール|ステッカー|収納",
+        # 記事の事実だけでは型の違いが書けない (ベーシックセットの記事は内蔵の数・同梱物を持たない) ので、
+        # 出典を確かめた事実を足す。ページの「作り方」に出典として出す。数字の検査はこの文の数字も許す
+        "extra_facts": [
+            {"model": "ベーシックセット（新モデル）",
+             "source": {"label": "gamebiz（ベーシックセットのメーカー発表を伝える記事）",
+                        "url": "https://gamebiz.jp/news/420867"},
+             "facts": ["発売日は2025年10月23日",
+                       "シリーズ初のフルモデルチェンジで、従来比で約50%小型化し、寝室から車内まで使いやすくなった",
+                       "本体に36種のコンテンツを内蔵",
+                       "別売りの専用ソフト12種(アンパンマン・ミッフィー・サンリオ・くまのがっこう・おさるのジョージ・ディズニーなど)を組み合わせて遊べる",
+                       "同梱物: 本体・リモコン・台座・専用ソフト1本・電源ケーブル(USB Type-C)",
+                       "家族の声で絵本をアフレコできる録音機能、お休み前のストレッチ、スタンプカード機能、ヒーリング音楽がある"]},
+            {"model": "初代ドリームスイッチ",
+             "source": {"label": "Amazon の商品説明（初代ドリームスイッチ）",
+                        "url": "https://www.amazon.co.jp/dp/B07H3NK2S9/"},
+             "facts": ["62コンテンツを搭載",
+                       "えほん: 日本と世界のおはなし27種類と、にじいろのさかな3種類(日本語/英語)",
+                       "童謡13曲(日本語/英語)",
+                       "おたのしみ: ひつじかぞえ・ABC・あいうえお・生活習慣が学べるコンテンツ14種",
+                       "内容物: 本体・台座・リモコン・ACアダプター・SDカード"]},
+        ],
+        # 型ではないが記事のある別売りソフト。カードで並べる (比べる対象には入れない)
+        "extras": {
+            "title": "🧩 別売りの専用ソフト（当サイトに記事のあるもの）",
+            "pattern": r"専用ソフト",
+            "exclude": r"互換|フィルム|ケース|カバー|シール|ステッカー|収納",
+            "note": "ベーシックセットと組み合わせる別売りソフトとして発表されているシリーズです。"
+                    "初代ドリームスイッチで使えるかは、このページで集めた情報では確かめられていません。"
+                    "購入前にメーカーの案内でご確認ください。",
+        },
     },
 }
 
@@ -300,9 +344,24 @@ def _pros_cons(raw: dict[str, Any]) -> tuple[list[str], list[str]]:
     return pick(p.get("pros")), pick(p.get("cons"))
 
 
-def _video(raw: dict[str, Any], require: str, used: set[str]) -> dict[str, str] | None:
+def _embeds(raw: dict[str, Any], asin: str, per_asin_dir: Path | None) -> list[Any]:
+    """記事の youtube_embeds。空なら商品ページと同じく per_asin の youtube.json から補う。"""
+    vids = list(raw.get("youtube_embeds") or [])
+    if vids or per_asin_dir is None:
+        return vids
+    try:
+        from build_post import _fallback_youtube_embeds
+        d: dict[str, Any] = {"product": {"asin": asin}}
+        _fallback_youtube_embeds(d, per_asin_dir)
+        return list(d.get("youtube_embeds") or [])
+    except Exception:  # noqa: BLE001 — 動画が出ないだけ
+        return []
+
+
+def _video(raw: dict[str, Any], require: str, used: set[str], *, asin: str = "",
+           per_asin_dir: Path | None = None) -> dict[str, str] | None:
     """記事の youtube_embeds のうち、題にシリーズの語が入っていて、ほかの型でまだ出していない 1 本。"""
-    for v in raw.get("youtube_embeds") or []:
+    for v in _embeds(raw, asin, per_asin_dir):
         if not isinstance(v, dict):
             continue
         m = _YT_ID.search(str(v.get("url") or ""))
@@ -361,6 +420,8 @@ def _omcha(asins: list[str], per_asin_dir: Path, require: str) -> list[dict[str,
     ranked = sorted(seen.values(), key=lambda it: (not hit(it), -(it.get("score") or 0)))
     # シリーズの語が題にある記事を全部 (最大 OMCHA_MAX)。それが 2 本に満たないときだけ、ほかの関連記事で 2 本まで埋める
     hits = [it for it in ranked if hit(it)]
+    if not hits:  # 関係の薄い記事だけなら節ごと出さない (「実際に使って比べた記事」と言えない)
+        return []
     ranked = (hits + [it for it in ranked if not hit(it)][:max(0, OMCHA_FILL - len(hits))])[:OMCHA_MAX]
     return [{"url": _append_omcha_utm(it["url"], it["_asin"]), "title": it["title"].strip(),
              "thumbnail": it.get("thumbnail") or ""} for it in ranked]
@@ -397,7 +458,7 @@ def _attach_media(entries: list[dict[str, Any]], picked, raw_index, cfg: dict[st
         for k, fn in (("gallery", lambda: _gallery(rec, per_asin_dir)),
                       ("pros_cons", lambda: _pros_cons(raw)),
                       ("voice", voice),
-                      ("video", lambda: _video(raw, cfg["require"], used)),
+                      ("video", lambda: _video(raw, cfg["require"], used, asin=rec.asin, per_asin_dir=per_asin_dir)),
                       ("price_cards_html", lambda: _price_cards(rec.asin, posts_dir))):
             try:
                 v = fn()
@@ -408,6 +469,40 @@ def _attach_media(entries: list[dict[str, Any]], picked, raw_index, cfg: dict[st
                 e["pros"], e["cons"] = v
             elif v:
                 e[k] = v
+
+
+def _extra_fact_texts(cfg: dict[str, Any]) -> list[str]:
+    return [t for ef in cfg.get("extra_facts") or [] for t in ef.get("facts") or []]
+
+
+def _extras(cfg: dict[str, Any], records, raw_index, mm_index, per_asin_dir: Path) -> list[dict[str, Any]]:
+    """型ではないが記事のある関連品 (別売りソフトなど)。シリーズの語と ``extras.pattern`` の両方に当たるもの。"""
+    ex = cfg.get("extras")
+    if not ex:
+        return []
+    out = []
+    for r in records:
+        raw = raw_index.get(r.asin)
+        if not raw:
+            continue
+        t = _norm(_full_name(r.asin, raw, per_asin_dir))
+        if not (re.search(_norm(cfg["require"]), t) and re.search(_norm(ex["pattern"]), t)):
+            continue
+        if ex.get("exclude") and re.search(_norm(ex["exclude"]), t):
+            continue  # ケース・互換品などはソフトとして並べない
+        if any(re.search(_norm(m["pattern"]), t) for m in cfg["models"]):
+            continue  # 型の名前に当たる物 (本体のセット) はソフトとして並べない
+        e = _entry("", r, mm_index.get(r.asin))
+        # 記事の短い名前 (「DREAM SWITCH 専用ソフト」) では見分けが付かないので、Amazon の題の型の語より後ろを出す
+        full = _full_name(r.asin, raw, per_asin_dir)
+        tail = re.split(ex["pattern"], full, maxsplit=1)
+        if len(tail) == 2 and tail[1].strip(" 　:：-"):
+            # _full_name は Amazon の題と記事の名前をつないでいるので、後ろのメーカー名から先は落とす
+            name = re.split(r"\s(?:セガ|SEGA|sega)", tail[1], maxsplit=1)[0]
+            e["name"] = name.strip(" 　:：-")[:60]
+        out.append(e)
+    out.sort(key=lambda e: e["name"] or "")
+    return out
 
 
 def build_payload(key: str, records, raw_index, mm_index, *, per_asin_dir: Path,
@@ -428,7 +523,8 @@ def build_payload(key: str, records, raw_index, mm_index, *, per_asin_dir: Path,
         return {**base, "skipped": "no narrative"}
     asins = [e["asin"] for e in entries]
     try:
-        errs = validate(n, asins, [e["model"] for e in entries] + [e["name"] or "" for e in entries])
+        errs = validate(n, asins, [e["model"] for e in entries] + [e["name"] or "" for e in entries]
+                        + _extra_fact_texts(cfg))
     except Exception as e:  # noqa: BLE001 — 検査の想定外の失敗でも配信ビルドは止めない (ページを空にする)
         errs = [f"validate crashed: {e!r}"]
     if errs:
@@ -468,8 +564,13 @@ def build_payload(key: str, records, raw_index, mm_index, *, per_asin_dir: Path,
             "columns": columns,
             "same_points": [x.strip() for x in n["same_points"]],
             "upgrade": n["upgrade"].strip(),
+            "upgrade_title": cfg.get("upgrade_title") or "どの型を選ぶかの境目",
             "not_for": [x.strip() for x in n["not_for"]],
             "faq": [{"q": f["q"].strip(), "a": f["a"].strip()} for f in n["faq"]],
+            "extras": ({"title": cfg["extras"]["title"], "note": cfg["extras"].get("note", ""),
+                        "items": _extras(cfg, records, raw_index, mm_index, per_asin_dir)}
+                       if cfg.get("extras") else None),
+            "sources": [ef["source"] for ef in cfg.get("extra_facts") or [] if ef.get("source")],
             "score_bars": bars,
             "same_axes": same_axes,
             "omcha": omcha,
@@ -508,9 +609,9 @@ PROMPT_HEAD = """あなたは知育玩具の比較サイト「おもちゃいろ
 下の【事実】(各商品の記事から取った、出典を確かめた事実) だけを使って書いてください。
 
 ルール (守らないと自動検査で全部捨てられます):
-- 【事実】に無いことは書かない。発売年・人気・他社の評判・体験 (大きさの感覚・音・子どもの反応) は書かない
+- 【事実】(products の各項目と more_facts) に無いことは書かない。【事実】に無い発売年・人気・他社の評判・体験 (大きさの感覚・音・子どもの反応) は書かない
 - 金額・「最安」「値下がり」は書かない (価格はページが表で出す)。「絶対」「必ず」「最強」「No.1」も使わない
-- 数字は年齢・月齢と、商品名に入っている数字だけ
+- 数字は年齢・月齢と、商品名・more_facts に入っている数字だけ
 - ASIN のコードを本文に書かない (asin 欄にだけ書く)
 - 「choose」は全部の商品に 1 件ずつ (計 {n} 件)。when は「どんな子・家庭なら」を互いに違う切り口で。why は {wmin} 字以上で、短所 (cons) も理由に使う
 - 「axes」は年齢・価格・スコア以外の比べる項目を 2〜4 個 (例: 構成・中身・遊び方・付属品)。values に全商品の値を短く。全商品で同じになる項目は入れない
@@ -544,6 +645,10 @@ def build_prompt(key: str, records, raw_index, mm_index, *, per_asin_dir: Path) 
             "cons": list(p.get("cons") or [])[:3],
             "score_100": r.ivs_100,
         })
+    by_model = {ef["model"]: ef.get("facts") or [] for ef in cfg.get("extra_facts") or []}
+    for p in products:
+        if by_model.get(p["model"]):
+            p["more_facts"] = by_model[p["model"]]  # 出典を確かめた事実 (この中の数字も書いてよい)
     head = PROMPT_HEAD.format(label=cfg["label"], n=len(products), wmin=WHY_MIN, lmin=LEAD_MIN, lmax=LEAD_MAX)
     return head + json.dumps({"series": cfg["label"], "products": products}, ensure_ascii=False, indent=1) + "\n"
 

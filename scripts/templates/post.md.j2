@@ -348,6 +348,11 @@
 
 {#- navi-brain#211 L3: 同じシリーズの型違いの早見表。行は build_post の _recommend_series_siblings
    (同じブランドで商品名がよく似た公開記事)。価格・点数はビルド時の値。 -#}
+{#- navi-brain#211: 早見表 (型違いの記事) が無いページでも、型違いを比べるページがあればそこへ送る -#}
+{% macro series_compare_link() -%}
+<p class="series-siblings-lead"><a href="{{ series_compare.url }}">{{ series_compare.label | e }}の型の違いを詳しく比べる →</a></p>
+{%- endmacro %}
+
 {% macro series_table() -%}
 <div class="series-siblings">
 <p class="series-siblings-lead">同じシリーズの型違い（価格は Amazon の目安、スコアは本サイトの知育スコア）</p>
@@ -366,6 +371,8 @@
 
 {% if series_siblings %}{{ series_table() }}
 
+{% elif series_compare %}{{ series_compare_link() }}
+
 {% endif %}{{ narrative_section(narrative.how_to_choose) }}
 {% if not competitive_analysis %}
 {{ buy_box('buy-mid-choose') }}
@@ -374,6 +381,10 @@
 ## <small>{{ product.name }}と</small>🧭 同じシリーズの型違い
 
 {{ series_table() }}
+{% elif series_compare %}
+## <small>{{ product.name }}と</small>🧭 ほかの型との違い
+
+{{ series_compare_link() }}
 {% endif %}
 
 {% if same_price_band and same_price_band.cards %}

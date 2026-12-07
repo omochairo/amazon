@@ -215,3 +215,63 @@ def test_attach_media_isolates_failures(tmp_path, monkeypatch):
     raw = {A[2]: {"product": {"pros": ["長く遊べる"], "cons": []}}}
     sc._attach_media([e], [("ことばずかん3000", rec)], raw, CFG, per_asin_dir=tmp_path, posts_dir=tmp_path)
     assert "gallery" not in e and e["pros"] == ["長く遊べる"]  # 画像が取れなくても良いところは出る
+
+
+# --- 2 本目: ドリームスイッチ (出典つきの事実・別売りソフト) ---------------------------------
+DS = sc.SERIES_COMPARE["cmp-dreamswitch"]
+
+
+def test_dreamswitch_models_and_software_excluded():
+    assert sc.model_of("セガフェイブ(SEGA FAVE) DREAM SWITCH (ドリームスイッチ) ベーシックセット", DS) == "ベーシックセット（新モデル）"
+    assert sc.model_of("セガトイズ 動く絵本 プロジェクター ドリームスイッチ ( Dream Switch )", DS) == "初代ドリームスイッチ"
+    assert sc.model_of("DREAM SWITCH（ドリームスイッチ）専用ソフト それいけ！アンパンマン", DS) is None  # ソフトは型ではない
+
+
+def test_extra_fact_numbers_are_allowed_only_when_given():
+    asins = ["B0FL79TDTY", "B07H3NK2S9"]
+    n = _narr(choose=[{"asin": asins[0], "when": "車でも使いたい家庭", "why": "い" * 40},
+                      {"asin": asins[1], "when": "本体だけで始めたい子", "why": "う" * 40}],
+              axes=[{"label": "内蔵", "values": {asins[0]: "内蔵36種", asins[1]: "62コンテンツ"}},
+                    {"label": "同梱", "values": {asins[0]: "ソフト1本", asins[1]: "SDカード"}}])
+    names = ["ベーシックセット（新モデル）", "初代ドリームスイッチ"]
+    assert any("number '36'" in e for e in sc.validate(n, asins, names))
+    assert sc.validate(n, asins, names + sc._extra_fact_texts(DS)) == []
+
+
+def test_omcha_section_dropped_when_nothing_relevant(tmp_path):
+    (tmp_path / "B0X").mkdir()
+    (tmp_path / "B0X" / "omcha_related.json").write_text(json.dumps({"items": [
+        {"url": "https://omcha.jp/x/", "title": "くもんの巧緻性トレーニング", "thumbnail": "t", "score": 9}]},
+        ensure_ascii=False), encoding="utf-8")
+    assert sc._omcha(["B0X"], tmp_path, DS["require"]) == []
+
+
+def test_video_falls_back_to_per_asin_cache(tmp_path):
+    (tmp_path / "B07H3NK2S9").mkdir()
+    (tmp_path / "B07H3NK2S9" / "youtube.json").write_text(json.dumps({"items": [
+        {"title": "動く絵本プロジェクター『Dream Switch』", "url": "https://www.youtube.com/watch?v=_9MFvjGIdLY"}]},
+        ensure_ascii=False), encoding="utf-8")
+    v = sc._video({}, DS["require"], set(), asin="B07H3NK2S9", per_asin_dir=tmp_path)
+    assert v and v["id"] == "_9MFvjGIdLY"
+
+
+def test_committed_dreamswitch_narrative_passes_validate():
+    path = os.path.join(os.path.dirname(__file__), "..", "..", "data", "series_compare", "cmp-dreamswitch.json")
+    n = json.load(open(path, encoding="utf-8"))
+    names = [m["label"] for m in DS["models"]] + sc._extra_fact_texts(DS)
+    assert sc.validate(n, ["B0FL79TDTY", "B07H3NK2S9"], names) == []
+
+
+def test_dreamswitch_first_gen_excludes_character_editions():
+    assert sc.model_of("ディズニー&ピクサーキャラクターズ 動く絵本プロジェクター ドリームスイッチ", DS) is None
+    assert sc.model_of("動く絵本プロジェクター ドリームスイッチ2", DS) is None
+
+
+def test_extras_skip_accessories_and_models(tmp_path, monkeypatch):
+    names = {"B0S1": "DREAM SWITCH 専用ソフト アンパンマン", "B0S2": "ドリームスイッチ 専用ソフト 収納ケース",
+             "B0S3": "ドリームスイッチ ベーシックセット 専用ソフト付き"}
+    monkeypatch.setattr("ip_hubs._amazon_item", lambda d, a: {"title": names[a]})
+    raw = {a: {"product": {"name": n}} for a, n in names.items()}
+    recs = [_rec(a, n, 4.0) for a, n in names.items()]
+    got = sc._extras(DS, recs, raw, {}, tmp_path)
+    assert [e["asin"] for e in got] == ["B0S1"]
