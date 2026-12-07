@@ -226,6 +226,8 @@ GLOB_LANES: Sequence[GlobLane] = (
 # 監視対象外。**理由つきで明示する** (未知として鳴らさないための逃げ道ではなく、
 # 「見ないと決めた」ことを記録に残すため)。
 UNMONITORED: Dict[str, str] = {
+    "llm_citations.jsonl":
+        "手で回す probe_llm_citations.py の既定の出力先 (定期のレーンは無い)。private の置き場の対象",
     "uniqueness_audit_history.jsonl":
         "日付フィールドを持たない集計スナップショット (#3300)。cadence 判定の対象外",
     # 2026-08-07 の 4aa0c4d (#4654) で WP omcha.jp の GSC 取得は private の
