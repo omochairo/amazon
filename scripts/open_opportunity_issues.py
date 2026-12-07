@@ -156,13 +156,13 @@ def main() -> int:
         page = d["page"]
         if page in taken:
             reason = "dismissed as wontfix" if page in dismissed else "already open"
-            logger.info("skip (%s): %s", reason, page)
+            logger.info("skip (%s)", reason)
             continue
         title = (f"[A-2] Opportunity page (pos {d['position']:.1f}): {page} "
                  f"(imp={d['impressions']}, clicks={d['clicks']})")
         body = render_body(d, src_range=src_range)
         if args.dry_run:
-            logger.info("would create: %s", title)
+            logger.info("would create 1 Issue")
             continue
         url = create_issue(args.repo, title, body)
         logger.info("created: %s", url)
