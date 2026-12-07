@@ -98,6 +98,14 @@ THEMES: dict[str, dict[str, Any]] = {
             "english", "abcの", "abc絵", "abcカード", "バイリンガル",
         ],
         "exclude": ["建設"],
+        # 説明書・盤面の言語の但し書きは「英語のおもちゃ」の根拠にしない。この部分だけを
+        # 消してから include を照合する (他に英語の要素がある商品はそのまま残る)。
+        "ignore": [
+            r"英語表記(?:です|を含|が含)",
+            r"外国語表記[（(][^）)。]{0,30}[）)]",
+            r"(?:説明書|ガイドブック)[^。（）()]{0,8}[（(][^）)。]{0,20}英語[^）)。]{0,20}[）)]",
+            r"説明書[：:はも]\s*英語(?!学習|教育|教材)",
+        ],
     },
     "programming": {
         "label": "プログラミング",
@@ -616,6 +624,8 @@ def build_theme_text_index(articles_dir: Path) -> dict[str, str]:
 def _matches(text: str, theme: dict[str, Any]) -> bool:
     if any(kw in text for kw in theme.get("exclude", [])):
         return False
+    for pattern in theme.get("ignore", []):
+        text = re.sub(pattern, " ", text)
     if any(kw in text for kw in theme.get("include", [])):
         return True
     # all_of: 第 2 の合格経路。指定した全群それぞれで 1 語以上マッチしたら合格

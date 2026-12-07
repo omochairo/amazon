@@ -53,6 +53,28 @@ class MatchesTest(unittest.TestCase):
     def test_no_match(self):
         self.assertFalse(bch._matches("ただの積み木", bch.THEMES["english"]))
 
+    def test_language_notes_do_not_count_as_english(self):
+        theme = bch.THEMES["english"]
+        for text in (
+            "※スピナーは英語表記です。",
+            "一部プログラムには英語表記を含む",
+            "一部に外国語表記（英語・簡体字）が含まれております",
+            "取り扱い説明書2枚（日本語／英語・中国語）",
+            "取扱説明書付き (日本語版/英語版)",
+            "ガイドブック（英語）",
+            "説明書：英語説明書のみ（日本語非対応）",
+            "パッケージ・説明書は英語で書かれています",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(bch._matches(text, theme))
+
+    def test_language_note_does_not_hide_real_english_content(self):
+        theme = bch.THEMES["english"]
+        self.assertTrue(bch._matches("アルファベットを学べる。説明書は英語", theme))
+        self.assertTrue(bch._matches("ひらがな、すうじ、abcの練習ができます", theme))
+        self.assertTrue(bch._matches("日本語・英語・中国語の音声を収録", theme))
+        self.assertTrue(bch._matches("この説明書は英語学習の手引き", theme))
+
     def test_all_of_second_path(self):
         # #3654: montessori は明示語が無くても「木製 AND 教具形態」で合格する。
         theme = bch.THEMES["montessori"]
