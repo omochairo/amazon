@@ -218,9 +218,10 @@ def detect(gsc: dict[str, Any], *,
         previous, {row["page"] for row in detected},
         range_end=range_end, sticky_weeks=sticky_weeks)
     carried.sort(key=lambda r: r.get("total_impressions", 0), reverse=True)
-    for page in expired:
-        logger.info("dropped from ledger (not re-confirmed for >%d weeks): %s",
-                    sticky_weeks, page)
+    if expired:
+        # ページは出さない (表示回数の多かったページが public のログに並ぶ)
+        logger.info("dropped %d page(s) from ledger (not re-confirmed for >%d weeks)",
+                    len(expired), sticky_weeks)
 
     return {
         "source_range": gsc.get("range"),
