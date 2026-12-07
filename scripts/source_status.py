@@ -15,6 +15,12 @@
 - writable_article  article_short が届いた。書き直しの待ちに入れた (記事の点検では見直さない。
                 順番が来たら記事レーンが書き、記事ができたら行を消す)
 
+体験談素材の待ち (#4841 B。状態とは別の項目で持ち、事前チェックで行を書き直しても引き継ぐ):
+- material_requested     出典は届いたが体験談素材 (per_asin/<ASIN>/experience.json) が無いので、
+                         書くのを 1 回だけ見送った日。マイニング (mine_experience) はこの印の商品を先に掘る
+- material_wait_until    この日まで待つ。過ぎたら素材が無くても書く (2 回は待たない)
+- material_pool / material_source_keyword  見送ったときの候補の出自 (戻って書くときの出自台帳用)
+
 行が無い = 未検査。書き手は K8 の記事レーンだけ。実行中は state_dir/source_status.json が正で、
 回の終わりに data/source_status.json として出自台帳と同じ PR に入れる (Actions 側の参照用)。
 """
@@ -31,6 +37,12 @@ RECHECK_DAYS = 90
 ARTICLE_RECHECK_DAYS = 30
 NEW_RECHECK_DAYS = (14, 30, 60)
 WAIT_STATES = ("insufficient", "waiting_new", "article_short")
+# 体験談素材の待ち (#4841 B)。record が行を作り直しても引き継ぐ項目
+MATERIAL_KEYS = ("material_requested", "material_wait_until", "material_pool",
+                 "material_source_keyword")
+# 素材の待ちを数える状態 (出典が届いていて、書ける)。後の事前チェックで出典が足りなくなった
+# 商品は、出典の状態の待ちに従う (先頭に戻さない・マイニングにも頼まない)
+MATERIAL_STATES = ("writable", "writable_article")
 
 
 def load(path) -> dict:
@@ -164,6 +176,9 @@ def record(status: dict, asin: str, *, sites: int, need: int, checked_urls, toda
         e["first_seen_approx"] = True
     if fs:
         e["first_seen"] = fs
+    for k in MATERIAL_KEYS:
+        if k in prev:
+            e[k] = prev[k]
     if has_article:
         e["state"] = "writable_article" if ok else "article_short"
         if not ok:
@@ -178,6 +193,45 @@ def record(status: dict, asin: str, *, sites: int, need: int, checked_urls, toda
         e["recheck_after"] = (today + dt.timedelta(days=RECHECK_DAYS)).isoformat()
     status[asin] = e
     return e
+
+
+def material_waiting(entry, today: dt.date) -> bool:
+    """体験談素材の待ちの最中か (material_wait_until がまだ来ていない)。"""
+    if not isinstance(entry, dict) or not entry.get("material_requested"):
+        return False
+    until = _date(entry.get("material_wait_until"))
+    return until is not None and today < until
+
+
+def request_material(entry: dict, today: dt.date, days: int, pool: str = "",
+                     source_keyword=None) -> dict:
+    """書くのを見送り、マイニングに素材を頼む印を付ける (#4841 B)。1 商品 1 回だけ。"""
+    entry["material_requested"] = today.isoformat()
+    entry["material_wait_until"] = (today + dt.timedelta(days=int(days))).isoformat()
+    entry["material_pool"] = pool or ""
+    entry["material_source_keyword"] = source_keyword
+    return entry
+
+
+def material_ready(status: dict, today: dt.date) -> list[str]:
+    """素材の待ちが明けて、まだ書いていない ASIN (待ちが明けた順)。記事レーンが候補の先頭に戻す。"""
+    out = []
+    for asin, e in (status or {}).items():
+        if (not isinstance(e, dict) or not e.get("material_requested")
+                or e.get("state") not in MATERIAL_STATES or material_waiting(e, today)):
+            continue
+        out.append((e.get("material_wait_until") or "", asin))
+    return [a for _, a in sorted(out)]
+
+
+def material_requested_asins(status: dict) -> list[str]:
+    """素材を頼まれていて、まだ書いていない ASIN (待ちの期限が近い順)。マイニングが先に掘る。"""
+    out = []
+    for asin, e in (status or {}).items():
+        if (isinstance(e, dict) and e.get("material_requested")
+                and e.get("state") in MATERIAL_STATES):
+            out.append((e.get("material_wait_until") or "", asin))
+    return [a for _, a in sorted(out)]
 
 
 def waiting_asins(status: dict, today: dt.date) -> set[str]:

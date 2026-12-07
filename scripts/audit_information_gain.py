@@ -727,6 +727,69 @@ def has_experience_material_at_generation(raw_material: dict[str, Any], article:
     return gen_dt <= article_dt
 
 
+# K8 の記事レーンの出自台帳 (#4964)。#4841 A で、プロンプトに体験談素材を入れたかも記録している
+DEFAULT_ORIGIN_PATH = "data/analytics/asin_origin.jsonl"
+WRITER_WORKFLOW = "k8-article-writer"
+_JST = timezone(timedelta(hours=9))
+
+
+def load_writer_origins(path: pathlib.Path) -> dict[str, list[dict[str, Any]]]:
+    """出自台帳から K8 の記事レーンの行だけを ASIN ごとに読む。無い・壊れた行は無視。"""
+    out: dict[str, list[dict[str, Any]]] = {}
+    try:
+        lines = pathlib.Path(path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("workflow") == WRITER_WORKFLOW and row.get("asin"):
+            out.setdefault(row["asin"], []).append(row)
+    return out
+
+
+def resolve_experience_material(
+    raw_material: dict[str, Any], article: dict[str, Any], writer_rows: list[dict[str, Any]] | None,
+) -> tuple[bool | None, str]:
+    """(書いた時点で体験談素材があったか, 判定の出どころ) を返す (#4841 A)。
+
+    記事レーンは 02:30 JST に書き、記事の date はその日の 10:00 JST にする。マイニングは
+    記事が main に入った後 (10 時より前のことがある) に experience.json を作るので、
+    記事の date と比べる近似 (has_experience_material_at_generation) は「書いた後に付いた
+    素材」まで「あり」に数えていた (2026-W47〜W49 の「あり」66 本のうち、プロンプトに
+    素材が入っていたのは 7 本)。そこで、記事の date と同じ JST の日に記事レーンが出した
+    出自台帳の行があれば、それを優先する:
+
+    - ``writer_record``: その行の experience_in_prompt (記事レーンがプロンプトに入れたか)
+    - ``writer_run_time``: 記録の無い古い行。experience.json の generated_at を、
+      記事の date ではなく記事レーンが書いた時刻 (行の ts) と比べる (まだ近似。後で
+      掘り直されて generated_at が新しくなった素材は「無し」に倒れる)
+    - ``article_date``: 記事レーンの行が無い (Jules 等)。従来の近似
+    """
+    article_dt = _parse_iso(article.get("date"))
+    if article_dt is not None and writer_rows:
+        day = article_dt.astimezone(_JST).date()
+        same_day = []
+        for row in writer_rows:
+            ts = _parse_iso(row.get("ts"))
+            if ts is not None and ts.astimezone(_JST).date() == day:
+                same_day.append((ts, row))
+        if same_day:
+            ts, row = max(same_day, key=lambda x: x[0])
+            if isinstance(row.get("experience_in_prompt"), bool):
+                return row["experience_in_prompt"], "writer_record"
+            exp = raw_material.get("experience")
+            if not isinstance(exp, dict):
+                return False, "writer_run_time"
+            gen_dt = _parse_iso(exp.get("generated_at"))
+            if gen_dt is None:
+                return None, "writer_run_time"
+            return gen_dt <= ts, "writer_run_time"
+    return has_experience_material_at_generation(raw_material, article), "article_date"
+
+
 # --------------------------------------------------------------------------
 # カテゴリ (product.edu_domains の先頭要素)・同/別カテゴリのコーパスサンプリング
 # --------------------------------------------------------------------------
@@ -1061,6 +1124,12 @@ def _summarize_run(
         "failure_ratio": round(len(failed) / target_count, 4) if target_count else 0.0,
         "median_unique_and_supported_count": statistics.median(counts) if counts else None,
         "median_unique_and_supported_rate": round(statistics.median(rates), 4) if rates else None,
+        # #4841 A: 群分けの出どころ (writer_record / writer_run_time / article_date) ごとの件数
+        "experience_material_source_counts": {
+            src: sum(1 for p in processed if p.get("experience_material_source") == src)
+            for src in sorted({p.get("experience_material_source") for p in processed
+                               if p.get("experience_material_source")})
+        },
         "by_experience_material": {
             "with_material": _group_stats(with_material),
             "without_material": _group_stats(without_material),
@@ -1085,6 +1154,7 @@ def process_article(
     seed: int,
     cache: ResultCache,
     session: requests.Session,
+    writer_origins: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """1 記事ぶんを計測する。呼び出し元が例外を捕まえて失敗として数える。"""
     start = time.monotonic()
@@ -1094,7 +1164,8 @@ def process_article(
 
     raw_material = load_raw_material(asin, raw_dir)
     material_text = build_material_text(raw_material)
-    has_material = has_experience_material_at_generation(raw_material, article)
+    has_material, material_source = resolve_experience_material(
+        raw_material, article, (writer_origins or {}).get(asin))
 
     key = cache_key(model, narrative, material_text)
     cached = cache.get(key)
@@ -1104,6 +1175,7 @@ def process_article(
         result["cache_hit"] = True
         result["elapsed_seconds"] = round(time.monotonic() - start, 3)
         result["has_experience_material"] = has_material
+        result["experience_material_source"] = material_source
         return result
 
     same_pool_articles = sample_category_articles(category_index, category, asin, seed=seed)
@@ -1135,6 +1207,7 @@ def process_article(
     cache.put(key, {k: v for k, v in result.items() if k != "cache_hit"})
 
     result["has_experience_material"] = has_material
+    result["experience_material_source"] = material_source
     result["elapsed_seconds"] = round(time.monotonic() - start, 3)
     return result
 
@@ -1155,6 +1228,7 @@ def run(
     since: str | None = None,
     until: str | None = None,
     session: requests.Session | None = None,
+    origin_path: pathlib.Path | None = None,
 ) -> dict[str, Any]:
     """全体を実行し、書き込んだ payload を返す (テスト・main 双方から呼べるように分離)。"""
     now = datetime.now(timezone.utc)
@@ -1170,6 +1244,8 @@ def run(
         articles_dir, repo_dir, since=since, until=until, limit=limit, seed=seed,
     )
     category_index = build_category_index(article_paths)
+    writer_origins = load_writer_origins(origin_path if origin_path is not None
+                                         else repo_dir / DEFAULT_ORIGIN_PATH)
 
     processed: list[dict[str, Any]] = []
     failed: list[dict[str, Any]] = []
@@ -1185,7 +1261,7 @@ def run(
                 asin, path, category_index,
                 raw_dir=raw_dir,
                 ollama_url=ollama_url, ruri_url=ruri_url, model=model, num_ctx=num_ctx, seed=seed,
-                cache=cache, session=session,
+                cache=cache, session=session, writer_origins=writer_origins,
             )
         except (TruncationError, GemmaCallError, ValueError, requests.RequestException, json.JSONDecodeError) as e:
             logger.warning("skip %s: %s: %s", asin, type(e).__name__, e)
@@ -1260,6 +1336,9 @@ def main() -> int:
     ap.add_argument("--num-ctx", type=int, default=int(os.environ.get("OLLAMA_NUM_CTX", DEFAULT_NUM_CTX)),
                      help="ollama num_ctx (未設定時は超過分を無言で切り詰める罠がある)")
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    ap.add_argument("--origin", default=None,
+                    help="出自台帳 (記事レーンがプロンプトに体験談素材を入れたかの記録, #4841 A)。"
+                         f"既定は --repo-dir/{DEFAULT_ORIGIN_PATH}")
     ap.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help="対象記事数の上限 (0=無制限)")
     ap.add_argument("--since", default=None, help="対象コミットの下限 (既定: 7日前)")
     ap.add_argument("--until", default=None, help="対象コミットの上限 (既定: 現在時刻)")
@@ -1280,6 +1359,7 @@ def main() -> int:
             limit=args.limit,
             since=args.since,
             until=args.until,
+            origin_path=pathlib.Path(args.origin) if args.origin else None,
         )
     except (ShallowRepositoryError, GitLogError) as e:
         # 母艦レビュー要修正1/2: 週の対象選定が信頼できない状態を握りつぶさず、

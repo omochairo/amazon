@@ -97,6 +97,9 @@ DEFAULT_REMINE_AFTER_DAYS = 90
 # 掘り終えるのは繁忙期 (12 月) の後になるので、検索で既に表示されている記事から
 # 先に素材を付ける。公開直後の記事は表示がまだ付かないので、新着優先 (#6602) は
 # NEW_ARTICLE_DAYS 以内に限って先頭に残す。
+# K8 の記事レーンが「出典は届いたが体験談素材が無い」ので書くのを見送った商品の印 (#4841 B)。
+# 記事レーンは素材を待って 2 日後に書くので、ここに載った商品を先に掘る
+DEFAULT_SOURCE_STATUS = pathlib.Path("data/source_status.json")
 DEFAULT_GSC_BY_PAGE = pathlib.Path("data/analytics/history/gsc_by_page.jsonl")
 DEMAND_WINDOW_DAYS = 28
 NEW_ARTICLE_DAYS = 7
@@ -478,6 +481,24 @@ def _needs_remine(
     return modified is not None and modified > generated
 
 
+def writer_material_requests(path: pathlib.Path = DEFAULT_SOURCE_STATUS) -> list[str]:
+    """記事レーンが素材待ちで見送った ASIN (待ちの期限が近い順)。読めなければ空 (#4841 B)。
+
+    source_status.material_requested_asins と同じ条件 (このスクリプトは Linux の runner で
+    scripts. パッケージとして動くので、ファイルを直接読む)。
+    """
+    data = _load(path)
+    if not isinstance(data, dict):
+        return []
+    out = []
+    for asin, e in data.items():
+        if (isinstance(asin, str) and _ASIN_RE.match(asin) and isinstance(e, dict)
+                and e.get("material_requested")
+                and e.get("state") in ("writable", "writable_article")):
+            out.append((str(e.get("material_wait_until") or ""), asin))
+    return [a for _, a in sorted(out)]
+
+
 def select_targets(
     limit: int = DEFAULT_LIMIT,
     asins: list[str] | None = None,
@@ -489,10 +510,13 @@ def select_targets(
     remine_after_days: int = DEFAULT_REMINE_AFTER_DAYS,
     now: datetime | None = None,
     gsc_by_page_path: pathlib.Path = DEFAULT_GSC_BY_PAGE,
+    source_status_path: pathlib.Path = DEFAULT_SOURCE_STATUS,
 ) -> list[str]:
     """#4841: 未採掘優先で対象を選ぶ純粋関数。
 
     候補の順序 (重複除去は従来どおり):
+      0. K8 の記事レーンが素材待ちで見送った商品のうち experience.json が無いもの
+         (data/source_status.json の material_requested。記事はまだ無い。#4841 B)
       1. answerability_audit.json / rewrite_queue/*.json 由来で experience.json
          が無い ASIN
       2. 同じ由来で再採掘が必要な ASIN (generated_at が remine_after_days より
@@ -531,6 +555,11 @@ def select_targets(
 
     explicit = list(dict.fromkeys(a for a in (asins or []) if isinstance(a, str) and _ASIN_RE.match(a)))
     explicit_set = set(explicit)
+
+    writer_waiting = [
+        a for a in writer_material_requests(source_status_path)
+        if a not in explicit_set and not _has_experience(a, base)
+    ]
 
     article_paths = _article_paths_by_asin(articles_dir)
 
@@ -576,7 +605,7 @@ def select_targets(
 
     ordered: list[str] = []
     ordered_seen: set[str] = set(explicit)
-    for group in (never_mined, need_remine, unmined_pool, pool):
+    for group in (writer_waiting, never_mined, need_remine, unmined_pool, pool):
         for a in group:
             if a not in ordered_seen:
                 ordered_seen.add(a)
@@ -693,6 +722,7 @@ def select_mining_targets(
     articles_dir: pathlib.Path = DEFAULT_ARTICLES_DIR,
     remine_after_days: int = DEFAULT_REMINE_AFTER_DAYS,
     gsc_by_page_path: pathlib.Path = DEFAULT_GSC_BY_PAGE,
+    source_status_path: pathlib.Path = DEFAULT_SOURCE_STATUS,
 ) -> tuple[list[str], dict]:
     """鮮度を見て対象を選ぶ。(targets, report) を返す。
 
@@ -717,8 +747,9 @@ def select_mining_targets(
     pool = select_targets(
         limit=0, audit_path=audit_path, rewrite_queue_dir=rewrite_queue_dir,
         base=base, articles_dir=articles_dir, remine_after_days=remine_after_days, now=now,
-        gsc_by_page_path=gsc_by_page_path,
+        gsc_by_page_path=gsc_by_page_path, source_status_path=source_status_path,
     )
+    writer_waiting = set(writer_material_requests(source_status_path))
 
     classified: dict[str, tuple[str, datetime | None]] = {}
     for a in pool:
@@ -747,6 +778,8 @@ def select_mining_targets(
         "counts": counts,
         "selected": [{"asin": a, "reason": r} for a, r in chosen],
         "ledger_entries": len(ledger),
+        # #4841 B: 記事レーンの素材待ちのうち今回掘る数
+        "writer_waiting_selected": sum(1 for a, _ in chosen if a in writer_waiting),
         "limit": limit,
         # explicit は eligible の外から来るので、残数は eligible 由来の採用分だけ引く
         "backlog_remaining": len(eligible) - sum(1 for _, r in chosen if r != "explicit"),

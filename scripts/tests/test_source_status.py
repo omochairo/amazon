@@ -145,3 +145,28 @@ def test_record_replaces_approx_with_exact():
     ss.record(st, "B0M", sites=0, need=1, checked_urls=[], today=TODAY, new_product=True)
     e = ss.record(st, "B0M", sites=0, need=1, checked_urls=[], today=dt.date(2026, 11, 24), new_product=True)
     assert e["first_seen"] == "2026-11-23" and e["first_seen_approx"]
+
+
+def test_record_keeps_material_wait_fields():
+    """#4841 B: 事前チェックで行を作り直しても、素材待ちの印は消さない (消すと毎回見送り直す)。"""
+    st = {}
+    ss.record(st, "B0A", sites=2, need=2, checked_urls=[], today=TODAY, new_product=False)
+    ss.request_material(st["B0A"], TODAY, 2, "ranking", None)
+    e = ss.record(st, "B0A", sites=2, need=2, checked_urls=[], today=TODAY + dt.timedelta(days=2),
+                  new_product=False)
+    assert e["material_requested"] == "2026-11-23" and e["material_wait_until"] == "2026-11-25"
+    assert e["material_pool"] == "ranking" and e["state"] == "writable"
+
+
+def test_material_waiting_ready_and_requested():
+    st = {"B0A": {"state": "writable"}, "B0B": {"state": "writable"}, "B0C": {"state": "writable"},
+          "B0D": {"state": "written", "material_requested": "2026-11-20"},
+          "B0E": {"state": "insufficient", "material_requested": "2026-11-20",
+                  "material_wait_until": "2026-11-22"}}
+    ss.request_material(st["B0A"], TODAY, 2)                         # 11-25 まで待つ
+    ss.request_material(st["B0B"], TODAY - dt.timedelta(days=2), 2)  # 今日明けた
+    assert ss.material_waiting(st["B0A"], TODAY) and not ss.material_waiting(st["B0B"], TODAY)
+    assert not ss.material_waiting(st["B0C"], TODAY) and not ss.material_waiting(None, TODAY)
+    assert ss.material_ready(st, TODAY) == ["B0B"]
+    # 書いた商品 (written)・出典が足りなくなった商品 (insufficient) は戻さない・頼まない。期限の近い順
+    assert ss.material_requested_asins(st) == ["B0B", "B0A"]

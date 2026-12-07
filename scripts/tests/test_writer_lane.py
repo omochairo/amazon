@@ -168,6 +168,9 @@ def lane(tmp_path, monkeypatch):
         env = wl.Env(runner=world, writer=writer, python="py",
                      clock=clock if callable(clock) else (lambda: clock))
         ap = ["run", "--state-dir", str(state)] + list(extra)
+        if "--material-wait-days" not in extra:
+            # #4841 B の素材待ちは既定で有効。既存のテストは待たない前提で書いてあるので切る
+            ap += ["--material-wait-days", "0"]
         args = parse(ap)
         return wl.cmd_run(args, env)
 
@@ -835,3 +838,166 @@ def test_report_has_weekly_rule(lane):
     lane.run(Writer([wresult(article(A1))]), "--max-articles", "1")
     report = wl.build_report(ledger(lane), {}, NOW + dt.timedelta(hours=1), other_quota_days={"2026-11-14"})
     assert "週の基準" in report and "枠切れの日 1" in report and "上限に届いた日 1" in report
+
+
+# ---------------------------------------------------------------- 体験談素材 (#4841)
+
+def _write_experience(lane, asin, generated_at="2026-11-14T20:00:00Z"):
+    d = lane.repo / "data" / "raw" / "per_asin" / asin
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "experience.json").write_text(json.dumps(
+        {"generated_at": generated_at, "snippets": [{"text": "x", "aspect": "体験談"}]}), encoding="utf-8")
+
+
+def _prompt_with_experience(monkeypatch):
+    def build(asin, **kw):
+        base = (f"PROMPT {asin} https://www.amazon.co.jp/dp/{asin}/ {CITABLE[0]} {CITABLE[1]} "
+                f"https://m.media-amazon.com/images/I/x.jpg")
+        if Path("data/raw/per_asin", asin, "experience.json").exists():
+            base += "\n" + wl.EXPERIENCE_MARK + "\n{}"
+        return base
+    monkeypatch.setattr(bjp, "build_prompt", build)
+
+
+def _origin_rows(lane):
+    p = lane.state / "origin_input.jsonl"
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines()] if p.exists() else []
+
+
+def test_material_wait_alternates_and_marks_status(lane):
+    """書く・見送るを交互に (見送りはその回に書いた本数未満)。先頭は必ず書く。"""
+    w = Writer([wresult(article(A1)), wresult(article(A3))])
+    assert lane.run(w, "--max-articles", "3", "--material-wait-days", "2") == 0
+    assert [r["asin"] for r in events(lane, "pr")] == [A1, A3]
+    assert [r["asin"] for r in events(lane, "material_wait")] == [A2]
+    st = _status(lane)
+    assert st[A2]["state"] == "writable"
+    assert st[A2]["material_requested"] == TODAY and st[A2]["material_wait_until"] == "2026-11-17"
+    assert st[A2]["material_pool"] == "keyword" and st[A2]["material_source_keyword"] == "kw"
+
+
+def test_material_wait_respects_per_run_max(lane):
+    A4 = "B0DDDDDDD4"
+    lane.picked["origins"].append({"asin": A4, "pool": "ranking", "source_keyword": None})
+    w = Writer([wresult(article(A1)), wresult(article(A3)), wresult(article(A4))])
+    assert lane.run(w, "--max-articles", "4", "--material-wait-days", "2",
+                    "--material-wait-max", "1") == 0
+    # 交互なら A4 も見送れるが、上限 1 で書く
+    assert [r["asin"] for r in events(lane, "material_wait")] == [A2]
+    assert [r["asin"] for r in events(lane, "pr")] == [A1, A3, A4]
+
+
+def test_material_wait_never_defers_first_candidate(lane):
+    """出典を通る商品が 1 件しか無い日でも、記事 PR は出る (63 の見張りを赤くしない)。"""
+    lane.picked["origins"] = [{"asin": A1, "pool": "ranking", "source_keyword": None}]
+    w = Writer([wresult(article(A1))])
+    assert lane.run(w, "--max-articles", "3", "--material-wait-days", "2") == 0
+    assert events(lane, "material_wait") == [] and [r["asin"] for r in events(lane, "pr")] == [A1]
+
+
+def test_material_wait_skips_new_products(lane, monkeypatch):
+    monkeypatch.setattr(wl, "required_non_sales_sites", lambda asin: 1)
+    w = Writer([wresult(article(A1))])
+    assert lane.run(w, "--max-articles", "1", "--material-wait-days", "2") == 0
+    assert events(lane, "material_wait") == [] and [r["asin"] for r in events(lane, "pr")] == [A1]
+
+
+def test_material_present_is_written_and_recorded(lane, monkeypatch):
+    _prompt_with_experience(monkeypatch)
+    _write_experience(lane, A1)
+    w = Writer([wresult(article(A1))])
+    assert lane.run(w, "--max-articles", "1", "--material-wait-days", "2") == 0
+    pr = events(lane, "pr")
+    assert [r["asin"] for r in pr] == [A1]
+    assert pr[0]["experience_in_prompt"] is True and pr[0]["experience_generated_at"] == "2026-11-14T20:00:00Z"
+    rows = _origin_rows(lane)
+    assert rows[0]["asin"] == A1 and rows[0]["experience_in_prompt"] is True
+
+
+def test_written_without_material_records_false(lane):
+    w = Writer([wresult(article(A1))])
+    assert lane.run(w, "--max-articles", "1") == 0  # 待ち無し (fixture の既定)
+    rows = _origin_rows(lane)
+    assert rows[0]["experience_in_prompt"] is False and rows[0]["experience_generated_at"] is None
+
+
+def test_material_waiting_is_skipped_without_precheck(lane):
+    import source_status
+    lane.state.mkdir(parents=True, exist_ok=True)
+    source_status.save(lane.state / "source_status.json", {
+        A1: {"state": "writable", "checked_at": "2026-11-14", "checked_urls": [],
+             "material_requested": "2026-11-14", "material_wait_until": "2026-11-16",
+             "material_pool": "ranking"}})
+    lane.picked["origins"] = [{"asin": A1, "pool": "ranking", "source_keyword": None}]
+    w = Writer([])
+    assert lane.run(w, "--max-articles", "1", "--material-wait-days", "2") == 0
+    assert [r["asin"] for r in events(lane, "skip_material_wait")] == [A1]
+    assert _status(lane)[A1]["checked_at"] == "2026-11-14"  # 開いていない
+
+
+def test_material_arrived_while_waiting_is_written(lane, monkeypatch):
+    import source_status
+    _prompt_with_experience(monkeypatch)
+    _write_experience(lane, A1)
+    lane.state.mkdir(parents=True, exist_ok=True)
+    source_status.save(lane.state / "source_status.json", {
+        A1: {"state": "writable", "checked_at": "2026-11-14", "checked_urls": [],
+             "material_requested": "2026-11-14", "material_wait_until": "2026-11-16"}})
+    lane.picked["origins"] = [{"asin": A1, "pool": "ranking", "source_keyword": None}]
+    w = Writer([wresult(article(A1))])
+    assert lane.run(w, "--max-articles", "1", "--material-wait-days", "2") == 0
+    assert [r["asin"] for r in events(lane, "pr")] == [A1]
+    assert events(lane, "pr")[0]["experience_in_prompt"] is True
+
+
+def test_material_ready_returns_to_front_and_is_written_once_waited(lane):
+    import source_status
+    d = lane.repo / "data" / "raw" / "per_asin" / A3
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "amazon.json").write_text("{}", encoding="utf-8")
+    lane.state.mkdir(parents=True, exist_ok=True)
+    source_status.save(lane.state / "source_status.json", {
+        A3: {"state": "writable", "checked_at": "2026-11-13", "checked_urls": [],
+             "material_requested": "2026-11-13", "material_wait_until": "2026-11-15",
+             "material_pool": "supply-random", "material_source_keyword": "kw3"}})
+    lane.picked["origins"] = [{"asin": A2, "pool": "keyword", "source_keyword": "kw"}]
+    w = Writer([wresult(article(A3))])
+    # 素材は届かなかったが、待ちは 1 回だけ。先頭に戻って素材無しで書く (見送りの上限 0 でも同じ)
+    assert lane.run(w, "--max-articles", "1", "--material-wait-days", "2") == 0
+    assert [r["asin"] for r in events(lane, "pr")] == [A3]
+    rows = _origin_rows(lane)
+    assert rows[0]["asin"] == A3 and rows[0]["pool"] == "supply-random"
+    assert rows[0]["source_keyword"] == "kw3" and rows[0]["experience_in_prompt"] is False
+    assert _status(lane)[A3]["state"] == "written"
+
+
+def test_material_marks_are_cleared_when_writing_fails(lane):
+    """待ちは 1 回だけ。書きに行ったら印を外す (書き損じても翌日また先頭に戻らない)。"""
+    import source_status
+    lane.state.mkdir(parents=True, exist_ok=True)
+    source_status.save(lane.state / "source_status.json", {
+        A1: {"state": "writable", "checked_at": "2026-11-13", "checked_urls": [],
+             "material_requested": "2026-11-13", "material_wait_until": "2026-11-15",
+             "material_pool": "ranking"}})
+    lane.picked["origins"] = [{"asin": A1, "pool": "ranking", "source_keyword": None}]
+    w = Writer([wresult(article(A2)), wresult(article(A2))])  # 別の商品の記事 = 不合格
+    assert lane.run(w, "--max-articles", "1", "--material-wait-days", "2") == 0
+    assert [r["asin"] for r in events(lane, "failed")] == [A1]
+    st = _status(lane)[A1]
+    assert not any(k in st for k in source_status.MATERIAL_KEYS)
+    assert source_status.material_ready(_status(lane), dt.date(2026, 11, 16)) == []
+
+
+def test_material_origins_skips_busy_and_keeps_existing_origin():
+    import source_status  # noqa: F401
+    today = dt.date(2026, 11, 15)
+    status = {A1: {"material_requested": "2026-11-13", "material_wait_until": "2026-11-15",
+                   "state": "writable", "material_pool": "ranking"},
+              A2: {"material_requested": "2026-11-13", "material_wait_until": "2026-11-14",
+                   "state": "writable", "material_pool": "keyword"},
+              A3: {"material_requested": "2026-11-15", "material_wait_until": "2026-11-17",
+                   "state": "writable"}}
+    origins = [{"asin": "B0DDDDDDD4", "pool": "ranking"}, {"asin": A1, "pool": "cluster", "cluster": "c"}]
+    out = wl.material_origins(status, today, origins, busy={A2})
+    # A2 は busy (記事あり等)・A3 はまだ待ち。A1 は元の候補 (cluster) のまま先頭へ
+    assert [o["asin"] for o in out] == [A1, "B0DDDDDDD4"] and out[0]["pool"] == "cluster"
