@@ -127,6 +127,12 @@
     <summary>シリーズごとの記事を見る</summary>
     {{- range . }}
     <h3 class="ip-sub">{{ .label }}<span class="ip-count">（記事 {{ .count }} 本）</span></h3>
+    {{- /* 比較ページ (series_compare) が今日作られていない日 (items が空 = noindex) はリンクを出さない */ -}}
+    {{- with .compare }}
+    {{- $cmp := . -}}
+    {{- $cd := index site.Data.features (.key | default "") -}}
+    {{- if and $cd $cd.items }}<p class="ip-note"><a href="{{ $cmp.url }}">{{ $cmp.label }}の型の違いを詳しく比べる →</a></p>{{ end }}
+    {{- end }}
     <div class="ip-cards">{{ range .items }}{{ partial "ip_card.html" . }}{{ end }}</div>
     {{- end }}
   </details>

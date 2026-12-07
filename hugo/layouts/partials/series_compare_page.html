@@ -1,0 +1,111 @@
+{{- /*
+  series_compare_page.html (navi-brain#211 R2〜R4)
+  シリーズの型違いを比べるページ (/kotobazukan-hikaku/ など)。データは scripts/series_compare.py が
+  hugo/data/features/<cmp-key>.json に書く。入力 (dict): .page .data
+
+  構成: 分かれ目 (lead) → どれを選ぶ (全商品に割り当て) → 違いの表 (全部同じ値の列は出さない。
+  価格はビルド時の値) → 変わらない点・高い型を選ぶ境目 → 向かない人 → FAQ → 基準。
+  見た目は既存の部品の class を使う (ip-* / series-siblings-table / xmas-faq / xmas-basis)。
+*/ -}}
+{{- $data := .data -}}
+{{- $cp := $data.compare_page -}}
+{{- $label := $data.label -}}
+
+{{- with .page.Content }}<div class="ip-intro-body">{{ . }}</div>{{ end }}
+
+<section class="ip-section" aria-labelledby="cmp-lead-title">
+  <h2 id="cmp-lead-title">{{ $label }}の違いと選び方（結論）</h2>
+  <p class="ip-note">{{ $cp.lead }}</p>
+</section>
+
+<section class="ip-section ip-choose" aria-labelledby="cmp-choose-title">
+  <h2 id="cmp-choose-title">どれを選ぶ？ こんな子にはこれ</h2>
+  {{- range $cp.choose }}
+  <h3 class="ip-sub">{{ .model }}</h3>
+  <p class="ip-note"><strong>{{ .when }}</strong></p>
+  <p class="ip-note">{{ .why }}</p>
+  <div class="ip-cards">
+    <div class="ip-card" data-asin="{{ .asin }}">
+      <a class="ip-card-link" href="{{ .url_internal }}">
+        {{- with .image }}<img src="{{ . }}" alt="" loading="lazy" decoding="async" width="96" height="96">{{ end }}
+        <span class="ip-card-name">{{ .name }}</span>
+      </a>
+      <span class="ip-card-meta">
+        {{- $age := index . "age_min_months" -}}
+        {{- if ne (printf "%v" $age) "<nil>" }}<span>{{ partial "age_label.html" (int $age) }}</span>{{ end -}}
+        {{- with .ivs_100 }}<span>知育スコア {{ . }}</span>{{ end -}}
+      </span>
+      {{- partial "amazon_mini_link.html" (dict "url" .amazon_url "slot" "cmp-choose") }}
+    </div>
+  </div>
+  {{- end }}
+</section>
+
+<section class="ip-section" aria-labelledby="cmp-table-title">
+  <h2 id="cmp-table-title">{{ $label }}の違い（比較表）</h2>
+  <div class="series-siblings">
+    <p class="series-siblings-lead">型ごとに違う項目だけを並べています（価格はこのページを作った時点の最安値の目安、スコアは本サイトの知育スコア）</p>
+    <div class="xmas-table-scroll">
+    <table class="series-siblings-table cmp-table">
+      <thead><tr>
+        <th scope="col">型</th>
+        {{- range $cp.columns }}<th scope="col">{{ .label }}</th>{{ end }}
+        <th scope="col">価格</th><th scope="col">スコア</th>
+      </tr></thead>
+      <tbody>
+      {{- range $i, $it := $data.items }}
+      <tr>
+        <td><a href="{{ $it.url_internal }}">{{ $it.model }}</a></td>
+        {{- range $cp.columns }}
+        {{- $v := index .values $i -}}
+        <td>{{ if eq .kind "age" }}{{ if ne (printf "%v" $v) "<nil>" }}{{ partial "age_label.html" (int $v) }}{{ else }}—{{ end }}{{ else }}{{ $v }}{{ end }}</td>
+        {{- end }}
+        <td>{{ if and $it.in_stock $it.best_price }}￥{{ lang.FormatNumberCustom 0 $it.best_price }}{{ with $it.best_platform }}<br><small>{{ . }}</small>{{ end }}{{ else }}品切れ{{ end }}</td>
+        <td>{{ with $it.ivs_100 }}{{ . }}点{{ else }}—{{ end }}</td>
+      </tr>
+      {{- end }}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="ip-section" aria-labelledby="cmp-same-title">
+  <h2 id="cmp-same-title">どの型でも変わらない点</h2>
+  <ul>{{ range $cp.same_points }}<li>{{ . }}</li>{{ end }}</ul>
+  <h3 class="ip-sub">セットや特別な型を選ぶ境目</h3>
+  <p class="ip-note">{{ $cp.upgrade }}</p>
+</section>
+
+<section class="ip-section ip-notfor" aria-labelledby="cmp-notfor-title">
+  <h2 id="cmp-notfor-title">選ぶ前に気をつけたいこと</h2>
+  <ul>{{ range $cp.not_for }}<li>{{ . }}</li>{{ end }}</ul>
+</section>
+
+{{- with $cp.faq }}
+<section class="xmas-faq" id="cmp-faq" aria-labelledby="cmp-faq-title">
+  <h2 id="cmp-faq-title">よくある質問</h2>
+  {{- range . }}
+  <div class="xmas-faq-item">
+    <h3>Q. {{ .q }}</h3>
+    <p>{{ .a }}</p>
+  </div>
+  {{- end }}
+  {{- $qa := slice }}
+  {{- range . }}{{ $qa = $qa | append (dict "@type" "Question" "name" .q "acceptedAnswer" (dict "@type" "Answer" "text" .a)) }}{{ end }}
+  <script type="application/ld+json">
+{{ dict "@context" "https://schema.org" "@type" "FAQPage" "mainEntity" $qa | jsonify (dict "indent" "  ") | safeJS }}
+  </script>
+</section>
+{{- end }}
+
+<section class="xmas-basis" aria-labelledby="cmp-basis-title">
+  <h2 id="cmp-basis-title">このページの作り方</h2>
+  <ul>
+    <li>当サイトに記事のある{{ $label }}を、型ごとに 1 つずつ並べています。同じ型の別の出品は 1 つにまとめています。</li>
+    <li>違いの説明は、各商品の記事が集めたメーカーの情報・購入者の声・レビュー記事の要約から書いています。詳しい根拠は各商品の記事にあります。価格は毎日自動で集め直しています。</li>
+    {{- with $cp.hub }}<li>同じキャラクターのほかのおもちゃとあわせて選ぶなら、<a href="{{ .url }}">{{ .label }}</a>へ。</li>{{ end }}
+    <li>実際に使った体験のレビューは<a href="https://omcha.jp/" rel="noopener" target="_blank">おもちゃいろ本編</a>にあります。</li>
+  </ul>
+  <p class="ranking-disclaimer">※ 知育スコアと価格は集計時点のものです。価格・在庫・配送日はリンク先で必ずご確認ください。このページの店へのリンクには、Amazon アソシエイトの広告を含みます。</p>
+</section>

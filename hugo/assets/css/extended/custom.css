@@ -9020,3 +9020,8 @@ a.sale-notice-main::after {
 .post-content table.series-siblings-table td:not(:first-child) { white-space: nowrap; }
 .post-content table.series-siblings-table td:first-child { overflow-wrap: anywhere; line-break: strict; }
 .post-content table.series-siblings-table tr.series-siblings-self td { background: var(--code-bg); }
+
+/* navi-brain#211 R4: シリーズの型違いを比べるページの比較表。列が多いのでスマホでは横にスクロールさせる */
+.post-content .cmp-table { min-width: 640px; }
+.post-content .cmp-table th:first-child, .post-content .cmp-table td:first-child { min-width: 9em; }
+.post-content .cmp-table td { vertical-align: top; }

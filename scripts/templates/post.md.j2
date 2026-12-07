@@ -357,7 +357,8 @@
 {% for s in series_siblings %}<tr{% if s.is_self %} class="series-siblings-self"{% endif %}><td>{% if s.is_self %}<strong>{{ s.name | e }}</strong>（この商品）{% else %}<a href="{{ s.internal_url }}">{{ s.name | e }}</a>{% endif %}</td><td>{{ s.age_label or "—" }}</td><td>{% if s.price %}￥{{ "{:,}".format(s.price) }}{% else %}—{% endif %}</td><td>{% if s.score %}{{ s.score }}点{% else %}—{% endif %}</td></tr>
 {% endfor %}</tbody>
 </table>
-</div>
+{% if series_compare %}<p class="series-siblings-lead"><a href="{{ series_compare.url }}">{{ series_compare.label | e }}の型の違いを詳しく比べる →</a></p>
+{% endif %}</div>
 {%- endmacro %}
 
 {% if narrative.how_to_choose %}

@@ -572,6 +572,19 @@ def pick_distinct(recs, hub: dict[str, Any], limit: int, *, per_series: int = 1)
     return picked
 
 
+def _compare_page_for(hub_url: str, series_label: str) -> dict[str, str] | None:
+    """このハブのこのシリーズに、型違いを比べるページ (series_compare) があれば ``{"url", "label"}``。"""
+    try:
+        import series_compare
+    except Exception:  # noqa: BLE001 — リンクが出ないだけ
+        return None
+    for key, cfg in series_compare.SERIES_COMPARE.items():
+        hub = cfg.get("hub") or {}
+        if hub.get("url") == hub_url and hub.get("series") == series_label:
+            return {"url": cfg["url"], "label": cfg["label"], "key": key}
+    return None
+
+
 def select_ip_records(records, raw_index: dict[str, dict[str, Any]], aliases: tuple[str, ...],
                       exclude: tuple[str, ...] | list[str] = ()):
     """IP に当たる記事の record をスコア順で返す (記事のある商品だけ)。
@@ -635,6 +648,7 @@ def build_ip_payload(key: str, records, raw_index, mm_index, *, per_asin_dir: Pa
         series_sections.append({
             "label": s["label"], "count": len(members),
             "items": [_brief(r, mm_index.get(r.asin), types_of[r.asin]) for r in members[:6]],
+            "compare": _compare_page_for(hub["url"], s["label"]),
         })
     accessory_section = [_brief(r, mm_index.get(r.asin), types_of[r.asin])
                          for r in pick_distinct(accessories, hub, 6)]
