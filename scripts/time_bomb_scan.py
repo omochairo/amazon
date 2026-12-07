@@ -33,6 +33,10 @@ PYTEST = [sys.executable, "-m", "pytest", "scripts/tests", "-q", "-rfE",
           "-p", "no:cacheprovider"]
 
 # parametrize の id は空白を含みうるので、" - " (理由の区切り) の手前までを取る
+# 1 回の pytest の上限 (普段は 1〜2 分)。超えたら止まったものとして扱う
+RUN_TIMEOUT_S = 600
+TIMEOUT_RC = 124
+
 _FAILED_RE = re.compile(r"^(FAILED|ERROR) (.+?)(?: - .*)?$")
 
 
@@ -75,8 +79,13 @@ def run_pytest(offset: Optional[str]) -> subprocess.CompletedProcess:
         env.update({"FAKETIME": offset, "LD_PRELOAD": FAKETIME_LIB,
                     "FAKETIME_DONT_FAKE_MONOTONIC": "1"})
     # stderr も同じ出力に混ぜる (LD_PRELOAD・起動エラーの理由をログに残す)
-    return subprocess.run(PYTEST, env=env, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT, text=True)
+    try:
+        return subprocess.run(PYTEST, env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, timeout=RUN_TIMEOUT_S)
+    except subprocess.TimeoutExpired as e:
+        # 止まったことを結果として残す (初回 run 47783594168 は 30 分無出力で打ち切られた)
+        out = e.output if isinstance(e.output, str) else (e.output or b"").decode("utf-8", "replace")
+        return subprocess.CompletedProcess(PYTEST, TIMEOUT_RC, out + "\n(timed out)\n")
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -89,6 +98,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 2
 
     base = run_pytest(None)
+    if base.returncode == TIMEOUT_RC:
+        # 時計をずらさずに止まるのは環境の故障。skipped にせず run を赤くする
+        print(base.stdout[-3000:])
+        print("baseline timed out after {}s".format(RUN_TIMEOUT_S), file=sys.stderr)
+        return 3
     if base.returncode != 0:
         # 今の時刻で落ちているなら、それは main の赤 (44 が知らせる)。ここでは判定しない
         print(base.stdout[-3000:])
@@ -100,7 +114,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for off in OFFSETS:
         res = run_pytest(off)
         failed = parse_failed(res.stdout)
-        if res.returncode != 0 and not failed:
+        if res.returncode == TIMEOUT_RC:
+            failed = failed + ["(pytest timed out after {}s at {}; see the run log)".format(
+                RUN_TIMEOUT_S, off)]
+            print(res.stdout[-3000:])
+        elif res.returncode != 0 and not failed:
             # 落ちたのにテスト名が取れない (収集エラー等) を「無事」に倒さない
             failed = ["(pytest exit {} at {}; see the run log)".format(res.returncode, off)]
             print(res.stdout[-3000:])
