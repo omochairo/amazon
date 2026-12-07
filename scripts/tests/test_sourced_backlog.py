@@ -153,7 +153,9 @@ def test_backlog_appended_after_regular_candidates(lane, monkeypatch):
     end = events(lane, "run_end")[-1]
     assert end["backlog"] == 1 and end["candidates"] == 4
     rows = [json.loads(x) for x in (lane.state / "origin_input.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert rows == [{"asin": A4, "pool": "sourced-backlog", "source_keyword": None}]
+    assert rows == [{"asin": A4, "pool": "sourced-backlog", "source_keyword": None,
+                     # #4841 A: プロンプトに体験談素材を入れたか (この商品には無い)
+                     "experience_in_prompt": False, "experience_generated_at": None}]
 
 
 def test_backlog_off_and_excludes_in_flight(lane, monkeypatch):

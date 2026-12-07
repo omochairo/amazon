@@ -974,5 +974,59 @@ class CliTest(unittest.TestCase):
             self.assertFalse(out_path.exists())
 
 
+
+class ResolveExperienceMaterialTest(unittest.TestCase):
+    """#4841 A: 記事レーンの出自台帳の記録を、記事の date による近似より優先する。"""
+
+    ARTICLE = {"date": "2026-11-20T10:00:00+09:00"}
+    # 記事レーンは 02:30 JST に書き、出自台帳の行は 03 時台 (UTC では前日の 18 時台)
+    ROW_TS = "2026-11-19T18:11:28Z"
+    # マイニングが記事のマージ後 09:01 JST に作った素材 (date の 10:00 より前)
+    LATE_EXP = {"experience": {"generated_at": "2026-11-20T00:01:15Z"}}
+
+    def resolve(self, raw, rows):
+        from scripts.audit_information_gain import resolve_experience_material
+        return resolve_experience_material(raw, self.ARTICLE, rows)
+
+    def test_writer_record_wins(self):
+        rows = [{"ts": self.ROW_TS, "experience_in_prompt": False}]
+        self.assertEqual(self.resolve(self.LATE_EXP, rows), (False, "writer_record"))
+        rows = [{"ts": self.ROW_TS, "experience_in_prompt": True}]
+        self.assertEqual(self.resolve({}, rows), (True, "writer_record"))
+
+    def test_old_rows_compare_with_write_time_not_article_date(self):
+        rows = [{"ts": self.ROW_TS}]
+        # 書いた後に付いた素材は「無し」(旧近似では「あり」になっていた)
+        self.assertEqual(self.resolve(self.LATE_EXP, rows), (False, "writer_run_time"))
+        early = {"experience": {"generated_at": "2026-11-18T00:00:00Z"}}
+        self.assertEqual(self.resolve(early, rows), (True, "writer_run_time"))
+        self.assertEqual(self.resolve({}, rows), (False, "writer_run_time"))
+
+    def test_rows_of_other_days_fall_back_to_article_date(self):
+        rows = [{"ts": "2026-10-01T18:00:00Z", "experience_in_prompt": False}]
+        self.assertEqual(self.resolve(self.LATE_EXP, rows), (True, "article_date"))
+        self.assertEqual(self.resolve(self.LATE_EXP, None), (True, "article_date"))
+
+    def test_latest_same_day_row_is_used(self):
+        rows = [{"ts": "2026-11-19T15:30:00Z", "experience_in_prompt": True},
+                {"ts": self.ROW_TS, "experience_in_prompt": False}]
+        self.assertEqual(self.resolve({}, rows), (False, "writer_record"))
+
+    def test_load_writer_origins_keeps_writer_rows_only(self):
+        import tempfile
+        from scripts.audit_information_gain import load_writer_origins
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "asin_origin.jsonl"
+            p.write_text("\n".join([
+                json.dumps({"workflow": "k8-article-writer", "asin": "B0AAAAAAAA", "ts": "x"}),
+                json.dumps({"workflow": "03-invoke-jules", "asin": "B0AAAAAAAA", "ts": "y"}),
+                "not json",
+            ]), encoding="utf-8")
+            got = load_writer_origins(p)
+            self.assertEqual(list(got), ["B0AAAAAAAA"])
+            self.assertEqual(len(got["B0AAAAAAAA"]), 1)
+            self.assertEqual(load_writer_origins(Path(d) / "missing.jsonl"), {})
+
+
 if __name__ == "__main__":
     unittest.main()

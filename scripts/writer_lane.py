@@ -632,7 +632,11 @@ def create_pr(env, asin, today, article, meta, state_dir):
 def record_origin(env, prs, run_id, state_dir):
     """#4964 の出自台帳 (03 と同じ data/analytics/asin_origin.jsonl) を 1 本の PR で足す。"""
     rows = [{"asin": p["asin"], "pool": p["pool"], "source_keyword": p.get("source_keyword"),
-             **({"cluster": p["cluster"]} if p.get("cluster") else {})}
+             **({"cluster": p["cluster"]} if p.get("cluster") else {}),
+             # #4841 A: 情報量監査が「書いた時点で素材を渡したか」で群を分ける
+             **({"experience_in_prompt": bool(p["experience_in_prompt"]),
+                 "experience_generated_at": p.get("experience_generated_at")}
+                if "experience_in_prompt" in p else {})}
             for p in prs if p.get("pool")]
     if not rows:
         return ""
@@ -846,6 +850,55 @@ def recheck_articles(env, ledger, args, status, today, stats):
         ledger.add("article_recheck", asin=asin, sites=len(sites), need=need, state=row["state"])
 
 
+# ---------------------------------------------------------------- 体験談素材 (#4841)
+
+# build_jules_prompt.build_prompt が per_asin の JSON を同梱するときの見出し
+EXPERIENCE_MARK = "--- per_asin/experience.json ---"
+# 素材が無い商品を書く前に待つ日数。マイニング (amazon-home-ops 23、毎日 02:30 JST) は、
+# 記事レーン (同じく 02:30) が見送った翌日の回に掘り、その PR が入った後の回で書く
+MATERIAL_WAIT_DAYS = 2
+# 1 回の実行で見送る上限。入れた日に候補のほとんどが見送りになり、記事 PR が 48 時間
+# 出ない (63 の見張りが赤くなる) のを避ける。待ちが明けた商品は翌々日に先頭へ戻る
+MATERIAL_WAIT_MAX = 8
+
+
+def experience_info(asin, per_dir="data/raw/per_asin"):
+    """(使える snippet がある, generated_at)。build_jules_prompt._experience_note と同じ条件。"""
+    try:
+        with open(os.path.join(per_dir, asin, "experience.json"), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return False, None
+    if not isinstance(data, dict):
+        return False, None
+    snippets = data.get("snippets")
+    return bool(isinstance(snippets, list) and snippets), data.get("generated_at")
+
+
+def material_origins(status, today_d, origins, busy, per_dir="data/raw/per_asin"):
+    """素材の待ちが明けた商品を候補の先頭に戻す (#4841 B)。
+
+    既に候補にあればその候補を先頭へ移す。無ければ見送ったときの出自で候補を作る。
+    busy (記事がある・open PR・ロック・出典の状態が待ち・直近の出典不足・blocklist/quarantine・
+    マージされずに close された直後) の商品は戻さない (書き直しは pick が拾う)。書きに行った商品は
+    process が待ちの印を外すので、書き損じても翌日また先頭に戻ることはない。
+    """
+    ready = source_status.material_ready(status or {}, today_d)
+    if not ready:
+        return origins
+    by_asin = {o["asin"]: o for o in origins}
+    front = []
+    for asin in ready:
+        if asin in by_asin:
+            front.append(by_asin.pop(asin))
+        elif asin not in busy and os.path.exists(os.path.join(per_dir, asin, "amazon.json")):
+            # 商品データの無い商品はプロンプトが組めない (build_jules_prompt が SystemExit)
+            e = status.get(asin) or {}
+            front.append({"asin": asin, "pool": e.get("material_pool") or "",
+                          "source_keyword": e.get("material_source_keyword")})
+    return front + [o for o in origins if o["asin"] in by_asin]
+
+
 def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, prs, status=None,
             check_due=True):
     """候補 1 件を書いて検査し、合格なら PR。戻り値 "stop" ならその回をやめる。
@@ -855,8 +908,16 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
     """
     import build_jules_prompt as bjp
     asin = origin["asin"]
-    cand = bjp.source_candidates(asin, no_web=True)
     today_d = dt.date.fromisoformat(today)
+    has_material = experience_info(asin)[0]
+    if (status is not None and check_due and not has_material
+            and source_status.material_waiting(status.get(asin), today_d)):
+        # #4841 B: 体験談素材を待っている。素材が先に届けば待ちの途中でも書く
+        stats["skip_material_wait"] = stats.get("skip_material_wait", 0) + 1
+        ledger.add("skip_material_wait", asin=asin,
+                   until=(status.get(asin) or {}).get("material_wait_until"))
+        return ""
+    cand = bjp.source_candidates(asin, no_web=True)
     if status is not None and check_due:
         ok, why = source_status.due(status.get(asin), bjp.excerpt_targets(cand), today_d)
         if not ok:
@@ -879,11 +940,35 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
         ledger.add("skip_sources", asin=asin, sites=len(sites), n_citable=len(citable),
                    n_candidates=len(excerpts))
         return ""
+    wait_days = getattr(args, "material_wait_days", 0)
+    entry = status.get(asin) if status is not None else None
+    if (isinstance(entry, dict) and check_due and not args.dry_run and not has_material
+            and wait_days > 0 and need >= 2 and not entry.get("material_requested")
+            and stats.get("material_requested", 0) < getattr(args, "material_wait_max", 0)
+            and stats.get("material_requested", 0) < stats["prs"]):
+        # #4841 B: 出典は届いたが体験談素材が無い。1 回だけ見送り、マイニングに先に掘らせる
+        # (新発売 = need < 2 は早く書く方が効くので待たせない)。見送るのはその回に書いた本数
+        # 未満まで (書く・見送るを交互に)。出典を通る商品が少ない日に全部を見送って、記事 PR が
+        # 48 時間出ない (63 の見張りが赤くなる) のを避ける
+        source_status.request_material(entry, today_d, wait_days, origin.get("pool") or "",
+                                       origin.get("source_keyword"))
+        stats["material_requested"] = stats.get("material_requested", 0) + 1
+        ledger.add("material_wait", asin=asin, until=entry["material_wait_until"],
+                   pool=origin.get("pool") or "")
+        return ""
     if not args.dry_run and not locks.acquire(asin):
         stats["lock_busy"] += 1
         ledger.add("lock_busy", asin=asin)
         return ""
+    if isinstance(entry, dict) and entry.get("material_requested"):
+        # 待ちは 1 回だけ。書きに行ったら印を外す (書き損じても翌日また先頭に戻らない・
+        # マイニングにも頼み続けない)
+        for k in source_status.MATERIAL_KEYS:
+            entry.pop(k, None)
     prompt = bjp.build_prompt(asin, today=today, no_web=True, excerpts=excerpts)
+    # #4841 A: プロンプトに体験談素材を入れたかを記録する (情報量監査の群分けに使う)
+    exp_in_prompt = EXPERIENCE_MARK in prompt
+    exp_generated_at = experience_info(asin)[1] if exp_in_prompt else None
     adir = run_dir / asin
     save(adir, "prompt.txt", prompt)
     allowed = urls_in_text(prompt)
@@ -941,9 +1026,13 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
                 stats["prs"] += 1
                 prs.append({"asin": asin, "pool": origin.get("pool") or "",
                             "source_keyword": origin.get("source_keyword"),
-                            "cluster": origin.get("cluster")})
+                            "cluster": origin.get("cluster"),
+                            "experience_in_prompt": exp_in_prompt,
+                            "experience_generated_at": exp_generated_at})
                 ledger.add("pr", asin=asin, url=url, branch=branch, score=score, attempts=attempt,
-                           pool=origin.get("pool") or "", source_keyword=origin.get("source_keyword"))
+                           pool=origin.get("pool") or "", source_keyword=origin.get("source_keyword"),
+                           experience_in_prompt=exp_in_prompt,
+                           experience_generated_at=exp_generated_at)
                 return ""
         if attempt == 1:
             # 1 回目の不合格の理由 (記事として読めたときだけ。読めなかったときは断りと区別できない)
@@ -1032,6 +1121,19 @@ def cmd_run(args, env):
                     ledger.add("error", stage="backlog", error=type(e).__name__, detail=str(e)[:500])
                 stats["backlog"] = len(more)
                 origins = origins + more
+            if not args.asin:
+                # #4841 B: 体験談素材の待ちが明けた商品を先頭に戻す (見送った分を取りこぼさない)。
+                # 新しく見送るのをやめた回 (--material-wait-days 0) でも、待っていた分は戻す
+                try:
+                    import article_pick
+                    busy = (article_asins() | open_pr_asins(env) | locked_asins(env) | skip
+                            | recent_skips(rows, env.now())
+                            | article_pick.load_blocklist() | article_pick.load_quarantine())
+                    busy = article_pick.exclude_recently_failed(
+                        busy, path=str(state / "closed_article_prs.json"))
+                    origins = material_origins(status, today_d, origins, busy)
+                except Exception as e:  # noqa: BLE001 — 戻せなくても通常の候補は書く
+                    ledger.add("error", stage="material", error=type(e).__name__, detail=str(e)[:500])
             stats["candidates"] = len(origins)
             seen = set()
 
@@ -1312,6 +1414,10 @@ def main(argv=None):
                    help="書き直し待ち (rewrite_queue) から選ぶ上限 (本数に含む)。0 なら新記事だけ")
     r.add_argument("--max-backlog", type=int, default=30,
                    help="出典が揃った未記事の商品 (sourced_backlog) を候補の後ろに足す上限。0 なら足さない")
+    r.add_argument("--material-wait-days", type=int, default=MATERIAL_WAIT_DAYS,
+                   help="体験談素材が無い商品を 1 回だけ見送って待つ日数 (#4841 B。0 で待たない)")
+    r.add_argument("--material-wait-max", type=int, default=MATERIAL_WAIT_MAX,
+                   help="1 回の実行で見送る上限 (#4841 B)")
     r.add_argument("--backend", choices=["agy", "ollama"], default="agy")
     r.add_argument("--model", default=DEFAULT_MODEL)
     r.add_argument("--timeout", type=int, default=900)

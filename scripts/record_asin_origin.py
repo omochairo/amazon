@@ -32,7 +32,8 @@ def now_iso() -> str:
 
 def make_record(*, ts: str, run_id: str, workflow: str, asin: str,
                  pool: str, source_keyword: str | None, priority_score=None,
-                 priority_breakdown=None, character=None, cluster=None) -> dict:
+                 priority_breakdown=None, character=None, cluster=None,
+                 experience_in_prompt=None, experience_generated_at=None) -> dict:
     """1 行分のレコードを組み立てる。pool が不正なら ValueError。"""
     if pool not in POOLS:
         raise ValueError(f"pool must be one of {sorted(POOLS)}, got {pool!r}")
@@ -53,6 +54,11 @@ def make_record(*, ts: str, run_id: str, workflow: str, asin: str,
     # まとめの予定表に当たった商品だけ、予定の key を残す (navi-brain#218。古い行には無い)
     if cluster:
         record["cluster"] = cluster
+    # K8 の記事レーンが、プロンプトに体験談素材 (experience.json) を入れたか (#4841 A)。
+    # 情報量監査が「書いた時点で素材を渡したか」で群を分ける。記録しない書き手・古い行には無い
+    if experience_in_prompt is not None:
+        record["experience_in_prompt"] = bool(experience_in_prompt)
+        record["experience_generated_at"] = experience_generated_at or None
     return record
 
 
@@ -142,7 +148,9 @@ def main() -> int:
                         priority_score=c.get("priority_score"),
                         priority_breakdown=c.get("priority_breakdown"),
                         character=c.get("character"),
-                        cluster=c.get("cluster"))
+                        cluster=c.get("cluster"),
+                        experience_in_prompt=c.get("experience_in_prompt"),
+                        experience_generated_at=c.get("experience_generated_at"))
             for c in candidates
         ]
     elif args.asin:

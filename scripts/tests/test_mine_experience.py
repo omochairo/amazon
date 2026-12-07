@@ -1964,3 +1964,45 @@ def test_gather_youtube_opportunistic_returns_empty_when_all_items_are_title_onl
         type("X", (), {"fetch": (
             lambda *a, **k: pytest.fail("title_only しか無いのに呼んではいけない"))}))
     assert gather_youtube_opportunistic(asin, base=tmp_path) == []
+
+
+def test_select_targets_puts_writer_material_requests_first(tmp_path, monkeypatch):
+    """#4841 B: 記事レーンが素材待ちで見送った商品 (記事はまだ無い) を先に掘る。"""
+    monkeypatch.chdir(tmp_path)
+    base = tmp_path / "per_asin"
+    articles = tmp_path / "articles"
+    _write_article(articles, "B0ARTICLE1", date_prefix="2026-09-15")
+    status = tmp_path / "source_status.json"
+    status.write_text(json.dumps({
+        "B0WAITLATE": {"state": "writable", "material_requested": "2026-09-15",
+                       "material_wait_until": "2026-09-17"},
+        "B0WAITSOON": {"state": "writable", "material_requested": "2026-09-14",
+                       "material_wait_until": "2026-09-16"},
+        "B0WRITTEN1": {"state": "written", "material_requested": "2026-09-14"},
+        "B0HASEXPER": {"state": "writable", "material_requested": "2026-09-14",
+                       "material_wait_until": "2026-09-16"},
+        "B0NOREQUES": {"state": "writable"},
+    }), encoding="utf-8")
+    _write_experience_generated(base, "B0HASEXPER", 1)
+    targets = select_targets(
+        limit=0, audit_path=tmp_path / "missing.json", rewrite_queue_dir=tmp_path / "missing_dir",
+        base=base, articles_dir=articles, now=_COVERAGE_NOW,
+        gsc_by_page_path=tmp_path / "missing_gsc.jsonl", source_status_path=status,
+    )
+    assert targets[:3] == ["B0WAITSOON", "B0WAITLATE", "B0ARTICLE1"]
+    assert "B0WRITTEN1" not in targets and "B0NOREQUES" not in targets and "B0HASEXPER" not in targets
+
+
+def test_select_mining_targets_reports_writer_waiting(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    status = tmp_path / "source_status.json"
+    status.write_text(json.dumps({"B0WAITSOON": {"state": "writable", "material_requested": "2026-09-14",
+                                                 "material_wait_until": "2026-09-16"}}), encoding="utf-8")
+    from scripts.mine_experience import select_mining_targets
+    targets, report = select_mining_targets(
+        limit=5, base=tmp_path / "per_asin", ledger={}, now=_COVERAGE_NOW,
+        audit_path=tmp_path / "missing.json", rewrite_queue_dir=tmp_path / "missing_dir",
+        articles_dir=tmp_path / "articles", gsc_by_page_path=tmp_path / "missing_gsc.jsonl",
+        source_status_path=status,
+    )
+    assert targets == ["B0WAITSOON"] and report["writer_waiting_selected"] == 1
