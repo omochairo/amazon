@@ -103,6 +103,15 @@ class MainTests(unittest.TestCase):
         self.assertEqual(res.returncode, T.TIMEOUT_RC)
         self.assertIn("timed out", res.stdout)
 
+    def test_run_pytest_timeout_with_bytes_or_none_output(self):
+        import subprocess
+        for out in (b"..x", None):
+            with mock.patch.object(T.subprocess, "run",
+                                   side_effect=subprocess.TimeoutExpired("pytest", 1, output=out)):
+                res = T.run_pytest("+8d")
+            self.assertEqual(res.returncode, T.TIMEOUT_RC)
+            self.assertIn("timed out", res.stdout)
+
     def test_all_pass_is_success(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:

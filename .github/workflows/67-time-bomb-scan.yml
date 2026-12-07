@@ -32,7 +32,9 @@ jobs:
     # OSError [Errno 22] になり、誤検知 12 件が出るうえ、初回 run 47783594168 は
     # 30 分無出力で止まった。Debian では全件正しく回ることを手元で確かめた
     container: python:3.11-slim
-    timeout-minutes: 30
+    # pytest 4 回 (ずらさない回 + 3 オフセット) × 上限 600 秒 + 準備。全部止まっても
+    # report ジョブまで届くように
+    timeout-minutes: 50
     outputs:
       status: ${{ steps.scan.outputs.status }}
       body: ${{ steps.scan.outputs.body }}
