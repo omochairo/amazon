@@ -94,13 +94,15 @@ def _fetched_at(per_dir, asin):
 
 
 def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flagged=None,
-               scorer=None, checked=()):
+               scorer=None, checked=(), same_product=None):
     """候補の ASIN を最大 cap 件、商品データの新しい順で返す。
 
     exclude: 外す ASIN (既存記事・open PR・ロック・出典の状態が待ち・直近の不合格・今回の候補)。
     blocked: blocklist / quarantine。genre_flagged: ASIN -> ジャンル不一致か。
     scorer: score_per_asin_info (should_defer で素材の足りない商品を外す。None なら外さない)。
     checked: 記事レーンが見たことのある ASIN (後ろに回す。外しはしない)。
+    same_product: ASIN -> 同じ商品の既存記事 (か今回の候補) の ASIN か None
+    (navi-brain#211 R0。``same_product_guard.make_checker``。``.claim`` があれば足した候補を渡す)。
     商品データ (per_asin/<ASIN>/amazon.json) の無い商品は書けないので外す。
     """
     if cap <= 0:
@@ -141,5 +143,14 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
                     continue
             except Exception:  # noqa: BLE001,S112 — 採点できない商品は足さない
                 continue
+        if same_product is not None:
+            try:
+                if same_product(asin):
+                    continue
+                claim = getattr(same_product, "claim", None)
+                if claim is not None:
+                    claim(asin)
+            except Exception:  # noqa: BLE001,S112 — 判定の失敗で止めない (fail-open)
+                pass
         out.append(asin)
     return out
