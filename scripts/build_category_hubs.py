@@ -1445,6 +1445,13 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
                             raw_index=raw_index, price_watch_dir=price_watch_dir,
                             price_history_dir=price_history_dir, raw_root=raw_root,
                             per_asin_dir=per_asin_dir)
+    if family_games:
+        # navi-brain#211 R2: シリーズの型違いを比べるページ (scripts/series_compare.py)。
+        # hub_index には入れない (/family-games/ と同じ。ハブどうしの相互リンクを押し出さない)
+        import series_compare
+        series_compare.build_pages(records, raw_index, mm_index or build_min_months_index(articles_dir),
+                                   out_hugo, per_asin_dir=per_asin_dir or Path("data/raw/per_asin"),
+                                   generated_at=generated_at, counts=counts, log=logger)
     if ip_hubs:
         if mm_index is None:
             mm_index = build_min_months_index(articles_dir)

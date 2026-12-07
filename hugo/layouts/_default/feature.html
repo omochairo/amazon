@@ -40,6 +40,8 @@
                               "xmas-age-3-boy" "age3" "xmas-age-3-girl" "age3" "xmas-age-4-boy" "age4" "xmas-age-4-girl" "age4"
                               "xmas-age-5-boy" "age4" "xmas-age-5-girl" "age4"
                               "xmas-grade-low" "school" "xmas-grade-mid" "school" "xmas-grade-high" "school") $type | default "" -}}
+{{- /* navi-brain#211 R2: シリーズの型違いを比べるページ (cmp-*)。scripts/series_compare.py */ -}}
+{{- $cmpFull := and (hasPrefix $type "cmp-") $data $data.items $data.compare_page -}}
 {{- $bandFull := or $xmasFull $gamesFull -}}
 {{- $bandFetched := "" -}}
 {{- if $xmasFull }}{{ $bandFetched = $data.xmas_page.price_fetched_at | default $data.generated_at }}{{ end -}}
@@ -80,7 +82,11 @@
 </header>
 
 <div class="post-content ranking-content feature-content feature-content--{{ $type }}">
-  {{- if $gamesFull }}
+  {{- if $cmpFull }}
+  {{- partial "series_compare_page.html" (dict "page" . "data" $data) }}
+  {{- $ld := slice -}}{{- range $data.items -}}{{- $ld = $ld | append (dict "name" .name "url" .url_internal) -}}{{- end -}}
+  {{- partial "itemlist_jsonld.html" (dict "name" .Title "items" $ld) }}
+  {{- else if $gamesFull }}
   {{- partial "family_games_page.html" (dict "page" . "data" $data "oshogatsu" $oshogatsu) }}
   {{- $ld := slice -}}{{- range $data.items -}}{{- $ld = $ld | append (dict "name" .name "url" .url_internal) -}}{{- end -}}
   {{- partial "itemlist_jsonld.html" (dict "name" .Title "items" $ld) }}

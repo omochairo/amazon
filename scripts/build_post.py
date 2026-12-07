@@ -2254,6 +2254,14 @@ def _recommend_series_siblings(
     本文に価格を凍らせない。
     """
     data["series_siblings"] = []
+    # navi-brain#211 R3: 型違いを比べるページがあるシリーズなら、早見表の下からそこへ送る
+    product = data.get("product") if isinstance(data.get("product"), dict) else {}
+    try:
+        import series_compare
+        data["series_compare"] = series_compare.compare_url_for(
+            " ".join(str(product.get(k) or "") for k in ("name_full", "name")))
+    except Exception:  # noqa: BLE001 — リンクが出ないだけ (記事のビルドは止めない)
+        data["series_compare"] = None
     if not article_index:
         return
     profile = _rel_self_profile(data, article_index)

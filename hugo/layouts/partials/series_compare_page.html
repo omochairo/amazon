@@ -1,0 +1,233 @@
+{{- /*
+  series_compare_page.html (navi-brain#211 R2〜R4)
+  シリーズの型違いを比べるページ (/kotobazukan-hikaku/ など)。データは scripts/series_compare.py が
+  hugo/data/features/<cmp-key>.json に書く。入力 (dict): .page .data
+
+  文字の節と見た目の節を交互に置く (K 2026-12-07「文字ばかりでは読まれない」):
+    一覧 (画像 4 枚) → 結論 (文) → 早見チャート (画像つき) → 比較表 (画像つき) → スコアの棒
+    → 型ごとの節 (画像の並び・良い/気になる・買った人の声・動画・3 サイトの価格カード)
+    → 変わらない点 (アイコン) → 境目 (囲み) → 気をつけたいこと → 本編の記事カード (写真)
+    → FAQ → 価格のまとめ (画像つき) → 作り方
+  画像・動画・価格カード・本編の記事は商品記事が出しているものを series_compare.py が借りてくる。
+  取れなかった部品は節ごと出さない。型の色 (.cmp-c1〜4) は一覧・棒・型ごとの節で同じ。
+*/ -}}
+{{- $data := .data -}}
+{{- $cp := $data.compare_page -}}
+{{- $label := $data.label -}}
+{{- $items := $data.items -}}
+
+{{- with .page.Content }}<div class="ip-intro-body">{{ . }}</div>{{ end }}
+
+{{- /* 1. 一覧: まず 4 つを写真で見せる。押すと型ごとの節へ */}}
+<section class="cmp-section" aria-labelledby="cmp-lineup-title">
+  <h2 id="cmp-lineup-title">👀 {{ len $items }}つの型をひと目で</h2>
+  <div class="cmp-lineup">
+    {{- range $items }}
+    <a class="cmp-lineup-card cmp-c{{ .color | default 1 }}" href="#cmp-m-{{ lower .asin }}">
+      {{- with .image }}<img src="{{ . }}" alt="" loading="lazy" decoding="async" width="160" height="160">{{ end }}
+      <span class="cmp-lineup-name">{{ .model }}</span>
+      <span class="cmp-chips">
+        {{- $age := index . "age_min_months" -}}
+        {{- if ne (printf "%v" $age) "<nil>" }}<span class="cmp-chip">{{ partial "age_label.html" (int $age) }}</span>{{ end -}}
+        {{- with .ivs_100 }}<span class="cmp-chip cmp-chip--score">⭐ {{ . }}</span>{{ end -}}
+      </span>
+      <span class="cmp-lineup-price">{{ if and .in_stock .best_price }}￥{{ lang.FormatNumberCustom 0 .best_price }}〜{{ else }}品切れ{{ end }}</span>
+    </a>
+    {{- end }}
+  </div>
+</section>
+
+{{- /* 2. 結論の文 → すぐ早見チャート (文字のあとに画像) */}}
+<section class="cmp-section" aria-labelledby="cmp-lead-title">
+  <h2 id="cmp-lead-title">🧭 {{ $label }}の違いと選び方（結論）</h2>
+  <p class="cmp-lead">{{ $cp.lead }}</p>
+  <div class="cmp-quick">
+    <p class="cmp-quick-title">⏱️ 30秒でわかる早見チャート</p>
+    <ol class="cmp-quick-list">
+      {{- range $cp.choose }}
+      <li><a class="cmp-quick-row cmp-c{{ .color | default 1 }}" href="#cmp-m-{{ lower .asin }}">
+        <span class="cmp-quick-when">{{ .when }}</span>
+        <span class="cmp-quick-arrow" aria-hidden="true">▶</span>
+        <span class="cmp-quick-pick">{{ with .image }}<img src="{{ . }}" alt="" loading="lazy" decoding="async" width="56" height="56">{{ end }}<span>{{ .model }}</span></span>
+      </a></li>
+      {{- end }}
+    </ol>
+  </div>
+</section>
+
+{{- /* 3. 比較表 (写真つき)。全部同じ値の列は series_compare.py が出さない */}}
+<section class="cmp-section" aria-labelledby="cmp-table-title">
+  <h2 id="cmp-table-title">📊 {{ $label }}の違い（比較表）</h2>
+  <div class="series-siblings">
+    <p class="series-siblings-lead">型ごとに違う項目だけを並べています（価格はこのページを作った時点の最安値の目安、スコアは本サイトの知育スコア）</p>
+    <div class="xmas-table-scroll">
+    <table class="series-siblings-table cmp-table">
+      <thead><tr>
+        <th scope="col">型</th>
+        {{- range $cp.columns }}<th scope="col">{{ .label }}</th>{{ end }}
+        <th scope="col">価格</th><th scope="col">スコア</th>
+      </tr></thead>
+      <tbody>
+      {{- range $i, $it := $items }}
+      <tr class="cmp-c{{ $it.color | default 1 }}">
+        <td class="cmp-table-model"><a href="{{ $it.url_internal }}">{{ with $it.image }}<img src="{{ . }}" alt="" loading="lazy" decoding="async" width="64" height="64">{{ end }}<span>{{ $it.model }}</span></a></td>
+        {{- range $cp.columns }}
+        {{- $v := index .values $i -}}
+        <td>{{ if eq .kind "age" }}{{ if ne (printf "%v" $v) "<nil>" }}{{ partial "age_label.html" (int $v) }}{{ else }}—{{ end }}{{ else }}{{ $v }}{{ end }}</td>
+        {{- end }}
+        <td>{{ if and $it.in_stock $it.best_price }}<strong>￥{{ lang.FormatNumberCustom 0 $it.best_price }}</strong>{{ with $it.best_platform }}<br><small>{{ . }}</small>{{ end }}{{ else }}品切れ{{ end }}</td>
+        <td>{{ with $it.ivs_100 }}<span class="cmp-score-pill">{{ . }}点</span>{{ else }}—{{ end }}</td>
+      </tr>
+      {{- end }}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+{{- /* 4. 知育スコアの棒。型で値が違う軸だけ。同じ軸は名前だけ添える */}}
+{{- if or $cp.score_bars $cp.same_axes }}
+<section class="cmp-section" aria-labelledby="cmp-score-title">
+  <h2 id="cmp-score-title">🌟 知育スコアで比べる</h2>
+  {{- range $cp.score_bars }}
+  <div class="cmp-bars">
+    <p class="cmp-bars-label">{{ .label }}</p>
+    {{- range .rows }}
+    <div class="cmp-bar-row cmp-c{{ .color | default 1 }}">
+      <span class="cmp-bar-name">{{ .model }}</span>
+      <span class="cmp-bar-track"><span class="cmp-bar-fill" style="width: {{ .pct }}%"></span></span>
+      <span class="cmp-bar-value{{ if .top }} is-top{{ end }}">{{ .value }}{{ if .top }} 👑{{ end }}</span>
+    </div>
+    {{- end }}
+  </div>
+  {{- end }}
+  {{- with $cp.same_axes }}
+  <p class="cmp-note">{{ delimit . "・" }} は、どの型も同じ点数です。<a href="/about-score/">知育スコアの付け方</a></p>
+  {{- end }}
+</section>
+{{- end }}
+
+{{- /* 5. 型ごとに詳しく: 文 (いつ・なぜ) のあいだに、写真の並び・良い/気になる・声・動画・価格カードを挟む */}}
+<section class="cmp-section" aria-labelledby="cmp-choose-title">
+  <h2 id="cmp-choose-title">🔍 どれを選ぶ？ 型ごとに詳しく</h2>
+  {{- range $cp.choose }}
+  <article class="cmp-model cmp-c{{ .color | default 1 }}" id="cmp-m-{{ lower .asin }}" data-asin="{{ .asin }}">
+    <header class="cmp-model-head">
+      <h3>{{ .model }}</h3>
+      <p class="cmp-model-when"><span class="cmp-model-tag">こんな家庭に</span>{{ .when }}</p>
+    </header>
+    {{- $g := .gallery | default (slice) -}}
+    {{- if $g }}
+    <div class="cmp-gallery">
+      <a class="cmp-gallery-main" href="{{ .url_internal }}"><img src="{{ index $g 0 }}" alt="{{ .name }}" loading="lazy" decoding="async" width="300" height="300"></a>
+      {{- if gt (len $g) 1 }}
+      <div class="cmp-gallery-strip" aria-label="{{ .model }}の画像">
+        {{- range after 1 $g }}<img src="{{ . }}" alt="" loading="lazy" decoding="async" width="120" height="120">{{ end }}
+      </div>
+      {{- end }}
+    </div>
+    {{- end }}
+    <p class="cmp-model-why">{{ .why }}</p>
+    {{- if or .pros .cons }}
+    <div class="hero-pros-cons decide-pros-cons">
+      {{- with .pros }}<div class="hero-pros"><strong>👍 良いところ</strong><ul>{{ range . }}<li>{{ . }}</li>{{ end }}</ul></div>{{ end }}
+      {{- with .cons }}<div class="hero-cons"><strong>⚠️ 気になるところ</strong><ul>{{ range . }}<li>{{ . }}</li>{{ end }}</ul></div>{{ end }}
+    </div>
+    {{- end }}
+    {{- with .voice }}
+    <div class="cmp-voice"><span class="cmp-voice-tag">💬 買った人の声のまとめ</span>{{ . }}</div>
+    {{- end }}
+    {{- with .video }}
+    <a class="cmp-video" href="https://www.youtube.com/watch?v={{ .id }}" target="_blank" rel="noopener">
+      <span class="cmp-video-thumb"><img src="https://i.ytimg.com/vi/{{ .id }}/mqdefault.jpg" alt="" loading="lazy" decoding="async" width="320" height="180"><span class="cmp-video-play" aria-hidden="true">▶</span></span>
+      <span class="cmp-video-title">🎬 <u>動画で見る：{{ .title }}</u></span>
+    </a>
+    {{- end }}
+    {{- if or .price_cards_html .amazon_url }}
+    <p class="cmp-buy-title">💴 どこで買う？（{{ .model }}）</p>
+    {{- with .price_cards_html }}{{ . | safeHTML }}{{ else }}
+    <div class="cmp-buy-fallback">{{ partial "amazon_mini_link.html" (dict "url" .amazon_url "slot" "cmp-model") }}</div>
+    {{- end }}
+    {{- end }}
+    <p class="cmp-model-more"><a href="{{ .url_internal }}">{{ .model }}の詳しい記事（価格の動き・レビューの傾向）を読む →</a></p>
+  </article>
+  {{- end }}
+</section>
+
+{{- /* 6. 変わらない点 (アイコン) と境目 (囲み) */}}
+<section class="cmp-section" aria-labelledby="cmp-same-title">
+  <h2 id="cmp-same-title">🤝 どの型でも変わらない点</h2>
+  <ul class="cmp-icons">
+    {{- range $cp.same_points }}
+    <li><span class="cmp-icon" aria-hidden="true">{{ if in . "電池" }}🔋{{ else if in . "音" }}🔊{{ else if in . "ことば" }}📖{{ else }}✅{{ end }}</span><span>{{ . }}</span></li>
+    {{- end }}
+  </ul>
+  <div class="cmp-callout">
+    <p class="cmp-callout-title">💡 セットや特別な型を選ぶ境目</p>
+    <p>{{ $cp.upgrade }}</p>
+  </div>
+</section>
+
+<section class="cmp-section" aria-labelledby="cmp-notfor-title">
+  <h2 id="cmp-notfor-title">⚠️ 選ぶ前に気をつけたいこと</h2>
+  <ul class="cmp-warn">{{ range $cp.not_for }}<li>{{ . }}</li>{{ end }}</ul>
+</section>
+
+{{- /* 7. 本編 (omcha.jp) の記事。実際に使った写真のある記事 */}}
+{{- with $cp.omcha }}
+<section class="cmp-section" aria-labelledby="cmp-omcha-title">
+  <h2 id="cmp-omcha-title">📝 実際に使って比べた記事（おもちゃいろ本編）</h2>
+  <div class="omcha-card-grid">
+    {{- range . }}
+    <a class="omcha-card" href="{{ .url }}" target="_blank" rel="noopener nofollow">
+      {{- if .thumbnail }}<div class="omcha-card-thumb"><img src="{{ .thumbnail }}" alt="" loading="lazy" decoding="async"></div>{{ else }}<div class="omcha-card-thumb omcha-card-thumb--placeholder"><span>🧸</span></div>{{ end }}
+      <div class="omcha-card-title">{{ .title }}</div>
+    </a>
+    {{- end }}
+  </div>
+</section>
+{{- end }}
+
+{{- with $cp.faq }}
+<section class="xmas-faq" id="cmp-faq" aria-labelledby="cmp-faq-title">
+  <h2 id="cmp-faq-title">❓ よくある質問</h2>
+  {{- range . }}
+  <div class="xmas-faq-item">
+    <h3>Q. {{ .q }}</h3>
+    <p>{{ .a }}</p>
+  </div>
+  {{- end }}
+  {{- $qa := slice }}
+  {{- range . }}{{ $qa = $qa | append (dict "@type" "Question" "name" .q "acceptedAnswer" (dict "@type" "Answer" "text" .a)) }}{{ end }}
+  <script type="application/ld+json">
+{{ dict "@context" "https://schema.org" "@type" "FAQPage" "mainEntity" $qa | jsonify (dict "indent" "  ") | safeJS }}
+  </script>
+</section>
+{{- end }}
+
+{{- /* 8. 最後に価格をまとめて (写真つき) */}}
+<section class="cmp-section" aria-labelledby="cmp-final-title">
+  <h2 id="cmp-final-title">🛒 最後に価格をまとめてチェック</h2>
+  <div class="cmp-final">
+    {{- range $items }}
+    <div class="cmp-final-card cmp-c{{ .color | default 1 }}">
+      <a href="#cmp-m-{{ lower .asin }}">{{ with .image }}<img src="{{ . }}" alt="" loading="lazy" decoding="async" width="96" height="96">{{ end }}<span class="cmp-final-name">{{ .model }}</span></a>
+      <span class="cmp-final-price">{{ if and .in_stock .best_price }}￥{{ lang.FormatNumberCustom 0 .best_price }}{{ with .best_platform }} <small>{{ . }}</small>{{ end }}{{ else }}品切れ{{ end }}</span>
+      {{- /* 最安の店が Amazon のときだけ Amazon へ直接。ほかは型の節の 3 サイトの価格カードへ (表示した店名とボタンを食い違わせない) */}}
+      {{- if and .amazon_url (eq .best_platform "Amazon") }}{{ partial "amazon_mini_link.html" (dict "url" .amazon_url "slot" "cmp-final") }}{{ end }}
+      <a class="cmp-final-more" href="#cmp-m-{{ lower .asin }}">店ごとの価格を見る ↓</a>
+    </div>
+    {{- end }}
+  </div>
+</section>
+
+<section class="xmas-basis" aria-labelledby="cmp-basis-title">
+  <h2 id="cmp-basis-title">このページの作り方</h2>
+  <ul>
+    <li>当サイトに記事のある{{ $label }}を、型ごとに 1 つずつ並べています。同じ型の別の出品は 1 つにまとめています。</li>
+    <li>違いの説明は、各商品の記事が集めたメーカーの情報・購入者の声・レビュー記事の要約から書いています。詳しい根拠は各商品の記事にあります。価格は毎日自動で集め直しています。</li>
+    {{- with $cp.hub }}<li>同じキャラクターのほかのおもちゃとあわせて選ぶなら、<a href="{{ .url }}">{{ .label }}</a>へ。</li>{{ end }}
+    <li>実際に使った体験のレビューは<a href="https://omcha.jp/" rel="noopener" target="_blank">おもちゃいろ本編</a>にあります。</li>
+  </ul>
+  <p class="ranking-disclaimer">※ 知育スコアと価格は集計時点のものです。価格・在庫・配送日はリンク先で必ずご確認ください。このページの店へのリンクには、Amazon アソシエイト・楽天アフィリエイト・バリューコマースの広告を含みます。</p>
+</section>
