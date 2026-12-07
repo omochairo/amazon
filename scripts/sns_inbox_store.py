@@ -229,16 +229,18 @@ def mark_answered_on_platform(
         if not hit:
             continue
         reply_id, ts = hit
-        update_record(
-            rid,
-            {
-                "status": STATUS_ANSWERED,
-                "answered_at": ts or utcnow(),
-                "reply_native_id": reply_id,
-                "answered_via": ANSWERED_VIA_PLATFORM,
-            },
-            d,
-        )
+        changes = {
+            "status": STATUS_ANSWERED,
+            "answered_at": ts or utcnow(),
+            "reply_native_id": reply_id,
+            "answered_via": ANSWERED_VIA_PLATFORM,
+        }
+        if rec.get("issue_closed") is True:
+            # 人が close して ignored になった issue は not_planned で閉じている。
+            # issue_closed を下ろすと、次の sync が「Threads 上の返信を検出」と
+            # コメントして completed に付け直す (閉じた issue への PATCH は理由の更新になる)
+            changes["issue_closed"] = False
+        update_record(rid, changes, d)
         changed.append(rid)
     return changed
 

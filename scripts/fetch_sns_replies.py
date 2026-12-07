@@ -138,8 +138,13 @@ def _cutoff(lookback_days: int) -> datetime:
 def _parse_iso(value: str) -> datetime | None:
     if not isinstance(value, str) or not value:
         return None
+    value = value.replace("Z", "+00:00")
+    # Threads は `2026-12-05T01:00:00+0000` (コロン無し) で返す。3.10 以下の
+    # fromisoformat は読めないので +00:00 に直す (draft ジョブの runner は 3.8)
+    if len(value) >= 5 and value[-5] in "+-" and value[-4:].isdigit():
+        value = value[:-2] + ":" + value[-2:]
     try:
-        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(value)
     except ValueError:
         return None
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
@@ -199,9 +204,10 @@ def fetch_threads(
             _fetch_thread_replies(media_id, token, own_username, cutoff, own_replies=own_replies),
         )
     if own_replies is not None and own_username:
-        for media_id in list(dict.fromkeys(extra_parents))[:MAX_EXTRA_PARENTS]:
-            if not media_id or media_id in seen:
-                continue
+        # 巡回で読んだものを除いてから上限で切る (先に切ると、巡回済みの元投稿が枠を
+        # 食って、本当に読みたい古い元投稿が毎回あふれる)
+        todo = [m for m in dict.fromkeys(extra_parents) if m and m not in seen]
+        for media_id in todo[:MAX_EXTRA_PARENTS]:
             seen.add(media_id)
             # 相手の発言は捨てる (戻り値を使わない)。自分の返信の対応だけ欲しい
             _fetch_thread_replies(media_id, token, own_username, cutoff, own_replies=own_replies)
@@ -371,8 +377,7 @@ def reconcile_parents(records: dict[str, dict], window_days: int) -> list[str]:
         parent = str(rec.get("parent_id") or "")
         if not parent:
             continue
-        when = str(rec.get("created_at") or rec.get("detected_at") or "")
-        ts = _parse_iso(when.replace("+0000", "+00:00"))
+        ts = _parse_iso(str(rec.get("created_at") or rec.get("detected_at") or ""))
         if ts is None or ts < cutoff:
             continue
         picked.append((ts.isoformat(), parent))
@@ -620,7 +625,9 @@ def main(argv: list[str] | None = None) -> int:
     # 件数だけ (本文・ハンドルは出さない)
     print(f"返信済みを検出 {len(answered)} 件" + (" (dry-run: 保存していない)" if args.dry_run else ""))
 
-    digest = render_digest(added)
+    # もう返してある新着は「未対応」の digest に載せない
+    answered_set = set(answered)
+    digest = render_digest([r for r in added if r.get("id") not in answered_set])
     if args.digest_out:
         with open(args.digest_out, "w", encoding="utf-8") as f:
             f.write(digest)

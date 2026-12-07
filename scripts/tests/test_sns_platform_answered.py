@@ -147,6 +147,32 @@ def test_conversation_follows_paging(monkeypatch):
     assert own["r1"][0] == "o1"
 
 
+def test_parse_iso_reads_threads_offset_without_colon():
+    a = fetch._parse_iso("2026-12-05T01:00:00+0000")
+    b = fetch._parse_iso("2026-12-05T01:00:00+00:00")
+    assert a is not None and a == b
+
+
+def test_extra_parents_cap_is_applied_after_skipping_scanned(monkeypatch):
+    """巡回済みの元投稿が上限の枠を食わない。"""
+    read: list[str] = []
+
+    def fake_request(url, **kw):
+        path = urllib_path(url)
+        if path.endswith("/me"):
+            return {"id": "u1", "username": "me"}
+        if path.endswith("/u1/threads"):
+            return {"data": [{"id": f"s{i}", "timestamp": "2099-01-01T00:00:00+00:00"} for i in range(3)]}
+        read.append(path.rsplit("/", 2)[-2])
+        return {"data": []}
+
+    monkeypatch.setenv("THREADS_ACCESS_TOKEN", "tok")
+    monkeypatch.setattr(fetch, "_request", fake_request)
+    monkeypatch.setattr(fetch, "MAX_EXTRA_PARENTS", 2)
+    fetch.fetch_threads(14, own_replies={}, extra_parents=["s0", "s1", "s2", "old1", "old2", "old3"])
+    assert read == ["s0", "s1", "s2", "old1", "old2"]
+
+
 def test_reconcile_parents_picks_unanswered_within_window(d: Path):
     _put(d, "r1", parent="old-but-in-window", created="2026-11-20T00:00:00+0000",
          status=store.STATUS_IGNORED)
@@ -237,6 +263,30 @@ def test_main_decides_nothing_when_threads_fails(monkeypatch, d: Path):
 # --------------------------------------------------------------------------
 # sync: 閉じ方の文面
 # --------------------------------------------------------------------------
+
+def test_issue_closed_by_human_is_relabelled_completed(d: Path):
+    """close (= ignored・not_planned) のあとで返信が見つかったら、issue も completed に付け直す。"""
+    rid = _put(d, "r1", status=store.STATUS_IGNORED, ignore_reason=sync.IGNORE_REASON_CLOSED,
+               issue_number=12, issue_closed=True)
+    store.mark_answered_on_platform("threads", {"r1": ("o1", "2026-12-05T01:00:00+0000")}, d)
+    calls = []
+
+    def gh(args, payload=None):
+        calls.append((args, payload))
+        if args[0].endswith("/issues") and "GET" in args:
+            return [{"number": 12, "state": "closed", "body": sync.marker(rid)}]
+        return {}
+
+    stats = sync.sync("o/r", directory=d, gh=gh)
+    assert stats["closed"] == 1 and stats["retired"] == 0
+    assert [p for a, p in calls if "PATCH" in a] == [{"state": "closed", "state_reason": "completed"}]
+    rec = store.load_records(d)[rid]
+    assert (rec["status"], rec["issue_closed"]) == (store.STATUS_ANSWERED, True)
+    # 2 回目の sync では何もしない
+    calls.clear()
+    assert sync.sync("o/r", directory=d, gh=gh)["closed"] == 0
+    assert [a for a, _ in calls if "PATCH" in a or "POST" in a] == []
+
 
 def test_close_comment_distinguishes_platform_reply():
     rec = {"status": store.STATUS_ANSWERED, "answered_at": "t", "answered_via": "platform"}
