@@ -22,6 +22,15 @@ on:
     # `evaluate_pr` が実際に見る条件でだけ PR 単位に取る形へ直した。
     # 復旧前に dry_run=true (run 34230587664) が候補検出まで通ることを確認済み。
     - cron: '*/15 * * * *'
+  # 2026-12-07: main の unit-tests が緑に戻った直後に、赤の間に落ちた PR を拾い直す
+  # (recover_main_red_failures)。cron は実際には 2〜5 時間空くことがあるので、
+  # 緑に戻った瞬間を起点にする。branches は run の head_branch で絞られる。fork の
+  # main からの PR の run は下の if で外す。workflow 全体の結果では絞らない
+  # (44 には unit-tests 以外のジョブもある。赤・緑はスクリプトが unit-tests ジョブで見る)。
+  workflow_run:
+    workflows: ["Unit Tests"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -47,6 +56,10 @@ concurrency:
 
 jobs:
   recover:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event != 'pull_request' &&
+       github.event.workflow_run.conclusion != 'cancelled')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

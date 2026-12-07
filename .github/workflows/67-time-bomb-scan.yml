@@ -1,0 +1,73 @@
+name: Time Bomb Test Scan
+
+# 2026-12-07: 時計を +8 / +30 / +90 日進めて unit-tests を回し、日付が進むだけで落ちる
+# テスト (固定日付の期限切れ) を、落ちる前に issue 1 件で知らせる。
+#
+# 2026-12-06 16:00 UTC に固定日付のテストが期限切れで落ち、main ごと unit-tests が
+# 赤くなって自動 PR 約 30 本が詰まった (#12707)。直後にこの方法で回したら同じ型が
+# 2 件見つかり、うち 1 件はその日の 12:00 UTC に落ちるところだった (#12729)。
+#
+# 中身は scripts/time_bomb_scan.py。今の時刻で落ちているときは何もしない
+# (main の赤は 44 の main-red-alert が知らせる)。見つけたら issue を立てて job も
+# 赤くする。次の回で全部通れば issue を閉じる。
+
+on:
+  schedule:
+    - cron: '41 0 * * 1'   # 毎週月曜 09:41 JST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: time-bomb-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install pytest
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libfaketime
+
+      - name: Run tests with the clock moved forward
+        id: scan
+        # shell を明示すると pipefail が付く (省略時の bash -e には付かず、tee が
+        # スクリプトの異常終了を握りつぶして緑で終わる)
+        shell: bash
+        run: |
+          python scripts/time_bomb_scan.py --body-out "$RUNNER_TEMP/body.md" | tee "$RUNNER_TEMP/scan.log"
+          echo "status=$(tail -n 1 "$RUNNER_TEMP/scan.log")" >> "$GITHUB_OUTPUT"
+
+      - name: Open or close the time-bomb issue
+        if: steps.scan.outputs.status == 'failure' || steps.scan.outputs.status == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          STATUS: ${{ steps.scan.outputs.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python scripts/ci_alert_issue.py --marker time-bomb-tests \
+            --status "$STATUS" --run-url "$RUN_URL" \
+            --title "[ci] 日付が進むと落ちるテストがある（その日に全 PR が止まる）" \
+            --body-file "$RUNNER_TEMP/body.md"
+
+      # 見つけたら run も赤くする (issue だけで緑に終わらせない)
+      - name: Fail when time bombs were found
+        if: steps.scan.outputs.status == 'failure'
+        run: |
+          cat "$RUNNER_TEMP/body.md"
+          exit 1

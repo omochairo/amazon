@@ -127,6 +127,14 @@ on:
       - main
     paths:
       - 'scripts/**'
+  # 2026-12-07: main を 1 時間ごとにも回す。テストは日付が進むだけで落ちることがあり
+  # (固定日付の期限切れ。#12707)、そのときは push が無いので main の run が起きず、
+  # 赤に気づくのが PR の詰まりからになった (12-06 16:00 から約 30 本)。
+  # main の赤は下の main-red-alert が issue 1 件で知らせ、緑に戻ると 56 が赤の間に
+  # 落ちた PR を update-branch で拾い直す (recover_main_red_failures は main の
+  # push / schedule の run の並びで赤の区間を決める)。
+  schedule:
+    - cron: '23 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -134,7 +142,9 @@ permissions:
 
 concurrency:
   group: unit-tests-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # 2026-12-07: main (push / 1 時間ごとの schedule) は打ち切らない。修正の push の run が
+  # schedule に潰されると、赤から緑に戻った記録と 56 の拾い直しが遅れる
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   unit-tests:
@@ -216,6 +226,38 @@ jobs:
       # ことになるため。
       - name: Run service worker tests
         run: node --test "tests/js/*.test.mjs"
+
+  # 2026-12-07: main の unit-tests が赤なら issue を 1 件立て、緑に戻ったら閉じる
+  # (scripts/ci_alert_issue.py)。PR の run では動かない。required check ではない
+  # (job 名が unit-tests と別)。cancelled / skipped のときは何もしない。
+  main-red-alert:
+    needs: unit-tests
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      (needs.unit-tests.result == 'success' || needs.unit-tests.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - name: Open or close the main-red issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RESULT: ${{ needs.unit-tests.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 scripts/ci_alert_issue.py --marker main-unit-tests-red \
+            --status "$RESULT" --run-url "$RUN_URL" \
+            --title "[ci] main の unit-tests が落ちている（直るまで全 PR がマージできない）" \
+            --body "main の unit-tests (required check) が落ちています。この間に開いた PR は全部 BLOCKED になります。
+
+          - まず落ちたテストを run のログで確かめる。コードの変更が無いのに落ちたなら、固定の日付が期限切れになったテスト（時限爆弾）を疑う（#12707）
+          - 直す PR をマージして main が緑に戻ると、赤の間に落ちた自動マージ待ちの PR は 56-pr-check-recovery が update-branch で走り直させる。テストを無効化して回避しない"
 
   # K8 の self-hosted runner (amazon-home-ops) は Python 3.8 で本リポジトリの
   # scripts を実行する。上の unit-tests は 3.11 なので 3.9+ の注釈を入れても緑の
