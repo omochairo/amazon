@@ -366,9 +366,16 @@ def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=N
         import score_per_asin_info as scorer
     except Exception:  # noqa: BLE001
         scorer = None
+    try:  # navi-brain#211 R0: 同じ商品の別出品 (既存記事・今回の候補と同じ商品) を外す
+        import same_product_guard
+        same_product = same_product_guard.make_checker(same_product_guard.build_index())
+        for o in origins:
+            same_product.claim(o["asin"])
+    except Exception:  # noqa: BLE001 — 判定できなければ外さない (article_pick と同じ)
+        same_product = None
     asins = sourced_backlog.candidates(
         ex, cap, blocked=article_pick.load_blocklist() | article_pick.load_quarantine(),
-        genre_flagged=genre_flagged, scorer=scorer,
+        genre_flagged=genre_flagged, scorer=scorer, same_product=same_product,
         checked=set(status or ()) | {r["asin"] for r in rows if r.get("asin")})
     return [{"asin": a, "pool": sourced_backlog.POOL, "source_keyword": None} for a in asins]
 

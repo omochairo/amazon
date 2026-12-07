@@ -146,7 +146,8 @@ def select_candidates(items, existing, ranking_pool, first_party_all,
                       has_amazon_item=None, genre_flagged=None, blocked=None,
                       recent_character_counts=None, character_terms_path=None,
                       existing_class_counts=None, has_browse_nodes=True,
-                      cluster_cap: int = 3, cluster_plan_path=None, now=None) -> list:
+                      cluster_cap: int = 3, cluster_plan_path=None, now=None,
+                      same_product=None) -> list:
     """候補を優先順に並べ、``{"asin", "pool", "source_keyword"}`` のリストで返す。
 
     cluster_cap: まとめの予定表 (data/cluster_plan.yaml) に当たる商品を、keyword 枠の先頭に
@@ -159,18 +160,36 @@ def select_candidates(items, existing, ranking_pool, first_party_all,
     genre_flagged: ASIN -> ジャンル不一致か (None なら判定しない)。
     blocked: blocklist 済み ASIN の集合 (None なら判定しない)。
     genre_flagged / blocked は全プールに効く (#9155)。
+    same_product: ASIN -> 同じ商品の既存記事の ASIN か None (navi-brain#211 R0。
+    ``same_product_guard.make_checker``)。新しく書く候補 (first-party・ランキング・keyword) に効く。
+    書き直しの候補は既存記事そのものなので掛けない。None なら判定しない。
     pool が空文字の行は出自不明 (台帳に書かない)。
     """
     excluded_reason, excluded_seen = _exclusion_filter(blocked or set(), genre_flagged)
     candidates = [i["asin"] for i in items
                   if isinstance(i, dict) and isinstance(i.get("asin"), str)
                   and ASIN_RE.match(i["asin"])]
+    same_hits: dict = {}
+    claim = getattr(same_product, "claim", None)
+
+    def not_same_product(a):
+        """既存記事 (と、この回で先に残した候補) と同じ商品なら False。残すものは claim する。"""
+        if same_product is None:
+            return True
+        if a not in same_hits:
+            try:
+                same_hits[a] = same_product(a)
+                if same_hits[a] is None and claim is not None:
+                    claim(a)
+            except Exception:  # 判定の失敗で pick を止めない (fail-open)
+                same_hits[a] = None
+        return same_hits[a] is None
 
     fp_remaining = [a for a in first_party_all if a not in existing]
     # #9155: ジャンル不一致・blocklist 済みは上限で切る**前に**外す (枠を占有させない)。
     # 「データ待ち」より先に外す: blocklist 済みは商品データも消してあるので、後で
     # 外すと取得されることのない ASIN が「待ち」として毎回ログに出続ける。
-    fp_remaining = [a for a in fp_remaining if excluded_reason(a) is None]
+    fp_remaining = [a for a in fp_remaining if excluded_reason(a) is None and not_same_product(a)]
     # #9155: 商品データの無い first-party は取得されるまで待たせる (03 と同じ)。
     # 上限で切る前に外す: 後で外すとデータの無い ASIN が枠を占有し続ける。
     if has_amazon_item is not None:
@@ -206,10 +225,14 @@ def select_candidates(items, existing, ranking_pool, first_party_all,
     ranking_set = set(ranking_pool)
     remaining_ranking = [a for a in ranking_pool
                          if a not in existing and a not in first_party_set
-                         and excluded_reason(a) is None]
+                         and excluded_reason(a) is None and not_same_product(a)]
     remaining_kw = [a for a in candidates
                     if a not in existing and a not in ranking_set and a not in first_party_set
-                    and excluded_reason(a) is None]
+                    and excluded_reason(a) is None and not_same_product(a)]
+    same_excluded = sorted((a, b) for a, b in same_hits.items() if b)
+    if same_excluded:
+        print(f"excluded at pick, same product as an existing article (navi-brain#211 R0): "
+              f"{len(same_excluded)} {same_excluded[:10]}")
 
     rewrite_first = []
     if rewrite_candidates is not None:
@@ -586,6 +609,12 @@ def pick_from_repo(existing, seed) -> list:
     except Exception as e:  # 判定できなければ従来どおり (pick を止めない)
         _warn(f"genre check skipped: {e}")
         genre_flagged = None
+    try:
+        import same_product_guard
+        same_product = same_product_guard.make_checker(same_product_guard.build_index(), items)
+    except Exception as e:  # 判定できなければ従来どおり (pick を止めない)
+        _warn(f"same product check skipped: {e}")
+        same_product = None
     return select_candidates(
         items, existing, load_ranking_pool(), load_first_party_pool(),
         rewrite_candidates, seed, scorer,
@@ -598,4 +627,5 @@ def pick_from_repo(existing, seed) -> list:
         existing_class_counts=existing_class_counts,
         has_browse_nodes=any(isinstance(i, dict) and "browse_nodes" in i for i in items),
         cluster_cap=int(os.environ.get("CLUSTER_PICKS_PER_RUN", "3")),
+        same_product=same_product,
     )
