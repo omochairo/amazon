@@ -59,6 +59,9 @@ PRIVATE_PATHS = (
     "data/analytics/ubersuggest_product_probe_recompute.json",
     "data/analytics/answerability_audit.json",
     "data/demand_keywords.json",
+    # 手で回すスクリプトの既定の出力先 (GSC の検索語・サイト全体の表示回数を含む)
+    "data/analytics/history/llm_citations.jsonl",
+    "docs/multistage-generation-eval/power_analysis.json",
 )
 
 MANIFEST_NAME = "private-analytics.json"
