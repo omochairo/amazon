@@ -1,16 +1,70 @@
 {
-  "generated_at": "2026-12-06T01:58:35Z",
+  "generated_at": "2026-12-07T02:10:55Z",
   "processed": 15,
   "dry_run": false,
   "links": [
     {
-      "source_asin": "B0H7QYBCLN",
-      "target_asin": "B0GHQ6YKVT",
+      "source_asin": "B0HFVMYWZM",
+      "target_asin": "B0CFZX7RR7",
+      "section": "gift_appeal",
+      "paragraph_index": 0,
+      "anchor_text": "甥姪や友人の子へのプレゼント",
+      "semantic_score": 0.878,
+      "reason": "プレゼント選びに迷っている層に対し、対象年齢や好みが近い別商品の提案として自然な文脈であるため。"
+    },
+    {
+      "source_asin": "B0HPDNN3MS",
+      "target_asin": "B0HFLGG1G3",
+      "section": "gift_appeal",
+      "paragraph_index": 0,
+      "anchor_text": "定番のおもちゃ",
+      "semantic_score": 0.876,
+      "reason": "プレゼント選びにおいて、定番のおもちゃと比較検討する文脈で、対象となる商品（てんしっち ぱーるぴんく）へ自然に誘導できるため。"
+    },
+    {
+      "source_asin": "B0HJ1CG6JB",
+      "target_asin": "B0HG8MR4Q8",
+      "section": "why_this_product",
+      "paragraph_index": 1,
+      "anchor_text": "警察車両をテーマにしたステーション玩具",
+      "semantic_score": 0.929,
+      "reason": "本文中の「警察車両をテーマにしたステーション玩具」という記述が、リンク先の商品（スクランブルデカパトロールカー）のテーマである警察車両・変形・格納といった特徴と親和性が高いため。"
+    },
+    {
+      "source_asin": "B0HHLZQHHG",
+      "target_asin": "B07P198M6J",
+      "section": "how_to_choose",
+      "paragraph_index": 1,
+      "anchor_text": "空間認識力",
+      "semantic_score": 0.905,
+      "reason": "リンク先の商品説明にある「空間認識力を育む知育効果」という特徴と、本文の「空間認識力をより強く刺激します」という記述が合致するため。"
+    },
+    {
+      "source_asin": "B0C6X4RDMJ",
+      "target_asin": "B084LCWGH3",
+      "section": "how_to_choose",
+      "paragraph_index": 0,
+      "anchor_text": "カードゲーム・ボードゲーム",
+      "semantic_score": 0.872,
+      "reason": "比較対象として挙げられているゲームジャンルが、リンク先の商品ジャンルと一致するため。"
+    },
+    {
+      "source_asin": "B0FX2RNS7J",
+      "target_asin": "B0CZTQHXL5",
+      "section": "why_this_product",
+      "paragraph_index": 1,
+      "anchor_text": "記憶力や集中力を自然と育むことができるカードゲーム",
+      "semantic_score": 0.896,
+      "reason": "リンク先の「論理的思考力を伸ばしたいご家庭」というターゲットに対し、知育効果（記憶力・集中力）という共通の文脈から自然に誘導できるため。"
+    },
+    {
+      "source_asin": "B0C5R53MMW",
+      "target_asin": "B0DFW9GLHJ",
       "section": "how_to_choose",
       "paragraph_index": 2,
-      "anchor_text": "65ピース",
-      "semantic_score": 0.883,
-      "reason": "リンク先の商品説明に、同シリーズの65Pとの比較に関する記述があるため、関連するピース数として抽出しました。"
+      "anchor_text": "星のカービィ KG-040",
+      "semantic_score": 0.93,
+      "reason": "リンク先の商品（バランスタワー 星のカービィ）の名称と直接一致しており、比較対象として自然な文脈であるため。"
     }
   ]
 }
