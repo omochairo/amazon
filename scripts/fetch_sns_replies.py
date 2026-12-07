@@ -81,6 +81,14 @@ MAX_OWN_POSTS_PAGE = 25
 # (実測 14 日 ≒ 126 件に対して余裕を持たせた値)。
 MAX_OWN_POSTS_TOTAL = 300
 MAX_REPLIES_PER_POST = 50
+# `/conversation` のページ上限 (50 件 × 10 = 500 発言)。今の会話は 1 投稿あたり数件
+MAX_CONVERSATION_PAGES = 10
+# 自投稿の一覧で届かない元投稿を、自分の返信を探すためだけに読む本数の上限 (1 run)。
+# 誤 ignored の過去分 (2026-12 時点で 16 件) を 1 回で直せて、毎 run の呼び出しは
+# 未返信の元投稿の数 (数本) で済む
+MAX_EXTRA_PARENTS = 50
+# 自分の返信を探す窓の最小値 (日)。lookback_days がこれより大きければそちらを使う
+RECONCILE_MIN_DAYS = 30
 MAX_BLUESKY_NOTIFICATIONS = 100
 
 BLUESKY_INTERESTING = {"reply": "reply", "mention": "mention", "quote": "quote"}
@@ -158,7 +166,23 @@ def resolve_threads_identity(token: str) -> tuple[str, str]:
     return user_id, str(me.get("username") or "")
 
 
-def fetch_threads(lookback_days: int) -> list[dict]:
+def fetch_threads(
+    lookback_days: int,
+    *,
+    own_replies: dict[str, tuple[str, str]] | None = None,
+    extra_parents: list[str] | tuple[str, ...] = (),
+) -> list[dict]:
+    """自投稿のスレッドから相手の発言を集める。
+
+    own_replies を渡すと、同じ `/conversation` に載っている **自分の返信** を
+    「返信先の id -> (自分の返信の id, timestamp)」で詰めて返す。人がブラウザで
+    返したものを answered にするのに使う (sns_inbox_store.mark_answered_on_platform)。
+
+    extra_parents は、自投稿の一覧 (MAX_OWN_POSTS_TOTAL で打ち切り) では届かない
+    元投稿の id。inbox に answered でないレコードが残っている元投稿を、自分の返信を
+    探すためだけに読む (相手の発言はここからは拾わない — lookback の外のものを
+    新着として起票しないため)。
+    """
     token = (os.environ.get("THREADS_ACCESS_TOKEN") or "").strip()
     if not token:
         raise ChannelError("THREADS_ACCESS_TOKEN 未設定")
@@ -167,10 +191,20 @@ def fetch_threads(lookback_days: int) -> list[dict]:
     cutoff = _cutoff(lookback_days)
 
     out: list[dict] = []
+    seen: set[str] = set()
     for post in _fetch_own_posts(user_id, token, cutoff):
+        media_id = str(post["id"])
+        seen.add(media_id)
         out.extend(
-            _fetch_thread_replies(str(post["id"]), token, own_username, cutoff),
+            _fetch_thread_replies(media_id, token, own_username, cutoff, own_replies=own_replies),
         )
+    if own_replies is not None and own_username:
+        for media_id in list(dict.fromkeys(extra_parents))[:MAX_EXTRA_PARENTS]:
+            if not media_id or media_id in seen:
+                continue
+            seen.add(media_id)
+            # 相手の発言は捨てる (戻り値を使わない)。自分の返信の対応だけ欲しい
+            _fetch_thread_replies(media_id, token, own_username, cutoff, own_replies=own_replies)
     return out
 
 
@@ -202,8 +236,32 @@ def _fetch_own_posts(user_id: str, token: str, cutoff: datetime) -> list[dict]:
     return posts
 
 
+def _fetch_conversation(media_id: str, token: str) -> list[dict]:
+    """`/conversation` を paging.next で辿って全件返す (MAX_CONVERSATION_PAGES まで)。
+
+    1 ページ (MAX_REPLIES_PER_POST) だけだと、会話が長い投稿で自分の返信が
+    2 ページ目に落ち、返したのに answered にならない。
+    """
+    url = f"{THREADS_BASE}/{media_id}/conversation?" + urllib.parse.urlencode({
+        "fields": "id,text,username,permalink,timestamp,replied_to",
+        "limit": str(MAX_REPLIES_PER_POST),
+        "access_token": token,
+    })
+    items: list[dict] = []
+    for _ in range(MAX_CONVERSATION_PAGES):
+        payload = _request(url)
+        page = [r for r in (payload.get("data") or []) if isinstance(r, dict) and r.get("id")]
+        items.extend(page)
+        next_url = (payload.get("paging") or {}).get("next")
+        if not page or not isinstance(next_url, str) or not next_url or next_url == url:
+            break
+        url = next_url
+    return items
+
+
 def _fetch_thread_replies(
     media_id: str, token: str, own_username: str, cutoff: datetime,
+    *, own_replies: dict[str, tuple[str, str]] | None = None,
 ) -> list[dict]:
     """1 投稿のスレッド全体から、自分以外の発言を拾う。
 
@@ -223,11 +281,7 @@ def _fetch_thread_replies(
     のものだけに絞る (#7609)。
     """
     try:
-        payload = _request(f"{THREADS_BASE}/{media_id}/conversation?" + urllib.parse.urlencode({
-            "fields": "id,text,username,permalink,timestamp,replied_to",
-            "limit": str(MAX_REPLIES_PER_POST),
-            "access_token": token,
-        }))
+        items = _fetch_conversation(media_id, token)
     except ChannelError as e:
         # 404 (削除済み投稿) だけはこの1件だけの話なので握りつぶして続行する。
         # 429 (レート制限) / 401 (トークン失効) は全投稿で同じ失敗を繰り返すだけ
@@ -239,7 +293,6 @@ def _fetch_thread_replies(
         print(f"  [threads] {media_id} の replies 取得に失敗: {e}", file=sys.stderr)
         return []
 
-    items = [r for r in (payload.get("data") or []) if isinstance(r, dict) and r.get("id")]
     # id -> username。根の投稿 (media_id) は自分の投稿なので own_username を仕込む。
     username_by_id = {media_id: own_username}
     for item in items:
@@ -249,7 +302,13 @@ def _fetch_thread_replies(
     for r in items:
         username = str(r.get("username") or "")
         if own_username and username == own_username:
-            continue  # 自分の投稿は返信対象ではない
+            # 自分の投稿は返信対象ではない。ただし「誰に返したか」は記録する。
+            # 判定は replied_to.id の厳密一致だけ — 同じスレッドに自分の返信が
+            # あるだけで answered にすると、相手1→自分→相手2 の相手2 まで
+            # 返したことになる。cutoff は当てない (古い相手の発言への返信も拾う)。
+            if own_replies is not None:
+                _note_own_reply(r, own_replies)
+            continue
         replied_to = r.get("replied_to") if isinstance(r.get("replied_to"), dict) else {}
         replied_to_id = str(replied_to.get("id") or "")
         # 返信先がこのページに載っている場合だけ判定する。`/conversation` は
@@ -278,6 +337,47 @@ def _fetch_thread_replies(
             created_at=str(r.get("timestamp") or ""),
         ))
     return out
+
+
+def _note_own_reply(item: dict, own_replies: dict[str, tuple[str, str]]) -> None:
+    """自分の返信 1 件を own_replies に足す。同じ相手に複数回返したら最も古いものを残す。"""
+    replied_to = item.get("replied_to") if isinstance(item.get("replied_to"), dict) else {}
+    target = str(replied_to.get("id") or "")
+    if not target:
+        return
+    reply_id = str(item.get("id") or "")
+    ts = str(item.get("timestamp") or "")
+    cur = own_replies.get(target)
+    if cur is not None:
+        cur_ts = _parse_iso(cur[1])
+        new_ts = _parse_iso(ts)
+        if cur_ts is None or new_ts is None or new_ts >= cur_ts:
+            return
+    own_replies[target] = (reply_id, ts)
+
+
+def reconcile_parents(records: dict[str, dict], window_days: int) -> list[str]:
+    """自分の返信を探しに読む元投稿の id (新しい順)。
+
+    Threads のレコードで answered でなく、相手の発言が window_days 以内のもの。
+    ignored も入れる — issue を close すると sync が ignored にするので、
+    ブラウザで返したものの大半はここに居る。
+    """
+    cutoff = _cutoff(window_days)
+    picked: list[tuple[str, str]] = []
+    for rec in records.values():
+        if rec.get("channel") != "threads" or rec.get("status") == store.STATUS_ANSWERED:
+            continue
+        parent = str(rec.get("parent_id") or "")
+        if not parent:
+            continue
+        when = str(rec.get("created_at") or rec.get("detected_at") or "")
+        ts = _parse_iso(when.replace("+0000", "+00:00"))
+        if ts is None or ts < cutoff:
+            continue
+        picked.append((ts.isoformat(), parent))
+    picked.sort(reverse=True)
+    return list(dict.fromkeys(p for _, p in picked))
 
 
 # --------------------------------------------------------------------------
@@ -459,10 +559,24 @@ def main(argv: list[str] | None = None) -> int:
     directory = store.inbox_dir()
     fetched: list[dict] = []
     ok, failed, skipped = [], [], []
+    # 人が Threads 上 (ブラウザ) で直接返したもの: 相手の発言の id -> (自分の返信, 時刻)
+    threads_own_replies: dict[str, tuple[str, str]] = {}
+    threads_ok = False
 
     for name in requested:
         try:
-            items = FETCHERS[name](args.lookback_days)
+            if name == "threads":
+                items = fetch_threads(
+                    args.lookback_days,
+                    own_replies=threads_own_replies,
+                    extra_parents=reconcile_parents(
+                        store.load_records(directory),
+                        max(RECONCILE_MIN_DAYS, args.lookback_days),
+                    ),
+                )
+                threads_ok = True
+            else:
+                items = FETCHERS[name](args.lookback_days)
         except ChannelError as e:
             # secret 未設定は「設計上の skip」、それ以外は「失敗」。両者を混ぜると
             # secret 失効がずっと緑のまま黙殺される (#4793 と同じ形)。
@@ -481,6 +595,20 @@ def main(argv: list[str] | None = None) -> int:
 
     added = fetched if args.dry_run else store.record_new_items(fetched, directory)
 
+    # 新着を記録したあとに照合する (今回の新着にもう返していれば、それも answered)。
+    # Threads の取得が失敗した run では照合しない — 空の対応表で何かを決めない
+    answered: list[str] = []
+    if threads_ok and threads_own_replies:
+        if args.dry_run:
+            answered = [
+                rid for rid, r in store.load_records(directory).items()
+                if r.get("channel") == "threads"
+                and r.get("status") != store.STATUS_ANSWERED
+                and str(r.get("native_id") or "") in threads_own_replies
+            ]
+        else:
+            answered = store.mark_answered_on_platform("threads", threads_own_replies, directory)
+
     print(f"inbox: {directory}")
     for name, n in ok:
         print(f"  {name:8s} 取得 {n} 件")
@@ -489,6 +617,8 @@ def main(argv: list[str] | None = None) -> int:
     for name, why in failed:
         print(f"  {name:8s} FAIL ({why})")
     print(f"新規 {len(added)} 件" + (" (dry-run: 保存していない)" if args.dry_run else ""))
+    # 件数だけ (本文・ハンドルは出さない)
+    print(f"返信済みを検出 {len(answered)} 件" + (" (dry-run: 保存していない)" if args.dry_run else ""))
 
     digest = render_digest(added)
     if args.digest_out:
