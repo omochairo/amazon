@@ -760,5 +760,233 @@ class RecoverSnsPrAutoMergeIoTests(unittest.TestCase):
         rerun.assert_called_once_with("o/r", 3636)
 
 
+def _ts(s):
+    return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def _run(created, conclusion, event="push", status="completed"):
+    return {"createdAt": created, "conclusion": conclusion, "event": event, "status": status}
+
+
+# 2026-12-06〜07 の実際の並び: 12:01 緑 → 22:56 赤 (#12675) → 00:46 緑 (#12707) → 08:05 緑
+INCIDENT_RUNS = [
+    _run("2026-12-07T08:05:00Z", "success"),
+    _run("2026-12-07T00:46:01Z", "success"),
+    _run("2026-12-06T22:56:22Z", "failure"),
+    _run("2026-12-06T12:01:56Z", "success"),
+    _run("2026-12-06T11:32:17Z", "success"),
+]
+INCIDENT_NOW = _ts("2026-12-07T08:10:00Z")
+
+
+class MainRedWindowTests(unittest.TestCase):
+    """main の unit-tests の run 履歴から赤の区間を出す (2026-12-07)。"""
+
+    def _w(self, runs, now=INCIDENT_NOW):
+        import recover_pending_pr_checks as m
+        return m.main_red_window(runs, now)
+
+    def test_incident_window_survives_later_green_runs(self):
+        # 直した後に緑の run が続いていても、直前の赤の区間を返す
+        self.assertEqual(self._w(INCIDENT_RUNS),
+                         (_ts("2026-12-06T12:01:56Z"), _ts("2026-12-07T00:46:01Z")))
+
+    def test_still_red_returns_none(self):
+        self.assertIsNone(self._w([_run("2026-12-07T08:08:00Z", "failure")] + INCIDENT_RUNS))
+
+    def test_no_red_in_history_returns_none(self):
+        self.assertIsNone(self._w([r for r in INCIDENT_RUNS if r["conclusion"] == "success"]))
+
+    def test_pull_request_cancelled_and_running_are_ignored(self):
+        runs = [_run("2026-12-07T08:30:00Z", "failure", event="pull_request"),
+                _run("2026-12-07T08:20:00Z", "cancelled"),
+                _run("2026-12-07T08:25:00Z", None, status="in_progress")] + INCIDENT_RUNS
+        self.assertEqual(self._w(runs)[1], _ts("2026-12-07T00:46:01Z"))
+
+    def test_schedule_runs_count_as_main(self):
+        runs = [_run("2026-12-07T09:00:00Z", "success", event="schedule"),
+                _run("2026-12-07T08:00:00Z", "failure", event="schedule"),
+                _run("2026-12-07T07:00:00Z", "success", event="schedule")]
+        self.assertEqual(self._w(runs, _ts("2026-12-07T09:10:00Z")),
+                         (_ts("2026-12-07T07:00:00Z"), _ts("2026-12-07T09:00:00Z")))
+
+    def test_no_prior_green_uses_lookback(self):
+        import recover_pending_pr_checks as m
+        runs = [_run("2026-12-07T09:00:00Z", "success"),
+                _run("2026-12-07T08:00:00Z", "failure"),
+                _run("2026-12-07T07:00:00Z", "failure")]
+        start, _ = self._w(runs, _ts("2026-12-07T09:10:00Z"))
+        self.assertEqual(start, _ts("2026-12-07T07:00:00Z")
+                         - dt.timedelta(hours=m.MAIN_RED_LOOKBACK_HOURS))
+
+    def test_old_green_returns_none(self):
+        self.assertIsNone(self._w(INCIDENT_RUNS, _ts("2026-12-10T00:00:00Z")))
+
+
+class EvaluateMainRedRetriggerTests(unittest.TestCase):
+    WINDOW = (_ts("2026-12-06T12:01:56Z"), _ts("2026-12-07T00:46:01Z"))
+
+    def _eval(self, **kw):
+        import recover_pending_pr_checks as m
+        args = dict(failed_started_at=_ts("2026-12-06T18:13:00Z"), window=self.WINDOW,
+                    auto_merge_armed=True, labels=[], mergeable="MERGEABLE")
+        args.update(kw)
+        return m.evaluate_main_red_retrigger(**args)
+
+    def test_failure_inside_window_is_retriggered(self):
+        self.assertEqual(self._eval(), "retrigger")
+
+    def test_unknown_mergeable_is_retriggered(self):
+        self.assertEqual(self._eval(mergeable="UNKNOWN"), "retrigger")
+
+    def test_conflicting_is_left_alone(self):
+        self.assertEqual(self._eval(mergeable="CONFLICTING"), "noop")
+
+    def test_once_per_pr(self):
+        import recover_pending_pr_checks as m
+        self.assertEqual(self._eval(labels=[m.MAIN_RED_RETRIGGER_LABEL]), "noop")
+
+    def test_failure_after_green_is_the_prs_own(self):
+        self.assertEqual(self._eval(failed_started_at=_ts("2026-12-07T01:00:00Z")), "noop")
+
+    def test_failure_before_window_is_not_touched(self):
+        self.assertEqual(self._eval(failed_started_at=_ts("2026-12-06T11:00:00Z")), "noop")
+
+    def test_without_auto_merge_is_not_touched(self):
+        # 人・エージェントが push 途中のブランチに merge コミットを足さない
+        self.assertEqual(self._eval(auto_merge_armed=False), "noop")
+
+    def test_no_window_or_no_failure(self):
+        self.assertEqual(self._eval(window=None), "noop")
+        self.assertEqual(self._eval(failed_started_at=None), "noop")
+
+
+class FailedUnitTestsStartedAtTests(unittest.TestCase):
+    def _f(self, rollup):
+        import recover_pending_pr_checks as m
+        return m.failed_unit_tests_started_at(rollup)
+
+    def test_latest_failure_time(self):
+        self.assertEqual(self._f([
+            {"name": "unit-tests", "conclusion": "FAILURE", "startedAt": "2026-12-06T18:00:00Z"},
+            {"name": "unit-tests", "conclusion": "FAILURE", "startedAt": "2026-12-06T19:00:00Z"},
+            {"name": "validate", "conclusion": "SUCCESS", "startedAt": "2026-12-06T20:00:00Z"},
+        ]), _ts("2026-12-06T19:00:00Z"))
+
+    def test_rerun_success_or_running_means_nothing_to_do(self):
+        old = {"name": "unit-tests", "conclusion": "FAILURE", "startedAt": "2026-12-06T18:00:00Z"}
+        self.assertIsNone(self._f([old, {"name": "unit-tests", "conclusion": "SUCCESS",
+                                         "startedAt": "2026-12-07T01:00:00Z"}]))
+        self.assertIsNone(self._f([old, {"name": "unit-tests", "conclusion": None,
+                                         "status": "IN_PROGRESS"}]))
+
+    def test_no_unit_tests_check(self):
+        self.assertIsNone(self._f([{"name": "validate", "conclusion": "FAILURE"}]))
+
+
+class AnnotateUnitTestsConclusionsTests(unittest.TestCase):
+    def test_workflow_failure_from_another_job_is_not_red(self):
+        # 44 の k8-py38-imports / main-red-alert だけが落ちた run は、unit-tests は緑
+        import recover_pending_pr_checks as m
+        runs = [dict(r, databaseId=i) for i, r in enumerate(INCIDENT_RUNS)]
+        out = m.annotate_unit_tests_conclusions("o/r", runs, fetch=lambda rid: "success")
+        self.assertIsNone(m.main_red_window(out, INCIDENT_NOW))
+
+    def test_all_green_history_does_not_fetch_jobs(self):
+        import recover_pending_pr_checks as m
+        fetch = mock.Mock()
+        runs = [r for r in INCIDENT_RUNS if r["conclusion"] == "success"]
+        self.assertEqual(m.annotate_unit_tests_conclusions("o/r", runs, fetch=fetch), runs)
+        fetch.assert_not_called()
+
+    def test_timed_out_counts_as_red(self):
+        import recover_pending_pr_checks as m
+        runs = [_run("2026-12-07T09:00:00Z", "success"),
+                _run("2026-12-07T08:00:00Z", "timed_out"),
+                _run("2026-12-07T07:00:00Z", "success")]
+        self.assertIsNotNone(m.main_red_window(runs, _ts("2026-12-07T09:10:00Z")))
+
+
+class RecoverMainRedIoTests(unittest.TestCase):
+    """I/O 層: ラベル → update-branch の順・dry-run・安い条件での打ち切り。"""
+
+    def _pr(self, number=7, started="2026-12-06T18:13:00Z", conclusion="FAILURE", **kw):
+        pr = {"number": number, "headRefName": "add-article-x", "headRefOid": "a" * 40,
+              "statusCheckRollup": [
+                  {"name": "validate", "conclusion": "SUCCESS", "startedAt": started},
+                  {"name": "unit-tests", "conclusion": conclusion, "startedAt": started}],
+              "labels": [], "mergeable": "MERGEABLE", "autoMergeRequest": {"x": 1}}
+        pr.update(kw)
+        return pr
+
+    def _run(self, prs, dry_run=False, update_side_effect=None, label_side_effect=None):
+        import recover_pending_pr_checks as m
+        calls = []
+        with mock.patch.object(m, "fetch_main_unit_test_runs",
+                               return_value=INCIDENT_RUNS) as fetch, \
+                mock.patch.object(m, "annotate_unit_tests_conclusions",
+                                  side_effect=lambda repo, runs: runs), \
+                mock.patch.object(m, "ensure_label_exists"), \
+                mock.patch.object(m, "emit_warning_annotation"), \
+                mock.patch.object(m, "update_pr_branch",
+                                  side_effect=update_side_effect
+                                  or (lambda r, n, s: calls.append(("update", n, s)))), \
+                mock.patch.object(m, "mark_main_red_retriggered",
+                                  side_effect=label_side_effect
+                                  or (lambda r, n: calls.append(("label", n)))):
+            counts = m.recover_main_red_failures("o/r", prs, INCIDENT_NOW, dry_run)
+        return counts, calls, fetch
+
+    def test_labels_then_updates_branch(self):
+        counts, calls, _ = self._run([self._pr()])
+        self.assertEqual(counts, {"retriggered": 1, "failed": 0})
+        self.assertEqual(calls, [("label", 7), ("update", 7, "a" * 40)])
+
+    def test_dry_run_changes_nothing(self):
+        counts, calls, _ = self._run([self._pr()], dry_run=True)
+        self.assertEqual(counts["retriggered"], 1)
+        self.assertEqual(calls, [])
+
+    def test_no_failed_unit_tests_does_not_fetch_runs(self):
+        counts, calls, fetch = self._run([self._pr(conclusion="SUCCESS")])
+        fetch.assert_not_called()
+        self.assertEqual(counts["retriggered"], 0)
+
+    def test_failed_pr_without_auto_merge_does_not_fetch_runs(self):
+        counts, calls, fetch = self._run([self._pr(autoMergeRequest=None)])
+        fetch.assert_not_called()
+
+    def test_update_failure_does_not_stop_the_rest(self):
+        import subprocess
+
+        def upd(repo, n, sha):
+            if n == 7:
+                raise subprocess.CalledProcessError(1, "gh", stderr="422 no new commits")
+
+        counts, calls, _ = self._run([self._pr(7), self._pr(8)], update_side_effect=upd)
+        self.assertEqual(counts, {"retriggered": 1, "failed": 1})
+        self.assertEqual(calls, [("label", 7), ("label", 8)])
+
+    def test_label_failure_does_not_stop_the_rest(self):
+        import subprocess
+        done = []
+
+        def lab(repo, n):
+            if n == 7:
+                raise subprocess.CalledProcessError(1, "gh", stderr="502")
+            done.append(n)
+
+        counts, calls, _ = self._run([self._pr(7), self._pr(8)], label_side_effect=lab)
+        self.assertEqual(counts, {"retriggered": 1, "failed": 1})
+        self.assertEqual(done, [8])
+        self.assertEqual(calls, [("update", 8, "a" * 40)])
+
+    def test_cap_limits_updates_per_run(self):
+        import recover_pending_pr_checks as m
+        prs = [self._pr(n) for n in range(1, m.MAIN_RED_MAX_RETRIGGERS + 6)]
+        counts, calls, _ = self._run(prs)
+        self.assertEqual(counts["retriggered"], m.MAIN_RED_MAX_RETRIGGERS)
+
+
 if __name__ == "__main__":
     unittest.main()

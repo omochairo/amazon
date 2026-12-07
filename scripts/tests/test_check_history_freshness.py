@@ -378,17 +378,13 @@ def test_registered_dir_lanes_cover_both_price_lanes():
         "data/price_watch/history", "data/price_history"}
 
 
-def test_dir_lanes_do_not_fire_on_real_data_today():
-    """導入時点の実データで鳴らない = 鳴りっぱなしゲートにしない (既存 LANES と同じ規律)。
-
-    キャリブレーション (2026-08-12 replay): price_watch は 30 日窓で age 最大 1、
-    price_history は 75 日窓で age 0 が 58 日 (2 以上は GitHub 凍結期間の 13 日欠測のみ)。
-    """
-    repo_root = pathlib.Path(__file__).resolve().parent.parent.parent
-    if not (repo_root / "data" / "price_watch" / "history").is_dir():
-        pytest.skip("価格レーンのデータが無い環境")
-    rows = check_dirs(repo_root, dt.datetime.now(dt.timezone.utc).date())
-    assert [r["status"] for r in rows] == ["ok", "ok"], rows
+# 2026-12-07: 「今日の実データで鳴らない」(test_dir_lanes_do_not_fire_on_real_data_today) を外した。
+# 導入時のキャリブレーション (2026-08-12 replay: price_watch は 30 日窓で age 最大 1、
+# price_history は 75 日窓で age 0 が 58 日) を確かめる一度きりの試験だったが、
+# 本物の今日の日付と実データを比べるので、価格観測が 3 日止まると main ごと unit-tests が
+# 赤になり、全 PR が止まる (時計を +30 日進めて回すと落ちる。#12707 の時限爆弾と同じ型)。
+# レーンが止まったことを知らせるのは 47-history-freshness-monitor の役目で、そちらが
+# 同じ check_dirs を毎日回して issue を立てる。required check で知らせない。
 
 
 # ---------- SINGLE_FILE_LANES: data/analytics/history/ の外の単独ファイル (#4841 S3) ----------

@@ -95,6 +95,8 @@ docker run --rm -v "$(pwd):/w" -w /w python:3.11-slim sh -c "pip install pip-too
 
 CI の Python は 3.11。3.14 でも全件パスすることは確認済みだが、落ちたときはまずバージョン差を疑う。
 
+**テストに固定の日付を書かない（本体が今日と比べるなら）。** 期限を過ぎた日に main ごと unit-tests が赤くなり、全 PR が止まる（2026-12-06 に自動 PR 約 30 本が詰まった。#12707）。今日からの相対で書くか、本体に渡す now を固定する。実データと今日の日付を比べる試験は required check に置かず、監視の workflow（47 など）で知らせる。備えは 3 つ: `67-time-bomb-scan.yml` が毎週、時計を +8/+30/+90 日進めて回して issue で知らせる。main の赤は 44 の `main-red-alert` が issue で知らせる。main が緑に戻ると、`56-pr-check-recovery.yml` が赤の間に落ちた自動マージ待ちの PR を update-branch で走り直させる。
+
 `scripts/tests/test_build_jules_prompt.py` は private repo 側の `jules/PROMPT_TEMPLATE.md` を要求する。手元に `jules/` が無い状態でも他のテストは通る。
 
 ## 記事の品質ゲート

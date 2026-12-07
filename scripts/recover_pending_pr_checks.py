@@ -107,7 +107,7 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("recover_pending_pr_checks")
@@ -198,6 +198,51 @@ MANUAL_REVIEW_BRANCH_PREFIXES = (
 MERGEABLE_CONFLICTING = "CONFLICTING"
 MERGEABLE_UNKNOWN = "UNKNOWN"
 MERGEABLE_MERGEABLE = "MERGEABLE"
+
+# --- main が赤い間に落ちた PR の拾い直し (2026-12-07) -----------------------
+#
+# 2026-12-06 16:00〜12-07 00:46 UTC、固定日付のテストが期限切れになって main ごと
+# unit-tests が赤くなり (#12707)、その間に開いた自動 PR 約 30 本が「unit-tests 失敗」の
+# まま BLOCKED で残った。main が直っても誰も拾わず、人が 1 本ずつ update-branch した。
+# 上の 2 つの復旧はどちらも対象外 (check が付いていれば evaluate_pr は noop、
+# auto-merge 復旧は required check が全部緑の PR だけ)。
+#
+# 失敗した pull_request run を再実行しても、run を作ったときの merge コミットで
+# 走り直すので同じテストで落ちる。PR のブランチを main へ追従させて
+# (update-branch) 新しい synchronize を起こす必要がある。GITHUB_TOKEN の push は
+# workflow を発火しないので、close→reopen と同じ App token で叩く。
+#
+# 対象を絞る条件 (evaluate_main_red_retrigger):
+#   - main の unit-tests (push / schedule の run) が「赤 → 緑」と戻っていて、
+#     PR の unit-tests の失敗がその赤の区間に始まっている (main_red_window)。
+#     赤・緑は workflow 全体ではなく unit-tests ジョブの結果で見る (44 には
+#     k8-py38-imports と main-red-alert も同居していて、それらの失敗で workflow が
+#     failure になる)
+#   - auto-merge が付いている (作業が終わってマージ待ちの PR)。人やエージェントが
+#     まだ push している途中のブランチに merge コミットを足すと、次の push が
+#     non-fast-forward で弾かれるので触らない
+#   - 1 PR につき 1 回 (ラベル MAIN_RED_RETRIGGER_LABEL。打つ前に付ける)。
+#     update-branch が断られる PR (既に main に追いついている・App に権限の無い
+#     ファイルを含む等) を 15 分ごとに打ち続けないため。PR は普通すぐマージされるので、
+#     別の日の赤にもう一度巻き込まれた PR は 45 の人手に回る
+#   - PR 自身の不具合で落ちていたものも、その赤の区間内なら 1 回空打ちする (失敗した
+#     テスト名の照合はしない。ログを PR ごとに取る費用に見合わず、空打ちの害は
+#     unit-tests 1 回ぶんだけ)
+#   - CONFLICTING は update-branch が失敗するので触らない
+UNIT_TESTS_WORKFLOW = "44-unit-tests.yml"
+UNIT_TESTS_CONTEXT = "unit-tests"
+MAIN_RED_RETRIGGER_LABEL = "ci-main-red-retriggered"
+# 赤の前の緑が履歴 (MAIN_RUNS_LIMIT 本) に無いとき、最初の赤の何時間前から区間とみなすか。
+# 44 は 1 時間ごとに main を回すので、実際の発火は最初の赤の 1 時間以内 [推]
+MAIN_RED_LOOKBACK_HOURS = 6
+# 緑に戻ってからこれより経った赤は見ない (その間に開いた PR は 45 の人手に回る)
+MAIN_RED_RECENT_HOURS = 48
+# 1 時間ごとの schedule で 48 時間 = 48 本 + scripts/ への push
+MAIN_RUNS_LIMIT = 100
+# unit-tests ジョブのこの結果を「赤」とみなす
+RED_CONCLUSIONS = ("failure", "timed_out", "startup_failure")
+# 1 回の run で update-branch する上限 (App の API を連打しない)
+MAIN_RED_MAX_RETRIGGERS = 40
 
 
 def emit_warning_annotation(message: str) -> None:
@@ -638,6 +683,204 @@ def recover_auto_merge(repo: str, prs: List[Dict[str, Any]], now: dt.datetime,
     return counts
 
 
+def main_red_window(
+    runs: List[Dict[str, Any]], now: dt.datetime, *,
+    lookback_hours: float = MAIN_RED_LOOKBACK_HOURS,
+    recent_hours: float = MAIN_RED_RECENT_HOURS,
+) -> Optional[Tuple[dt.datetime, dt.datetime]]:
+    """main の unit-tests の run 履歴から、直近の「赤の区間」(start, green_at) を返す純粋関数。
+
+    ``runs`` の各要素の ``conclusion`` は unit-tests ジョブの結果 (呼び出し側で
+    workflow 全体の結果から差し替える。annotate_unit_tests_conclusions)。
+
+    - 最新の確定 run が success でなければ None (まだ赤い。直ってから拾い直す)
+    - 最新から遡って success が続き、その先に赤 (RED_CONCLUSIONS) の連続があれば、
+      green_at = 赤の直後の success の開始時刻、start = 赤の直前の success の開始時刻
+      (履歴に無ければ最古の赤の lookback_hours 前)
+    - 赤が無い、または green_at が recent_hours より古いなら None
+    pull_request の run と、未完了・cancelled・skipped は数えない。
+    """
+    done = [r for r in runs
+            if r.get("event") != "pull_request" and r.get("status") == "completed"
+            and (r.get("conclusion") == "success" or r.get("conclusion") in RED_CONCLUSIONS)
+            and r.get("createdAt")]
+    done.sort(key=lambda r: _parse_ts(r["createdAt"]), reverse=True)
+    i = 0
+    while i < len(done) and done[i]["conclusion"] == "success":
+        i += 1
+    if i == 0 or i == len(done):
+        return None  # 最新が赤 / 履歴に赤が無い
+    green_at = _parse_ts(done[i - 1]["createdAt"])
+    j = i
+    while j < len(done) and done[j]["conclusion"] in RED_CONCLUSIONS:
+        j += 1
+    if j < len(done):
+        start = _parse_ts(done[j]["createdAt"])
+    else:
+        start = _parse_ts(done[j - 1]["createdAt"]) - dt.timedelta(hours=lookback_hours)
+    if now - green_at > dt.timedelta(hours=recent_hours):
+        return None
+    return start, green_at
+
+
+def failed_unit_tests_started_at(rollup: List[Dict[str, Any]]) -> Optional[dt.datetime]:
+    """head コミットの unit-tests が「落ちたまま」なら、その run の開始時刻を返す。
+
+    同じ名前の check が複数あるとき (再実行など) は、1 つでも成功か実行中なら None
+    (もう走り直している)。全部失敗なら一番新しいものの開始時刻。
+    """
+    entries = [c for c in rollup if c.get("name") == UNIT_TESTS_CONTEXT]
+    if not entries:
+        return None
+    if any(c.get("conclusion") != "FAILURE" for c in entries):
+        return None
+    started = [_parse_ts(c["startedAt"]) for c in entries if c.get("startedAt")]
+    return max(started) if started else None
+
+
+def evaluate_main_red_retrigger(
+    *,
+    failed_started_at: Optional[dt.datetime],
+    window: Optional[Tuple[dt.datetime, dt.datetime]],
+    auto_merge_armed: bool,
+    labels: List[str],
+    mergeable: Optional[str],
+) -> str:
+    """main が赤い間に落ちた PR に次に取るアクションを返す純粋関数 ("noop" / "retrigger")。"""
+    if failed_started_at is None or window is None or not auto_merge_armed:
+        return "noop"
+    start, green_at = window
+    if not (start <= failed_started_at < green_at):
+        return "noop"
+    if mergeable == MERGEABLE_CONFLICTING:
+        # 打っても失敗する。UNKNOWN は打つ: main が動いた直後は全 PR が UNKNOWN に
+        # なりやすく、待つと次の cron (実際は数時間後) まで拾い直しが遅れる。
+        # 実は競合していれば update-branch が断るだけ (警告に出る)
+        return "noop"
+    if MAIN_RED_RETRIGGER_LABEL in labels:
+        return "noop"  # 1 PR につき 1 回
+    return "retrigger"
+
+
+def fetch_main_unit_test_runs(repo: str) -> List[Dict[str, Any]]:
+    res = subprocess.run(
+        ["gh", "run", "list", "-R", repo, "--workflow", UNIT_TESTS_WORKFLOW,
+         "--branch", "main", "--limit", str(MAIN_RUNS_LIMIT),
+         "--json", "databaseId,conclusion,status,createdAt,event"],
+        capture_output=True, text=True,
+    )
+    if res.returncode != 0:
+        logger.error("gh run list (%s) failed: %s", UNIT_TESTS_WORKFLOW,
+                     (res.stderr or "").strip() or "(no stderr)")
+        raise SystemExit(1)
+    return json.loads(res.stdout or "[]")
+
+
+def fetch_unit_tests_job_conclusion(repo: str, run_id: int) -> Optional[str]:
+    """run の中の unit-tests ジョブの結果 (小文字)。取れなければ None。"""
+    res = subprocess.run(["gh", "run", "view", str(run_id), "-R", repo, "--json", "jobs"],
+                         capture_output=True, text=True)
+    if res.returncode != 0:
+        logger.warning("gh run view %s failed: %s", run_id, (res.stderr or "").strip())
+        return None
+    for job in json.loads(res.stdout or "{}").get("jobs") or []:
+        if job.get("name") == UNIT_TESTS_CONTEXT:
+            return (job.get("conclusion") or "").lower() or None
+    return None
+
+
+def annotate_unit_tests_conclusions(repo: str, runs: List[Dict[str, Any]],
+                                    fetch=None) -> List[Dict[str, Any]]:
+    """workflow 全体の結果を unit-tests ジョブの結果に差し替える。
+
+    unit-tests が落ちれば workflow も failure になるので、workflow が一度も赤く
+    なっていなければジョブを見に行かない (API を叩くのは赤が混じったときだけ)。
+    workflow が success の run は unit-tests も success なので取りに行かない。
+    """
+    fetch = fetch or (lambda rid: fetch_unit_tests_job_conclusion(repo, rid))
+    if not any(r.get("conclusion") in RED_CONCLUSIONS for r in runs):
+        return runs
+    out = []
+    for r in runs:
+        r = dict(r)
+        if (r.get("status") == "completed" and r.get("event") != "pull_request"
+                and r.get("conclusion") in RED_CONCLUSIONS and r.get("databaseId")):
+            if r.get("conclusion") == "startup_failure":
+                pass  # ジョブが 1 つも走っていない。赤のまま扱う
+            else:
+                r["conclusion"] = fetch(int(r["databaseId"]))
+        out.append(r)
+    return out
+
+
+def mark_main_red_retriggered(repo: str, pr_number: int) -> None:
+    subprocess.run(["gh", "pr", "edit", str(pr_number), "-R", repo,
+                    "--add-label", MAIN_RED_RETRIGGER_LABEL],
+                   check=True, capture_output=True, text=True)
+
+
+def update_pr_branch(repo: str, pr_number: int, head_sha: str) -> None:
+    # App token で叩く (GITHUB_TOKEN の push は pull_request を発火しない)。
+    # head が動いていたら GitHub が 422 で断る (expected_head_sha)。
+    subprocess.run(["gh", "api", "-X", "PUT",
+                    f"repos/{repo}/pulls/{pr_number}/update-branch",
+                    "-f", f"expected_head_sha={head_sha}"],
+                   check=True, capture_output=True, text=True, env=reopen_env())
+
+
+def recover_main_red_failures(repo: str, prs: List[Dict[str, Any]], now: dt.datetime,
+                              dry_run: bool) -> Dict[str, int]:
+    """main が赤い間に unit-tests が落ちた PR を、main が緑に戻ったあと 1 回だけ走り直させる。"""
+    counts = {"retriggered": 0, "failed": 0}
+    failed = [(pr, failed_unit_tests_started_at(pr.get("statusCheckRollup") or []))
+              for pr in prs if pr.get("autoMergeRequest")]
+    failed = [(pr, t) for pr, t in failed if t is not None]
+    if not failed:
+        return counts  # 安い条件で先に落とす (run 履歴を取りに行かない)
+    runs = annotate_unit_tests_conclusions(repo, fetch_main_unit_test_runs(repo))
+    window = main_red_window(runs, now)
+    if window is None:
+        return counts
+    logger.info("main red window: %s .. %s", window[0].isoformat(), window[1].isoformat())
+    label_ready = False
+    for pr, started in failed:
+        action = evaluate_main_red_retrigger(
+            failed_started_at=started,
+            window=window,
+            auto_merge_armed=True,
+            labels=[l.get("name") for l in (pr.get("labels") or [])],
+            mergeable=pr.get("mergeable"),
+        )
+        if action == "noop":
+            continue
+        if counts["retriggered"] + counts["failed"] >= MAIN_RED_MAX_RETRIGGERS:
+            logger.info("pr=%s main_red_retrigger=deferred (cap %d reached)",
+                        pr["number"], MAIN_RED_MAX_RETRIGGERS)
+            continue
+        logger.info("pr=%s main_red_retrigger=update_branch head=%s", pr["number"],
+                    pr["headRefOid"])
+        if dry_run:
+            counts["retriggered"] += 1
+            continue
+        try:
+            if not label_ready:
+                ensure_label_exists(repo, MAIN_RED_RETRIGGER_LABEL,
+                                    "PR Check Recovery が main の赤の後に update-branch を実施済み")
+                label_ready = True
+            # 先にラベル: update-branch が断られる PR を次の run で打ち直さない
+            mark_main_red_retriggered(repo, pr["number"])
+            update_pr_branch(repo, pr["number"], pr["headRefOid"])
+        except subprocess.CalledProcessError as e:
+            # 1 本の失敗で残りを止めない。ラベルが付いていればこの PR は人に回る
+            counts["failed"] += 1
+            emit_warning_annotation(
+                f"pr={pr['number']} main_red_retrigger=failed: "
+                f"{(e.stderr or '').strip()[:200]}")
+            continue
+        counts["retriggered"] += 1
+    return counts
+
+
 def list_candidate_prs(repo: str) -> List[Dict[str, Any]]:
     res = subprocess.run(
         ["gh", "pr", "list", "-R", repo, "--state", "open", "--base", "main",
@@ -655,7 +898,9 @@ def list_candidate_prs(repo: str) -> List[Dict[str, Any]]:
     return filter_candidate_prs(prs)
 
 
-def ensure_label_exists(repo: str, label: str) -> None:
+def ensure_label_exists(repo: str, label: str,
+                        description: str = "PR Check Recovery が close→reopen を実施済み",
+                        ) -> None:
     """`close_reopen_pr` が付ける完了マーカーのラベルを用意する。
 
     #6885: このラベルが repo に存在しないと直後の `--add-label` が exit 1 で
@@ -669,7 +914,7 @@ def ensure_label_exists(repo: str, label: str) -> None:
     subprocess.run(
         ["gh", "label", "create", label, "-R", repo,
          "--color", "ededed",
-         "--description", "PR Check Recovery が close→reopen を実施済み"],
+         "--description", description],
         capture_output=True, text=True,
     )
 
@@ -789,6 +1034,12 @@ def main() -> int:
         auto_merge["exhausted"],
     )
 
+    main_red = recover_main_red_failures(args.repo, prs, now, args.dry_run)
+    logger.info(
+        "main-red recovery: retriggered=%d failed=%d",
+        main_red["retriggered"], main_red["failed"],
+    )
+
     logger.info(
         "summary: candidates=%d close_reopened=%d "
         "recovered_close_reopen=%d recovered_none=%d dirty=%d deferred_unknown=%d",
@@ -801,10 +1052,13 @@ def main() -> int:
     # summary と矛盾していた。recovered_none>0 でも同じ矛盾が 2026-09-20 の
     # run 35536800101 / 35543469464 で実際に出ていた)。
     if (close_reopened == 0 and recovered["none"] == 0 and dirty == 0
-            and deferred_unknown_escalated == 0 and not any(auto_merge.values())):
+            and deferred_unknown_escalated == 0 and not any(auto_merge.values())
+            and not any(main_red.values())):
         logger.info("no recovery action needed this run")
 
-    return 0
+    # update-branch の失敗は 1 本ずつ警告して残りを続けたうえで、run を赤くする
+    # (警告だけで緑に終わると誰も気づかない)
+    return 1 if main_red["failed"] else 0
 
 
 if __name__ == "__main__":
