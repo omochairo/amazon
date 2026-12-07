@@ -19,7 +19,7 @@ marker `a1-low-ctr:<URL>` 付きで起票したもの) を検索し、gemma judg
   投稿前に対象 Issue の既存コメントを検索して同マーカーがあれば skip する。
 
 実行環境:
-  - 環境変数: GH_TOKEN (gh CLI 認証), REPO (例 omochairo/amazon)
+  - 環境変数: GH_TOKEN (gh CLI 認証), REPO (例 omochairo/amazon-navi-brain。検索語・表示回数を書くので public の repo を渡さない)
   - gh CLI が PATH にあること
   - 副作用は Issue コメント追記のみ。新規 Issue 起票はしない
     (CLAUDE.md の GitHub API バースト禁止規律に沿う)
