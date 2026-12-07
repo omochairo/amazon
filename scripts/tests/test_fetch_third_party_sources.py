@@ -20,6 +20,14 @@ if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
 import fetch_third_party_sources as F  # noqa: E402
+import tp_queue  # noqa: E402
+
+
+def _isolate_tp_queue(case: unittest.TestCase, tmp: pathlib.Path) -> None:
+    """_cli (--pool) は収集待ち列を書き戻すので、実ファイル data/raw/per_asin/_tp_queue.json に触れさせない。"""
+    patcher = mock.patch.object(tp_queue, "QUEUE_PATH", tmp / "_tp_queue.json")
+    patcher.start()
+    case.addCleanup(patcher.stop)
 
 
 class HostFilterTest(unittest.TestCase):
@@ -455,6 +463,7 @@ class MonthlyBudgetCliTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.base = pathlib.Path(self._tmp.name)
+        _isolate_tp_queue(self, self.base)
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -725,6 +734,7 @@ class DailySpendCapTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.base = pathlib.Path(self._tmp.name)
+        _isolate_tp_queue(self, self.base)
 
     def tearDown(self):
         self._tmp.cleanup()
