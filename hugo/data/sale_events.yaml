@@ -117,3 +117,16 @@
       headline: "楽天スーパーSALE"
       start: "2026-12-04T20:00:00+09:00"
       end: "2026-12-11T01:59:59+09:00"
+- id: adhoc-yahoo-2026-12-2e1774
+  shop: yahoo
+  url: "https://shopping.yahoo.co.jp/promotion/sale/ppf/"
+  name: "Yahoo!ショッピング 超PayPay祭"
+  # 実施期間は「2026年12月18日（金）0時00分～20日（日）25時59分」。12-14 正午のクーポン配布・
+  # 事前公開はセール期間ではないので段階にしない (#12732)
+  source: "https://prtimes.jp/main/html/rd/p/000001870.000129774.html (LINEヤフーの発表 2026-12-07)"
+  verified_on: 2026-12-07
+  phases:
+    - label: "Yahoo!ショッピング 超PayPay祭"
+      headline: "Yahoo!ショッピング 超PayPay祭"
+      start: "2026-12-18T00:00:00+09:00"
+      end: "2026-12-21T01:59:59+09:00"
