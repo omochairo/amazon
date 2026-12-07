@@ -1,28 +1,29 @@
 {
-  "date": "2026-11-30",
-  "articles": 3383,
+  "date": "2026-12-07",
+  "articles": 3413,
   "failing": 62,
-  "failing_rate": 0.01833,
+  "failing_rate": 0.01817,
   "by_check": {
     "how_to_choose": 35,
     "sources_v5": 26,
     "review_signals": 1
   },
   "by_deduction": {
-    "prices_verified": 965,
-    "title_serp_fit": 787,
-    "review_signals": 644,
+    "prices_verified": 1026,
+    "title_serp_fit": 786,
+    "review_signals": 638,
     "faq": 414,
     "keywords": 341,
     "howto_title_promise": 306,
-    "narrative": 284,
+    "narrative": 283,
     "verdict_headline": 233,
-    "tag_granularity": 207,
-    "claims_discipline": 204,
-    "product_image": 180,
+    "claims_discipline": 207,
+    "tag_granularity": 206,
+    "product_image": 187,
     "score_claim_consistency": 121,
-    "how_to_choose": 62,
+    "how_to_choose": 61,
     "cert_claims_declared": 18,
+    "target_age_vs_amazon": 7,
     "persona_fit_counts": 2
   },
   "deduction_reasons": {
@@ -34,7 +35,7 @@
       "claim が ['ASTM'] を主張しているが product.certifications 未申告 → 裏取りが走らない": 1
     },
     "claims_discipline": {
-      "cross_checked=true が N 件未満": 182,
+      "cross_checked=true が N 件未満": 185,
       "claims が N 件未満": 22
     },
     "faq": {
@@ -62,7 +63,7 @@
       "brand 'くもん出版' not in any keyword": 4
     },
     "narrative": {
-      "closing NN<NNN": 101,
+      "closing NN<NNN": 100,
       "closing NNN<NNN": 96,
       "daily_use NNN<NNN": 44,
       "why_this_product NNN<NNN": 36,
@@ -72,20 +73,20 @@
       "not_recommended_for が N-N 件でない": 2
     },
     "prices_verified": {
-      "unverified=rakuten,yahoo verified=none (warn-only": 336,
-      "unverified=yahoo verified=rakuten (warn-only": 300,
-      "unverified=rakuten verified=yahoo (warn-only": 213,
-      "unverified=yahoo verified=none (warn-only": 94,
-      "unverified=rakuten verified=none (warn-only": 22
+      "unverified=rakuten,yahoo verified=none (warn-only": 375,
+      "unverified=yahoo verified=rakuten (warn-only": 301,
+      "unverified=rakuten verified=yahoo (warn-only": 218,
+      "unverified=yahoo verified=none (warn-only": 104,
+      "unverified=rakuten verified=none (warn-only": 28
     },
     "product_image": {
-      "product-image-not-in-amazon-json (warn-only": 171,
+      "product-image-not-in-amazon-json (warn-only": 178,
       "product-image-missing: product.image が空 (表示は amazon.json の画像で補う)": 9
     },
     "review_signals": {
-      "high_points[N] の supporting_source_ids は実在する非販売出典を含める必要があります": 339,
+      "high_points[N] の supporting_source_ids は実在する非販売出典を含める必要があります": 334,
       "concerns[N] の supporting_source_ids は実在する非販売出典を含める必要があります": 92,
-      "high_points が N-N 件でない": 82,
+      "high_points が N-N 件でない": 81,
       "summary_one_line が NN-NN 字でない": 64,
       "use_scenes が N-N 件でない": 35
     },
@@ -99,10 +100,17 @@
       "product-name tags=['たまごっちパラダイス'] (warn-only, #NNNN)": 3,
       "product-name tags=['いろいろドミノDX'] (warn-only, #NNNN)": 2,
       "product-name tags=['ふんわりえほん'] (warn-only, #NNNN)": 2,
-      "product-name tags=['一頭買い!! 黒豚パズル'] (warn-only, #NNNN)": 2
+      "product-name tags=[\"Let's Smile スターター\"] (warn-only, #NNNN)": 1
+    },
+    "target_age_vs_amazon": {
+      "target-age-below-amazon (warn-only): 記事は N歳以上、Amazon の商品情報は「対象年齢:N歳以上」。メーカー公式で確かめて data/age_overrides.json へ": 3,
+      "target-age-below-amazon (warn-only): 記事は NNヶ月以上、Amazon の商品情報は「対象年齢N歳以上」。メーカー公式で確かめて data/age_overrides.json へ": 1,
+      "target-age-below-amazon (warn-only): 記事は N歳以上、Amazon の商品情報は「対象年齢:N才〜」。メーカー公式で確かめて data/age_overrides.json へ": 1,
+      "target-age-below-amazon (warn-only): 記事は N歳以上、Amazon の商品情報は「対象年齢:N歳」。メーカー公式で確かめて data/age_overrides.json へ": 1,
+      "target-age-below-amazon (warn-only): 記事は N歳以上、Amazon の商品情報は「対象年齢N歳以上」。メーカー公式で確かめて data/age_overrides.json へ": 1
     },
     "title_serp_fit": {
-      "検索意図語が先頭 NN 字に無い (NN 字目): 商品名の直後に N つ置く (warn-only, #NNNN 項目N)": 542,
+      "検索意図語が先頭 NN 字に無い (NN 字目): 商品名の直後に N つ置く (warn-only, #NNNN 項目N)": 541,
       "product.name が NN 字 (先頭 NN 字に意図語を置くには NN 字以下): §N の「短い通称」に寄せる": 146,
       "先頭 NN 字に product.name が無い (name=NN 字): title で型番・シリーズ・ブランドの英字併記などを足し直さない": 94,
       "検索意図語が先頭 NN 字に無い (タイトル全体に無し): 商品名の直後に N つ置く (warn-only, #NNNN 項目N)": 5
@@ -118,78 +126,74 @@
   "cert_fetch": false,
   "md_evaluated": 0,
   "cross_checked": {
-    "articles_with_claims": 3380,
-    "zero": 123,
-    "zero_rate": 0.03639
+    "articles_with_claims": 3410,
+    "zero": 125,
+    "zero_rate": 0.03666
   },
   "cohorts": {
     "recent_100": {
       "n": 100,
-      "from": "2026-11-11-B0GF617WTJ",
-      "to": "2026-11-30-B0HG8PP5MM",
-      "failing": 1,
-      "failing_rate": 0.01,
+      "from": "2026-11-19-B0HM6R88RY",
+      "to": "2026-12-07-B0HT9X6RDH",
+      "failing": 0,
+      "failing_rate": 0.0,
       "by_deduction": {
-        "prices_verified": 25,
-        "claims_discipline": 4,
-        "review_signals": 4,
-        "product_image": 2,
-        "narrative": 1,
-        "score_claim_consistency": 1,
-        "tag_granularity": 1
+        "prices_verified": 20,
+        "claims_discipline": 6,
+        "product_image": 1
       },
       "zero_firing_95_upper": 0.03,
       "cross_checked": {
         "articles_with_claims": 100,
-        "zero": 4,
-        "zero_rate": 0.04
+        "zero": 5,
+        "zero_rate": 0.05
       }
     },
     "recent_200": {
       "n": 200,
-      "from": "2026-11-06-B0FJWVX47X",
-      "to": "2026-11-30-B0HG8PP5MM",
+      "from": "2026-11-08-B0DLP89S81",
+      "to": "2026-12-07-B0HT9X6RDH",
       "failing": 1,
       "failing_rate": 0.005,
       "by_deduction": {
-        "prices_verified": 60,
-        "claims_discipline": 13,
-        "review_signals": 12,
-        "score_claim_consistency": 4,
+        "prices_verified": 57,
+        "claims_discipline": 14,
+        "review_signals": 5,
         "product_image": 3,
-        "title_serp_fit": 3,
-        "narrative": 2,
-        "tag_granularity": 2
+        "score_claim_consistency": 3,
+        "tag_granularity": 2,
+        "narrative": 1,
+        "title_serp_fit": 1
       },
       "zero_firing_95_upper": 0.015,
       "cross_checked": {
         "articles_with_claims": 200,
-        "zero": 9,
-        "zero_rate": 0.045
+        "zero": 10,
+        "zero_rate": 0.05
       }
     },
     "recent_300": {
       "n": 300,
-      "from": "2026-10-31-B0GZ7JXM2C",
-      "to": "2026-11-30-B0HG8PP5MM",
+      "from": "2026-11-03-B0CS6MK19Y",
+      "to": "2026-12-07-B0HT9X6RDH",
       "failing": 1,
       "failing_rate": 0.00333,
       "by_deduction": {
-        "prices_verified": 93,
-        "claims_discipline": 22,
-        "review_signals": 22,
-        "score_claim_consistency": 5,
+        "prices_verified": 95,
+        "claims_discipline": 23,
+        "review_signals": 15,
         "product_image": 4,
-        "narrative": 3,
+        "score_claim_consistency": 4,
         "tag_granularity": 3,
         "title_serp_fit": 3,
+        "narrative": 2,
         "faq": 1
       },
       "zero_firing_95_upper": 0.01,
       "cross_checked": {
         "articles_with_claims": 300,
-        "zero": 10,
-        "zero_rate": 0.03333
+        "zero": 11,
+        "zero_rate": 0.03667
       }
     }
   },
@@ -336,7 +340,7 @@
     },
     {
       "slug": "2026-07-26-B0GL7CRD8L",
-      "total_score": 94,
+      "total_score": 95,
       "failed_checks": [
         {
           "name": "sources_v5",
@@ -586,7 +590,7 @@
     },
     {
       "slug": "2026-08-20-B0F9YGNZGY",
-      "total_score": 97,
+      "total_score": 96,
       "failed_checks": [
         {
           "name": "sources_v5",
@@ -816,12 +820,9 @@
     }
   ],
   "diff": {
-    "previous_date": "2026-11-23",
+    "previous_date": "2026-11-30",
     "new": [],
-    "recovered": [
-      "2026-07-27-B00RZ4LM74",
-      "2026-08-02-B0041X6SEO"
-    ],
+    "recovered": [],
     "persisting": [
       "2026-06-07-B0F1STNMN9",
       "2026-06-09-B0CHY7FK28",
