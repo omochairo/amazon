@@ -82,7 +82,9 @@ jobs:
         run: |
           f=jules/demand/wp_demand.jsonl
           test -f "$f" || { echo "::error::$f がありません — brain checkout / PAT を確認 (brain#34)"; exit 1; }
-          head -1 "$f" | python -c "import json,sys; print('bridge meta:', json.loads(sys.stdin.read()))"
+          # 1 行目はメタ行のはず。メタ行が欠けていると本家の検索語の行が public のログに出るので、
+          # 決まったキーだけを出す
+          head -1 "$f" | python -c "import json,sys; d=json.loads(sys.stdin.read()); print('bridge meta:', {k: d.get(k) for k in ('kind', 'date', 'window_weeks', 'rows')} if d.get('kind') else 'no meta line')"
 
       - uses: actions/setup-python@v7
         with:
