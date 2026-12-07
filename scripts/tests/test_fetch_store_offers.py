@@ -258,7 +258,9 @@ class MainTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = pathlib.Path(d)
             self._setup(root)
-            iso = NOW.isoformat()
+            # 今の時刻で書く。fso.main は本物の現在時刻と比べるので、固定の NOW だと
+            # MIN_AGE_DAYS を過ぎた日から Yahoo を呼び直して落ちる (2026-12-07 12:00 UTC に発火)
+            iso = datetime.now(timezone.utc).isoformat()
             prev = {"items": {
                 "B0AAAAAAAA": {"toysrus_yahoo": {"status": "found", "price": 1, "jan": "4900000000001",
                                                  "checked_at": iso}},
