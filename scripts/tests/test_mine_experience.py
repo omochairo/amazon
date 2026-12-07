@@ -30,6 +30,24 @@ from scripts.mine_experience import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _ignore_real_source_status(monkeypatch):
+    """実データの data/source_status.json を読ませない。
+
+    select_targets / select_mining_targets は source_status_path を省くと既定の
+    data/source_status.json を読む。日次の source status 更新でそこに
+    material_requested が載ると、対象リストに実在の ASIN が混ざってテストが落ちる
+    （amazon#12762）。パスを明示するテストはそのまま本物を通す。
+    """
+    real = mine_experience.writer_material_requests
+    default = mine_experience.DEFAULT_SOURCE_STATUS
+    monkeypatch.setattr(
+        mine_experience,
+        "writer_material_requests",
+        lambda path=default: [] if pathlib.Path(path) == default else real(path),
+    )
+
+
 class _FakeResponse:
     def __init__(self, json_body=None, status=200, text=""):
         self._json = json_body
