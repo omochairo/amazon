@@ -75,6 +75,43 @@ class MainTests(unittest.TestCase):
                 [self._proc(0), self._proc(0), self._proc(0), self._proc(4, "collect error")], d)
             self.assertEqual(last, "failure")
 
+    def test_timeout_at_an_offset_is_failure(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            rc, last, body = self._main(
+                [self._proc(0), self._proc(0), self._proc(T.TIMEOUT_RC, "(timed out)"),
+                 self._proc(0)], d)
+            self.assertEqual(last, "failure")
+            with open(body, encoding="utf-8") as f:
+                self.assertIn("timed out", f.read())
+
+    def test_baseline_timeout_makes_the_run_red(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            body = os.path.join(d, "body.md")
+            with mock.patch.object(T.os.path, "exists", return_value=True), \
+                    mock.patch.object(T, "run_pytest",
+                                      return_value=self._proc(T.TIMEOUT_RC, "")), \
+                    mock.patch("builtins.print"):
+                self.assertEqual(T.main(["--body-out", body]), 3)
+
+    def test_run_pytest_turns_timeout_into_a_result(self):
+        import subprocess
+        with mock.patch.object(T.subprocess, "run",
+                               side_effect=subprocess.TimeoutExpired("pytest", 1, output="..x")):
+            res = T.run_pytest("+8d")
+        self.assertEqual(res.returncode, T.TIMEOUT_RC)
+        self.assertIn("timed out", res.stdout)
+
+    def test_run_pytest_timeout_with_bytes_or_none_output(self):
+        import subprocess
+        for out in (b"..x", None):
+            with mock.patch.object(T.subprocess, "run",
+                                   side_effect=subprocess.TimeoutExpired("pytest", 1, output=out)):
+                res = T.run_pytest("+8d")
+            self.assertEqual(res.returncode, T.TIMEOUT_RC)
+            self.assertIn("timed out", res.stdout)
+
     def test_all_pass_is_success(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:

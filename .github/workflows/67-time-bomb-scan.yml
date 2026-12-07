@@ -27,21 +27,30 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 2026-12-07: Debian (python:3.11-slim、glibc 2.36) のコンテナで回す。ubuntu-latest
+    # (24.04、glibc 2.39) に apt の libfaketime 0.9.10 を入れると time.sleep が
+    # OSError [Errno 22] になり、誤検知 12 件が出るうえ、初回 run 47783594168 は
+    # 30 分無出力で止まった。Debian では全件正しく回ることを手元で確かめた
+    container: python:3.11-slim
+    # pytest 4 回 (ずらさない回 + 3 オフセット) × 上限 600 秒 + 準備。全部止まっても
+    # report ジョブまで届くように
+    timeout-minutes: 50
+    outputs:
+      status: ${{ steps.scan.outputs.status }}
+      body: ${{ steps.scan.outputs.body }}
     steps:
-      - uses: actions/checkout@v7
+      # checkout より先に git を入れる (無いと tarball で落ち、git を読むテストが落ちる)
+      - name: Install system packages
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq git libfaketime
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-          cache: 'pip'
+      - uses: actions/checkout@v7
 
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
           pip install pytest
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libfaketime
 
       - name: Run tests with the clock moved forward
         id: scan
@@ -49,25 +58,42 @@ jobs:
         # スクリプトの異常終了を握りつぶして緑で終わる)
         shell: bash
         run: |
-          python scripts/time_bomb_scan.py --body-out "$RUNNER_TEMP/body.md" | tee "$RUNNER_TEMP/scan.log"
+          python -u scripts/time_bomb_scan.py --body-out "$RUNNER_TEMP/body.md" | tee "$RUNNER_TEMP/scan.log"
           echo "status=$(tail -n 1 "$RUNNER_TEMP/scan.log")" >> "$GITHUB_OUTPUT"
+          if [ -f "$RUNNER_TEMP/body.md" ]; then
+            { echo "body<<TIME_BOMB_BODY_EOF"; cat "$RUNNER_TEMP/body.md"; echo "TIME_BOMB_BODY_EOF"; } >> "$GITHUB_OUTPUT"
+          fi
+
+  # issue の操作は gh のある ubuntu-latest で行う (コンテナには gh が無い)
+  report:
+    needs: scan
+    if: needs.scan.outputs.status == 'failure' || needs.scan.outputs.status == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
 
       - name: Open or close the time-bomb issue
-        if: steps.scan.outputs.status == 'failure' || steps.scan.outputs.status == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          STATUS: ${{ steps.scan.outputs.status }}
+          STATUS: ${{ needs.scan.outputs.status }}
+          BODY: ${{ needs.scan.outputs.body }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          python scripts/ci_alert_issue.py --marker time-bomb-tests \
+          printf '%s\n' "$BODY" > "$RUNNER_TEMP/body.md"
+          python3 scripts/ci_alert_issue.py --marker time-bomb-tests \
             --status "$STATUS" --run-url "$RUN_URL" \
             --title "[ci] 日付が進むと落ちるテストがある（その日に全 PR が止まる）" \
             --body-file "$RUNNER_TEMP/body.md"
 
       # 見つけたら run も赤くする (issue だけで緑に終わらせない)
       - name: Fail when time bombs were found
-        if: steps.scan.outputs.status == 'failure'
+        if: needs.scan.outputs.status == 'failure'
+        env:
+          BODY: ${{ needs.scan.outputs.body }}
         run: |
-          cat "$RUNNER_TEMP/body.md"
+          printf '%s\n' "$BODY"
           exit 1
