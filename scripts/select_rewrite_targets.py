@@ -367,9 +367,10 @@ def main() -> int:
         print(f"  -> {c['asin']} slug={c['slug']} ref_sites={c.get('ref_sites')} "
               f"tier={c.get('tier')}", file=sys.stderr)
     if protected:
+        # ASIN は出さない (表示回数の多い記事が public のログに並ぶ)
         print(
             f"  protected (直近 {PROTECT_WINDOW_DAYS} 日の検索の表示が {PROTECT_MIN_IMPRESSIONS} 回以上"
-            f"なので自動の書き直しから外す, #165 T16): {', '.join(protected)}",
+            f"なので自動の書き直しから外す, #165 T16): {len(protected)} 件",
             file=sys.stderr,
         )
     if deferred:

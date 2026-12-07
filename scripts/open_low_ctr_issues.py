@@ -268,11 +268,11 @@ def main() -> int:
         page = d["page"]
         if page in taken:
             reason = "dismissed as wontfix" if page in dismissed else "already open"
-            logger.info("skip (%s): %s", reason, page)
+            logger.info("skip (%s)", reason)
             continue
         a3_issue = a3_covered.get(page)
         if a3_issue:
-            logger.info("suppress (covered by A-3 #%d): %s", a3_issue, page)
+            logger.info("suppress (covered by A-3 #%d)", a3_issue)
             if args.dry_run:
                 suppressed += 1
                 continue
@@ -288,7 +288,7 @@ def main() -> int:
         body = render_body(d, baseline=baseline, threshold=threshold,
                             src_range=src_range, baseline_source=baseline_source)
         if args.dry_run:
-            logger.info("would create: %s", title)
+            logger.info("would create 1 Issue")
             continue
         url = create_issue(args.repo, title, body)
         logger.info("created: %s", url)
