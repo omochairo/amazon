@@ -666,7 +666,11 @@ class EmptyNegativeCacheTest(unittest.TestCase):
 
     def test_productive_asin_uses_the_normal_max_age(self):
         self._write(100, sources=[{"host": "a"}, {"host": "b"}], empty_streak=0)
-        self.assertFalse(F._is_fresh(self.p, 90, 180))
+        # 2 サイトある ASIN は fetched_at が _RELEVANCE_FILTER_FROM 以降だと有効期限が
+        # _SUFFICIENT_MAX_AGE_DAYS に延びる。100 日前がその日を越える 2027-01-17 から落ちないよう、
+        # ここでは延長が掛からない状態に固定して「空振りのバックオフを使わない」ことだけを見る
+        with mock.patch.object(F, "_RELEVANCE_FILTER_FROM", "9999-12-31"):
+            self.assertFalse(F._is_fresh(self.p, 90, 180))
 
     def test_disabled_when_zero(self):
         self._write(100, sources=[], empty_streak=3)
