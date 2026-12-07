@@ -219,21 +219,19 @@ def main() -> int:
         page = d["page"]
         if page in taken:
             reason = "dismissed as wontfix" if page in dismissed else "already open"
-            logger.info("skip (%s): %s", reason, page)
+            logger.info("skip (%s)", reason)
             continue
         if not should_file(d, src_range=src_range):
             if d.get("carried_forward"):
-                logger.info("skip (carried forward, last confirmed %s): %s",
-                            d.get("last_confirmed"), page)
+                logger.info("skip (carried forward, last confirmed %s)", d.get("last_confirmed"))
             else:
-                logger.info("skip (cta_layout auto-applied since %s): %s",
-                            d.get("first_detected"), page)
+                logger.info("skip (cta_layout auto-applied since %s)", d.get("first_detected"))
             continue
         title = (f"[A-7] Query intent = {d['dominant_intent']} "
                  f"({d['dominant_share']*100:.0f}%): {page}")
         body = render_body(d, src_range=src_range)
         if args.dry_run:
-            logger.info("would create: %s", title)
+            logger.info("would create 1 Issue")
             continue
         u = create_issue(args.repo, title, body)
         logger.info("created: %s", u)
