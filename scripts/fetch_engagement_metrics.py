@@ -10,6 +10,12 @@ amazon-navi-brain#139 の案 0'。X と Threads のどちらで何が効いて�
   run ごとに窓がずれて取りこぼし・二重計測が出るが、日付で区切れば毎日 1 回の run で
   各投稿をちょうど 1 回ずつ測れる。測る時点の経過は約 2.5〜3.5 日。
 
+会話の有無 (Threads だけ):
+  各投稿のスレッド全体 (`GET /{media-id}/conversation`) から「相手の返信」と「自分の返信
+  (相手宛て)」を数え、JSON の conversation に残す。会話のある投稿の方が伸びるかを比べる
+  ため (summarize_conversation_effect.py)。会話は配信の数日後に起きることが多いので、
+  定時 run は 3 日後に加えて 7 日後も測る (61-engagement-metrics.yml)。
+
 取得元:
   X       : Buffer GraphQL `post(input:{id}).metrics` (個人用 API キー・insightsRead が要る)。
             Buffer の取り込みは 1 日 1 回なので値は最大 24h 前のもの (metricsUpdatedAt を記録)。
@@ -71,6 +77,11 @@ THREADS_COLUMNS = {
     "reposts": "リポスト", "quotes": "引用", "shares": "シェア",
 }
 COLUMNS = ("表示", "いいね", "返信", "リポスト", "引用", "シェア", "クリック", "反応率%")
+# 会話の列 (Threads だけ。/conversation から数える)。「返信」列は Meta の insights の値で、
+# 上の階層の返信しか数えない [推] ので、往復の有無は別に数える。
+CONVERSATION_COLUMNS = {"相手の返信": "other_replies", "自分の返信": "own_replies"}
+CONVERSATION_PAGE = 50
+CONVERSATION_MAX_PAGES = 10
 
 JST = timezone(timedelta(hours=9))
 TIMEOUT = 30
@@ -187,6 +198,71 @@ def fetch_threads_insights(media_id: str, token: str) -> tuple[dict | None, str]
     return values, ""
 
 
+def resolve_threads_username(token: str) -> tuple[str, str]:
+    """(自分のユーザー名, 失敗の種別) を返す。会話の「自分の発言」を見分けるのに使う。"""
+    q = urllib.parse.urlencode({"fields": "username", "access_token": token})
+    status, payload = _http(urllib.request.Request(f"{THREADS_BASE}/me?{q}", method="GET"))
+    name = str((payload or {}).get("username") or "") if isinstance(payload, dict) else ""
+    if status != 200 or not name:
+        return "", f"me http={status}"
+    return name, ""
+
+
+def count_conversation(media_id: str, items: list[dict], own_username: str) -> dict:
+    """/conversation の発言を数える。
+
+    other_replies    自分以外の発言の数
+    own_replies      自分の発言のうち、返信先が自分以外のもの (相手への返信)
+    own_self_replies 自分の発言のうち、返信先が自分のもの (連投・補足)。会話に数えない
+    has_conversation 相手の返信と、相手への自分の返信の両方がある (往復が成立した)
+
+    返信先がページに載っていない自分の発言は、相手への返信とみなす (根の投稿は自分なので
+    根への返信は載っていなくても自分宛てと分かる)。
+    """
+    owner = {media_id: own_username}
+    for it in items:
+        owner[str(it.get("id") or "")] = str(it.get("username") or "")
+    other = own = self_ = 0
+    for it in items:
+        if str(it.get("username") or "") != own_username:
+            other += 1
+            continue
+        target = str(((it.get("replied_to") or {}) if isinstance(it.get("replied_to"), dict) else {}).get("id") or "")
+        if target and owner.get(target) == own_username:
+            self_ += 1
+        else:
+            own += 1
+    return {
+        "other_replies": other,
+        "own_replies": own,
+        "own_self_replies": self_,
+        "has_conversation": other > 0 and own > 0,
+    }
+
+
+def fetch_threads_conversation(media_id: str, token: str, own_username: str) -> tuple[dict | None, str]:
+    """(count_conversation の結果, 失敗の種別) を返す。paging.next を辿る。"""
+    if not own_username:
+        return None, "own username unknown"
+    url = f"{THREADS_BASE}/{media_id}/conversation?" + urllib.parse.urlencode({
+        "fields": "id,username,replied_to",
+        "limit": str(CONVERSATION_PAGE),
+        "access_token": token,
+    })
+    items: list[dict] = []
+    for _ in range(CONVERSATION_MAX_PAGES):
+        status, payload = _http(urllib.request.Request(url, method="GET"))
+        if status != 200 or not isinstance(payload, dict):
+            return None, f"conversation http={status}"
+        page = [r for r in (payload.get("data") or []) if isinstance(r, dict) and r.get("id")]
+        items.extend(page)
+        nxt = (payload.get("paging") or {}).get("next")
+        if not page or not isinstance(nxt, str) or not nxt or nxt == url:
+            break
+        url = nxt
+    return count_conversation(media_id, items, own_username), ""
+
+
 def _fmt(v) -> str:
     if v is None:
         return "-"
@@ -200,34 +276,50 @@ def _head(text: str) -> str:
     return s if len(s) <= TEXT_HEAD else s[: TEXT_HEAD - 1] + "…"
 
 
-def build_markdown(target: date, records: list[dict], fetched_at: datetime, source: str = "all") -> str:
+def build_markdown(
+    target: date, records: list[dict], fetched_at: datetime, source: str = "all", days_ago: int = 3,
+) -> str:
     scope = {"article": "（記事投稿のみ）", "engagement": "（記事投稿を除く）"}.get(source, "")
+    # 既定の 3 日後は見出しを変えない (過去のコメントと並べて読めるように)
+    remeasure = "" if days_ago == 3 else f"（{days_ago} 日後の再測定）"
+    conv_cols = tuple(CONVERSATION_COLUMNS)
+    all_cols = COLUMNS + conv_cols
     lines = [
-        f"## {target.isoformat()}（JST）に配信した分{scope}",
+        f"## {target.isoformat()}（JST）に配信した分{scope}{remeasure}",
         "",
         f"取得: {fetched_at.astimezone(JST).strftime('%Y-%m-%d %H:%M')} JST",
         "",
-        "| SNS | 配信 | 種別 | 本文 | " + " | ".join(COLUMNS) + " |",
-        "|---|---|---|---|" + "---:|" * len(COLUMNS),
+        "| SNS | 配信 | 種別 | 本文 | " + " | ".join(all_cols) + " |",
+        "|---|---|---|---|" + "---:|" * len(all_cols),
     ]
     for rec in records:
         cat = f"{rec['category'] or '-'}/{rec['subcategory'] or '-'}"
+        conv = rec.get("conversation")
+        conv_cells = [
+            _fmt(conv.get(key)) if isinstance(conv, dict) else "-"
+            for key in CONVERSATION_COLUMNS.values()
+        ]
         if rec["metrics"] is None:
             cells = ["取得失敗"] + [""] * (len(COLUMNS) - 1)
         else:
             cells = [_fmt(rec["metrics"].get(c)) for c in COLUMNS]
         lines.append(
             f"| {rec['channel']} | {rec['published_jst']} | {cat} | {_head(rec['text'])} | "
-            + " | ".join(cells) + " |"
+            + " | ".join(cells + conv_cells) + " |"
         )
     if not records:
-        lines.append("| - | - | - | 対象の投稿なし | " + " | ".join([""] * len(COLUMNS)) + " |")
+        lines.append("| - | - | - | 対象の投稿なし | " + " | ".join([""] * len(all_cols)) + " |")
     lines += [
         "",
         "X の値は Buffer の取り込み時点（1 日 1 回）のもの。Threads の表示・シェアは Meta 側で「開発中」扱いの指標。",
+        "「相手の返信」「自分の返信」は Threads のスレッド全体（返信の返信を含む）から数えた値。"
+        "自分の連投・補足は数えない。X は取れないので「-」。",
         "",
         "<!-- engagement-metrics-json",
-        json.dumps({"target_date": target.isoformat(), "records": records}, ensure_ascii=False),
+        json.dumps(
+            {"target_date": target.isoformat(), "days_ago": days_ago, "records": records},
+            ensure_ascii=False,
+        ),
         "-->",
         "",
     ]
@@ -278,6 +370,8 @@ def collect(target: date, x_token: str, threads_token: str, source: str = "all")
     if source in ("all", "article"):
         x_rows += load_article_rows(SNS_PUBLISHED)
     records = []
+    own_username: str | None = None  # Threads の対象が 1 件以上あるときだけ /me を引く
+    me_note = ""
     for channel, rows, token, fetch in (
         ("X", x_rows, x_token, fetch_buffer_metrics),
         ("Threads", threads_rows, threads_token, fetch_threads_insights),
@@ -285,6 +379,14 @@ def collect(target: date, x_token: str, threads_token: str, source: str = "all")
         for row in select_rows(rows, target):
             metrics, note = fetch(row["post_id"], token)
             at = _parse_ts(row["published_at"])
+            conversation, conv_note = None, ""
+            if channel == "Threads":
+                if own_username is None:
+                    own_username, me_note = resolve_threads_username(token)
+                if own_username:
+                    conversation, conv_note = fetch_threads_conversation(row["post_id"], token, own_username)
+                else:
+                    conv_note = me_note
             records.append({
                 "channel": channel,
                 "id": row.get("id"),
@@ -295,6 +397,8 @@ def collect(target: date, x_token: str, threads_token: str, source: str = "all")
                 "text": row.get("text") or "",
                 "metrics": metrics,
                 "note": note,
+                "conversation": conversation,
+                "conversation_note": conv_note,
             })
     return records
 
@@ -321,9 +425,14 @@ def main(argv: list[str] | None = None) -> int:
     now = datetime.now(timezone.utc)
     target = now.astimezone(JST).date() - timedelta(days=args.days_ago)
     records = collect(target, x_token, threads_token, args.source)
-    args.out.write_text(build_markdown(target, records, now, args.source), encoding="utf-8")
+    args.out.write_text(build_markdown(target, records, now, args.source, args.days_ago), encoding="utf-8")
 
     failed = [r for r in records if r["metrics"] is None]
+    # 会話の取得だけの失敗は insights の値を残して warning に留める (赤にはしない)。
+    # token 失効なら insights も落ちるので、そちらで赤になる
+    conv_failed = [r for r in records if r.get("conversation_note")]
+    for r in conv_failed:
+        print(f"::warning::[{r['channel']}] 会話の取得失敗 ({r['conversation_note']})")
     by_channel = {}
     for r in records:
         by_channel[r["channel"]] = by_channel.get(r["channel"], 0) + 1

@@ -39,6 +39,8 @@ X / Threads / Bluesky に投稿しても、返ってきた返信に気付けず�
     draft_seq     これまでに振った案番号の最大値。作り直しても戻さない (#8323)
     answered_at   送信した時刻 (ISO8601 UTC / 未送信は "")
     reply_native_id  送信した自分の返信の ID (未送信は "")
+    answered_via  "platform" = 送信レーンを通さず SNS 上で人が返したのを検出した
+                  (mark_answered_on_platform)。送信レーンで送ったものには無い
 
 status は前に戻さない。answered/ignored に落ちたものを検出側が new に
 書き戻すと、既に返信済みの相手へ二度目を投げる事故になる (SNS 配信レーンで
@@ -64,12 +66,18 @@ STATUS_ANSWERED = "answered"
 STATUS_IGNORED = "ignored"
 
 # 進行方向。左のものへは戻さない。
+# answered を ignored より上に置く。ignored -> answered は通す (返さないと決めた/close した
+# あとで実際に返していた、を事実どおりに直す) が、answered -> ignored は store 層で拒む。
+# 同順位だった頃は、呼び出し側の条件だけが「返したものを未返信に戻す」事故を防いでいた。
 _STATUS_RANK = {
     STATUS_NEW: 0,
     STATUS_DRAFTED: 1,
-    STATUS_ANSWERED: 2,
     STATUS_IGNORED: 2,
+    STATUS_ANSWERED: 3,
 }
+
+# 送信レーンを通さず、SNS 上 (ブラウザ等) で人が直接返したものを検出したときの印。
+ANSWERED_VIA_PLATFORM = "platform"
 
 INBOX_FILENAME = "inbox.jsonl"
 CURSORS_FILENAME = "cursors.json"
@@ -196,6 +204,45 @@ def update_record(
         merged[k] = v
     append_record(merged, d)
     return merged
+
+
+def mark_answered_on_platform(
+    channel: str,
+    own_replies: dict[str, tuple[str, str]],
+    directory: Path | None = None,
+) -> list[str]:
+    """SNS 上で人が直接返したものを answered にする。answered にした id を返す。
+
+    own_replies は「相手の発言の native_id -> (自分の返信の id, その timestamp)」。
+    運用者は送信レーン (post_sns_reply) を使わず、ブラウザで返してから issue を
+    close する。close は sync が ignored にするので、ここで事実どおりに直す。
+
+    answered 以外 (new / drafted / ignored) をすべて対象にする。起草側の LLM が
+    「返さなくてよい」と ignored にしたものでも、実際に返していれば answered。
+    """
+    d = directory or inbox_dir()
+    changed: list[str] = []
+    for rid, rec in load_records(d).items():
+        if rec.get("channel") != channel or rec.get("status") == STATUS_ANSWERED:
+            continue
+        hit = own_replies.get(str(rec.get("native_id") or ""))
+        if not hit:
+            continue
+        reply_id, ts = hit
+        changes = {
+            "status": STATUS_ANSWERED,
+            "answered_at": ts or utcnow(),
+            "reply_native_id": reply_id,
+            "answered_via": ANSWERED_VIA_PLATFORM,
+        }
+        if rec.get("issue_closed") is True:
+            # 人が close して ignored になった issue は not_planned で閉じている。
+            # issue_closed を下ろすと、次の sync が「Threads 上の返信を検出」と
+            # コメントして completed に付け直す (閉じた issue への PATCH は理由の更新になる)
+            changes["issue_closed"] = False
+        update_record(rid, changes, d)
+        changed.append(rid)
+    return changed
 
 
 def numbered_drafts(rec: dict) -> list[tuple[int, dict]]:

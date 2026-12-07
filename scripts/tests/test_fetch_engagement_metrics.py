@@ -152,7 +152,12 @@ class ArticleSourceTest(unittest.TestCase):
                          mock.patch.object(fem, "QUEUE_THREADS", self.qth),
                          mock.patch.object(fem, "SNS_PUBLISHED", self.sp),
                          mock.patch.object(fem, "fetch_buffer_metrics", return_value=({"表示": 1}, "")),
-                         mock.patch.object(fem, "fetch_threads_insights", return_value=({"表示": 2}, ""))]
+                         mock.patch.object(fem, "fetch_threads_insights", return_value=({"表示": 2}, "")),
+                         mock.patch.object(fem, "resolve_threads_username", return_value=("me", "")),
+                         mock.patch.object(fem, "fetch_threads_conversation",
+                                           return_value=({"other_replies": 1, "own_replies": 1,
+                                                          "own_self_replies": 0,
+                                                          "has_conversation": True}, ""))]
         for p in self._patches:
             p.start()
 
@@ -197,6 +202,94 @@ class ArticleSourceTest(unittest.TestCase):
         self.assertTrue(md.startswith("## 2026-10-25（JST）に配信した分（記事投稿のみ）"))
         md = fem.build_markdown(date(2026, 10, 25), [], datetime(2026, 10, 28, tzinfo=timezone.utc))
         self.assertTrue(md.startswith("## 2026-10-25（JST）に配信した分\n"))
+
+
+class ConversationTest(unittest.TestCase):
+    """会話の有無で比べられるように、Threads の投稿ごとに往復を数える。"""
+
+    ITEMS = [
+        {"id": "a", "username": "papa", "replied_to": {"id": "m1"}},
+        {"id": "b", "username": "me", "replied_to": {"id": "a"}},       # 相手への返信
+        {"id": "c", "username": "papa", "replied_to": {"id": "b"}},
+        {"id": "d", "username": "me", "replied_to": {"id": "m1"}},      # 自分の補足
+        {"id": "e", "username": "me", "replied_to": {"id": "d"}},       # 自分の連投
+        {"id": "f", "username": "other", "replied_to": {"id": "a"}},    # 第三者同士
+    ]
+
+    def test_counts(self):
+        got = fem.count_conversation("m1", self.ITEMS, "me")
+        self.assertEqual(got, {"other_replies": 3, "own_replies": 1, "own_self_replies": 2,
+                               "has_conversation": True})
+
+    def test_self_replies_only_is_not_conversation(self):
+        got = fem.count_conversation("m1", self.ITEMS[3:5], "me")
+        self.assertEqual((got["own_replies"], got["has_conversation"]), (0, False))
+
+    def test_others_only_is_not_conversation(self):
+        got = fem.count_conversation("m1", [self.ITEMS[0]], "me")
+        self.assertEqual((got["other_replies"], got["has_conversation"]), (1, False))
+
+    def test_fetch_follows_paging_and_reports_failure(self):
+        pages = [(200, {"data": self.ITEMS[:2], "paging": {"next": "https://x/next"}}),
+                 (200, {"data": self.ITEMS[2:3]})]
+        with mock.patch.object(fem, "_http", side_effect=pages):
+            got, note = fem.fetch_threads_conversation("m1", "t", "me")
+        self.assertEqual((got["other_replies"], got["own_replies"], note), (2, 1, ""))
+        with mock.patch.object(fem, "_http", return_value=(500, None)):
+            self.assertEqual(fem.fetch_threads_conversation("m1", "t", "me"), (None, "conversation http=500"))
+
+    def test_columns_json_and_heading(self):
+        recs = [
+            {"channel": "Threads", "id": "e2", "post_id": "m1", "published_jst": "14:10", "category": "daily",
+             "subcategory": "vent", "text": "t", "metrics": {"表示": 50}, "note": "",
+             "conversation": {"other_replies": 2, "own_replies": 1, "own_self_replies": 0,
+                              "has_conversation": True}, "conversation_note": ""},
+            {"channel": "X", "id": "e1", "post_id": "p1", "published_jst": "16:26", "category": "news",
+             "subcategory": "x", "text": "x", "metrics": {"表示": 9}, "note": ""},
+        ]
+        md = fem.build_markdown(date(2026, 10, 25), recs, datetime(2026, 11, 1, tzinfo=timezone.utc), days_ago=7)
+        self.assertTrue(md.startswith("## 2026-10-25（JST）に配信した分（7 日後の再測定）"))
+        self.assertIn("| 相手の返信 | 自分の返信 |", md)
+        self.assertIn("| 50 | - | - | - | - | - | - | - | 2 | 1 |", md)
+        self.assertIn("| 9 | - | - | - | - | - | - | - | - | - |", md)
+        blob = json.loads(md.split("<!-- engagement-metrics-json\n", 1)[1].split("\n-->", 1)[0])
+        self.assertEqual(blob["days_ago"], 7)
+        self.assertTrue(blob["records"][0]["conversation"]["has_conversation"])
+
+    def test_conversation_failure_is_warning_only_and_values_stay_out_of_stdout(self):
+        rec = {"channel": "Threads", "id": "e2", "post_id": "m1", "published_jst": "14:10", "category": "daily",
+               "subcategory": "x", "text": "本文", "metrics": {"表示": 4321}, "note": "",
+               "conversation": None, "conversation_note": "conversation http=500"}
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d) / "m.md"
+            buf = io.StringIO()
+            with mock.patch.dict("os.environ", {"BUFFER_ACCESS_TOKEN": "t", "THREADS_ACCESS_TOKEN": "t"},
+                                 clear=True), \
+                    mock.patch.object(fem, "collect", return_value=[rec]), redirect_stdout(buf):
+                code = fem.main(["--out", str(out)])
+            md = out.read_text(encoding="utf-8")
+        self.assertEqual(code, 0)
+        self.assertIn("::warning::[Threads] 会話の取得失敗 (conversation http=500)", buf.getvalue())
+        self.assertNotIn("4321", buf.getvalue())
+        self.assertIn("4321", md)
+
+    def test_collect_attaches_conversation_to_threads_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            qx, qth = pathlib.Path(d) / "qx.jsonl", pathlib.Path(d) / "qth.jsonl"
+            qx.write_text(json.dumps(_row("x1", "2026-10-25T10:00:00", post_id="p1")) + "\n", encoding="utf-8")
+            qth.write_text(json.dumps(_row("t1", "2026-10-25T11:00:00", post_id="m1")) + "\n"
+                           + json.dumps(_row("t2", "2026-10-25T12:00:00", post_id="m2")) + "\n",
+                           encoding="utf-8")
+            conv = {"other_replies": 0, "own_replies": 0, "own_self_replies": 0, "has_conversation": False}
+            with mock.patch.object(fem, "QUEUE_X", qx), mock.patch.object(fem, "QUEUE_THREADS", qth), \
+                    mock.patch.object(fem, "SNS_PUBLISHED", pathlib.Path(d) / "none.json"), \
+                    mock.patch.object(fem, "fetch_buffer_metrics", return_value=({"表示": 1}, "")), \
+                    mock.patch.object(fem, "fetch_threads_insights", return_value=({"表示": 2}, "")), \
+                    mock.patch.object(fem, "resolve_threads_username", return_value=("me", "")) as me, \
+                    mock.patch.object(fem, "fetch_threads_conversation", return_value=(conv, "")):
+                recs = fem.collect(date(2026, 10, 25), "x", "t", "all")
+        self.assertEqual(me.call_count, 1)  # /me は 1 run 1 回
+        self.assertEqual([r["conversation"] is None for r in recs], [True, False, False])
 
 
 if __name__ == "__main__":

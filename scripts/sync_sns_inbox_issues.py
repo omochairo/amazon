@@ -36,6 +36,11 @@ label で絞った issue 一覧を直接読む方が件数も小さく、ラグ�
 close しても status は `drafted` のままで、PENDING.md の「未対応 n 件」に残り続ける。
 しかも **人が `ignored` を付ける手段は他に無い** (付けられるのは起草側の LLM だけ)。
 
+運用者はブラウザで Threads に直接返してから close することが多い (2026-12 時点で
+close 由来の ignored の大半がそれ)。返したかどうかはここでは確かめない (API 呼び出しを
+足すと失敗の型が増える)。次の検出 (`fetch_sns_replies.py`) が自分の返信を見つけて
+`store.mark_answered_on_platform` で `answered` に直す。
+
 誤って閉じても取り返せる — store は `ignored -> answered` を許している。
 ただし **Issue を開き直しても inbox は `ignored` のまま戻らない** (store は状態を後ろに
 戻さない)。開き直した Issue は同期から外れ、閉じ直しも案の追記もされない (`issue_closed`
@@ -76,6 +81,10 @@ import render_sns_pending as renderer  # noqa: E402
 import sns_inbox_store as store  # noqa: E402
 
 DEFAULT_LABEL = "sns-reply"
+# close を ignored にするときの理由。運用者はブラウザで返してから close するので、
+# ここで ignored になったものの多くは実際には返している。次の検出
+# (fetch_sns_replies → store.mark_answered_on_platform) が返信を見つけて answered に直す
+IGNORE_REASON_CLOSED = "issue を人が close した（返信が見つかれば answered に直る）"
 DEFAULT_LIMIT = 5
 TITLE_EXCERPT_CHARS = 24
 PER_PAGE = 100
@@ -161,13 +170,13 @@ def issue_body(rec: dict) -> str:
     lines += [
         "---",
         "",
-        "送信は自動化していない。本文を確定してから `29-sns-reply-send.yml` を",
-        "1 件ずつ dispatch する (手元なら `post_sns_reply.py`)。",
+        "送信は自動化していない。Threads をブラウザで開いて直接返してよい (次の検出で",
+        "返信が見つかれば inbox 側が `answered` になり、この issue も閉じる)。",
+        "workflow で送るなら `29-sns-reply-send.yml` を 1 件ずつ dispatch する (手元なら `post_sns_reply.py`)。",
         "",
         "**返さないと決めたら、この issue を close するだけでよい。** 次の同期で inbox 側が",
         "`ignored` になり、未対応から外れる。同じ返信で立て直されることはない。",
-        "閉じたあとで返すことにしたら、開き直しても inbox は戻らない。手元の",
-        "`post_sns_reply.py --force` で送り (workflow には force が無い)、この issue は手で閉じる。",
+        "閉じたあとで Threads 上で返した場合も、次の検出で `answered` に直る。",
     ]
     return "\n".join(lines)
 
@@ -270,6 +279,8 @@ def draft_comment(rec: dict, synced: int) -> str:
 def close_comment(rec: dict) -> str:
     if rec.get("status") == store.STATUS_ANSWERED:
         at = rec.get("answered_at") or "不明"
+        if rec.get("answered_via") == store.ANSWERED_VIA_PLATFORM:
+            return f"Threads 上の返信を検出 ({at})。inbox 側は `answered`。"
         return f"送信済み ({at})。inbox 側は `answered`。"
     return "返信しないと判断したもの。inbox 側は `ignored`。"
 
@@ -328,7 +339,7 @@ def sync(
                     rid,
                     {
                         "status": store.STATUS_IGNORED,
-                        "ignore_reason": "issue を人が close した",
+                        "ignore_reason": IGNORE_REASON_CLOSED,
                         "issue_number": closed_issue.get("number"),
                         "issue_closed": True,
                     },

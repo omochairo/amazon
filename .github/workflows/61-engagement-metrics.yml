@@ -3,8 +3,10 @@ name: SNS Engagement Metrics (X + Threads → private log)
 # #10628 / amazon-navi-brain#139 案 0': 配信済み engagement 投稿の反応を毎日 1 回取得して、
 # private の amazon-navi-brain#140 にコメントで追記する。
 #
-#   - 対象: JST で 3 日前に配信した row (scripts/fetch_engagement_metrics.py の docstring 参照)。
+#   - 対象: JST で 3 日前と 7 日前に配信した row (scripts/fetch_engagement_metrics.py の docstring 参照)。
 #     schedule が数時間遅れても日付で区切るので取りこぼし・二重計測しない
+#   - Threads は会話 (相手の返信・こちらの返信) の数も残す。比べるのは
+#     scripts/summarize_conversation_effect.py (public の Actions では回さない)
 #   - 記事投稿 (20-sns-publish の X) も data/sns_published.json の x_posts から測る (navi-brain#139)
 #   - X: Buffer GraphQL post.metrics (BUFFER_ACCESS_TOKEN は insightsRead 付きの個人用キー。
 #     2026-10-28 に作り直し済み) / Threads: /{media-id}/insights
@@ -69,29 +71,40 @@ jobs:
             exit 1
           fi
 
+      # 定時 run は 3 日後と 7 日後の 2 回測る。会話 (相手の返信とこちらの返信) は配信の
+      # 数日後に起きることが多く、3 日後だけでは会話のあとの伸びが乗らない。
+      # 手動 dispatch は指定した days_ago の 1 回だけ。
       - name: Fetch metrics
         id: fetch
         env:
           BUFFER_ACCESS_TOKEN: ${{ secrets.BUFFER_ACCESS_TOKEN }}
           THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
-          DAYS_AGO: ${{ inputs.days_ago || 3 }}
+          DAYS_LIST: ${{ github.event_name == 'schedule' && '3 7' || inputs.days_ago || 3 }}
           SOURCE: ${{ inputs.source || 'all' }}
         run: |
           set +e
-          python scripts/fetch_engagement_metrics.py --days-ago "$DAYS_AGO" --source "$SOURCE" --out /tmp/engagement_metrics.md
-          code=$?
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          # 2 = token 未設定。何も取れていないので記録もせずここで赤にする。
-          if [ "$code" = "2" ]; then exit 1; fi
+          worst=0
+          for d in $DAYS_LIST; do
+            python scripts/fetch_engagement_metrics.py --days-ago "$d" --source "$SOURCE" --out "/tmp/engagement_metrics_${d}.md"
+            code=$?
+            # 2 = token 未設定。何も取れていないので記録もせずここで赤にする。
+            if [ "$code" = "2" ]; then exit 1; fi
+            if [ "$code" -gt "$worst" ]; then worst=$code; fi
+          done
+          echo "code=$worst" >> "$GITHUB_OUTPUT"
+          echo "days=$DAYS_LIST" >> "$GITHUB_OUTPUT"
           exit 0
 
       # 取得失敗 (code=1) の行も「取得失敗」として記録してから、最後に赤にする。
       - name: Append to private log
         env:
           GH_TOKEN: ${{ secrets.NAVI_BRAIN_PAT }}
+          DAYS_LIST: ${{ steps.fetch.outputs.days }}
         run: |
           set -e
-          gh issue comment "$METRICS_ISSUE_NUMBER" -R "$METRICS_ISSUE_REPO" --body-file /tmp/engagement_metrics.md
+          for d in $DAYS_LIST; do
+            gh issue comment "$METRICS_ISSUE_NUMBER" -R "$METRICS_ISSUE_REPO" --body-file "/tmp/engagement_metrics_${d}.md"
+          done
 
       - name: Surface fetch failure
         if: steps.fetch.outputs.code == '1'
