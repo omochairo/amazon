@@ -1805,7 +1805,10 @@ def main():
         )
 
     with open(os.path.join(args.out, "amazon.json"), "w", encoding="utf-8") as f:
-        json.dump({"keyword": primary_kw or keywords[0], "items": items_for_jules, "mode": args.mode}, f, ensure_ascii=False, indent=4)
+        # 需要枠の語 (本家 omcha.jp の GSC の検索語) は public にコミットされるこのファイルに書かない
+        # (items の source_keyword と同じ扱い)。読む側は無い (後方互換のための欄)
+        public_kw = primary_kw or next((k for k in keywords if k not in demand_kws), None)
+        json.dump({"keyword": public_kw, "items": items_for_jules, "mode": args.mode}, f, ensure_ascii=False, indent=4)
 
     for it in items:
         write_per_asin_snapshot(args.out, it)
