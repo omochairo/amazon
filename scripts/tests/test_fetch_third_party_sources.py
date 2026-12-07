@@ -972,8 +972,10 @@ class SourceStatusTargetingTest(unittest.TestCase):
         """窓から落ちた待ち列の ASIN を拾い、拾えたものは列から外す。上限で拾えなかったものは残す (候補供給 P2)。"""
         import tp_queue
         pathlib.Path("data/raw/amazon.json").write_text(json.dumps({"items": []}), encoding="utf-8")
-        tp_queue.save({"B0Q0000001": "2026-11-23", "B0Q0000002": "2026-11-23", "B0Q0000003": "2026-11-23",
-                       "B0Q0000004": "2026-11-23"}, tp_queue.QUEUE_PATH)
+        # 日付は今日 (固定の日付だと tp_queue.EXPIRE_DAYS を過ぎた日から期限切れで消えて落ちる)
+        d = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date().isoformat()
+        tp_queue.save({"B0Q0000001": d, "B0Q0000002": d, "B0Q0000003": d,
+                       "B0Q0000004": d}, tp_queue.QUEUE_PATH)
         pathlib.Path("data/asin_blocklist.json").write_text(
             json.dumps({"blocked": [{"asin": "B0Q0000004"}]}), encoding="utf-8")
         self.assertEqual(F._pickable_pool(), ["B0Q0000001", "B0Q0000002", "B0Q0000003", "B0Q0000004"])
@@ -995,7 +997,9 @@ class SourceStatusTargetingTest(unittest.TestCase):
         """--bands で絞った実行は、対象外の band の待ち列を消さない。出典が足りている (ok) ものは外す。"""
         import tp_queue
         pathlib.Path("data/raw/amazon.json").write_text(json.dumps({"items": []}), encoding="utf-8")
-        tp_queue.save({"B0Q0000001": "2026-11-23", "B0Q0000002": "2026-11-23", "B0Q0000003": "2026-11-23"},
+        # 日付は今日 (固定の日付だと tp_queue.EXPIRE_DAYS を過ぎた日から期限切れで消えて落ちる)
+        d = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date().isoformat()
+        tp_queue.save({"B0Q0000001": d, "B0Q0000002": d, "B0Q0000003": d},
                       tp_queue.QUEUE_PATH)
         bands = {"B0Q0000001": "zero", "B0Q0000002": "thin", "B0Q0000003": "ok"}
         argv = ["prog", "--pool", "--bands", "zero", "--base", str(self.base),
