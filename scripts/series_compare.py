@@ -262,11 +262,162 @@ def _entry(label: str, rec, mm: int | None) -> dict[str, Any]:
     }
 
 
+# --------------------------------------------------------------------------
+# 見た目の部品 (K 2026-12-07「文字ばかりで誰も読まない。通常記事の画像・動画・アフィリエイトを
+# 持ってきて文字と交互に」)。どれも商品記事がすでに出しているものを読むだけで、新しく作らない。
+# 取れないものは出さない (部品ごとに省略。ページ全体は止めない)。
+POSTS_DIR = Path("hugo/content/posts")
+GALLERY_MAX = 5
+OMCHA_MAX = 3
+OMCHA_FILL = 2
+IVS_AXES = (("education", "📚 知育効果"), ("longevity", "🕰️ 長く遊べる"),
+            ("safety", "🛡️ 安全性"), ("cost_performance", "💰 コスパ"))
+# 良いところ・気になるところから外す語。価格・在庫は日によって変わり、価格はページの表とカードが出す
+_PROSCONS_DROP = re.compile(r"価格|円|高め|高価|安い|安価|在庫|品切|入手|Amazon|楽天|Yahoo|コスパ|最安|セール")
+_YT_ID = re.compile(r"(?:[?&]v=|youtu\.be/|/embed/)([A-Za-z0-9_-]{11})")
+_SHORTCODE = re.compile(r"\{\{[<%].*?[>%]\}\}", re.S)
+_REPORT_FLAG = re.compile(r'<a class="link-report-flag".*?</a>', re.S)
+
+
+def _gallery(rec, per_asin_dir: Path) -> list[str]:
+    """商品記事のスライドと同じ画像 (per_asin の amazon.json の image / images)。先頭が主画像。"""
+    import ip_hubs
+    item = ip_hubs._amazon_item(per_asin_dir, rec.asin) or {}
+    urls: list[str] = []
+    for u in [rec.image, item.get("image"), *(item.get("images") or [])]:
+        if isinstance(u, dict):
+            u = u.get("url") or u.get("large")
+        if isinstance(u, str) and u.startswith("https://") and u not in urls:
+            urls.append(u)
+    return urls[:GALLERY_MAX]
+
+
+def _pros_cons(raw: dict[str, Any]) -> tuple[list[str], list[str]]:
+    p = raw.get("product") or {}
+
+    def pick(xs: Any) -> list[str]:
+        return [x.strip() for x in (xs or []) if _is_str(x) and not _PROSCONS_DROP.search(x)][:3]
+    return pick(p.get("pros")), pick(p.get("cons"))
+
+
+def _video(raw: dict[str, Any], require: str, used: set[str]) -> dict[str, str] | None:
+    """記事の youtube_embeds のうち、題にシリーズの語が入っていて、ほかの型でまだ出していない 1 本。"""
+    for v in raw.get("youtube_embeds") or []:
+        if not isinstance(v, dict):
+            continue
+        m = _YT_ID.search(str(v.get("url") or ""))
+        title = str(v.get("title") or "").strip()
+        if not m or m.group(1) in used or not re.search(require, unicodedata.normalize("NFKC", title), re.I):
+            continue
+        used.add(m.group(1))
+        return {"id": m.group(1), "title": title}
+    return None
+
+
+def _price_cards(asin: str, posts_dir: Path) -> str | None:
+    """商品記事 (build_post が先に書いた hugo/content/posts/*-<ASIN>.md) の 3 サイトの価格カードを
+    そのまま借りる。照合・確度・在庫の表示を商品ページとそろえるため、ここで価格を組み直さない。
+    セール告知 (shortcode) と「リンク誤り報告」の旗は外す (データの中では描けない・記事用)。"""
+    files = sorted(posts_dir.glob(f"*-{asin}.md"))
+    if not files:
+        return None
+    try:
+        s = files[-1].read_text(encoding="utf-8")
+    except OSError:
+        return None
+    i = s.find('<div class="price-cta-grid">')
+    j = s.find("\n</div>", i) if i >= 0 else -1
+    if i < 0 or j < 0:
+        return None
+    block = _REPORT_FLAG.sub("", _SHORTCODE.sub("", s[i:j + len("\n</div>")]))
+    block = re.sub(r"\n\s*\n+", "\n", block)
+    # 切り出しの取り違え (テンプレートが変わった等) で開き・閉じが合わないものは出さない
+    if "price-card-cta" not in block or block.count("<div") != block.count("</div>") or "<script" in block:
+        return None
+    return block
+
+
+def _omcha(asins: list[str], per_asin_dir: Path, require: str) -> list[dict[str, str]]:
+    """おもちゃいろ本編の関連記事 (per_asin/<ASIN>/omcha_related.json)。シリーズの語が題にあるものを先に。"""
+    try:
+        from build_post import _append_omcha_utm
+    except Exception:  # noqa: BLE001
+        def _append_omcha_utm(u, _a):  # type: ignore[misc]
+            return u
+    seen: dict[str, dict[str, Any]] = {}
+    for a in asins:
+        try:
+            d = json.loads((per_asin_dir / a / "omcha_related.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for it in (d.get("items") if isinstance(d, dict) else None) or []:
+            if not isinstance(it, dict) or not _is_str(it.get("url")) or not _is_str(it.get("title")):
+                continue
+            if "thumbnail" not in it:  # 旧スキーマ (build_post._attach_omcha_related と同じ判定)
+                continue
+            seen.setdefault(it["url"], {**it, "_asin": a})
+    def hit(it: dict[str, Any]) -> bool:
+        return bool(re.search(require, unicodedata.normalize("NFKC", it["title"]), re.I))
+    ranked = sorted(seen.values(), key=lambda it: (not hit(it), -(it.get("score") or 0)))
+    # シリーズの語が題にある記事を全部 (最大 OMCHA_MAX)。それが 2 本に満たないときだけ、ほかの関連記事で 2 本まで埋める
+    hits = [it for it in ranked if hit(it)]
+    ranked = (hits + [it for it in ranked if not hit(it)][:max(0, OMCHA_FILL - len(hits))])[:OMCHA_MAX]
+    return [{"url": _append_omcha_utm(it["url"], it["_asin"]), "title": it["title"].strip(),
+             "thumbnail": it.get("thumbnail") or ""} for it in ranked]
+
+
+def _score_bars(picked) -> tuple[list[dict[str, Any]], list[str]]:
+    """知育スコアの 4 軸のうち、型で値が違う軸だけ棒で並べる。同じ軸は名前だけ返す。"""
+    bars, same = [], []
+    for k, label in IVS_AXES:
+        vals = [(getattr(r, "ivs_axes", None) or {}).get(k) for _, r in picked]
+        if any(not isinstance(v, (int, float)) for v in vals):
+            continue
+        if len(set(vals)) == 1:
+            same.append(label)
+            continue
+        top = max(vals)
+        bars.append({"label": label, "rows": [
+            {"model": m, "value": f"{v:.1f}", "pct": round(v / 5 * 100, 1), "top": v == top, "color": i % 4 + 1}
+            for i, ((m, _), v) in enumerate(zip(picked, vals))]})
+    return bars, same
+
+
+def _attach_media(entries: list[dict[str, Any]], picked, raw_index, cfg: dict[str, Any], *,
+                  per_asin_dir: Path, posts_dir: Path) -> None:
+    import ip_hubs
+    used: set[str] = set()
+    for e, (_, rec) in zip(entries, picked):
+        raw = raw_index.get(rec.asin) or {}
+
+        def voice() -> str | None:
+            v = ip_hubs.voice_of(raw, cfg.get("hub") or {}).get("voice")
+            return v if v and not _PROSCONS_DROP.search(v) else None
+        # 部品ごとに失敗を閉じ込める (1 つ取れなくても、ほかの部品とページは出す)
+        for k, fn in (("gallery", lambda: _gallery(rec, per_asin_dir)),
+                      ("pros_cons", lambda: _pros_cons(raw)),
+                      ("voice", voice),
+                      ("video", lambda: _video(raw, cfg["require"], used)),
+                      ("price_cards_html", lambda: _price_cards(rec.asin, posts_dir))):
+            try:
+                v = fn()
+            except Exception as ex:  # noqa: BLE001
+                print(f"series_compare: {k} skipped for {rec.asin}: {ex!r}", file=sys.stderr)
+                continue
+            if k == "pros_cons":
+                e["pros"], e["cons"] = v
+            elif v:
+                e[k] = v
+
+
 def build_payload(key: str, records, raw_index, mm_index, *, per_asin_dir: Path,
-                  generated_at: str, narrative_dir: Path = NARRATIVE_DIR) -> dict[str, Any]:
+                  generated_at: str, narrative_dir: Path = NARRATIVE_DIR,
+                  posts_dir: Path = POSTS_DIR) -> dict[str, Any]:
     cfg = SERIES_COMPARE[key]
     picked = select_models(key, records, raw_index, per_asin_dir=per_asin_dir)
     entries = [_entry(label, r, mm_index.get(r.asin)) for label, r in picked]
+    for i, e in enumerate(entries):
+        e["color"] = i % 4 + 1  # 型ごとの色 (一覧・棒・詳しい節で同じ色。custom.css の .cmp-c1〜4)
     base = {"generated_at": generated_at, "type": key, "label": cfg["label"], "count": 0, "items": []}
     in_stock = sum(1 for e in entries if e["in_stock"])
     if in_stock < MIN_IN_STOCK:
@@ -292,6 +443,18 @@ def build_payload(key: str, records, raw_index, mm_index, *, per_asin_dir: Path,
         vals = [str(ax["values"][a]).strip() for a in asins]
         if len({_norm(v) for v in vals}) > 1:
             columns.append({"label": str(ax["label"]).strip(), "kind": "text", "values": vals})
+    # 見た目の部品が取れなくても文章と表は出す (部品ごとに閉じ込める)
+    _attach_media(entries, picked, raw_index, cfg, per_asin_dir=per_asin_dir, posts_dir=posts_dir)
+    try:
+        omcha = _omcha(asins, per_asin_dir, cfg["require"])
+    except Exception as e:  # noqa: BLE001
+        omcha = []
+        print(f"series_compare: omcha skipped for {key}: {e!r}", file=sys.stderr)
+    try:
+        bars, same_axes = _score_bars(picked)
+    except Exception as e:  # noqa: BLE001
+        bars, same_axes = [], []
+        print(f"series_compare: score bars skipped for {key}: {e!r}", file=sys.stderr)
     choose = [{**by[c["asin"]], "when": c["when"].strip(), "why": c["why"].strip()}
               for c in n["choose"] if c["asin"] in by]
     return {
@@ -307,6 +470,9 @@ def build_payload(key: str, records, raw_index, mm_index, *, per_asin_dir: Path,
             "upgrade": n["upgrade"].strip(),
             "not_for": [x.strip() for x in n["not_for"]],
             "faq": [{"q": f["q"].strip(), "a": f["a"].strip()} for f in n["faq"]],
+            "score_bars": bars,
+            "same_axes": same_axes,
+            "omcha": omcha,
         },
     }
 

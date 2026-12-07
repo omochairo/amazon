@@ -9025,3 +9025,119 @@ a.sale-notice-main::after {
 .post-content .cmp-table { min-width: 640px; }
 .post-content .cmp-table th:first-child, .post-content .cmp-table td:first-child { min-width: 9em; }
 .post-content .cmp-table td { vertical-align: top; }
+/* navi-brain#211 シリーズの型違いを比べるページ (series_compare_page.html)。
+   型ごとの色 (.cmp-c1〜4 の --cmp) は一覧・早見・棒・型ごとの節・まとめで同じにする。 */
+.post-content .cmp-c1 { --cmp: #FF6B35; --cmp-ink: #C2410C; --cmp-bg: rgba(255,107,53,.09); }
+.post-content .cmp-c2 { --cmp: #2EC4B6; --cmp-ink: #0F766E; --cmp-bg: rgba(46,196,182,.10); }
+.post-content .cmp-c3 { --cmp: #9B5DE5; --cmp-ink: #6D28D9; --cmp-bg: rgba(155,93,229,.09); }
+.post-content .cmp-c4 { --cmp: #E8A400; --cmp-ink: #A16207; --cmp-bg: rgba(247,201,72,.14); }
+/* 文字に使う色 (--cmp-ink) は白地・黒地で読める濃さにする。塗り・線は --cmp */
+[data-theme="dark"] .post-content .cmp-c1 { --cmp-ink: #FF9A70; }
+[data-theme="dark"] .post-content .cmp-c2 { --cmp-ink: #5EEAD4; }
+[data-theme="dark"] .post-content .cmp-c3 { --cmp-ink: #C4B5FD; }
+[data-theme="dark"] .post-content .cmp-c4 { --cmp-ink: #FCD34D; }
+.post-content .cmp-lineup-name, .post-content .cmp-bar-name, .post-content .cmp-quick-pick span, .post-content .cmp-final-name { text-wrap: balance; }
+.post-content .cmp-table tr[class*="cmp-c"] td:first-child { border-left: 4px solid var(--cmp); }
+.post-content .cmp-model-more a, .post-content .cmp-note a, .post-content .cmp-table-model a span { text-decoration: underline; }
+.post-content .cmp-quick-when, .post-content .cmp-model-when, .post-content .cmp-lead { text-wrap: pretty; }
+.post-content .cmp-final-card a.amz-mini, .post-content .cmp-final-more { display: inline-block; white-space: nowrap !important; font-size: .76rem; }
+.post-content .cmp-final-price small { display: block; font-weight: 600; color: var(--secondary); }
+.post-content .cmp-section { margin: 2.2rem 0; }
+.post-content .cmp-note { font-size: .85rem; color: var(--secondary); }
+.post-content .cmp-chips { display: flex; flex-wrap: wrap; gap: .3rem; justify-content: center; }
+.post-content .cmp-chip { font-size: .72rem; font-weight: 700; padding: .05rem .45rem; border-radius: 999px; background: var(--code-bg); color: var(--content); line-height: 1.6; }
+.post-content .cmp-chip--score { background: var(--cmp-bg, var(--code-bg)); color: var(--cmp-ink, var(--content)); }
+
+/* 1. 一覧 */
+.post-content .cmp-lineup { display: grid; grid-template-columns: repeat(2, 1fr); gap: .7rem; }
+@media (min-width: 768px) { .post-content .cmp-lineup { grid-template-columns: repeat(4, 1fr); } }
+.post-content a.cmp-lineup-card { display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .7rem .5rem .8rem; border: 2px solid var(--cmp); border-radius: 14px; background: var(--entry); color: var(--content); text-decoration: none; text-align: center; box-shadow: none; transition: transform .15s; }
+.post-content a.cmp-lineup-card:hover { transform: translateY(-2px); }
+.post-content .cmp-lineup-card img { width: 100%; max-width: 150px; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 10px; margin: 0; }
+.post-content .cmp-lineup-name { font-weight: 700; font-size: .88rem; line-height: 1.4; color: var(--cmp-ink); }
+.post-content .cmp-lineup-price { font-weight: 800; font-size: 1rem; }
+
+/* 2. 結論と早見チャート */
+.post-content .cmp-lead { font-size: 1rem; line-height: 1.9; padding: .9rem 1rem; border-radius: 10px; background: var(--brand-gradient-subtle); border-left: 5px solid var(--brand-primary); }
+.post-content .cmp-quick { margin-top: 1rem; padding: .9rem; border-radius: 14px; border: 1px dashed var(--border); }
+.post-content .cmp-quick-title { margin: 0 0 .6rem; font-weight: 800; }
+.post-content .cmp-quick-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+.post-content .cmp-quick-list li { margin: 0; }
+.post-content a.cmp-quick-row { display: grid; grid-template-columns: 1fr auto 7.5rem; align-items: center; gap: .5rem; padding: .55rem .6rem; border-radius: 10px; background: var(--cmp-bg); color: var(--content); text-decoration: none; box-shadow: none; }
+.post-content .cmp-quick-when { font-size: .86rem; line-height: 1.5; font-weight: 600; }
+.post-content .cmp-quick-arrow { color: var(--cmp); font-size: .8rem; }
+.post-content .cmp-quick-pick { display: flex; flex-direction: column; align-items: center; gap: .15rem; font-size: .74rem; font-weight: 700; line-height: 1.3; text-align: center; color: var(--cmp-ink); }
+.post-content .cmp-quick-pick img { width: 56px; height: 56px; object-fit: contain; background: #fff; border-radius: 8px; margin: 0; }
+
+/* 3. 比較表の写真 */
+.post-content .cmp-table-model a { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; }
+.post-content .cmp-table-model img { width: 64px; height: 64px; object-fit: contain; background: #fff; border-radius: 8px; margin: 0; }
+.post-content .cmp-score-pill { display: inline-block; padding: .05rem .5rem; border-radius: 999px; background: var(--brand-gradient-subtle); font-weight: 700; }
+
+/* 4. スコアの棒 */
+.post-content .cmp-bars { margin: .4rem 0 1rem; padding: .8rem .9rem; border-radius: 12px; background: var(--entry); border: 1px solid var(--border); }
+.post-content .cmp-bars-label { margin: 0 0 .5rem; font-weight: 800; }
+.post-content .cmp-bar-row { display: grid; grid-template-columns: 7.5rem 1fr 3.4rem; align-items: center; gap: .5rem; margin: .35rem 0; font-size: .8rem; }
+.post-content .cmp-bar-name { line-height: 1.3; font-weight: 600; }
+.post-content .cmp-bar-track { height: 14px; border-radius: 999px; background: var(--code-bg); overflow: hidden; }
+.post-content .cmp-bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--cmp); }
+.post-content .cmp-bar-value { font-weight: 700; text-align: right; }
+.post-content .cmp-bar-value.is-top { color: var(--cmp-ink); }
+
+/* 5. 型ごとの節 */
+.post-content .cmp-model { margin: 1.4rem 0 2rem; padding: 0 0 1rem; border-radius: 16px; border: 2px solid var(--cmp); background: var(--entry); overflow: hidden; scroll-margin-top: 80px; }
+.post-content .cmp-model > *:not(.cmp-model-head):not(.cmp-gallery) { margin-left: .9rem; margin-right: .9rem; }
+.post-content .cmp-model-head { padding: .8rem .9rem .7rem; background: var(--cmp-bg); border-bottom: 1px solid var(--border); }
+.post-content .cmp-model-head h3 { margin: 0 0 .35rem; color: var(--cmp-ink); font-size: 1.15rem; border: 0; padding: 0; }
+.post-content .cmp-model-when { margin: 0; font-weight: 700; line-height: 1.6; }
+.post-content .cmp-model-tag { display: inline-block; margin-right: .4rem; padding: 0 .45rem; border-radius: 4px; background: var(--cmp-ink); color: #fff; font-size: .72rem; vertical-align: .1em; }
+.post-content .cmp-gallery { padding: .8rem .9rem 0; }
+.post-content .cmp-gallery-main { display: block; text-align: center; box-shadow: none; }
+.post-content .cmp-gallery-main img { width: 100%; max-width: 300px; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 12px; margin: 0 auto; }
+.post-content .cmp-gallery-strip { display: flex; gap: .5rem; margin-top: .5rem; overflow-x: auto; padding-bottom: .3rem; }
+/* #5081: scroll-snap-type は読み込み後 (:root.snap-ready) だけ */
+:root.snap-ready .post-content .cmp-gallery-strip { scroll-snap-type: x proximity; }
+.post-content .cmp-gallery-strip img { flex: 0 0 96px; width: 96px; height: 96px; object-fit: contain; background: #fff; border-radius: 8px; border: 1px solid var(--border); margin: 0; scroll-snap-align: start; }
+.post-content .cmp-model-why { line-height: 1.85; margin-top: .9rem; }
+.post-content .cmp-model .decide-pros-cons { margin-bottom: .8rem; }
+.post-content .cmp-voice { margin-top: 0; margin-bottom: .9rem; padding: .7rem .9rem; border: 0; border-left: 4px solid var(--cmp); border-radius: 14px 14px 14px 4px; background: var(--code-bg); font-size: .9rem; line-height: 1.7; }
+.post-content .cmp-voice-tag { display: block; margin-bottom: .2rem; font-size: .74rem; font-weight: 800; color: var(--secondary); }
+.post-content a.cmp-video { display: flex; align-items: center; gap: .7rem; margin-bottom: .9rem; color: inherit; text-decoration: none; box-shadow: none; }
+.post-content .cmp-video-thumb { position: relative; flex: 0 0 160px; }
+.post-content .cmp-video-thumb img { width: 160px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; margin: 0; }
+.post-content .cmp-video-play { position: absolute; inset: 0; margin: auto; width: 40px; height: 28px; border-radius: 8px; background: rgba(255,0,0,.88); color: #fff; font-size: .8rem; display: flex; align-items: center; justify-content: center; }
+.post-content .cmp-video-title { font-size: .84rem; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.post-content .cmp-video-title u { text-decoration: underline; }
+[data-theme="dark"] .post-content .cmp-model-tag { color: #111; }
+.post-content .cmp-buy-title { margin: .4rem 0 .4rem; font-weight: 800; }
+.post-content .cmp-model .price-cta-grid { margin-top: 0; grid-template-columns: 1fr; gap: .45rem; }
+/* 型ごとの節では 3 サイトのカードを 1 行ずつに詰める (商品ページの大きなカードを 4 型分並べると長くなりすぎる) */
+.post-content .cmp-model .price-card { display: grid; grid-template-columns: 4.8em 1fr auto; align-items: center; gap: .25rem .5rem; padding: .55rem .7rem; text-align: left; }
+.post-content .cmp-model .price-card-label { margin: 0; font-size: .72rem; line-height: 1.3; }
+.post-content .cmp-model .price-card-amount { margin: 0; font-size: 1.1rem; white-space: nowrap; }
+.post-content .cmp-model .price-card-cta, .post-content .cmp-model .price-card-nolink { width: auto; margin: 0; padding: .4rem .6rem; font-size: .76rem; white-space: nowrap; }
+/* 店名・価格・ボタンの 3 つだけ 1 行目に置き、それ以外 (バッジ・実質価格・中古・未確認の注意など) は下の行へ */
+.post-content .cmp-model .price-card > * { grid-column: 1 / -1; order: 9; justify-content: flex-start; margin: 0; text-align: left; }
+.post-content .cmp-model .price-card > .price-card-label, .post-content .cmp-model .price-card > .price-card-amount,
+.post-content .cmp-model .price-card > .price-card-cta, .post-content .cmp-model .price-card > .price-card-nolink { grid-column: auto; order: 0; }
+.post-content .cmp-model-more { margin-top: .8rem; margin-bottom: 0; font-size: .88rem; font-weight: 700; }
+
+/* 6. 変わらない点・境目・気をつけたいこと */
+.post-content ul.cmp-icons { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .6rem; }
+.post-content ul.cmp-icons li { display: flex; gap: .6rem; align-items: flex-start; margin: 0; padding: .7rem .8rem; border-radius: 12px; background: var(--entry); border: 1px solid var(--border); line-height: 1.6; font-size: .9rem; }
+.post-content .cmp-icon { font-size: 1.5rem; line-height: 1; }
+.post-content .cmp-callout { margin-top: 1rem; padding: .9rem 1rem; border-radius: 12px; background: rgba(247,201,72,.15); border: 1px solid rgba(232,164,0,.45); }
+.post-content .cmp-callout p { margin: 0; line-height: 1.8; }
+.post-content .cmp-callout .cmp-callout-title { margin-bottom: .3rem; font-weight: 800; }
+.post-content ul.cmp-warn { list-style: none; padding: 0; }
+.post-content ul.cmp-warn li { position: relative; margin: 0 0 .5rem; padding: .6rem .8rem .6rem 2.2rem; border-radius: 10px; background: rgba(239,68,68,.07); line-height: 1.6; font-size: .9rem; }
+.post-content ul.cmp-warn li::before { content: "⚠️"; position: absolute; left: .7rem; top: .6rem; }
+
+/* 8. 価格のまとめ */
+.post-content .cmp-final { display: grid; grid-template-columns: repeat(2, 1fr); gap: .7rem; }
+@media (min-width: 768px) { .post-content .cmp-final { grid-template-columns: repeat(4, 1fr); } }
+.post-content .cmp-final-card { display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .7rem .5rem; border-radius: 12px; border-top: 4px solid var(--cmp); background: var(--entry); text-align: center; }
+.post-content .cmp-final-card > a { display: flex; flex-direction: column; align-items: center; gap: .3rem; color: var(--content); text-decoration: none; box-shadow: none; }
+.post-content .cmp-final-card img { width: 96px; height: 96px; object-fit: contain; background: #fff; border-radius: 8px; margin: 0; }
+.post-content .cmp-final-name { font-size: .82rem; font-weight: 700; line-height: 1.35; }
+.post-content .cmp-final-price { font-weight: 800; }
