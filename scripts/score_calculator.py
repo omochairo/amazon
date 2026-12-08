@@ -24,7 +24,7 @@ import math
 import pathlib
 import re
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
 
 from age_semantics import (age_is_estimate, article_age_text, has_age_text, is_seasonal_decoration,
                            months_label, override_age_months, seasonal_names)
@@ -485,6 +485,12 @@ def _load_market(repo_root: pathlib.Path) -> dict[str, set[str]]:
     return out
 
 
+def _is_stale_linked(entry: Any) -> bool:
+    """確認日が古いので価格だけ外し、商品ページへのリンクは残した出品か (#12305)。"""
+    return (isinstance(entry, dict) and bool(entry.get("stale")) and bool(entry.get("url"))
+            and not entry.get("is_search"))
+
+
 def _multi_market_score(
     asin: str, brand: NormalizedBrand, repo_root: pathlib.Path,
     product: Optional[dict] = None,
@@ -499,10 +505,19 @@ def _multi_market_score(
         # 価格が出るサイトを数える。同一商品か未確認 (verified=False) の出品も価格欄は金額を出して
         # 数えるので同じく数え、文言の末尾に「同じ商品か確認できていない」旨を添える。
         keys = priced_site_keys(prices)
+        # 確認日が古く (14 日超) 価格だけ外してリンクを残したショップも取扱に数える
+        # (#12305 K の決定 2026-12-08: 価格の鮮度とそこで買えるかは別)。消えた商品は
+        # 検索リンク (is_search) になるので数えない
+        stale = [k for k in ("rakuten", "yahoo")
+                 if k not in keys and _is_stale_linked(prices.get(k))]
+        keys = list(keys) + stale
         a, r, y = (k in keys for k in ("amazon", "rakuten", "yahoo"))
         unv = [nm for k, nm in (("amazon", "Amazon"), ("rakuten", "楽天市場"), ("yahoo", "Yahoo!ショッピング"))
-               if k in keys and prices[k].get("verified") is False]
+               if k in keys and k not in stale and prices[k].get("verified") is False]
         note = (f"ただし{'・'.join(unv)}の価格は同じ商品か確認できていません。" if unv else "")
+        stale_names = [nm for k, nm in (("rakuten", "楽天市場"), ("yahoo", "Yahoo!ショッピング")) if k in stale]
+        if stale_names:
+            note += f"{'・'.join(stale_names)}は価格の確認日が古いため、価格は表示していません。"
         n = a + r + y
         if n == 3:
             return 10, "Amazon・楽天市場・Yahoo!ショッピングの3サイトで取扱があり、ポイント還元・セール・送料を比較して最適な購入先を選べます。" + note

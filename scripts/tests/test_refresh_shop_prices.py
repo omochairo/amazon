@@ -69,7 +69,10 @@ class UrlTest(unittest.TestCase):
 
     def test_yahoo_seller_id(self):
         self.assertEqual(rsp.yahoo_seller_id(Y_URL), "mystore")
-        self.assertEqual(rsp.yahoo_seller_id("https://lohaco.yahoo.co.jp/store/h/item/x/"), "")
+        # LOHACO も /store/<ストア ID>/item/ から取る (2026-12-08: 取れずに 8 件が確かめ直せていなかった)
+        self.assertEqual(rsp.yahoo_seller_id("https://lohaco.yahoo.co.jp/store/h-lohaco/item/aau7499/"),
+                         "h-lohaco")
+        self.assertEqual(rsp.yahoo_seller_id("https://lohaco.yahoo.co.jp/x"), "")
 
 
 class MethodForTest(unittest.TestCase):
@@ -82,6 +85,11 @@ class MethodForTest(unittest.TestCase):
         self.assertIsNone(rsp.method_for("rakuten", {"itemCode": "", "jan_code": "", "url": B_URL}))
         self.assertIs(rsp.method_for("yahoo", {"url": Y_URL, "jan_code": "", "title": "t"}), rsp.check_yahoo)
         self.assertIsNone(rsp.method_for("yahoo", {"url": "https://lohaco.yahoo.co.jp/x", "jan_code": "1"}))
+        lohaco = {"url": "https://lohaco.yahoo.co.jp/store/h-lohaco/item/aau7499/", "jan_code": "1"}
+        self.assertIs(rsp.method_for("yahoo", lohaco), rsp.check_yahoo)
+        # 商品名で照合した本は、商品名があれば商品名で確かめる
+        self.assertIs(rsp.method_for("rakuten", dict(books, _match_method="text", title="えほん")),
+                      rsp.check_rakuten_books)
 
     def test_gone_entries_are_left_to_cross_search(self):
         self.assertIsNone(rsp.method_for("rakuten", _ichiba(_gone_at="2026-11-01T00:00:00+00:00")))
@@ -139,6 +147,25 @@ class CheckTest(unittest.TestCase):
         (outcome, _), _g = self._call(rsp.check_rakuten_books, entry, _resp(200, other))
         self.assertEqual(outcome, rsp.MISSING)
 
+    def test_books_text_match_searches_by_keyword_and_matches_url(self):
+        entry = {"itemCode": "", "jan_code": "9784000000000", "url": B_URL,
+                 "_match_method": "text", "title": "はじめてのえほん"}
+        hit = {"Items": [{"title": "別", "itemPrice": 1, "itemUrl": "https://books.rakuten.co.jp/rb/999/"},
+                         {"title": "本", "itemPrice": 650, "itemUrl": "https://books.rakuten.co.jp/rb/123/"}]}
+        (outcome, item), g = self._call(rsp.check_rakuten_books, entry, _resp(200, hit))
+        self.assertEqual((outcome, item["price"]), (rsp.FOUND, 650))
+        params = g.call_args.kwargs["params"]
+        self.assertNotIn("isbnjan", params)
+        self.assertEqual(params["keyword"], rsp.fcs.extract_search_keyword("はじめてのえほん"))
+
+    def test_yahoo_lohaco_uses_store_id(self):
+        url = "https://lohaco.yahoo.co.jp/store/h-lohaco/item/aau7499/"
+        entry = {"url": url, "jan_code": "4900000000001", "title": "t", "_match_method": "jan"}
+        body = {"hits": [{"url": url, "price": 500, "name": "n"}]}
+        (outcome, item), g = self._call(rsp.check_yahoo, entry, _resp(200, body))
+        self.assertEqual((outcome, item["price"]), (rsp.FOUND, 500))
+        self.assertEqual(g.call_args.kwargs["params"]["seller_id"], "h-lohaco")
+
     def test_yahoo_text_match_with_jan_searches_by_title(self):
         # JAN はあるが照合は商品名 (JAN の検索が 0 件だった)。JAN で引くと 0 件で「消えた」と誤る
         entry = {"url": Y_URL, "jan_code": "4900000000001", "title": "木のつみき", "_match_method": "text"}
@@ -187,6 +214,24 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(e["_gone_at"], "T2")
         self.assertEqual(e["_refreshed_at"], "2026-08-01T00:00:00+00:00")  # 確認日は進めない
 
+    def test_second_miss_with_live_page_is_not_gone(self):
+        e = _ichiba(_recheck_misses=1)
+        self.assertEqual(rsp.apply_result(e, rsp.MISSING, None, "T2", page=rsp.PAGE_LIVE), "missing_live")
+        self.assertNotIn("_gone_at", e)
+        self.assertEqual(e["_page_live_at"], "T2")
+        self.assertEqual(e["_refreshed_at"], "2026-08-01T00:00:00+00:00")  # 確認日は進めない
+        # 見つかれば印は消える
+        rsp.apply_result(e, rsp.FOUND, {"price": 900}, "T3")
+        self.assertNotIn("_page_live_at", e)
+        self.assertNotIn("_recheck_misses", e)
+
+    def test_second_miss_with_gone_or_unknown_page_is_gone(self):
+        for page in (rsp.PAGE_GONE, rsp.PAGE_UNKNOWN, None):
+            e = _ichiba(_recheck_misses=1, _page_live_at="T1")
+            self.assertEqual(rsp.apply_result(e, rsp.MISSING, None, "T2", page=page), "gone")
+            self.assertEqual(e["_gone_at"], "T2")
+            self.assertNotIn("_page_live_at", e)
+
     def test_found_without_price_changes_nothing(self):
         for item in ({"price": 0}, {"price": None}, {"title": "x"}):
             e = _ichiba()
@@ -204,6 +249,35 @@ class ApplyTest(unittest.TestCase):
         before = dict(e)
         rsp.apply_result(e, rsp.FAILED, None, "T")
         self.assertEqual(e, before)
+
+
+class PageStatusTest(unittest.TestCase):
+    def _page(self, status=200, final=None, exc=None):
+        r = MagicMock()
+        r.status_code = status
+        r.url = final
+        kw = {"side_effect": exc} if exc else {"return_value": r}
+        with patch.object(rsp.requests, "get", **kw) as g:
+            out = rsp.page_status(Y_URL)
+        return out, g
+
+    def test_live_gone_unknown(self):
+        page = "https://store.shopping.yahoo.co.jp/mystore/abc123.html"
+        self.assertEqual(self._page(200, page)[0], rsp.PAGE_LIVE)
+        self.assertEqual(self._page(200, page + "/")[0], rsp.PAGE_LIVE)
+        self.assertEqual(self._page(404, page)[0], rsp.PAGE_GONE)
+        self.assertEqual(self._page(410, page)[0], rsp.PAGE_GONE)
+        # 店ごと休止 (Yahoo) ・店のトップへの転送 (楽天) は消えた扱い
+        self.assertEqual(self._page(200, "https://store.shopping.yahoo.co.jp/mystore/suspend.html")[0],
+                         rsp.PAGE_GONE)
+        self.assertEqual(self._page(503, page)[0], rsp.PAGE_UNKNOWN)
+        self.assertEqual(self._page(403, page)[0], rsp.PAGE_UNKNOWN)
+        self.assertEqual(self._page(exc=rsp.requests.exceptions.Timeout())[0], rsp.PAGE_UNKNOWN)
+
+    def test_opens_unwrapped_product_url(self):
+        _out, g = self._page(200, "https://store.shopping.yahoo.co.jp/mystore/abc123.html")
+        self.assertEqual(g.call_args.args[0], "https://store.shopping.yahoo.co.jp/mystore/abc123.html")
+        self.assertTrue(g.call_args.kwargs["allow_redirects"])
 
 
 class PickTest(unittest.TestCase):
@@ -290,6 +364,61 @@ class RunTest(unittest.TestCase):
         self.assertEqual(stats["rakuten"]["found"], 2)
         self.assertEqual(stats["yahoo"]["rate_limited"], 1)
         self.assertEqual(stats["yahoo"]["left"], 1)
+
+    def _run_one(self, entry, outcome, page):
+        t, clock, sleep = self._clock()
+        calls = []
+
+        def check(url):
+            calls.append(url)
+            return page
+
+        entries = {"rakuten": {"R1": entry}}
+        with patch.object(rsp, "method_for", side_effect=lambda s, e: (lambda en, k: (outcome, None))):
+            stats = rsp.run({"rakuten": ["R1"]}, entries, KEYS, deadline=1e9, dry_run=False,
+                            now_iso="T", clock=clock, sleep=sleep, page_check=check)
+        return stats, calls
+
+    def test_page_is_checked_only_before_gone(self):
+        # 1 回目の「見つからない」ではページを開かない
+        e = _ichiba()
+        stats, calls = self._run_one(e, rsp.MISSING, rsp.PAGE_GONE)
+        self.assertEqual((calls, stats["rakuten"]), ([], {"missing": 1, "left": 0}))
+        # 2 回目: ページが開けば gone にしない
+        stats, calls = self._run_one(e, rsp.MISSING, rsp.PAGE_LIVE)
+        self.assertEqual(calls, [R_URL])
+        self.assertEqual(stats["rakuten"]["missing_live"], 1)
+        self.assertNotIn("_gone_at", e)
+        # 次も見つからず、ページも消えていれば gone
+        stats, _calls = self._run_one(e, rsp.MISSING, rsp.PAGE_GONE)
+        self.assertEqual(stats["rakuten"]["gone"], 1)
+        self.assertIn("_gone_at", e)
+
+    def test_skipped_with_gone_page_counts_as_missing(self):
+        # API が 400 で答えない (店ごと閉じた kai-shop の 5 件)。ページが 404 なら見つからないに数える
+        e = _ichiba()
+        stats, calls = self._run_one(e, rsp.SKIPPED, rsp.PAGE_GONE)
+        self.assertEqual(calls, [R_URL])
+        self.assertEqual(stats["rakuten"]["missing"], 1)
+        self.assertEqual(e["_recheck_misses"], 1)
+        stats, _ = self._run_one(e, rsp.SKIPPED, rsp.PAGE_GONE)
+        self.assertEqual(stats["rakuten"]["gone"], 1)
+        # ページが開く・分からないときは今までどおり何も変えない
+        for page in (rsp.PAGE_LIVE, rsp.PAGE_UNKNOWN):
+            e2 = _ichiba()
+            before = dict(e2)
+            stats, _ = self._run_one(e2, rsp.SKIPPED, page)
+            self.assertEqual(stats["rakuten"]["skipped"], 1)
+            self.assertEqual(e2, before)
+
+    def test_dry_run_does_not_open_pages(self):
+        t, clock, sleep = self._clock()
+        calls = []
+        entries = {"rakuten": {"R1": _ichiba(_recheck_misses=1)}}
+        with patch.object(rsp, "method_for", side_effect=lambda s, e: (lambda en, k: (rsp.MISSING, None))):
+            rsp.run({"rakuten": ["R1"]}, entries, KEYS, deadline=1e9, dry_run=True, now_iso="T",
+                    clock=clock, sleep=sleep, page_check=lambda u: calls.append(u))
+        self.assertEqual(calls, [])
 
     def test_deadline_leaves_rest(self):
         t, clock, sleep = self._clock()
