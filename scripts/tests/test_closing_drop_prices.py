@@ -98,5 +98,49 @@ class DropClosingPricesTest(unittest.TestCase):
         self.assertEqual(self.drop(fixed), fixed)
 
 
+class DropSectionPricesTest(unittest.TestCase):
+    """gift_appeal / how_to_choose / why_this_product にも同じ基準を掛ける (固定文は置かない)。"""
+
+    def drop(self, v):
+        return bp._drop_price_sentences(v)
+
+    def test_sections_are_listed(self):
+        self.assertEqual(
+            set(bp._PRICE_DROP_SECTIONS), {"gift_appeal", "how_to_choose", "why_this_product"}
+        )
+
+    def test_drops_price_sentences_keeps_others(self):
+        gift = "Amazon価格638円という負担になりにくい価格帯が魅力です。"
+        self.assertEqual(self.drop([KEEP1, gift]), [KEEP1])
+
+    def test_all_dropped_becomes_empty_without_fixed_sentence(self):
+        self.assertEqual(self.drop(["価格は3,980円です。", "最安はAmazonです。"]), [])
+        self.assertEqual(self.drop("最安はAmazonです。"), "")
+
+    def test_untouched_when_no_target(self):
+        v = [KEEP1, KEEP2]
+        self.assertIs(self.drop(v), v)
+
+    def test_keep_positions_then_compact(self):
+        v = ["最安はAmazonです。", KEEP1, "価格は3,980円です。" + KEEP2]
+        kept = bp._drop_price_sentences(v, keep_positions=True)
+        self.assertEqual(kept, ["", KEEP1, KEEP2])  # 段落番号は変わらない
+        nar = {"how_to_choose": kept, "closing": ["", KEEP1]}
+        bp._compact_empty_paragraphs(nar)
+        self.assertEqual(nar["how_to_choose"], [KEEP1, KEEP2])
+        self.assertEqual(nar["closing"], ["", KEEP1])  # 対象外の節は触らない
+
+    def test_all_dropped_with_positions_compacts_to_empty(self):
+        nar = {"gift_appeal": bp._drop_price_sentences(["最安はAmazonです。"], keep_positions=True)}
+        bp._compact_empty_paragraphs(nar)
+        self.assertEqual(nar["gift_appeal"], [])
+
+    def test_closing_still_gets_fixed_sentence(self):
+        self.assertEqual(
+            bp._drop_closing_price_sentences(["最安はAmazonです。"]),
+            [bp._CLOSING_ALL_DROPPED_TEXT],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
