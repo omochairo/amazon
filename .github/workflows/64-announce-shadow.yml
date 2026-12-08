@@ -16,10 +16,12 @@ name: Announce Shadow (発表起点の影運転)
 #   - 取り元が全部読めないときは赤 (黙って 0 件で緑にしない, #4793)
 #
 # 必須 secrets: AMAZON_CREATORS_APPLICATION_ID / _CREDENTIAL_ID / _CREDENTIAL_SECRET, AMAZON_PARTNER_TAG
+#
+# 定時起動は 2026-12-09 に外した (navi-brain#210)。2 週間 (24 回) の結果: navi の対象になる商品は
+# 14 日で 7 件、記事レーンの事前チェックを通った本物は 3 件 (約 0.2 件/日) で、新規の天井を動かす
+# 量にならない。手動実行 (workflow_dispatch) とスクリプト・テストは残す。
 
 on:
-  schedule:
-    - cron: '47 2,14 * * *'  # 11:47 / 23:47 JST
   workflow_dispatch:
     inputs:
       dry_run:
