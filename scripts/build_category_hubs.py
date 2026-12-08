@@ -98,6 +98,9 @@ THEMES: dict[str, dict[str, Any]] = {
             "english", "abcの", "abc絵", "abcカード", "バイリンガル",
         ],
         "exclude": ["建設"],
+        # 上位一覧の同一メーカー上限 (navi-brain#240: 24 件中 13 件が 1 社だった)。
+        # 年齢・遊び方の節には掛けない。
+        "max_per_brand": 6,
         # 説明書・盤面の言語の但し書きは「英語のおもちゃ」の根拠にしない。この部分だけを
         # 消してから include を照合する (他に英語の要素がある商品はそのまま残る)。
         "ignore": [
@@ -851,17 +854,29 @@ def _same_product(key: str, seen: list[str]) -> bool:
     return False
 
 
+# 名前の判定では拾えない同じ商品の別出品 (色違いで名前の途中の語が違うもの)。
+# 商品ページで色以外が同じと確かめた ASIN の組だけを書く。
+SAME_PRODUCT_ASINS: tuple[frozenset[str], ...] = (
+    frozenset({"B0D2CKNQWY", "B0GBTC7MJV"}),  # 4WAY バイリンガル・ピアノジム (ブルー / ピンク)
+)
+
+
 def dedupe_same_product(pool):
     """スコア順の pool から、同じ商品の別出品 (名前がほぼ同じ・ASIN 違い) を除く。
 
     先に出てくる (スコアの高い) 方を残す。テーマ特集の上位と節に同じ商品が 2 回並ばないように
-    (2026-12-03 の実データでテーマ全体で 10 件あった)。判定は _same_product に従う。
+    (2026-12-03 の実データでテーマ全体で 10 件あった)。判定は _same_product と
+    SAME_PRODUCT_ASINS に従う。
     """
     kept, seen = [], []
+    seen_groups: set[frozenset[str]] = set()
     for rec in pool:
         key = _name_key(rec.name)
-        if _same_product(key, seen):
+        group = next((g for g in SAME_PRODUCT_ASINS if rec.asin in g), None)
+        if (group is not None and group in seen_groups) or _same_product(key, seen):
             continue
+        if group is not None:
+            seen_groups.add(group)
         seen.append(key)
         kept.append(rec)
     return kept
@@ -1374,6 +1389,7 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
         theme_raw = iph.load_raw_articles(articles_dir)
         theme_per_asin = per_asin_dir or Path("data/raw/per_asin")
         types_cache: dict[str, list[str]] = {}  # 1 商品が複数のテーマに入るので amazon.json は 1 回だけ読む
+        theme_brands: dict[str, str] | None = None
 
         def _types(asin: str) -> list[str]:
             if asin not in types_cache:
@@ -1386,10 +1402,20 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
             theme_min_ivs = theme.get("min_ivs", min_ivs)
             pool = dedupe_same_product(build_hub(records, text_index, theme,
                                                  top_n=len(records), min_ivs=theme_min_ivs))
-            items = prioritize_ranked(pool[:top_n], ranking_history, today)
+            cap = theme.get("max_per_brand")
+            if cap:
+                if theme_brands is None:
+                    theme_brands = build_brand_index(articles_dir)
+                top = _cap_per_brand(pool, theme_brands, top_n, cap)
+            else:
+                top = pool[:top_n]
+            items = prioritize_ranked(top, ranking_history, today)
             types_of = {r.asin: _types(r.asin) for r in pool}
+            extra = theme_sections(pool, theme_mm, types_of)
+            if cap:
+                extra["max_per_brand"] = cap  # 一覧の注記に使う (feature.html)
             _write_hub(out_hugo, key, items, generated_at, counts, theme["label"],
-                       extra=theme_sections(pool, theme_mm, types_of))
+                       extra=extra)
             hub_index.append({"key": key, "label": theme["label"],
                               "url": f"/{key}-toys/"})
     mm_index = build_min_months_index(articles_dir) if age_hubs else None
