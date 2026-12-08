@@ -7,10 +7,8 @@
     - セクション見出しに絵文字 (📦 💴 🌟 💭 🆚 💡 📚 等 / β v5.0 で 🛒→💴 / ⭐→🌟 / 🥊→🆚 / 🎯→💡 / 🔍→📚)
     - sources URL の自動アフィリエイト化 (Amazon: tag付与, 楽天/Yahoo はそのまま透過)
   Inputs:
-    title, meta_description, date, tags, keywords, persona_fit, narrative, faq, product, youtube_embeds, news, books, internal_links, editorial_comment,
+    title, meta_description, date, tags, keywords, persona_fit, narrative, faq, product, youtube_embeds, news, books, editorial_comment,
     amazon_partner_tag (AMAZON_PARTNER_TAG secret 由来。affiliate_url マクロと competitor-card の Amazon CTA 既定が参照する SSOT。build_post.py が注入する)
-  Optional enrichment (merged at build time):
-    review_summary, use_case_scenarios, competitive_position, gift_reaction_prediction, expert_take
   Optional seo (merged at build time):
     h2_recommendations, faq_extended, jsonld_*, breadcrumbs
 -#}
@@ -541,15 +539,6 @@
 {{ narrative_section(narrative.daily_use) }}
 {% endif %}
 
-{% if use_case_scenarios %}
-{% for uc in use_case_scenarios %}
-### {{ uc.scene }}
-
-{{ uc.narrative }}
-
-{% endfor %}
-{% endif %}
-
 {% if source_highlights %}
 <details class="source-highlights">
 <summary class="source-highlights__summary">🔎 外部ソースからわかること<span class="source-highlights__count">{{ source_highlights | length }}件</span></summary>
@@ -570,26 +559,6 @@
 {{ narrative_section(narrative.safety_note) }}
 {% endif %}
 
-{% if review_summary %}
-## <small>{{ product.name }}の</small>📊 レビューから見る評判
-
-{% if review_summary.review_count %}口コミ件数：**{{ review_summary.review_count }}件**（平均評価 {{ review_summary.avg_rating }} / 5.0｜信頼度：{{ review_summary.confidence }}）{% endif %}
-
-{% if review_summary.positive_themes %}
-### よく聞かれる「良い」声
-
-{% for t in review_summary.positive_themes %}- **{{ t.theme }}** — {{ t.evidence }}
-{% endfor %}
-{% endif %}
-
-{% if review_summary.concern_themes %}
-### 気をつけたい声
-
-{% for t in review_summary.concern_themes %}- **{{ t.theme }}** — {{ t.evidence }}
-{% endfor %}
-{% endif %}
-{% endif %}
-
 {% if narrative.gift_appeal %}
 ## <small>{{ product.name }}の</small>🎁 プレゼントに選ぶなら（贈り物としての魅力）
 
@@ -598,24 +567,6 @@
 
 {% if persona_fit and persona_fit.gift_scene %}
 **こんなギフトシーンに**：{{ persona_fit.gift_scene | join('、') }}
-{% endif %}
-
-{% if gift_reaction_prediction %}
-### 贈った相手の反応として期待できること
-
-**お子さまの反応**：{{ gift_reaction_prediction.child_response }}
-
-**ご家族（親御さん）の反応**：{{ gift_reaction_prediction.parent_response }}
-{% endif %}
-
-{% if competitive_position %}
-## <small>{{ product.name }}の</small>ポジショニング（補足）
-
-{{ competitive_position.position_explain }}
-
-{% if competitive_position.similar_products_note %}
-{{ competitive_position.similar_products_note }}
-{% endif %}
 {% endif %}
 
 {% if narrative.closing %}
@@ -636,10 +587,6 @@
 {% raw %}{{< related_carousel >}}{% endraw %}
 
 {% raw %}{{< future_age_carousel >}}{% endraw %}
-
-{% if expert_take %}
-<aside class="expert-take"><strong>おもちゃロボの見立て</strong><br>{{ expert_take }}</aside>
-{% endif %}
 
 {% set _faq_items = faq_merged if faq_merged is defined else (faq_extended or faq) %}
 {% if _faq_items %}
