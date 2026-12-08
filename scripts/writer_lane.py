@@ -38,6 +38,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 from pathlib import Path
 from urllib.parse import urlparse
@@ -592,11 +593,25 @@ def git(env, *args):
     return env.run(["git"] + list(args))
 
 
+FETCH_WAITS = (5, 10, 15)  # 秒。fetch の失敗のあとに待つ長さ (合わせて 4 回試す)
+
+
+def fetch_main(env):
+    """origin/main を取り直す。K8 のレーンは worktree が別でも参照は 1 つのクローンで共有していて、
+    同じ時刻に始まる別のジョブと fetch がぶつかると、負けた側が「cannot lock ref」(exit 1) で落ちる
+    (amazon-home-ops#361)。勝った側が参照を進め終えるので、少し待ってやり直せば通る。"""
+    for wait in FETCH_WAITS + (None,):
+        r = git(env, "fetch", "origin", "main")
+        if r.returncode == 0:
+            return
+        if wait is not None:
+            time.sleep(wait)
+    raise RuntimeError(f"git fetch failed: {(r.stderr or '').strip()[:300]}")
+
+
 def fresh_branch(env, branch):
     """最新の origin/main からブランチを切る (run は 1 時間を超えうるので毎回 fetch する)。"""
-    r = git(env, "fetch", "origin", "main")
-    if r.returncode != 0:
-        raise RuntimeError(f"git fetch failed: {(r.stderr or '').strip()[:300]}")
+    fetch_main(env)
     r = git(env, "switch", "-C", branch, "origin/main")
     if r.returncode != 0:
         raise RuntimeError(f"git switch failed: {(r.stderr or '').strip()[:300]}")

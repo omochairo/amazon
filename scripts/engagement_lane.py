@@ -806,9 +806,7 @@ def cmd_run(args, env):
         source = Source(env, args.repo_dir, live)
         prs = []
         if live:
-            r = wl.git(env, "fetch", "origin", "main")
-            if r.returncode != 0:
-                raise RuntimeError("git fetch failed: %s" % (r.stderr or "").strip()[:300])
+            wl.fetch_main(env)
             prs = housekeeping(env, ledger, args, state, list_own_prs(env), stats)
         main_rows = load_main_rows(source)
         pr_rows = {ch: [] for ch in CHANNELS}
