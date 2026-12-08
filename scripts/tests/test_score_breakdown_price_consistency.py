@@ -55,6 +55,22 @@ class MultiMarketTest(unittest.TestCase):
     def tearDown(self):
         score_calculator._MARKET_CACHE = self._orig
 
+    def test_stale_shop_with_link_is_counted(self):
+        # #12305 K の決定 (2026-12-08): 確認日が古く価格だけ外してリンクを残したショップも取扱に数える
+        stale_rkt = dict(RKT, price=0, stale=True)
+        pts, reason = _mm(_prices(AMZ, stale_rkt, YHO))
+        self.assertEqual(pts, 10)
+        self.assertIn("楽天市場は価格の確認日が古いため", reason)
+        self.assertNotIn("同じ商品か確認できていません", reason)
+        # 楽天だけ (古い) のときは「価格を確認できた」と言わない
+        _pts, reason = _mm(_prices(NONE, stale_rkt, NONE))
+        self.assertIn("取扱を確認できたのは楽天市場のみ", reason)
+        # 消えた商品 (検索リンク) と、リンクの無いものは数えない
+        for bad in ({"price": 0, "url": "https://search.rakuten.co.jp/x", "is_search": True, "stale": True},
+                    dict(RKT, price=0, url="", stale=True)):
+            pts, _ = _mm(_prices(AMZ, bad, YHO))
+            self.assertEqual(pts, 7)
+
     def test_yahoo_without_price_is_not_counted(self):
         pts, reason = _mm(_prices(AMZ, RKT, NONE))
         self.assertEqual(pts, 7)
