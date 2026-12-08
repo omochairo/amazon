@@ -18,6 +18,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS_DIR = os.path.dirname(THIS_DIR)
@@ -80,7 +81,8 @@ class CollectCandidatesTest(unittest.TestCase):
             })  # 2
             write("2026-09-01-B0CCCCCCCC", {"title": "sources 欄なし"})
             got = {c["asin"]: c["ref_sites"] for c in srt.collect_candidates(d)}
-            self.assertEqual(got, {"B0AAAAAAAA": 0, "B0BBBBBBBB": 2, "B0CCCCCCCC": None})
+            # #4828: sources 欄の無い v5 記事は gate で不合格なので、出典 0 件として数える
+            self.assertEqual(got, {"B0AAAAAAAA": 0, "B0BBBBBBBB": 2, "B0CCCCCCCC": 0})
 
     def test_duplicate_asin_kept_once(self) -> None:
         """Two article files referencing the same ASIN: only the earlier one is kept."""
@@ -137,10 +139,19 @@ class SelectTest(unittest.TestCase):
 class SourceOutlookTest(unittest.TestCase):
     """navi-brain#92: 書き直せば出典が足りる見込みがある記事だけを優先する。"""
 
+    # 施行日前の救済で gate に合格している記事として扱う (tier 0〜2 の判定だけを見る)。
+    # 今の gate で不合格の記事は GateFailOutlookTest
+    GATE_PASSES = True
+
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.d = self._tmp.name
         self.per_asin = os.path.join(self.d, "per_asin")
+        if self.GATE_PASSES:
+            p = mock.patch.object(srt, "check_sources_v5",
+                                  return_value=mock.Mock(passed=True))
+            p.start()
+            self.addCleanup(p.stop)
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -246,6 +257,104 @@ class SourceOutlookTest(unittest.TestCase):
             srt.select(candidates, excluded=set(), limit=0, generatable=lambda a: True),
             ([], []),
         )
+
+
+class GateFailOutlookTest(unittest.TestCase):
+    """#4828: 今の sources_v5 で不合格で、書き直せば通る見込みがある記事を最優先にする。
+
+    週次 census で不合格のまま何週も残っていた記事 (自己引用・sources 欄なし) が、
+    選定では tier 3 にいて書き直しが回ってこなかった。gate は本物 (mock しない) を使う。
+    """
+
+    DATE = "2026-11-01"  # SOURCES_REF_ENFORCE_FROM より後 = 旧条件の救済なし
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.d = self._tmp.name
+        self.per_asin = os.path.join(self.d, "per_asin")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _write(self, asin, body):
+        path = os.path.join(self.d, f"{self.DATE}-{asin}.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"slug": f"{self.DATE}-{asin}", "date": self.DATE, **body}, f)
+        return path
+
+    def _outlook(self, path, asin):
+        return srt._source_outlook(path, asin, self.DATE, per_asin=self.per_asin)
+
+    def test_self_citation_with_other_material_is_gate_fail_tier(self) -> None:
+        # navi.omcha.jp を除いても非販売 2 サイトある = 自己引用を外して書き直せば通る
+        path = self._write("B0AAAAAAAA", {
+            "sources": [{"id": "s1", "url": "https://example.org/a"},
+                        {"id": "s2", "url": "https://example.net/b"},
+                        {"id": "s3", "url": "https://navi.omcha.jp/products/b0zzzzzzzz/"}],
+            "claims": [{"text": "x", "supporting_source_ids": ["s1", "s2", "s3"]}],
+        })
+        self.assertFalse(srt.check_sources_v5(json.load(open(path, encoding="utf-8"))).passed)
+        self.assertEqual(self._outlook(path, "B0AAAAAAAA"), (2, srt._TIER_GATE_FAIL))
+
+    def test_self_citation_is_not_counted_as_a_site(self) -> None:
+        # 以前は navi.omcha.jp を 1 サイトと数え、2 サイトで「足りている」(tier 3) 扱いだった。
+        # 除くと 1 サイトで材料も無い → 書き直しても同じ結果なので優先しない
+        path = self._write("B0BBBBBBBB", {
+            "sources": [{"id": "s1", "url": "https://example.org/a"},
+                        {"id": "s2", "url": "https://navi.omcha.jp/products/b0zzzzzzzz/"}],
+            "claims": [{"text": "x", "supporting_source_ids": ["s1", "s2"]}],
+        })
+        self.assertEqual(self._outlook(path, "B0BBBBBBBB"), (1, srt._TIER_REST))
+
+    def test_missing_sources_never_collected_is_gate_fail_tier(self) -> None:
+        path = self._write("B0CCCCCCCC", {"claims": []})
+        self.assertEqual(self._outlook(path, "B0CCCCCCCC"), (0, srt._TIER_GATE_FAIL))
+
+    def test_post_enforce_one_site_with_material_in_hand(self) -> None:
+        path = self._write("B0DDDDDDDD", {
+            "sources": [{"id": "s1", "url": "https://example.org/a"},
+                        {"id": "s2", "url": "https://example.net/b"}],
+            "claims": [{"text": "x", "supporting_source_ids": ["s1"]}],
+        })
+        self.assertEqual(self._outlook(path, "B0DDDDDDDD"), (1, srt._TIER_GATE_FAIL))
+
+    def test_failing_without_material_stays_rest(self) -> None:
+        # 不合格でも材料が増えていなければ優先しない (navi-brain#92 の判断を変えない)
+        path = self._write("B0EEEEEEEE", {
+            "sources": [{"id": "s1", "url": "https://www.amazon.co.jp/dp/B0EEEEEEEE/"}],
+            "claims": [{"text": "x", "supporting_source_ids": ["s1"]}],
+        })
+        d = os.path.join(self.per_asin, "B0EEEEEEEE")
+        os.makedirs(d)
+        with open(os.path.join(d, "third_party_sources.json"), "w", encoding="utf-8") as f:
+            json.dump({"fetched_at": "2026-10-01T00:00:00+00:00", "sources": []}, f)
+        self.assertEqual(self._outlook(path, "B0EEEEEEEE"), (0, srt._TIER_REST))
+
+    def test_grandfathered_article_keeps_old_tier(self) -> None:
+        # 施行日前で旧条件 (合計 5 件・非販売 2 件) により合格する記事は、本物の gate でも
+        # 従来どおり参照数の tier (ここでは 1)。tier -1 にはしない
+        date = "2026-09-01"
+        path = os.path.join(self.d, f"{date}-B0FFFFFFFF.json")
+        srcs = [{"id": f"s{i}", "url": f"https://site{i}.example/a"} for i in range(5)]
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"slug": f"{date}-B0FFFFFFFF", "date": date, "sources": srcs,
+                       "claims": [{"text": "x", "supporting_source_ids": ["s0"]}]}, f)
+        self.assertTrue(srt.check_sources_v5(json.load(open(path, encoding="utf-8"))).passed)
+        self.assertEqual(srt._source_outlook(path, "B0FFFFFFFF", date, per_asin=self.per_asin),
+                         (1, 1))
+
+    def test_null_sources_is_treated_like_missing(self) -> None:
+        path = self._write("B0GGGGGGGG", {"sources": None, "claims": []})
+        self.assertEqual(self._outlook(path, "B0GGGGGGGG"), (0, srt._TIER_GATE_FAIL))
+
+    def test_gate_fail_tier_outranks_tier0(self) -> None:
+        candidates = [
+            {"slug": "2026-05-01-B0AAAAAAAA", "asin": "B0AAAAAAAA", "date": "2026-05-01", "tier": 0},
+            {"slug": "2026-10-01-B0BBBBBBBB", "asin": "B0BBBBBBBB", "date": "2026-10-01",
+             "tier": srt._TIER_GATE_FAIL},
+        ]
+        picked, _ = srt.select(candidates, excluded=set(), limit=10, generatable=lambda a: True)
+        self.assertEqual([c["asin"] for c in picked], ["B0BBBBBBBB", "B0AAAAAAAA"])
 
 
 class ReadExcludeTest(unittest.TestCase):

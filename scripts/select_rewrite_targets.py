@@ -6,6 +6,9 @@ with rewrites of low-quality / old-prompt articles when new-ASIN fetch supply
 is low (Issue #812).
 
 Priority key (lower = higher priority):
+-1. **今の sources_v5 で不合格**で、下の tier 0〜2 と同じ意味で書き直しの見込みがある記事
+   (#4828。自己引用・sources 欄なし・施行日後の参照不足)。navi.omcha.jp 自身の出典は
+   サイト数に数えない (gate と同じ)。
 0. 出典の裏付けが足りず、**書き直せば足りる見込みがある**記事 (navi-brain#92 手順 5)。
    sources_v5 を「本文から参照された非販売の出典が別々のサイトで 2 件以上」に変えたとき、
    既存記事は施行日前の救済で落とさなかった。そのうち次の順で書き直す
@@ -64,7 +67,9 @@ from quality_gate import (
     _is_legacy_article,
     _non_sales_sites,
     _referenced_non_sales_sites,
+    check_sources_v5,
 )
+import self_domain
 import score_per_asin_info as sc
 # #5490: 生成されようがない ASIN を選ばないための適格性判定。
 # 判定は rewrite_queue が SSOT (詳細は rewrite_queue.sources_exhausted の docstring)。
@@ -78,6 +83,11 @@ _SIDECAR_SUFFIXES = (".quality.json", ".enrichment.json", ".seo.json")
 
 # 書き直しの優先度 (navi-brain#92)。数字が小さいほど先。出典で優先しない記事は _TIER_REST
 _TIER_REST = 3
+# #4828: **今の sources_v5 で不合格**で、書き直せば通る見込みがある記事。tier 0〜2 は
+# 施行日前の救済で合格している記事も含むので、それより先に置く。週次 census
+# (48-quality-census) で不合格のまま何週も残っていた記事 (自己引用・sources 欄なし・
+# 施行日後の 1 サイト) が、選定では tier 3 の後ろの方にいて書き直しが回ってこなかった。
+_TIER_GATE_FAIL = -1
 
 # #165 T16: 検索に出ているページは自動の書き直しから外す。直近 PROTECT_WINDOW_DAYS 日の
 # 表示回数の合計が PROTECT_MIN_IMPRESSIONS 以上の商品ページ (しきい値はここ 1 か所)。
@@ -171,13 +181,20 @@ def _source_outlook(path: str, asin: str, date: str,
         return None, _TIER_REST
     if not isinstance(data, dict) or _is_legacy_article(data):
         return None, _TIER_REST
-    srcs = data.get("sources")
+    # #4828: sources 欄の無い (null を含む) v5 記事は gate で不合格 (#8934)。
+    # gate と同じく出典 0 件として扱う。ref_sites は navi.omcha.jp 自身を除いた数
+    srcs = data.get("sources") or []
     if not isinstance(srcs, list):
         return None, _TIER_REST
-    valid = [s for s in srcs if isinstance(s, dict) and s.get("url")]
+    with_url = [s for s in srcs if isinstance(s, dict) and s.get("url")]
+    # #4828: navi.omcha.jp 自身は gate では出典にならない (#9199) ので数えない。
+    # 数えていたため、自己引用を含めて 2 サイトの記事が「足りている」扱いになっていた
+    valid = [s for s in with_url if not self_domain.is_navi_self(str(s["url"]))]
+    self_cited = len(valid) < len(with_url)
     ref = len(_referenced_non_sales_sites(valid, data))
-    if ref >= 2:
+    if ref >= 2 and not self_cited:
         return ref, _TIER_REST
+    gate_fail = not check_sources_v5(data).passed
     # 前の記事が非販売を 2 サイト以上持っている = 参照を付ければ足りる
     in_hand = len(_non_sales_sites(valid)) >= 2
     tp = sc._load(pathlib.Path(per_asin) / asin / "third_party_sources.json")
@@ -191,9 +208,12 @@ def _source_outlook(path: str, asin: str, date: str,
         new_material = (r.get("third_party_sites", 0) >= 1
                         and sc.non_sales_material({**r, "prior_article_sites": 0}) >= 2)
     if in_hand or new_material:
+        if gate_fail:
+            return ref, _TIER_GATE_FAIL
         return ref, ref  # 0 サイト → tier 0 / 1 サイト → tier 1
     if ref == 0 and tp is None:
-        return ref, 2
+        return ref, _TIER_GATE_FAIL if gate_fail else 2
+    # 材料の無い記事は不合格でも優先しない (前回と同じ材料で書き直しても同じ結果になる)
     return ref, _TIER_REST
 
 
@@ -361,7 +381,8 @@ def main() -> int:
         file=sys.stderr,
     )
     tiers = collections.Counter(c.get("tier", _TIER_REST) for c in candidates)
-    print(f"  出典で優先する記事 (navi-brain#92): tier0={tiers[0]} tier1={tiers[1]} "
+    print(f"  出典で優先する記事 (navi-brain#92・#4828): gate_fail={tiers[_TIER_GATE_FAIL]} "
+          f"tier0={tiers[0]} tier1={tiers[1]} "
           f"tier2={tiers[2]}", file=sys.stderr)
     for c in picked:
         print(f"  -> {c['asin']} slug={c['slug']} ref_sites={c.get('ref_sites')} "
