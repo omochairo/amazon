@@ -565,7 +565,8 @@ def table_games(clicks, events, nav) -> list[str]:
 
 def build_report(clicks: list[dict], events: list[dict], meta: dict, *,
                  summary_days: int = 28, trend_weeks: int = 8, top: int = 20,
-                 name_of=None, nav: list[dict] | None = None) -> str:
+                 name_of=None, nav: list[dict] | None = None,
+                 repo_root: pathlib.Path | None = None) -> str:
     rng = meta.get("range") or {}
     fetched_start = date.fromisoformat(rng["start"])
     end = date.fromisoformat(rng["end"])
@@ -616,6 +617,10 @@ def build_report(clicks: list[dict], events: list[dict], meta: dict, *,
     out += table_xmas(s_clicks, s_events, s_nav, first=_xmas_first_day(clicks, nav or []))
     out += ["", f"### (i) 家族で遊べるゲーム (`{GAMES_PATH}`)", ""]
     out += table_games(s_clicks, s_events, s_nav)
+    if repo_root is not None:
+        import article_type_report  # navi-brain#165 T7
+        out += ["", "### (j) 記事の型ごとの成果 (検索 → page_view → 購入クリック)", ""]
+        out += article_type_report.table_article_types(s_clicks, s_events, s_start, end, repo_root)
     out += ["", f"<sub>fetched_at: {meta.get('fetched_at', '')}</sub>", ""]
     return "\n".join(out)
 
@@ -637,7 +642,8 @@ def main(argv: list[str] | None = None) -> int:
     meta = json.loads(pathlib.Path(args.meta).read_text(encoding="utf-8"))
     md = build_report(clicks, events, meta, summary_days=args.summary_days,
                       trend_weeks=args.trend_weeks, top=args.top,
-                      name_of=build_name_lookup(pathlib.Path(args.repo_root)), nav=nav)
+                      name_of=build_name_lookup(pathlib.Path(args.repo_root)), nav=nav,
+                      repo_root=pathlib.Path(args.repo_root))
     out = pathlib.Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8", newline="\n") as f:

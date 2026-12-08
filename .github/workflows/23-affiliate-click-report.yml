@@ -63,7 +63,7 @@ jobs:
       - name: Install deps
         run: |
           python -m pip install --upgrade pip
-          pip install google-analytics-data google-auth
+          pip install google-analytics-data google-auth pyyaml
 
       # 取得の前に、private 側へ書けることを確かめる (取ってから落ちるのを避ける)。
       - name: Preflight — navi-brain への書き込み資格を確認
@@ -96,6 +96,13 @@ jobs:
           python scripts/fetch_ga4_affiliate_clicks.py --days 56 \
             --out "$RUNNER_TEMP/affiliate_clicks.jsonl" \
             --meta-out "$RUNNER_TEMP/affiliate_clicks_meta.json"
+
+      # 表 (j) の検索の列 (navi-brain#165 T7) は private の置き場の gsc_by_page.jsonl を読む。
+      # secret が無い・届かないときはここで落とす (黙って検索の列を 0 にしない。#4793)。
+      - name: Pull private analytics data
+        env:
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
+        run: python3 scripts/private_analytics.py pull
 
       - name: Format report
         run: |
