@@ -913,7 +913,8 @@ def _extract_review_body(data: dict[str, Any]) -> str:
     candidates.append(data.get("verdict"))
 
     for c in candidates:
-        if isinstance(c, str) and c.strip():
+        # 締めの文が全部落ちた記事の固定文 (navi-brain#241) はレビュー本文にしない
+        if isinstance(c, str) and c.strip() and c.strip() != _CLOSING_ALL_DROPPED_TEXT:
             s = re.sub(r"\s+", " ", c.strip())
             if len(s) <= 280:
                 return s
@@ -3605,6 +3606,61 @@ def _strip_lead_prices(lead: Any) -> Any:
     return "".join(out).strip()
 
 
+# navi-brain#241: 締め (narrative.closing) にも生成時の金額・「最安」の言い切りが残り、
+# 同じページの価格カードと食い違う (例: 締めは「定価の6380円で最安値圏」・価格カードは 5,726 円)。
+# 冒頭と同じ基準 (_LEAD_TARGET_RE) に当たる文を、句を削らずに文ごと落とす。冒頭のように
+# 先頭の句だけ削ると「そちらでの購入をおすすめします。」のような指す先の無い文が残るため。
+# 全部の文が落ちる記事は、節を空にせず固定文を 1 つ置く。
+_CLOSING_ALL_DROPPED_TEXT = "価格と在庫は日々変わるので、購入前に下の価格比較で最新の値をご確認ください。"
+# 締めだけに足す基準: 「最も安く」「1万円」「価格は同じ」の言い切りと、答えの文が落ちると
+# 宙に浮く「どこで買うのが一番お得か」の前振り (購入先の話は価格カードに任せる)。
+_CLOSING_EXTRA_TARGET_RE = re.compile(
+    r"(?:最も|もっとも|一番)(?:安|お得)|どこで(?:買|購入)|"
+    r"どの(?:サイト|プラットフォーム|ショップ|通販)で|購入先|"
+    r"[0-9０-９][0-9０-９,，.]*\s*万\s*円|価格は(?:同じ|横並び|同水準|ほぼ)"
+)
+# 金額ではない「100円玉」「100円ショップ」は商品の話なので基準に当てない。
+_CLOSING_NOT_PRICE_RE = re.compile(r"[0-9０-９]+\s*円(?:玉|ショップ|均一)")
+
+
+def _is_closing_price_sentence(sent: str) -> bool:
+    s = _CLOSING_NOT_PRICE_RE.sub(" ", sent)
+    return bool(_LEAD_TARGET_RE.search(s) or _CLOSING_EXTRA_TARGET_RE.search(s))
+
+
+def _drop_closing_price_sentences(closing: Any) -> Any:
+    """締めの文から、生成時の金額・価格の言い切りを含む文を文ごと落とす (navi-brain#241)。"""
+
+    def _keep(text: str) -> str:
+        return "".join(
+            s for s in _LEAD_SENT_SPLIT_RE.split(text)
+            if s.strip() and not _is_closing_price_sentence(s)
+        ).strip()
+
+    if isinstance(closing, str):
+        if not any(_is_closing_price_sentence(s) for s in _LEAD_SENT_SPLIT_RE.split(closing)):
+            return closing
+        return _keep(closing) or _CLOSING_ALL_DROPPED_TEXT
+    if isinstance(closing, list):
+        texts = [c for c in closing if isinstance(c, str)]
+        if not any(
+            _is_closing_price_sentence(s) for t in texts for s in _LEAD_SENT_SPLIT_RE.split(t)
+        ):
+            return closing
+        out: list[Any] = []
+        for item in closing:
+            if not isinstance(item, str):
+                out.append(item)
+                continue
+            kept = _keep(item)
+            if kept:
+                out.append(kept)
+        if not any(isinstance(c, str) for c in out):
+            out.append(_CLOSING_ALL_DROPPED_TEXT)
+        return out
+    return closing
+
+
 def _apply_amazon_unpriced(data: dict[str, Any], per_asin_root: pathlib.Path) -> bool:
     """最新 snapshot が価格を返さない ASIN の凍結価格を落とす (2026-08-09)。
 
@@ -5304,6 +5360,8 @@ def main() -> None:
                     v = _strip_inline_asin_codes(v)
                     if k == "lead":
                         v = _strip_lead_prices(v)
+                    elif k == "closing":
+                        v = _drop_closing_price_sentences(v)
                     if v is not None and k in data["narrative"]:
                         data["narrative"][k] = v
             for top_key in ("editorial_comment", "expert_take"):
