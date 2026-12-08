@@ -532,9 +532,11 @@ def _multi_market_score(
         if r and y:
             return max(floor, 7), "楽天市場と Yahoo!ショッピングで取扱があり、ポイント還元・セール・送料を比較して購入先を選べます。" + note
         if r:
-            return floor, "現時点で価格を確認できたのは楽天市場のみです。本文の価格比較セクションをご参照ください。" + note
+            verb = "取扱" if "rakuten" in stale else "価格"
+            return floor, f"現時点で{verb}を確認できたのは楽天市場のみです。本文の価格比較セクションをご参照ください。" + note
         if y:
-            return floor, "現時点で価格を確認できたのは Yahoo!ショッピングのみです。本文の価格比較セクションをご参照ください。" + note
+            verb = "取扱" if "yahoo" in stale else "価格"
+            return floor, f"現時点で{verb}を確認できたのは Yahoo!ショッピングのみです。本文の価格比較セクションをご参照ください。" + note
         return floor, "現時点では価格を確認できる販売サイトが限られます。本文の価格比較セクションをご参照ください。" + note
     mm = _load_market(repo_root)
     if not mm["rakuten"] and not mm["yahoo"]:

@@ -62,6 +62,9 @@ class MultiMarketTest(unittest.TestCase):
         self.assertEqual(pts, 10)
         self.assertIn("楽天市場は価格の確認日が古いため", reason)
         self.assertNotIn("同じ商品か確認できていません", reason)
+        # 楽天だけ (古い) のときは「価格を確認できた」と言わない
+        _pts, reason = _mm(_prices(NONE, stale_rkt, NONE))
+        self.assertIn("取扱を確認できたのは楽天市場のみ", reason)
         # 消えた商品 (検索リンク) と、リンクの無いものは数えない
         for bad in ({"price": 0, "url": "https://search.rakuten.co.jp/x", "is_search": True, "stale": True},
                     dict(RKT, price=0, url="", stale=True)):
