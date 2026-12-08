@@ -229,7 +229,8 @@ UNMONITORED: Dict[str, str] = {
     "llm_citations.jsonl":
         "手で回す probe_llm_citations.py の既定の出力先 (定期のレーンは無い)。private の置き場の対象",
     "uniqueness_audit_history.jsonl":
-        "日付フィールドを持たない集計スナップショット (#3300)。cadence 判定の対象外",
+        "日付フィールドを持たない集計スナップショット (#3300)。cadence 判定の対象外。"
+        "2026-12-08 に 24-uniqueness-audit の定時起動を外したので、もう更新されない",
     # 2026-08-07 の 4aa0c4d (#4654) で WP omcha.jp の GSC 取得は private の
     # omochairo/omcha-ops (10-gsc-wp-daily.yml → data/gsc/) へ移設した。public 側に
     # 残る 3 ファイルは移設時点で止まった**凍結スナップショット**で、供給元が無い。
