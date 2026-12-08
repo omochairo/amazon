@@ -1001,3 +1001,31 @@ def test_material_origins_skips_busy_and_keeps_existing_origin():
     out = wl.material_origins(status, today, origins, busy={A2})
     # A2 は busy (記事あり等)・A3 はまだ待ち。A1 は元の候補 (cluster) のまま先頭へ
     assert [o["asin"] for o in out] == [A1, "B0DDDDDDD4"] and out[0]["pool"] == "cluster"
+
+
+def _fetch_env(results):
+    calls = []
+
+    def runner(argv, **kw):
+        calls.append(argv)
+        return results[min(len(calls), len(results)) - 1]
+    return wl.Env(runner=runner), calls
+
+
+def test_fetch_main_retries_after_lost_ref_race(monkeypatch):
+    """同じクローンを使う別のレーンと fetch がぶつかって負けても、やり直して続ける (amazon-home-ops#361)。"""
+    waits = []
+    monkeypatch.setattr(wl.time, "sleep", waits.append)
+    lost = proc(1, "", "error: cannot lock ref 'refs/remotes/origin/main': is at b but expected a")
+    env, calls = _fetch_env([lost, proc()])
+    wl.fetch_main(env)
+    assert calls == [["git", "fetch", "origin", "main"]] * 2 and waits == [5]
+
+
+def test_fetch_main_gives_up_with_reason(monkeypatch):
+    waits = []
+    monkeypatch.setattr(wl.time, "sleep", waits.append)
+    env, calls = _fetch_env([proc(128, "", "fatal: could not read Username")])
+    with pytest.raises(RuntimeError, match="could not read Username"):
+        wl.fetch_main(env)
+    assert len(calls) == 4 and waits == [5, 10, 15]

@@ -493,9 +493,7 @@ def cmd_run(args, env):
         live = not args.dry_run
         prs = []
         if live and not gate:
-            r = wl.git(env, "fetch", "origin", "main")
-            if r.returncode != 0:
-                raise RuntimeError("git fetch failed: %s" % (r.stderr or "").strip()[:300])
+            wl.fetch_main(env)
             prs = list_own_prs(env)      # 人がレビューする PR なので、閉じも作り直しもしない
             r = wl.git(env, "switch", "--discard-changes", "--detach", "origin/main")
             if r.returncode != 0:
