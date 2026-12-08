@@ -126,11 +126,8 @@ def audit_article(data: dict[str, Any]) -> dict[str, Any]:
     if not review_body:
         causes.append("review_missing__no_review_body")
     else:
-        summary = work.get("review_summary")
         avg_rating: Any = 4.0
-        if isinstance(summary, dict) and summary.get("avg_rating") is not None:
-            avg_rating = summary["avg_rating"]
-        elif product.get("ivs_score") is not None:
+        if product.get("ivs_score") is not None:
             avg_rating = product["ivs_score"]
         review_ld = _build_review_jsonld(
             product=product,

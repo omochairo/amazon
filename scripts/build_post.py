@@ -346,14 +346,6 @@ def _build_score_context(sr: ScoreResult) -> dict[str, Any]:
 BADGE_FIELDS = ("availability", "loyalty_points", "savings_percentage", "free_shipping")
 
 
-ENRICHMENT_KEYS = (
-    "review_summary",
-    "use_case_scenarios",
-    "competitive_position",
-    "gift_reaction_prediction",
-    "expert_take",
-)
-
 SEO_KEYS = (
     "title_variants",
     "meta_description_optimized",
@@ -3566,12 +3558,12 @@ _LEAD_TARGET_RE = re.compile(
 
 
 def _body_has_price(data: dict[str, Any]) -> bool:
-    """本文 (narrative の各節・editorial_comment・expert_take・verdict) に金額が書かれているか (#11926)。"""
+    """本文 (narrative の各節・editorial_comment・verdict) に金額が書かれているか (#11926)。"""
     parts: list[Any] = []
     nar = data.get("narrative")
     if isinstance(nar, dict):
         parts.extend(nar.values())
-    parts.extend(data.get(k) for k in ("editorial_comment", "expert_take", "verdict"))
+    parts.extend(data.get(k) for k in ("editorial_comment", "verdict"))
     blob = json.dumps(parts, ensure_ascii=False)
     return bool(_LEAD_YEN_RE.search(blob))
 
@@ -4490,18 +4482,11 @@ def _fill_jsonld(data: dict[str, Any]) -> None:
             "name": raw_brand
         }
 
-    # 1. 評価データ (AggregateRating) の注入
-    review_summary = data.get("review_summary")
-    avg_rating = None
-    review_count = None
-    if isinstance(review_summary, dict):
-        avg_rating = review_summary.get("avg_rating")
-        review_count = review_summary.get("review_count")
-    
+    # 1. 評価データ (AggregateRating) の注入。おもちゃロボの独自スコア (ivs_score) を使う
+    # (旧 enrichment の review_summary は書き手が無くなり 0 本だったので外した。navi-brain#165 T17)
+    avg_rating = product_data.get("ivs_score")
     if avg_rating is None:
-        avg_rating = product_data.get("ivs_score")
-        if avg_rating is None:
-            avg_rating = 4.0
+        avg_rating = 4.0
 
     # Googleの構造化データガイドライン違反（虚偽評価ペナルティ）を回避するため、
     # 独自スコア評価として reviewCount: "1" に固定し、descriptionを付与する。
@@ -4956,10 +4941,7 @@ def _frontmatter_meta(
         review_body = _extract_review_body(data)
         if review_body:
             avg_for_review: Any = 4.0
-            rs = data.get("review_summary")
-            if isinstance(rs, dict) and rs.get("avg_rating") is not None:
-                avg_for_review = rs["avg_rating"]
-            elif product.get("ivs_score") is not None:
+            if product.get("ivs_score") is not None:
                 avg_for_review = product["ivs_score"]
             # _fill_jsonld が既に Product schema に aggregateRating/offers を
             # 注入済み。itemReviewed の Product にも同じものを再掲して
@@ -5276,7 +5258,6 @@ def main() -> None:
             has_jules_books = bool(data.get("books"))
             has_jules_omcha = bool(data.get("omcha_related"))
 
-            _merge(data, _load_optional_json(src_path / f"{slug}.enrichment.json"), ENRICHMENT_KEYS)
             _merge(data, _load_optional_json(src_path / f"{slug}.seo.json"), SEO_KEYS)
             # #165 T16: 書き直しの台帳に行がある ASIN は、題・商品名・公開日を書き直し前の値に
             # する (メモリ上だけ。JSON は書き換えない)。以降の H1・og:title・JSON-LD・
@@ -5394,10 +5375,9 @@ def main() -> None:
                         v = _drop_price_sentences(v, keep_positions=True)
                     if v is not None and k in data["narrative"]:
                         data["narrative"][k] = v
-            for top_key in ("editorial_comment", "expert_take"):
-                v = data.get(top_key)
-                if isinstance(v, str):
-                    data[top_key] = _meta_re.sub("", v).strip()
+            v = data.get("editorial_comment")
+            if isinstance(v, str):
+                data["editorial_comment"] = _meta_re.sub("", v).strip()
             # navi-brain#239: 発売前に書かれた「〜日に発売予定の」を、発売日を過ぎたら
             # 過去の言い方にする (日付がすぐ前にある言い回しだけ・JST の今日と比べる)。
             # 内部リンクの逐語一致より前に直す。
