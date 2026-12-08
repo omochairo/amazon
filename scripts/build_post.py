@@ -3630,6 +3630,34 @@ def _is_closing_price_sentence(sent: str) -> bool:
 
 def _drop_closing_price_sentences(closing: Any) -> Any:
     """締めの文から、生成時の金額・価格の言い切りを含む文を文ごと落とす (navi-brain#241)。"""
+    return _drop_price_sentences(closing, _CLOSING_ALL_DROPPED_TEXT)
+
+
+# navi-brain#241 の続き: 締め以外で生成時の金額が残る節にも同じ基準を掛ける (K 2026-12-08)。
+# 全部の文が落ちた節は空にしてテンプレートに節ごと出さない (固定文は締めだけ)。
+_PRICE_DROP_SECTIONS = ("gift_appeal", "how_to_choose", "why_this_product")
+
+
+def _compact_empty_paragraphs(narrative: Any) -> None:
+    """_PRICE_DROP_SECTIONS の配列から空の段落を除く (全部空なら [] になり節ごと出ない)。"""
+    if not isinstance(narrative, dict):
+        return
+    for k in _PRICE_DROP_SECTIONS:
+        v = narrative.get(k)
+        if isinstance(v, list):
+            narrative[k] = [p for p in v if not (isinstance(p, str) and not p.strip())]
+
+
+def _drop_price_sentences(
+    value: Any, all_dropped_text: str | None = None, keep_positions: bool = False
+) -> Any:
+    """文字列 / 文の配列から、生成時の金額・価格の言い切りを含む文を文ごと落とす。
+
+    all_dropped_text を渡すと、全部落ちたときにその 1 文を置く。渡さなければ空 ("" / [])。
+    keep_positions=True なら、丸ごと落ちた段落を "" で残して配列の位置を保つ
+    (内部リンクの提案は段落番号で指すため。挿入の後に _compact_empty_paragraphs で詰める)。
+    """
+    closing = value
 
     def _keep(text: str) -> str:
         return "".join(
@@ -3640,7 +3668,7 @@ def _drop_closing_price_sentences(closing: Any) -> Any:
     if isinstance(closing, str):
         if not any(_is_closing_price_sentence(s) for s in _LEAD_SENT_SPLIT_RE.split(closing)):
             return closing
-        return _keep(closing) or _CLOSING_ALL_DROPPED_TEXT
+        return _keep(closing) or (all_dropped_text or "")
     if isinstance(closing, list):
         texts = [c for c in closing if isinstance(c, str)]
         if not any(
@@ -3653,10 +3681,10 @@ def _drop_closing_price_sentences(closing: Any) -> Any:
                 out.append(item)
                 continue
             kept = _keep(item)
-            if kept:
+            if kept or keep_positions:
                 out.append(kept)
-        if not any(isinstance(c, str) for c in out):
-            out.append(_CLOSING_ALL_DROPPED_TEXT)
+        if all_dropped_text and not any(isinstance(c, str) and c for c in out):
+            out.append(all_dropped_text)
         return out
     return closing
 
@@ -5362,6 +5390,8 @@ def main() -> None:
                         v = _strip_lead_prices(v)
                     elif k == "closing":
                         v = _drop_closing_price_sentences(v)
+                    elif k in _PRICE_DROP_SECTIONS:
+                        v = _drop_price_sentences(v, keep_positions=True)
                     if v is not None and k in data["narrative"]:
                         data["narrative"][k] = v
             for top_key in ("editorial_comment", "expert_take"):
@@ -5387,6 +5417,8 @@ def main() -> None:
             )
             internal_links_injected_total += links_injected
             internal_links_dropped_total += links_dropped
+            # navi-brain#241: 価格の文で丸ごと空いた段落 ("") を、内部リンクの挿入の後に詰める
+            _compact_empty_paragraphs(data.get("narrative"))
 
             # #1107: enrichment + 価格 backfill 後の data から ScoreResult を 1 回だけ算出し、
             # 本文 (data["score"]) と frontmatter (_frontmatter_meta) で再利用する
