@@ -77,7 +77,9 @@ THREADS_COLUMNS = {
     "views": "表示", "likes": "いいね", "replies": "返信",
     "reposts": "リポスト", "quotes": "引用", "shares": "シェア",
 }
-COLUMNS = ("表示", "いいね", "返信", "リポスト", "引用", "シェア", "クリック", "反応率%")
+# Pinterest も Buffer の metrics から取る (navi-brain#273)。保存 (saves) は Pinterest だけの指標
+PINTEREST_COLUMNS = {**X_COLUMNS, "saves": "保存"}
+COLUMNS = ("表示", "いいね", "返信", "リポスト", "引用", "シェア", "クリック", "反応率%", "保存")
 # 会話の列 (Threads だけ。/conversation から数える)。「返信」列は Meta の insights の値で、
 # 上の階層の返信しか数えない [推] ので、往復の有無は別に数える。
 CONVERSATION_COLUMNS = {"相手の返信": "other_replies", "自分の返信": "own_replies"}
@@ -148,8 +150,14 @@ def _http(req: urllib.request.Request) -> tuple[int, dict | None]:
         return status, None
 
 
-def fetch_buffer_metrics(post_id: str, token: str) -> tuple[dict | None, str]:
-    """(列名 → 値, metricsUpdatedAt) を返す。失敗は (None, 失敗の種別)。"""
+def fetch_buffer_metrics(post_id: str, token: str, columns: dict | None = None,
+                         keep_unknown: bool = False) -> tuple[dict | None, str]:
+    """(列名 → 値, metricsUpdatedAt) を返す。失敗は (None, 失敗の種別)。
+
+    keep_unknown=True は表に無い指標も type 名のまま残す (Pinterest でどの指標が返るかを
+    JSON に残して確かめるため。表には出ない)。
+    """
+    columns = columns or X_COLUMNS
     query = (
         "query { post(input: { id: %s }) { metrics { type value } metricsUpdatedAt } }"
         % json.dumps(post_id)
@@ -172,8 +180,12 @@ def fetch_buffer_metrics(post_id: str, token: str) -> tuple[dict | None, str]:
     post = (payload.get("data") or {}).get("post") or {}
     values = {}
     for m in post.get("metrics") or []:
-        if isinstance(m, dict) and m.get("type") in X_COLUMNS:
-            values[X_COLUMNS[m["type"]]] = m.get("value")
+        if not isinstance(m, dict):
+            continue
+        if m.get("type") in columns:
+            values[columns[m["type"]]] = m.get("value")
+        elif keep_unknown and m.get("type"):
+            values[str(m["type"])] = m.get("value")
     return values, str(post.get("metricsUpdatedAt") or "")
 
 
@@ -312,7 +324,7 @@ def build_markdown(
         lines.append("| - | - | - | 対象の投稿なし | " + " | ".join([""] * len(all_cols)) + " |")
     lines += [
         "",
-        "X の値は Buffer の取り込み時点（1 日 1 回）のもの。Threads の表示・シェアは Meta 側で「開発中」扱いの指標。",
+        "X・Pinterest の値は Buffer の取り込み時点（1 日 1 回）のもの。Threads の表示・シェアは Meta 側で「開発中」扱いの指標。",
         "「相手の返信」「自分の返信」は Threads のスレッド全体（返信の返信を含む）から数えた値。"
         "自分の連投・補足は数えない。X は取れないので「-」。",
         "",
@@ -358,7 +370,8 @@ def load_article_rows(path: Path) -> list[dict]:
 def load_diagram_rows(path: Path, channel: str) -> list[dict]:
     """diagram_posts.json (69-diagram-post.yml) の投稿を engagement の row と同じ形にして返す。
 
-    channel は "x" か "threads"。種別は diagram/<記事の slug> (amazon-navi-brain#140)。
+    channel は "x" / "threads" / "pinterest"。種別は diagram/<記事の slug> (amazon-navi-brain#140)。
+    Pinterest の記録は本文を持たないので、題 (無ければボード名) を本文の欄に出す。
     """
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
@@ -377,7 +390,7 @@ def load_diagram_rows(path: Path, channel: str) -> list[dict]:
             "published_at": rec.get("published_at"),
             "category": "diagram",
             "subcategory": rec.get("slug") or str(wp_id),
-            "text": rec[channel].get("text") or "",
+            "text": rec[channel].get("text") or rec[channel].get("title") or rec[channel].get("board") or "",
         })
     return rows
 
@@ -392,6 +405,7 @@ def collect(target: date, x_token: str, threads_token: str, source: str = "all")
     """
     x_rows: list[dict] = []
     threads_rows: list[dict] = []
+    pin_rows: list[dict] = []
     if source in ("all", "engagement"):
         x_rows += load_rows(QUEUE_X)
         threads_rows += load_rows(QUEUE_THREADS)
@@ -400,12 +414,15 @@ def collect(target: date, x_token: str, threads_token: str, source: str = "all")
     if source in ("all", "diagram"):
         x_rows += load_diagram_rows(DIAGRAM_POSTS, "x")
         threads_rows += load_diagram_rows(DIAGRAM_POSTS, "threads")
+        pin_rows += load_diagram_rows(DIAGRAM_POSTS, "pinterest")
     records = []
     own_username: str | None = None  # Threads の対象が 1 件以上あるときだけ /me を引く
     me_note = ""
     for channel, rows, token, fetch in (
         ("X", x_rows, x_token, fetch_buffer_metrics),
         ("Threads", threads_rows, threads_token, fetch_threads_insights),
+        ("Pinterest", pin_rows, x_token,
+         lambda pid, tok: fetch_buffer_metrics(pid, tok, PINTEREST_COLUMNS, keep_unknown=True)),
     ):
         for row in select_rows(rows, target):
             metrics, note = fetch(row["post_id"], token)

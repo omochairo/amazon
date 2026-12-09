@@ -410,7 +410,7 @@ def main(argv: list[str] | None = None) -> int:
     elif "pinterest" in posts:
         pid = _safe("Pinterest", post_pinterest, posts["pinterest"], image_url, alt, pin_title,
                     link_for(art["link"], "pinterest"), board)
-        result["pinterest"] = {"post_id": pid, "board": board} if pid else None
+        result["pinterest"] = {"post_id": pid, "board": board, "title": pin_title} if pid else None
     if "bluesky" in posts:
         uri = _safe("Bluesky", post_bluesky, posts["bluesky"], link_for(art["link"], "bluesky"), blob, ctype, alt)
         result["bluesky"] = {"uri": uri} if uri else None
