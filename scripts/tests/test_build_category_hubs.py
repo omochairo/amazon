@@ -495,6 +495,34 @@ class AgeHubBrandCapTest(unittest.TestCase):
         self.assertEqual(out, ["X1", "X2", "X3"])
 
 
+class AgeHubSameProductTest(unittest.TestCase):
+    """年齢 hub に同じ商品の別出品を並べない (navi-brain#240)。"""
+
+    def setUp(self):
+        self.hub = bch.AGE_HUBS["age-4"]
+        self.records = [
+            _rec("P1", 4.9, 99, 2600),
+            _rec("P2", 4.9, 98, 3300),  # P1 と同名の別出品
+            _rec("Q1", 4.5, 90, 1000),
+            _rec("R1", 4.4, 88, 1000),
+        ]
+        self.records[0].name = "くもんの日本地図パズル"
+        self.records[1].name = "くもんの日本地図パズル"
+        self.mm = {r.asin: 60 for r in self.records}
+
+    def _asins(self, **kw):
+        return [r.asin for r in bch.build_age_hub(
+            self.records, self.mm, self.hub, min_ivs=3.8, **kw)]
+
+    def test_drops_duplicate_and_backfills(self):
+        self.assertEqual(self._asins(top_n=3), ["P1", "Q1", "R1"])
+
+    def test_duplicate_does_not_come_back_through_brand_cap_backfill(self):
+        brands = {r.asin: "X" for r in self.records}
+        out = self._asins(top_n=4, brand_index=brands, max_per_brand=1)
+        self.assertEqual(out, ["P1", "Q1", "R1"])
+
+
 class BuildBrandIndexTest(unittest.TestCase):
     def _write(self, adir, asin, brand):
         doc = {"slug": asin, "product": {"asin": asin, "brand": brand}}
