@@ -91,7 +91,8 @@ def _run_live(monkeypatch, tmp_path, results):
     monkeypatch.setattr(dp, "_get_json", _fake_get(media, posts))
     monkeypatch.setattr(dp.probe, "fetch_image", lambda url: (b"\xff\xd8jpeg", "image/jpeg"))
     monkeypatch.setattr(dp, "post_x", lambda *a: results.get("x"))
-    monkeypatch.setattr(dp, "post_threads", lambda *a: results.get("threads"))
+    monkeypatch.setattr(dp, "post_threads", lambda *a: ({"post_id": results["threads"], "reply_id": None}
+                                                        if results.get("threads") else None))
     monkeypatch.setattr(dp, "post_bluesky", lambda *a: results.get("bluesky"))
     monkeypatch.setattr(dp, "post_pinterest", lambda *a: results.get("pinterest_args", []).append(a)
                         or results.get("pinterest"))
@@ -108,8 +109,60 @@ def test_live_records_partial_success(monkeypatch, tmp_path):
     assert rc == 0
     rec = st["posted"]["40"]
     assert rec["slug"] == "d" and rec["x"]["post_id"] == "bx1" and rec["threads"] is None
-    assert rec["bluesky"] == {"uri": "at://u"}
+    assert rec["bluesky"]["uri"] == "at://u" and rec["bluesky"]["variant"] in dp.TEXT_VARIANTS
     assert "utm_source=x" in rec["x"]["text"]
+    assert f"utm_content={rec['x']['variant']}" in rec["x"]["text"]
+
+
+def test_variant_for_rotates_by_day():
+    from datetime import date, timedelta
+    d = date(2026, 12, 10)
+    xs = [dp.variant_for("x", d + timedelta(days=i)) for i in range(4)]
+    ts = [dp.variant_for("threads", d + timedelta(days=i)) for i in range(3)]
+    assert set(xs) == set(dp.TEXT_VARIANTS) and xs[0] == xs[2]
+    assert sorted(ts) == sorted(dp.THREADS_VARIANTS)
+    assert dp.variant_for("x", d) == dp.variant_for("x", d)
+
+
+def test_compose_variants():
+    art = "https://omcha.jp/a/"
+    body, reply = dp.compose_variant("threads", "head", "見出し", "要点。", "記事の題？", art)
+    assert body.startswith("📌 見出し") and body.endswith("utm_content=head") and reply is None
+    body, reply = dp.compose_variant("threads", "title", "見出し", "要点。", "記事の題？", art)
+    assert body.startswith("記事の題？\n\n要点。") and "utm_content=title" in body and reply is None
+    body, reply = dp.compose_variant("threads", "title_reply", "見出し", "要点。", "記事の題？", art)
+    assert body == "記事の題？\n\n要点。" and "http" not in body
+    assert reply.endswith(dp.link_for(art, "threads", "title_reply"))
+    long_body, _ = dp.compose_variant("bluesky", "title", "見", "説" * 300, "題" * 50, art)
+    assert len(long_body) <= 300 and long_body.endswith("utm_content=title")
+
+
+def test_live_threads_reply_recorded(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(dp, "variant_for", lambda c, d: "title_reply" if c == "threads" else "title")
+    monkeypatch.setattr(dp, "_get_json", _fake_get([_media("d-zukai", 4)], {"d": _post(40, "d")}))
+    monkeypatch.setattr(dp.probe, "fetch_image", lambda url: (b"\xff\xd8jpeg", "image/jpeg"))
+    monkeypatch.setattr(dp, "post_x", lambda *a: None)
+    monkeypatch.setattr(dp, "post_bluesky", lambda *a: None)
+    monkeypatch.setattr(dp, "post_pinterest", lambda *a: None)
+    monkeypatch.setattr(dp, "post_threads", lambda *a: calls.append(a) or {"post_id": "t1", "reply_id": "r1"})
+    monkeypatch.setattr(dp, "pick", lambda st, get=None, _p=dp.pick: _p(st, get=dp._get_json))
+    state = tmp_path / "s.json"
+    state.write_text(json.dumps({"posted": {}}), encoding="utf-8")
+    assert dp.main(["--live", "--state", str(state)]) == 0
+    rec = json.loads(state.read_text(encoding="utf-8"))["posted"]["40"]["threads"]
+    assert rec == {"post_id": "t1", "text": calls[0][0], "variant": "title_reply", "reply_id": "r1"}
+    assert "http" not in calls[0][0] and "utm_content=title_reply" in calls[0][3]
+
+
+def test_post_threads_reply_failure_keeps_post(monkeypatch):
+    import notify_threads as nt
+    monkeypatch.setenv("THREADS_ACCESS_TOKEN", "t")
+    monkeypatch.setenv("THREADS_USER_ID", "u")
+    monkeypatch.setattr(dp, "_post_threads_image", lambda *a: "t1")
+    monkeypatch.setattr(nt, "create_container", lambda *a, **k: {"_http_error": {"status": 400, "body": {}}})
+    assert dp.post_threads("本文", "https://i", "alt", "返信") == {"post_id": "t1", "reply_id": None}
+    assert dp.post_threads("本文", "https://i", "alt") == {"post_id": "t1", "reply_id": None}
 
 
 def test_live_exception_in_one_channel_keeps_others(monkeypatch, tmp_path):
