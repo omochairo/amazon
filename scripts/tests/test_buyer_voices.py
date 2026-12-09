@@ -27,6 +27,9 @@ import pytest
 REPO = pathlib.Path(__file__).resolve().parents[2]
 VOICES = REPO / "hugo" / "data" / "voices"
 FILES = sorted(VOICES.glob("*.json"))
+# 記事がまだ無い商品の声 (記事レーンの素材・navi-brain#185 U3)。記事ができたら hugo/data/voices へ移す。
+# ページには出ないが、書き手に渡して記事の判断に使うので、決まりはページの声と同じにする
+MATERIALS = sorted((REPO / "data" / "raw" / "per_asin").glob("*/muse_voices.json"))
 # 読む人が引っかかる言い方（navi-brain#164 R2）と、個別の値引きの断定（#6285）
 BANNED = ("未確認", "要確認", "未検証", "真偽", "噂", "値引き", "割引", "% OFF", "%OFF")
 GROUPS = ("good", "concerns", "age")
@@ -51,6 +54,17 @@ def test_voices_file_follows_the_rules(path):
     d = json.loads(path.read_text(encoding="utf-8"))
     assert d["asin"] == path.stem
     assert d["asin"] in _live_asins(), "記事の無い商品の声（ページに出ない）"
+    _check_rules(d)
+
+
+@pytest.mark.parametrize("path", MATERIALS, ids=lambda p: p.parent.name)
+def test_voices_material_follows_the_rules(path):
+    d = json.loads(path.read_text(encoding="utf-8"))
+    assert d["asin"] == path.parent.name
+    _check_rules(d)
+
+
+def _check_rules(d):
     collected = dt.date.fromisoformat(d["collected_on"])
     until = dt.date.fromisoformat(d["show_until"])
     assert collected < until <= collected + dt.timedelta(days=366), "show_until は集めた日から 1 年以内"

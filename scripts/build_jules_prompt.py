@@ -22,6 +22,8 @@
   answerability_audit.json 経由。取得失敗/該当 ASIN 無しは best-effort で空文字)
 - 体験談供給レーン注記 (#3203 Phase 2, per_asin/<ASIN>/experience.json 経由。
   snippets 0 件/ファイル無しは best-effort で空文字)
+- 購入者の声の注記 (navi-brain#185 U3, hugo/data/voices/<ASIN>.json か
+  per_asin/<ASIN>/muse_voices.json。無い・期限切れは空文字。出典にはしない)
 
 注意: グローバル data/raw/youtube.json は ASIN 紐付けが無い (title/url のみ) ため
 同梱しない。per_asin/<ASIN>/youtube.json 側を使う。
@@ -186,6 +188,74 @@ def _experience_note(asin):
 - 同梱の per_asin/experience.json はシステムが Web/SNS/レビューから事前収集・検証した体験談素材です。narrative の根拠にはまずこれを使ってください (テンプレート §6.5.4)。
 - usable_as が "quote" の snippet は出典付き短引用可、"paraphrase" は集合表現への言い換えのみ可 (原文再現禁止)。
 - note が空でない snippet は、実使用対象が本記事の商品と異なるモデル・型番であることを示す注記です。本商品固有の体験として書かず、note の内容 (例: 旧モデルでの使用感) を明記するか、この snippet は使わないでください。"""
+
+
+# ---------------------------------------------------------------- 購入者の声 (Muse・navi-brain#185 U3)
+
+# 記事がまだ無い商品の声の置き場 (amazon-home-ops の muse_voices.py が書く)。記事ができると
+# 同じ中身が hugo/data/voices/<ASIN>.json に移り、商品ページの「購入者の声」欄に出る
+VOICES_MATERIAL = "muse_voices.json"
+VOICES_MARK = "【購入者の声 (Muse の調査) の使い方】"
+_VOICE_GROUPS = (("good", "良い点"), ("concerns", "気になる点"), ("age", "年齢の実感"))
+
+
+def voices_material(asin, today=None, hugo_dir="hugo/data/voices", per_dir="data/raw/per_asin"):
+    """書き手に渡せる購入者の声 (dict) か None。
+
+    ページに出ている声 (hugo/data/voices) を先に見て、無ければ記事前の置き場 (per_asin) を見る。
+    良い声が無い・show_until を過ぎた・読めないものは渡さない (ページに出せない声を材料にしない)。
+    """
+    today = today or datetime.now(JST).strftime("%Y-%m-%d")
+    for path in (os.path.join(hugo_dir, f"{asin}.json"), os.path.join(per_dir, asin, VOICES_MATERIAL)):
+        if not os.path.exists(path):
+            continue
+        try:
+            d = _jload(path)
+        except (OSError, ValueError) as e:
+            print(f"warning: voices read failed, skipping: {path}: {e}", file=sys.stderr)
+            continue
+        if not isinstance(d, dict) or d.get("asin") != asin:
+            continue
+        if not isinstance(d.get("good"), list) or not d["good"]:
+            continue
+        if str(d.get("show_until") or "") < today:
+            continue
+        return d
+    return None
+
+
+def _voice_rows(d, key):
+    rows = []
+    for r in d.get(key) or []:
+        if isinstance(r, dict) and str(r.get("text") or "").strip():
+            rows.append(f"  - {str(r['text']).strip()}（{r.get('count')} 件・{str(r.get('where') or '').strip()}）")
+    return rows
+
+
+def _voices_note(asin, today=None):
+    """Muse が集めた購入者の声を、書き手の判断材料として渡す注記。声が無ければ空文字。"""
+    d = voices_material(asin, today=today)
+    if not d:
+        return ""
+    lines = [
+        VOICES_MARK,
+        "- 下の一覧は、システムが SNS・購入者のブログ・レビューから集めた購入者・利用者の声の集計です (宣伝の投稿は除いてあります)。商品ページには同じ内容が「購入者の声」欄として別に表示されます。",
+        "- 使い方: `persona_fit` (向いている人・向いていない人)・`verdict`・`review_signals` で何を重く書くか・`narrative` の注意点と対象年齢の実感を決めるときの判断材料にしてください。声と食い違う評価 (多くの人が不満に挙げている点を長所として書く・合っていないという声が多い年齢に勧める等) をしないでください。",
+        "- 本文で触れるときは「購入者の投稿では〜という声が多い」のような集合表現にとどめ、件数・引用・投稿の場所は書かないでください (欄に出るので繰り返さない)。",
+        "- この一覧は出典になりません (URL がありません)。`sources` に足さない・`supporting_source_ids` の根拠にしないでください。`review_signals` の各要素は今までどおり `sources` にある出典で裏付け、一覧にしか無い声は `review_signals` に入れないでください。",
+        "- 価格・値引きの話は一覧から書かないでください。",
+    ]
+    if d.get("subject"):
+        lines.append(f"- 声の対象: {d['subject']}")
+    for key, label in _VOICE_GROUPS:
+        rows = _voice_rows(d, key)
+        if rows:
+            lines.append(f"{label}:")
+            lines += rows
+        elif key == "concerns" and d.get("searched_posts"):
+            lines.append(f"{label}: {d['searched_posts']} 件の投稿を確認して、不満の声は見つかっていない")
+    lines.append(f"(集めた範囲: {str(d.get('scope') or '').strip()}・{d.get('collected_on', '')})")
+    return "\n".join(lines)
 
 
 def _first_party_note(asin, no_web=False):
@@ -966,7 +1036,8 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
     per_asin = {}
     for p in sorted(glob.glob(f"data/raw/per_asin/{asin}/*.json")):
         base = os.path.basename(p)
-        if base.endswith(".raw.json"):
+        if base.endswith(".raw.json") or base == VOICES_MATERIAL:
+            # 購入者の声は下の注記で読みやすい形にして渡す (同じ中身を JSON で重ねない)
             continue
         try:
             data = _jload(p)
@@ -981,6 +1052,7 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
     gsc_note = _gsc_note(asin)
     audit_note = _audit_note(asin)
     experience_note = _experience_note(asin)
+    voices_note = _voices_note(asin, today=today)
     first_party_note = _first_party_note(asin, no_web=no_web) if no_web else _first_party_note(asin)
     score_note = _score_note(asin)
     series_note = _series_note(asin)
@@ -1015,6 +1087,8 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
 {audit_note}
 
 {experience_note}
+
+{voices_note}
 
 {first_party_note}
 

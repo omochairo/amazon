@@ -1029,3 +1029,66 @@ def test_fetch_main_gives_up_with_reason(monkeypatch):
     with pytest.raises(RuntimeError, match="could not read Username"):
         wl.fetch_main(env)
     assert len(calls) == 4 and waits == [5, 10, 15]
+
+
+# ---------------------------------------------------------------- Muse の購入者の声 (navi-brain#185 U3)
+
+def _write_voices(lane, asin, show_until="2027-05-15", where="per_asin"):
+    d = {"asin": asin, "collected_on": "2026-11-14", "show_until": show_until, "origin": "MUSE-300",
+         "subject": "", "scope": "Instagram の投稿", "excluded_promotions": 0, "searched_posts": 12,
+         "good": [{"text": "親子で長く遊べるという声", "count": 3, "where": "Instagram"}],
+         "concerns": [], "age": []}
+    if where == "per_asin":
+        p = lane.repo / "data" / "raw" / "per_asin" / asin / "muse_voices.json"
+    else:
+        p = lane.repo / "hugo" / "data" / "voices" / f"{asin}.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+
+
+def _prompt_with_voices(monkeypatch):
+    def build(asin, **kw):
+        base = (f"PROMPT {asin} https://www.amazon.co.jp/dp/{asin}/ {CITABLE[0]} {CITABLE[1]} "
+                f"https://m.media-amazon.com/images/I/x.jpg")
+        if bjp.voices_material(asin, today=kw.get("today")):
+            base += "\n" + bjp.VOICES_MARK + "\n{}"
+        return base
+    monkeypatch.setattr(bjp, "build_prompt", build)
+
+
+def test_voices_count_as_material_and_are_recorded(lane, monkeypatch):
+    """Muse の声がある商品は素材待ちにしない。渡したことを台帳に残す。"""
+    _prompt_with_voices(monkeypatch)
+    _write_voices(lane, A2)
+    w = Writer([wresult(article(A1)), wresult(article(A2)), wresult(article(A3))])
+    assert lane.run(w, "--max-articles", "3", "--material-wait-days", "2") == 0
+    # A2 は声があるので待たずに書く。待ちに回るのは素材の無い A3
+    assert [r["asin"] for r in events(lane, "material_wait")] == [A3]
+    assert [r["asin"] for r in events(lane, "pr")] == [A1, A2]
+    pr = {r["asin"]: r for r in events(lane, "pr")}
+    assert pr[A2]["voices_in_prompt"] is True and pr[A1]["voices_in_prompt"] is False
+    rows = {r["asin"]: r for r in _origin_rows(lane)}
+    assert rows[A2]["voices_in_prompt"] is True and rows[A1]["voices_in_prompt"] is False
+
+
+def test_voices_arrived_while_waiting_is_written(lane, monkeypatch):
+    import source_status
+    _prompt_with_voices(monkeypatch)
+    _write_voices(lane, A1, where="hugo")
+    lane.state.mkdir(parents=True, exist_ok=True)
+    source_status.save(lane.state / "source_status.json", {
+        A1: {"state": "writable", "checked_at": "2026-11-14", "checked_urls": [],
+             "material_requested": "2026-11-14", "material_wait_until": "2026-11-16"}})
+    lane.picked["origins"] = [{"asin": A1, "pool": "ranking", "source_keyword": None}]
+    w = Writer([wresult(article(A1))])
+    assert lane.run(w, "--max-articles", "1", "--material-wait-days", "2") == 0
+    assert events(lane, "skip_material_wait") == []
+    assert [r["asin"] for r in events(lane, "pr")] == [A1]
+    assert events(lane, "pr")[0]["voices_in_prompt"] is True
+
+
+def test_expired_voices_are_not_material(lane):
+    _write_voices(lane, A1, show_until="2026-11-01")
+    assert wl.has_writer_material(A1, today=TODAY) is False
+    _write_voices(lane, A1)
+    assert wl.has_writer_material(A1, today=TODAY) is True
