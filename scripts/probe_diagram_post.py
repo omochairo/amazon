@@ -165,7 +165,8 @@ query Boards($id: ChannelId!) {
 
 def pin_title(title: str | None, text: str) -> str:
     """ピンの題。指定が無ければ本文の 1 行目 (先頭の記号は外す)。"""
-    t = (title or "").strip() or text.strip().splitlines()[0].lstrip("📌 ").strip()
+    lines = text.strip().splitlines()
+    t = (title or "").strip() or (lines[0].lstrip("📌 ").strip() if lines else "")
     return t[:PINTEREST_TITLE_LIMIT]
 
 

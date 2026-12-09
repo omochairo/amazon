@@ -92,7 +92,7 @@ jobs:
           LIVE_FLAG=""
           if [ "$LIVE" = "true" ]; then LIVE_FLAG="--live"; fi
           EXTRA=()
-          if [ -n "$BOARD" ]; then EXTRA+=(--board "$BOARD"); fi
-          if [ -n "$PIN_TITLE" ]; then EXTRA+=(--title "$PIN_TITLE"); fi
+          if [ -n "$BOARD" ]; then EXTRA+=("--board=$BOARD"); fi
+          if [ -n "$PIN_TITLE" ]; then EXTRA+=("--title=$PIN_TITLE"); fi
           python scripts/probe_diagram_post.py --channel "$CHANNEL" \
             --image-url "$IMAGE_URL" --link "$LINK" --text "$TEXT" --alt "$ALT" $LIVE_FLAG "${EXTRA[@]}"
