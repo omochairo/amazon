@@ -318,9 +318,13 @@ def post_threads(full: str, image_url: str, alt: str, reply_text: str | None = N
     out = {"post_id": pid, "reply_id": None}
     if reply_text:
         token, user_id = os.environ.get("THREADS_ACCESS_TOKEN"), os.environ.get("THREADS_USER_ID")
-        rcid = nt._report("Threads reply container", nt.create_container(user_id, token, reply_text, reply_to_id=pid))
-        if rcid:
-            out["reply_id"] = nt._report("Threads reply publish", nt.publish_container(user_id, token, rcid))
+        try:  # 例外 (timeout など) でも本文の post_id は返す。失うと翌日に二重に出る
+            rcid = nt._report("Threads reply container",
+                              nt.create_container(user_id, token, reply_text, reply_to_id=pid))
+            if rcid:
+                out["reply_id"] = nt._report("Threads reply publish", nt.publish_container(user_id, token, rcid))
+        except Exception as e:  # noqa: BLE001  (中身は token を含みうるので型名だけ)
+            print(f"[Threads reply] 例外: {type(e).__name__}", file=sys.stderr)
         if not out["reply_id"]:
             print(f"::warning::[Threads] 本文は公開済み (id={pid}) だがリンクの返信に失敗", file=sys.stderr)
     return out

@@ -164,6 +164,11 @@ def test_post_threads_reply_failure_keeps_post(monkeypatch):
     assert dp.post_threads("本文", "https://i", "alt", "返信") == {"post_id": "t1", "reply_id": None}
     assert dp.post_threads("本文", "https://i", "alt") == {"post_id": "t1", "reply_id": None}
 
+    def boom(*a, **k):
+        raise TimeoutError
+    monkeypatch.setattr(nt, "create_container", boom)
+    assert dp.post_threads("本文", "https://i", "alt", "返信") == {"post_id": "t1", "reply_id": None}
+
 
 def test_live_exception_in_one_channel_keeps_others(monkeypatch, tmp_path):
     def boom(*a):
