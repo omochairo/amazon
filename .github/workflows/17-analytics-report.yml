@@ -75,6 +75,11 @@ jobs:
       # 参照できる context は github / needs / strategy / matrix / vars / secrets / inputs
       # だけで、`runner` は空文字に評価されてパスが `/analytics_closed_keys.json` になる。
       ANALYTICS_CLOSED_KEYS: /tmp/analytics_closed_keys.json
+      # A-1〜A-5 / A-7 の opener は Issue を 1 件ずつ立てず、ここへ積む。最後の
+      # 「Open weekly analytics digest Issue」が週 1 本のまとめ Issue にする。
+      # 1 run で 15〜25 本を一度に立てていたのが、アカウント保護の規律
+      # 「Issue の一括起票禁止」に反していたため (scripts/_analytics_digest.py)。
+      ANALYTICS_DIGEST: /tmp/analytics_digest.jsonl
     steps:
       # #1329: 週次 GSC スナップショット (by_combo 込み) を main に commit するため
       # App token を生成する。GITHUB_TOKEN 直 push は main 保護で GH006 silent reject
@@ -482,6 +487,18 @@ jobs:
         run: |
           set -e
           python -m scripts.open_query_intent_issues
+
+      # 上の opener 群が ANALYTICS_DIGEST に積んだ検出を 1 本の Issue にまとめる。
+      # 途中の opener が落ちても、そこまでに積んだぶんは立てる (`!cancelled()`)。
+      # 積まれたものが無ければ何もしない。
+      - name: Open weekly analytics digest Issue (A-1〜A-5 / A-7)
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.NAVI_BRAIN_PAT }}
+          REPO: ${{ env.ANALYTICS_ISSUE_REPO }}
+        run: |
+          set -e
+          python -m scripts.open_analytics_digest
 
       # 週次レポート本体は PV / 表示回数 / CTR / 掲載順位の実数値そのものなので private へ。
       #

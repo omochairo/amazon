@@ -23,6 +23,7 @@ import subprocess
 import sys
 
 from scripts._analytics_closed_keys import read_closed_keys
+from scripts._analytics_digest import queue_item
 from scripts._analytics_issue_expiry import expiry_marker, expiry_note
 from scripts._analytics_issue_search import find_dismissed_keys, find_taken_keys
 
@@ -105,6 +106,9 @@ def render_body(detected: dict, *, src_range: dict) -> str:
 
 
 def create_issue(repo: str, title: str, body: str) -> str:
+    # ANALYTICS_DIGEST があれば立てずに週 1 本のまとめ Issue へ積む (_analytics_digest.py)
+    if queue_item(title, body):
+        return "(queued for the weekly digest)"
     res = subprocess.run(
         ["gh", "issue", "create", "-R", repo,
          "--title", title, "--label", LABELS, "--body", body],

@@ -38,6 +38,8 @@ import sys
 import time
 
 from scripts._analytics_closed_keys import read_closed_keys
+from scripts._analytics_digest import path_from_env as digest_path_from_env
+from scripts._analytics_digest import queue_item, read_items, split_sections
 from scripts._analytics_issue_expiry import expiry_marker, expiry_note
 from scripts._analytics_issue_search import find_dismissed_keys, find_taken_keys, search_issues
 
@@ -74,12 +76,38 @@ def find_a3_covered_urls(repo: str, sleeper=time.sleep) -> dict[str, int]:
     covered: dict[str, int] = {}
     for it in items:
         number = it.get("number")
-        body = it.get("body") or ""
         if not number:
             continue
-        for url in re.findall(r"\|\s*`(https?://\S+?)`\s*\|", body):
+        for url in _a3_urls(it.get("body")):
             covered.setdefault(url, number)
     return covered
+
+
+def _a3_urls(body: str | None) -> list[str]:
+    """本文のうち A-3 の項目に載っている URL。
+
+    週次のまとめ Issue (`_analytics_digest`) は A-1/A-2/A-7 の項目も同じ本文に持ち、
+    それらの概要表にも `` | `<URL>` | `` の行がある。本文全体を拾うと、まとめに
+    載った全 URL を「A-3 が扱っている」と誤認するので、A-3 のマーカーを持つ項目だけを読む。
+    """
+    urls: list[str] = []
+    for section in split_sections(body):
+        if f"<!-- {A3_MARKER_PREFIX}" not in section:
+            continue
+        urls.extend(re.findall(r"\|\s*`(https?://\S+?)`\s*\|", section))
+    return urls
+
+
+def pending_a3_urls() -> set[str]:
+    """同じ run で A-3 がまとめ Issue 用に積んだ (まだ Issue になっていない) URL。
+
+    A-3 の opener は A-1 より先に走る。まとめに積まれた A-3 は検索に出ないので、
+    ここで拾わないと同じ URL を A-1 でも載せてしまう (amazon-navi-brain#33 §5)。
+    """
+    out: set[str] = set()
+    for it in read_items():
+        out.update(_a3_urls(it["body"]))
+    return out
 
 
 def already_noted_suppression(repo: str, issue_number: int, page: str) -> bool:
@@ -209,6 +237,9 @@ def render_body(detected: dict, *, baseline: float, threshold: float,
 
 
 def create_issue(repo: str, title: str, body: str) -> str:
+    # ANALYTICS_DIGEST があれば立てずに週 1 本のまとめ Issue へ積む (_analytics_digest.py)
+    if queue_item(title, body):
+        return "(queued for the weekly digest)"
     res = subprocess.run(
         ["gh", "issue", "create", "-R", repo,
          "--title", title, "--label", LABELS, "--body", body],
@@ -261,6 +292,8 @@ def main() -> int:
 
     a3_covered = find_a3_covered_urls(args.repo)
     logger.info("URLs covered by open A-3 Issues: %d", len(a3_covered))
+    a3_pending = pending_a3_urls()
+    digest_mode = digest_path_from_env() is not None
 
     created = 0
     suppressed = 0
@@ -270,10 +303,18 @@ def main() -> int:
             reason = "dismissed as wontfix" if page in dismissed else "already open"
             logger.info("skip (%s)", reason)
             continue
+        if page in a3_pending:
+            # 同じまとめ Issue の A-3 項目が扱う。コメント先の Issue はまだ無い
+            logger.info("suppress (covered by an A-3 item in this week's digest)")
+            suppressed += 1
+            continue
         a3_issue = a3_covered.get(page)
         if a3_issue:
             logger.info("suppress (covered by A-3 #%d)", a3_issue)
-            if args.dry_run:
+            if args.dry_run or digest_mode:
+                # まとめ Issue の運用では抑制コメントを付けない。A-3 の項目は
+                # まとめ Issue に載っていて、URL ごとにコメントを付けると
+                # 1 本の Issue へ短時間にコメントが並ぶ (一括起票を減らした意味が薄れる)
                 suppressed += 1
                 continue
             if already_noted_suppression(args.repo, a3_issue, page):
