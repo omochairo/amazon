@@ -1,0 +1,24 @@
+{{- /*
+  本文 (Markdown) のリンクの描画。外部サイトへのリンクだけ新しいタブで開く。
+
+  なぜ: 商品記事の「📰 関連ニュース」(Google ニュース経由) などの Markdown のリンクが
+  同じタブで開き、読者がページ (価格カード・購入ボタン) から完全に離れていた
+  (2026-12-09 の実ビルドで商品ページ 625 本・950 件)。サイト内のリンクと
+  ページ内のアンカーは今までどおり同じタブで開く。href と文字はそのまま出す。
+  解析できない URL でビルドを落とさない (try。失敗したら今までどおり同じタブのリンク)。
+*/ -}}
+{{- $external := false -}}
+{{- with try (urls.Parse .Destination) -}}
+  {{- if not .Err -}}
+    {{- $u := .Value -}}
+    {{- $host := lower $u.Host -}}
+    {{- $scheme := lower $u.Scheme -}}
+    {{- if and $host (or (in (slice "http" "https") $scheme) (eq $scheme "")) (ne $host "navi.omcha.jp") -}}
+      {{- $external = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+<a href="{{ .Destination | safeURL }}"
+  {{- with .Title }} title="{{ . }}"{{ end }}
+  {{- if $external }} target="_blank" rel="noopener"{{ end }}>{{ .Text }}</a>
+{{- /* 末尾の改行を出さない (リンクの直後に空白が入るのを防ぐ) */ -}}
