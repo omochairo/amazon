@@ -665,6 +665,8 @@ def build_age_hub(records, min_months_index, hub, *, top_n, min_ivs,
                   brand_index=None, max_per_brand=None):
     """最小推奨年齢が [min_months, max_months) に入る record を ivs_100 降順で束ねる。
 
+    同じ商品の別出品はテーマ特集と同じ dedupe_same_product で 1 件にし、空いた枠は次の候補で
+    埋める (外れた方は全ラインナップ節に回る)。
     brand_index と max_per_brand (>0) を渡すと、同一メーカーの件数に上限をかける
     (_cap_per_brand)。省略時は上限なし。
     """
@@ -678,6 +680,7 @@ def build_age_hub(records, min_months_index, hub, *, top_n, min_ivs,
             continue
         pool.append(rec)
     pool.sort(key=_rank_key)
+    pool = dedupe_same_product(pool)
     if brand_index and max_per_brand and max_per_brand > 0:
         return _cap_per_brand(pool, brand_index, top_n, max_per_brand)
     return pool[:top_n]
