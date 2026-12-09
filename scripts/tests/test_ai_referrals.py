@@ -96,7 +96,8 @@ def _data():
 
 def test_report_tables():
     md = ar.build_report(_data())
-    weekly = [ln for ln in md.splitlines() if ln.startswith("| 11/")]
+    ai_part = md.split("### SNS 経由の訪問")[0]
+    weekly = [ln for ln in ai_part.splitlines() if ln.startswith("| 11/")]
     assert len(weekly) == 2
     # 11/11〜11/17: ChatGPT 3 / 全体 100 / 3.0% / クリック 0
     assert weekly[0].startswith("| 11/11〜11/17 | 3 | 0 |")
@@ -108,6 +109,46 @@ def test_report_tables():
     assert "| `/products/b0aaa/` | ChatGPT | 5 |" in md
     assert "| `newchat.ai` | 4 |" in md
     assert "> ⚠️ GA4 のしきい値が適用されている" in md
+
+
+@pytest.mark.parametrize("source,expected", [
+    ("t.co", "X"),
+    ("x.com", "X"),
+    ("twitter.com", "X"),
+    ("l.threads.net", "Threads"),
+    ("threads.com", "Threads"),
+    ("bsky.app", "Bluesky"),
+    ("go.bsky.app", "Bluesky"),
+    ("l.instagram.com", "Instagram"),
+    ("m.facebook.com", "Facebook"),
+    ("x.ai", None),          # Grok は SNS に数えない
+    ("max.com", None),
+    ("google", None),
+    ("", None),
+])
+def test_classify_sns(source, expected):
+    assert ar.classify_sns(source) == expected
+
+
+def test_report_sns_table():
+    d = _data()
+    d["sources"] += [
+        {"date": "2026-11-13", "sessionSource": "t.co", "sessions": 2, "engagedSessions": 1},
+        {"date": "2026-11-21", "sessionSource": "l.threads.net", "sessions": 5, "engagedSessions": 3},
+        {"date": "2026-11-21", "sessionSource": "threads.net", "sessions": 1, "engagedSessions": 0},
+    ]
+    d["clicks"] += [{"date": "2026-11-21", "sessionSource": "l.threads.net", "eventCount": 2}]
+    md = ar.build_report(d)
+    sns_part = md.split("### SNS 経由の訪問")[1]
+    weekly = [ln for ln in sns_part.splitlines() if ln.startswith("| 11/")]
+    assert len(weekly) == 2
+    # 11/11〜11/17: X 2 / 全体 102 → 2.0%
+    assert weekly[0] == "| 11/11〜11/17 | 2 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 2 / 0 | 2.0% |"
+    # 11/18〜11/24: Threads 6 (サブドメイン込み)・クリック 2 / 全体 60 → 10.0%
+    assert weekly[1] == "| 11/18〜11/24 | 0 / 0 | 6 / 2 | 0 / 0 | 0 / 0 | 0 / 0 | 6 / 2 | 10.0% |"
+    # AI の週表には SNS を数えない (全セッションの分母にだけ入る)
+    ai_weekly = [ln for ln in md.split("### SNS 経由の訪問")[0].splitlines() if ln.startswith("| 11/")]
+    assert ai_weekly[0].endswith("| 3 | 102 | 2.9% | 0 |")
 
 
 def test_report_without_ai_traffic():
