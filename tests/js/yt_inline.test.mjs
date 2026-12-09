@@ -128,3 +128,78 @@ test("D: gtag があれば video_play を送り、無くても再生する", () 
   s = setup({ gtag: false });
   assert.equal(s.click(), true);
 });
+
+// ---- 出典の欄 (.sources-list / .source-highlights__cite) の YouTube ----
+function setupSource({ href = "https://www.youtube.com/watch?v=abcDEF12345", text = "YouTube「遊び方」" } = {}) {
+  let handler = null;
+  const events = [];
+  function el(tag) {
+    const attrs = {}; const listeners = {};
+    const node = {
+      tagName: tag.toUpperCase(), className: "", textContent: "", children: [], open: false,
+      setAttribute: (k, v) => { attrs[k] = v; }, getAttribute: (k) => attrs[k],
+      addEventListener: (t, fn) => { listeners[t] = fn; },
+      fire(t) { listeners[t] && listeners[t]({ currentTarget: node }); },
+      appendChild(c) { node.children.push(c); c.parentNode = node; return c; },
+      removeChild(c) { node.children = node.children.filter((x) => x !== c); },
+      get firstChild() { return node.children[0] || null; },
+      querySelector(sel) {
+        const want = sel.replace(/^details/, "").replace(/^\./, "");
+        const walk = (n) => { for (const c of n.children || []) { if ((c.className || "").split(" ").includes(want.replace(/^\./, ""))) return c; const r = walk(c); if (r) return r; } return null; };
+        return walk(node);
+      },
+      attrs,
+    };
+    return node;
+  }
+  const li = el("li");
+  const a = { textContent: text, parentNode: li, getAttribute: (k) => (k === "href" ? href : null),
+              closest: (s) => (s === "li" ? li : null), classList: { contains: () => false } };
+  const sandbox = { document: { createElement: el, addEventListener: (t, fn) => { if (t === "click") handler = fn; } },
+                    window: { gtag: (...x) => events.push(x) } };
+  vm.createContext(sandbox);
+  vm.runInContext(SRC, sandbox);
+  const click = () => { let p = false; handler({ button: 0, target: { closest: (s) => (s.includes("sources-list") ? a : null) }, preventDefault: () => { p = true; } }); return p; };
+  return { click, li, events };
+}
+
+test("S: 出典の YouTube は出典の下に開いた状態のプレイヤーを足す (出典の文字は残す)", () => {
+  const { click, li, events } = setupSource();
+  assert.equal(click(), true);
+  const d = li.children[0];
+  assert.equal(d.className, "yt-source-player");
+  assert.equal(d.open, true);
+  assert.match(d.children[0].textContent, /動画/);  // summary
+  assert.equal(d.children[1].children[0].src, "https://www.youtube-nocookie.com/embed/abcDEF12345?autoplay=1&playsinline=1&rel=0");
+  assert.equal(events[0][2].slot, "source");
+});
+
+test("S: 閉じると iframe を外して止め、開くと作り直す。2 回目のクリックは開閉だけ", () => {
+  const { click, li } = setupSource();
+  click();
+  const d = li.children[0];
+  const box = d.children[1];
+  d.open = false; d.fire("toggle");
+  assert.equal(box.children.length, 0);
+  d.open = true; d.fire("toggle");
+  assert.equal(box.children.length, 1);
+  click();
+  assert.equal(li.children.length, 1);
+  assert.equal(d.open, false);
+});
+
+test("S: 作った直後に届く toggle (open=true) でプレイヤーを二重に作らない", () => {
+  const { click, li } = setupSource();
+  click();
+  const d = li.children[0];
+  d.fire("toggle");
+  assert.equal(d.children[1].children.length, 1);
+});
+
+test("S: YouTube 以外の出典リンクは触らない", () => {
+  for (const href of ["https://ja.wikipedia.org/wiki/x?v=abcDEF12345", "https://kakaku.com/item/1"]) {
+    const { click, li } = setupSource({ href });
+    assert.equal(click(), false, href);
+    assert.equal(li.children.length, 0);
+  }
+});

@@ -9148,3 +9148,8 @@ a.sale-notice-main::after {
 .post-content .yt-embed.yt-inline { margin: .6em 0 .3em; }
 .post-content .yt-inline + .yt-caption { margin: .2em 0 1em; }
 .post-content .yt-thumb-item { margin: .6em 0; }
+
+/* yt_inline.js: 出典の欄の YouTube を押したときに、その出典の下に出す開閉できるプレイヤー */
+.post-content details.yt-source-player { margin: .5em 0 .3em; }
+.post-content details.yt-source-player > summary { cursor: pointer; font-size: .85rem; color: var(--secondary); }
+.post-content details.yt-source-player .yt-embed.yt-inline { margin: .4em 0 0; }
