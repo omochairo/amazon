@@ -10,12 +10,15 @@
   x        : Buffer の createPost を saveToDraft=true で送る (Buffer の下書きに 1 件残る。X には出ない)
   threads  : 画像の container を作り、Meta が画像を取り込めたか (status) を見る。publish しない
   bluesky  : 画像を uploadBlob するだけ。投稿しない
+  pinterest: Buffer の createPost を saveToDraft=true で送る (ボード・題・リンク先を付ける)。
+             チャンネルとボードは Buffer の API から探す (--board で名前を指定。無ければ最初のボード)
 --live のときは、それぞれ 1 本だけ公開する。
 
 env:
   x       : BUFFER_ACCESS_TOKEN, BUFFER_X_CHANNEL_ID
   threads : THREADS_ACCESS_TOKEN, THREADS_USER_ID
   bluesky : BLUESKY_IDENTIFIER (旧 BLUESKY_HANDLE), BLUESKY_APP_PASSWORD
+  pinterest: BUFFER_ACCESS_TOKEN
 
 exit code: 0 = 確かめた操作が成功 / 1 = 失敗 / 2 = 入力・env の不足
 """
@@ -38,17 +41,22 @@ except Exception:
 
 from _x_text import X_LIMIT, weighted_len  # noqa: E402
 
-CHANNELS = ("x", "threads", "bluesky")
+CHANNELS = ("x", "threads", "bluesky", "pinterest")
 BLUESKY_TEXT_LIMIT = 300
 BLUESKY_BLOB_MAX = 1_000_000
 THREADS_TEXT_LIMIT = 500
+PINTEREST_TEXT_LIMIT = 500     # ピンの説明
+PINTEREST_TITLE_LIMIT = 100
 IMAGE_MAX = 5_000_000          # X の画像の上限 (5MB) に合わせる。図解は 0.4MB 前後
 UA = "omochairo-diagram-probe/1.0 (+https://navi.omcha.jp)"
 THREADS_POLL_SECONDS = 5
 THREADS_POLL_MAX = 12          # 最大 60 秒 container の status を待つ
 
 
-def build_text(text: str, link: str) -> str:
+def build_text(text: str, link: str, channel: str = "") -> str:
+    # Pinterest はリンクをピンのリンク先 (url) に付けるので、説明には入れない
+    if channel == "pinterest":
+        return text.strip()
     return f"{text.strip()}\n\n{link.strip()}"
 
 
@@ -60,6 +68,8 @@ def check_text(channel: str, full: str) -> str | None:
         return f"Threads の上限 {THREADS_TEXT_LIMIT} を超えた: {len(full)}"
     if channel == "bluesky" and len(full) > BLUESKY_TEXT_LIMIT:
         return f"Bluesky の上限 {BLUESKY_TEXT_LIMIT} を超えた: {len(full)}"
+    if channel == "pinterest" and len(full) > PINTEREST_TEXT_LIMIT:
+        return f"Pinterest の上限 {PINTEREST_TEXT_LIMIT} を超えた: {len(full)}"
     return None
 
 
@@ -130,6 +140,101 @@ def run_x(args, full: str) -> int:
     variables = {"input": buffer_input(channel_id, full, args.image_url, args.alt, args.live)}
     result = nb.graphql_request(token, nb.CREATE_POST_MUTATION, variables)
     label = "X live" if args.live else "X draft"
+    if not nb.report(result, label):
+        return 1
+    print(f"[{label}] post_id={nb.posted_id(result)}")
+    return 0
+
+
+# ---------------------------------------------------------------- Pinterest (Buffer)
+
+ORGS_QUERY = "query { account { organizations { id } } }"
+CHANNELS_QUERY = """
+query Channels($org: OrganizationId!) {
+  channels(input: { organizationId: $org }) { id service name }
+}
+""".strip()
+BOARDS_QUERY = """
+query Boards($id: ChannelId!) {
+  channel(input: { id: $id }) {
+    metadata { ... on PinterestMetadata { boards { serviceId name } } }
+  }
+}
+""".strip()
+
+
+def pin_title(title: str | None, text: str) -> str:
+    """ピンの題。指定が無ければ本文の 1 行目 (先頭の記号は外す)。"""
+    t = (title or "").strip() or text.strip().splitlines()[0].lstrip("📌 ").strip()
+    return t[:PINTEREST_TITLE_LIMIT]
+
+
+def choose_board(boards: list[dict], name: str | None) -> dict | None:
+    if not boards:
+        return None
+    if not name:
+        return boards[0]
+    for b in boards:
+        if b.get("name") == name:
+            return b
+    return None
+
+
+def find_pinterest(token: str, graphql) -> tuple[str | None, list[dict], str]:
+    """(チャンネル ID, ボード一覧, 失敗の理由) を返す。"""
+    r = graphql(token, ORGS_QUERY, {})
+    orgs = (((r.get("data") or {}).get("account") or {}).get("organizations")) or []
+    if not orgs:
+        return None, [], f"組織が取れない: {r.get('errors') or r}"
+    for org in orgs:
+        r = graphql(token, CHANNELS_QUERY, {"org": org["id"]})
+        for ch in (r.get("data") or {}).get("channels") or []:
+            if "pinterest" in str(ch.get("service", "")).lower():
+                rb = graphql(token, BOARDS_QUERY, {"id": ch["id"]})
+                meta = (((rb.get("data") or {}).get("channel") or {}).get("metadata")) or {}
+                boards = meta.get("boards") or []
+                if not boards:
+                    return ch["id"], [], f"ボードが取れない: {rb.get('errors') or rb}"
+                return ch["id"], boards, ""
+    return None, [], "Buffer に Pinterest のチャンネルが無い"
+
+
+def pinterest_input(channel_id: str, full: str, image_url: str, alt: str, live: bool,
+                    board_id: str, title: str, link: str) -> dict:
+    return {
+        "channelId": channel_id,
+        "text": full,
+        "assets": [{"image": {"url": image_url, "metadata": {"altText": alt}}}],
+        "schedulingType": "automatic",
+        "mode": "shareNow",
+        "saveToDraft": not live,
+        "source": "omochairo-diagram-probe",
+        "aiAssisted": False,
+        "metadata": {"pinterest": {"boardServiceId": board_id, "title": title, "url": link}},
+    }
+
+
+def run_pinterest(args, full: str) -> int:
+    import notify_buffer as nb
+    token = os.environ.get("BUFFER_ACCESS_TOKEN")
+    if not token:
+        print("BUFFER_ACCESS_TOKEN が要る", file=sys.stderr)
+        return 2
+    channel_id, boards, why = find_pinterest(token, nb.graphql_request)
+    if not channel_id or not boards:
+        print(f"[pinterest] {why}", file=sys.stderr)
+        return 1
+    print("[pinterest] ボード: " + " / ".join(b.get("name", "?") for b in boards))
+    board = choose_board(boards, args.board)
+    if not board:
+        print(f"[pinterest] ボード「{args.board}」が無い", file=sys.stderr)
+        return 2
+    title = pin_title(args.title, args.text)
+    print(f"[pinterest] board={board.get('name')} title={title} url={args.link}")
+    variables = {"input": pinterest_input(channel_id, full, args.image_url, args.alt, args.live,
+                                          board["serviceId"], title, args.link)}
+    result = nb.graphql_request(token, nb.CREATE_POST_MUTATION, variables)
+    label = "Pinterest live" if args.live else "Pinterest draft"
     if not nb.report(result, label):
         return 1
     print(f"[{label}] post_id={nb.posted_id(result)}")
@@ -243,6 +348,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--link", required=True)
     p.add_argument("--text", required=True)
     p.add_argument("--alt", required=True)
+    p.add_argument("--board", default=None, help="Pinterest のボード名 (無ければ最初のボード)")
+    p.add_argument("--title", default=None, help="Pinterest のピンの題 (無ければ本文の 1 行目)")
     p.add_argument("--live", action="store_true", help="本当に 1 本公開する")
     args = p.parse_args(argv)
 
@@ -250,7 +357,7 @@ def main(argv: list[str] | None = None) -> int:
         if not getattr(args, name).startswith("https://"):
             print(f"--{name.replace('_', '-')} は https:// で始める", file=sys.stderr)
             return 2
-    full = build_text(args.text, args.link)
+    full = build_text(args.text, args.link, args.channel)
     over = check_text(args.channel, full)
     if over:
         print(over, file=sys.stderr)
@@ -273,6 +380,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_x(args, full)
     if args.channel == "threads":
         return run_threads(args, full)
+    if args.channel == "pinterest":
+        return run_pinterest(args, full)
     return run_bluesky(args, full, blob, ctype)
 
 
