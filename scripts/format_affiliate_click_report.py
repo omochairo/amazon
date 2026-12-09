@@ -16,6 +16,7 @@ Actions のログ・job summary には出さない (workflow 23 の冒頭を参�
   (g) トップの区画の到達 (home_section_view ÷ トップの page_view)
   (h) クリスマスページ (/xmas-age-N/) の押された位置と、ページごとの記事へ・店へ (navi-brain#214)
   (i) 家族で遊べるゲーム (/family-games/) の押された位置と、記事へ・店へ (navi-brain#216)
+  (k) 記事のセクション (H2) の到達と、購入クリックの直前のセクション (navi-brain#165 R0)
 
 (a)〜(c)・(e)〜(h) は期間の終わりから --summary-days 日、(d) は取得した期間ぜんぶを
 7 日ずつ区切る (期間の終わりにそろえる。7 日に満たない端の週は出さない)。
@@ -39,6 +40,10 @@ BUY_BOX_LAUNCH = date(2026, 11, 13)
 # navi-brain#213: hugo/assets/js/nav_click.js が送るイベント (fetch 側の NAV_EVENTS と同じ)。
 # 行は eventName を持つので、イベントの行と明示的に分ける (購入クリックに混ぜない)。
 NAV_EVENTS = ("nav_click", "home_section_view")
+# navi-brain#165 R0: hugo/assets/js/article_section.js が送るイベント (fetch 側の ARTICLE_EVENTS と同じ)。
+# 行は pagePath を持たない (記事全体で数える)。load_rows では nav の行に入れる。
+ARTICLE_EVENTS = ("article_section_view", "article_click_section")
+ARTICLE_SECTION_ROWS = 15  # (k) の到達の表に 1 行ずつ出す H2 の数。それより後ろは 1 行にまとめる
 # トップの区画 (index.html の data-nav-section) の上からの並び。条件付きは再訪者のみ表示
 HOME_SECTIONS = ("last-diagnosis", "spotlight", "xmas", "games", "characters", "new-arrivals",
                  "age-timeline", "latest", "score", "tags", "brands", "recently-viewed", "reco")
@@ -169,7 +174,7 @@ def load_rows(path: pathlib.Path) -> tuple[list[dict], list[dict], list[dict]]:
         if not line.strip():
             continue
         r = json.loads(line)
-        if r.get("eventName") in NAV_EVENTS:
+        if r.get("eventName") in NAV_EVENTS or r.get("eventName") in ARTICLE_EVENTS:
             nav.append(r)
         elif "eventName" in r:
             events.append(r)
@@ -561,6 +566,86 @@ def table_games(clicks, events, nav) -> list[str]:
     return out
 
 
+def _section_no(slot: str) -> int | None:
+    """"h2:07" / "h2:07|buy-top" → 7。形が違えば None。"""
+    head = (slot or "").split("|", 1)[0]
+    if not head.startswith("h2:") or not head[3:].isdigit():
+        return None
+    return int(head[3:])
+
+
+def table_article_sections(nav, events, clicks) -> list[str]:
+    """(k) 記事の H2 の到達率と、購入クリックの直前のセクションの内訳 (navi-brain#165 R0)。
+
+    到達率の分母は記事ページの page_view。記事ごとに H2 の数が違うので、後ろの番号ほど
+    「その番号まである記事」が減る (到達率が下がるのは読まれないからとは限らない)。
+    そのため h2:01 に対する割合も並べる。分母は (g) と同じく、到達の行が最初に出た日以降。
+    """
+    views: dict[int, int] = defaultdict(int)
+    first_dates = []
+    for r in nav:
+        if r.get("eventName") != "article_section_view":
+            continue
+        n = _section_no(r.get("slot", ""))
+        if n is None:
+            continue
+        views[n] += int(r.get("eventCount", 0))
+        if _is_iso_date(r.get("date")):
+            first_dates.append(str(r.get("date")))
+    by_sec: dict[int, int] = defaultdict(int)
+    by_sec_cta: dict[int, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for r in nav:
+        if r.get("eventName") != "article_click_section":
+            continue
+        slot = r.get("slot", "")
+        n = _section_no(slot)
+        if n is None:
+            continue
+        cta = slot.split("|", 1)[1] if "|" in slot else "(不明)"
+        c = int(r.get("eventCount", 0))
+        by_sec[n] += c
+        by_sec_cta[n][cta] += c
+        if _is_iso_date(r.get("date")):
+            first_dates.append(str(r.get("date")))
+    if not views and not by_sec:
+        return ["まだデータがありません（計測: hugo/assets/js/article_section.js）"]
+    first = min(first_dates) if first_dates else None
+    pv = _sum(r for r in events if r.get("eventName") == "page_view"
+              and _ARTICLE_RE.match(r.get("pagePath") or "")
+              and (first is None or str(r.get("date")) >= first))
+    base = views.get(1, 0)
+    out = ["到達 (`article_section_view`: 本文の H2 が画面内に連続 2 秒)", ""]
+    rows = []
+    for n in sorted(views):
+        if n > ARTICLE_SECTION_ROWS:
+            break
+        rows.append([f"`h2:{n:02d}`", views[n], _rate(views[n], pv), _rate(views[n], base)])
+    rest = sum(v for n, v in views.items() if n > ARTICLE_SECTION_ROWS)
+    if rest:
+        rows.append([f"`h2:{ARTICLE_SECTION_ROWS + 1:02d}` 以降", rest, "—", "—"])
+    out += _table(["セクション", "到達", "到達率", "h2:01 比"], rows, align="lrrr")
+    since = f"（{first} 以降）" if first else ""
+    out += ["", f"到達率の分母 = 記事ページの page_view {pv}{since}。"
+                "番号が後ろほど、その番号まである記事が減る点に注意"]
+    total = sum(by_sec.values())
+    out += ["", "購入クリックの直前のセクション (`article_click_section`)", ""]
+    if not total:
+        return out + ["(article_click_section なし)"]
+    rows = []
+    for n in sorted(by_sec):
+        ranked = sorted(by_sec_cta[n].items(), key=lambda kv: (-kv[1], kv[0]))[:3]
+        rows.append([f"`h2:{n:02d}`" + ("（最初の H2 より上）" if n == 0 else ""),
+                     by_sec[n], _rate(by_sec[n], total),
+                     "・".join(f"{k} {v}" for k, v in ranked)])
+    out += _table(["セクション", "クリック", "割合", "押された位置 (上位 3)"], rows, align="lrrl")
+    art_clicks = _sum(r for r in clicks if _ARTICLE_RE.match(r.get("pagePath") or "")
+                      and (first is None or str(r.get("date")) >= first))
+    out += ["", f"同じ期間の記事ページの affiliate_click {art_clicks}（差は article_section.js を"
+                "読まない古い HTML と、本文に H2 の無い記事の分）"]
+    return out
+
+
+
 # ---------------------------------------------------------------- 全体
 
 def build_report(clicks: list[dict], events: list[dict], meta: dict, *,
@@ -621,6 +706,8 @@ def build_report(clicks: list[dict], events: list[dict], meta: dict, *,
         import article_type_report  # navi-brain#165 T7
         out += ["", "### (j) 記事の型ごとの成果 (検索 → page_view → 購入クリック)", ""]
         out += article_type_report.table_article_types(s_clicks, s_events, s_start, end, repo_root)
+    out += ["", "### (k) 記事のセクションの到達と購入クリックの直前のセクション", ""]
+    out += table_article_sections(s_nav, s_events, s_clicks)
     out += ["", f"<sub>fetched_at: {meta.get('fetched_at', '')}</sub>", ""]
     return "\n".join(out)
 

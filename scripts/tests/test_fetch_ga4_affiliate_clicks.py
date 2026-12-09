@@ -223,7 +223,7 @@ def test_fetch_combines_both_queries():
     clicks = _resp([(["20261105", "/products/b0bsh34yr8/", "buy-top", "amazon", "B0BSH34YR8"], 2)])
     events = _resp([(["20261105", "/products/b0bsh34yr8/", "page_view"], 9)],
                    subject_to_thresholding=True)
-    client = FakeClient([clicks, events, _resp([])])
+    client = FakeClient([clicks, events, _resp([]), _resp([])])
     out = m.fetch(client, "1", date(2026, 11, 1), date(2026, 11, 7))
     assert out["meta"]["range"] == {"start": "2026-11-01", "end": "2026-11-07"}
     assert out["meta"]["host"] == "navi.omcha.jp"
@@ -236,11 +236,11 @@ def test_fetch_includes_nav_rows():
     clicks = _resp([(["20261105", "/", "hero:x", "amazon", "B0BSH34YR8"], 1)])
     events = _resp([(["20261105", "/", "page_view"], 9)])
     nav = _resp([(["20261126", "/", "home_section_view", "sec:latest"], 4)])
-    client = FakeClient([clicks, events, nav])
+    client = FakeClient([clicks, events, nav, _resp([])])
     out = m.fetch(client, "1", date(2026, 11, 1), date(2026, 11, 7))
     assert out["nav"] == [{"date": "2026-11-26", "pagePath": "/", "eventName": "home_section_view",
                            "slot": "sec:latest", "eventCount": 4}]
-    assert len(client.requests) == 3
+    assert len(client.requests) == 4
     assert [d.name for d in client.requests[2].dimensions][-1] == "customEvent:slot"
 
 
@@ -263,6 +263,54 @@ def test_fetch_keeps_main_rows_when_nav_query_fails():
     assert not any("bad dimension" in w for w in out["meta"]["warnings"])
 
 
+
+# ---------------------------------------------------------------- 記事のセクション (navi-brain#165 R0)
+
+def test_article_request_dims_filter_and_order():
+    req = m.build_request("123", date(2026, 12, 1), date(2026, 12, 28), m.ARTICLE_DIMS,
+                          m.article_filter())
+    # 記事ごとには見ないので pagePath を取らない。カスタムディメンションは登録済みの slot だけ
+    assert [d.name for d in req.dimensions] == ["date", "eventName", "customEvent:slot"]
+    assert _filter_fields(req.dimension_filter) == [
+        ("hostName", "navi.omcha.jp", "EXACT"),
+        ("eventName", ("article_section_view", "article_click_section"))]
+    assert [o.dimension.dimension_name for o in req.order_bys] == m.ARTICLE_DIMS
+
+
+def test_article_event_names_exist_in_site_js():
+    import pathlib
+    js = (pathlib.Path(__file__).resolve().parents[2] / "hugo/assets/js/article_section.js"
+          ).read_text(encoding="utf-8")
+    for name in m.ARTICLE_EVENTS:
+        assert f"'{name}'" in js, name
+
+
+def test_fetch_includes_article_rows():
+    art = _resp([(["20261212", "article_click_section", "h2:03|buy-top"], 2)])
+    client = FakeClient([_resp([]), _resp([]), _resp([]), art])
+    out = m.fetch(client, "1", date(2026, 12, 1), date(2026, 12, 14))
+    assert out["article"] == [{"date": "2026-12-12", "eventName": "article_click_section",
+                               "slot": "h2:03|buy-top", "eventCount": 2}]
+    assert out["meta"]["warnings"] == []
+
+
+def test_fetch_keeps_other_rows_when_article_query_fails():
+    class _Boom(FakeClient):
+        def run_report(self, req):
+            if len(self.requests) == 3:
+                self.requests.append(req)
+                raise RuntimeError("400 bad dimension")
+            return super().run_report(req)
+
+    clicks = _resp([(["20261105", "/p/", "buy-top", "amazon", "B0BSH34YR8"], 2)])
+    nav = _resp([(["20261126", "/", "nav_click", "menu:home"], 1)])
+    out = m.fetch(_Boom([clicks, _resp([]), nav]), "1", date(2026, 11, 1), date(2026, 11, 7))
+    assert len(out["clicks"]) == 1 and len(out["nav"]) == 1 and out["article"] == []
+    assert any(w.startswith("記事のセクションの取得") and "RuntimeError" in w
+               for w in out["meta"]["warnings"])
+    assert not any("bad dimension" in w for w in out["meta"]["warnings"])
+
+
 # ---------------------------------------------------------------- main
 
 def test_main_writes_jsonl_and_meta(tmp_path, monkeypatch, capsys):
@@ -273,7 +321,9 @@ def test_main_writes_jsonl_and_meta(tmp_path, monkeypatch, capsys):
            "events": [{"date": "2026-11-05", "pagePath": "/", "eventName": "page_view",
                        "eventCount": 4}],
            "nav": [{"date": "2026-11-26", "pagePath": "/", "eventName": "nav_click",
-                    "slot": "menu:home", "eventCount": 2}]}
+                    "slot": "menu:home", "eventCount": 2}],
+           "article": [{"date": "2026-12-12", "eventName": "article_section_view",
+                        "slot": "h2:01", "eventCount": 5}]}
     monkeypatch.setattr(m, "fetch", lambda *a, **k: out)
     monkeypatch.setattr(m, "_load_credentials", lambda s: None)
 
@@ -291,8 +341,10 @@ def test_main_writes_jsonl_and_meta(tmp_path, monkeypatch, capsys):
     raw = rows_path.read_bytes()
     assert b"\r\n" not in raw
     lines = [json.loads(x) for x in raw.decode("utf-8").splitlines()]
-    assert len(lines) == 3 and lines[1]["eventName"] == "page_view"
+    assert len(lines) == 4 and lines[1]["eventName"] == "page_view"
     assert lines[2]["eventName"] == "nav_click" and lines[2]["slot"] == "menu:home"
+    assert lines[3] == {"date": "2026-12-12", "eventName": "article_section_view",
+                        "slot": "h2:01", "eventCount": 5}
     assert json.loads(meta_path.read_text(encoding="utf-8"))["warnings"] == ["W"]
     assert "::warning::W" in capsys.readouterr().out
 

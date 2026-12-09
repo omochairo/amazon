@@ -468,3 +468,76 @@ def test_games_no_data():
     md = f.build_report([click("2026-11-27", ART, "buy-top")], [], META_NAV)
     assert "### (i)" in md
     assert "まだデータがありません（`/family-games/` の page_view・クリックが無い）" in md
+
+
+# ---------------------------------------------------------------- (k) 記事のセクション (navi-brain#165 R0)
+
+def art_row(d, name, slot, n=1):
+    """fetch の 4 本目の行。pagePath を持たない。"""
+    return {"date": d, "eventName": name, "slot": slot, "eventCount": n}
+
+
+def test_load_rows_puts_article_rows_in_nav(tmp_path):
+    p = tmp_path / "rows.jsonl"
+    p.write_text("\n".join(json.dumps(r) for r in [
+        click("2026-11-28", ART, "buy-top"),
+        event("2026-11-28", ART, "page_view"),
+        art_row("2026-11-28", "article_section_view", "h2:01", 3),
+        art_row("2026-11-28", "article_click_section", "h2:02|buy-top", 1)]) + "\n",
+        encoding="utf-8")
+    clicks, events, nav = f.load_rows(p)
+    assert len(clicks) == 1 and [r["eventName"] for r in events] == ["page_view"]
+    assert sorted(r["eventName"] for r in nav) == ["article_click_section", "article_section_view"]
+
+
+def test_article_event_names_match_fetch_and_site_js():
+    import pathlib
+    from scripts import fetch_ga4_affiliate_clicks as m
+    assert f.ARTICLE_EVENTS == m.ARTICLE_EVENTS
+    js = (pathlib.Path(__file__).resolve().parents[2] / "hugo/assets/js/article_section.js"
+          ).read_text(encoding="utf-8")
+    for name in f.ARTICLE_EVENTS:
+        assert f"'{name}'" in js, name
+
+
+@pytest.mark.parametrize("slot,no", [
+    ("h2:01", 1), ("h2:110", 110), ("h2:00|sticky", 0), ("h2:07|price-card", 7),
+    ("sec:latest", None), ("h2:", None), ("h2:x|buy", None), ("", None),
+])
+def test_section_no(slot, no):
+    assert f._section_no(slot) == no
+
+
+def test_article_sections_table():
+    nav = [
+        art_row("2026-11-28", "article_section_view", "h2:01", 80),
+        art_row("2026-11-29", "article_section_view", "h2:01", 20),
+        art_row("2026-11-29", "article_section_view", "h2:02", 50),
+        art_row("2026-11-29", "article_section_view", "h2:16", 2),   # 15 より後ろは 1 行に
+        art_row("2026-11-29", "article_section_view", "h2:20", 1),
+        art_row("2026-11-29", "article_section_view", "bad", 9),     # 形が違う行は数えない
+        art_row("2026-11-28", "article_click_section", "h2:00|sticky", 1),
+        art_row("2026-11-29", "article_click_section", "h2:02|buy-top", 3),
+        art_row("2026-11-29", "article_click_section", "h2:02|price-card", 4),
+        nav_row("2026-11-29", "/", "home_section_view", "sec:latest", 7),  # 別の表の行
+    ]
+    events = [event("2026-11-27", ART, "page_view", 999),   # 計測が出る前の日は分母に入れない
+              event("2026-11-28", ART, "page_view", 150), event("2026-11-29", ART, "page_view", 50),
+              event("2026-11-29", "/", "page_view", 500)]  # 記事でないページ
+    clicks = [click("2026-11-29", ART, "buy-top", n=9), click("2026-11-29", "/", "hero:x", n=5)]
+    md = f.build_report(clicks, events, META_NAV, nav=nav)
+    k = _rows_of(md, "### (k)")
+    assert k[0] == "| セクション | 到達 | 到達率 | h2:01 比 |"
+    assert k[1] == "| `h2:01` | 100 | 50.0% | 100.0% |"
+    assert k[2] == "| `h2:02` | 50 | 25.0% | 50.0% |"
+    assert k[3] == "| `h2:16` 以降 | 3 | — | — |"
+    assert "記事ページの page_view 200（2026-11-28 以降）" in md
+    assert "| `h2:00`（最初の H2 より上） | 1 | 12.5% | sticky 1 |" in md
+    assert "| `h2:02` | 7 | 87.5% | price-card 4・buy-top 3 |" in md
+    assert "記事ページの affiliate_click 9" in md
+
+
+def test_article_sections_no_data():
+    md = f.build_report([click("2026-11-27", ART, "buy-top")], [], META_NAV)
+    assert "### (k)" in md
+    assert "まだデータがありません（計測: hugo/assets/js/article_section.js）" in md
