@@ -2,6 +2,7 @@
 
 AI のチャット・検索 (ChatGPT・Perplexity・Gemini など) から navi へ来た訪問を、
 GA4 から取り出して週次の表 (Markdown) にする。read-only。
+同じデータから SNS (X・Threads・Bluesky など) 経由の訪問の週別の表も出す (amazon-navi-brain#140)。
 
   python scripts/ai_referrals.py fetch  --out rows.json     # GA4 から取る (要 GA4_SA_JSON / GA4_PROPERTY_ID)
   python scripts/ai_referrals.py format --rows rows.json --out report.md   # 表にする (API は呼ばない)
@@ -64,6 +65,18 @@ AI_SERVICES: tuple[tuple[str, tuple[str, ...]], ...] = (
                      "kimi.moonshot.cn", "kimi.com", "chat.qwen.ai", "duck.ai")),
 )
 SERVICE_NAMES = tuple(name for name, _ in AI_SERVICES)
+
+# SNS から来た訪問 (amazon-navi-brain#140)。SNS を続けるかを、表示回数ではなく navi への
+# 訪問とクリックで判断するための表。取得は AI と同じ sources / clicks を使い、GA4 を余分に呼ばない。
+# 記事リンク投稿 (20-sns-publish.yml) は X・Threads・Bluesky に毎日 1 本出ている。
+SNS_SERVICES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("X", ("x.com", "t.co", "twitter.com")),
+    ("Threads", ("threads.net", "threads.com")),
+    ("Bluesky", ("bsky.app", "bsky.social")),
+    ("Instagram", ("instagram.com",)),
+    ("Facebook", ("facebook.com", "fb.com")),
+)
+SNS_NAMES = tuple(name for name, _ in SNS_SERVICES)
 # 未分類のうち「AI らしい」参照元を拾うための語 (リストを足す手がかりにだけ使う)
 AI_HINT_RE = re.compile(r"(gpt|openai|llm|chat|copilot|gemini|claude|perplexity|\bai\b|\.ai$)")
 
@@ -81,6 +94,18 @@ def classify(source: str) -> str | None:
     if not s:
         return None
     for name, domains in AI_SERVICES:
+        for d in domains:
+            if s == d or s.endswith("." + d):
+                return name
+    return None
+
+
+def classify_sns(source: str) -> str | None:
+    """sessionSource → SNS の名前 (l.threads.net・m.facebook.com などのサブドメインも当てる)。"""
+    s = _normalize(source)
+    if not s:
+        return None
+    for name, domains in SNS_SERVICES:
         for d in domains:
             if s == d or s.endswith("." + d):
                 return name
@@ -203,6 +228,36 @@ def _pct(n: int, d: int) -> str:
     return f"{n / d * 100:.1f}%" if d else "—"
 
 
+def _sns_section(sources: list[dict], clicks: list[dict], weeks: list[tuple[date, date]]) -> list[str]:
+    """SNS ごとの週別のセッションとクリック。各セルは「セッション / クリック」。"""
+    lines = ["### SNS 経由の訪問（週ごと・セッション / クリック）", ""]
+    lines += ["SNS の投稿のリンクを押して来たセッションです（アプリ内ブラウザで参照元が落ちた訪問は"
+              "「direct」になり、ここには入りません）。クリックは `affiliate_click` の数です。", ""]
+    head = ["週"] + list(SNS_NAMES) + ["SNS 計", "SNS の割合"]
+    lines += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    for span in weeks:
+        sess: dict[str, int] = defaultdict(int)
+        clk: dict[str, int] = defaultdict(int)
+        total = 0
+        for r in sources:
+            if not _in(r.get("date", ""), span):
+                continue
+            total += int(r.get("sessions", 0))
+            name = classify_sns(r.get("sessionSource", ""))
+            if name:
+                sess[name] += int(r.get("sessions", 0))
+        for r in clicks:
+            name = classify_sns(r.get("sessionSource", ""))
+            if name and _in(r.get("date", ""), span):
+                clk[name] += int(r.get("eventCount", 0))
+        s_all, c_all = sum(sess.values()), sum(clk.values())
+        cells = [f"{span[0]:%m/%d}〜{span[1]:%m/%d}"] + [f"{sess[n]} / {clk[n]}" for n in SNS_NAMES]
+        cells += [f"{s_all} / {c_all}", _pct(s_all, total)]
+        lines.append("| " + " | ".join(cells) + " |")
+    lines.append("")
+    return lines
+
+
 def build_report(data: dict[str, Any], *, landing_top: int = 20) -> str:
     meta = data.get("meta") or {}
     rng = meta.get("range") or {}
@@ -288,6 +343,9 @@ def build_report(data: dict[str, Any], *, landing_top: int = 20) -> str:
         lines += ["| 参照元 | セッション |", "|---|---|"]
         lines += [f"| `{_cell(s)}` | {n} |" for s, n in sorted(hints.items(), key=lambda kv: (-kv[1], kv[0]))[:20]]
         lines.append("")
+
+    # (5) SNS 経由の訪問 (amazon-navi-brain#140)
+    lines += _sns_section(sources, clicks, weeks)
 
     for w in meta.get("warnings") or []:
         lines.append(f"> ⚠️ {w}")
