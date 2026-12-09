@@ -1012,7 +1012,6 @@ body.lightbox-lock { overflow: hidden; }
   .keepa-graph,
   .price-history-block,
   .product-slideshow,
-  .link-report-flag,
   .auto-gen-notice,
   .price-card-cta,
   .price-card-nolink,
@@ -4955,20 +4954,6 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   color: #c4b5fd;
   border-color: #4c1d95;
 }
-
-/* ---------- リンク誤報告フラグ (Issue #515) ---------- */
-.post-content .link-report-flag {
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  color: #cbd5e1;
-  text-decoration: none;
-  font-size: 0.95rem;
-  line-height: 1;
-  padding: 2px 4px;
-  border-radius: 4px;
-}
-[data-theme="dark"] .post-content .link-report-flag { color: #64748b; }
 
 /* ---------- 最安値通知 (best-deal) ---------- */
 .post-content .best-deal {

@@ -5542,7 +5542,7 @@ def main() -> None:
                 target_age_raw, baby_registry_url, override
             )
 
-            # Issue #515: link_report_flag macro が記事 URL 構築用に slug を参照する。
+            # テンプレートへ slug を渡す (Issue #515 の報告フラグは #12830 系の見直しで外した)。
             data["slug"] = slug
             page_asin = _resolve_page_asin(data.get("product"), slug)
             # #1980: query_intent_map にこのページの主要検索意図があれば post.md.j2 の
