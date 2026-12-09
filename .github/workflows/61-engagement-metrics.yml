@@ -25,10 +25,10 @@ on:
         type: number
         default: 3
       source:
-        description: '測る投稿（all / engagement / article = 記事投稿の X だけ。過去分の取り直し用）'
+        description: '測る投稿（all / engagement / article = 記事投稿の X だけ / diagram = 図解投稿だけ。過去分の取り直し用）'
         required: false
         type: choice
-        options: [all, engagement, article]
+        options: [all, engagement, article, diagram]
         default: all
   schedule:
     - cron: '0 3 * * *'   # 12:00 JST

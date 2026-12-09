@@ -1,0 +1,339 @@
+"""omcha.jp の図解 + 記事リンクを 1 日 1 本、X・Threads・Bluesky に画像付きで投稿する (amazon-navi-brain#140)。
+
+workflow 69 が毎日 1 回回す。候補は omcha.jp の WordPress の公開 API だけで決める
+(K8 の待ち行列は使わない):
+
+  1. メディアを "zukai" で探す (slug が `<記事の slug>-zukai` の JPEG。新しい順)
+  2. 記事を slug で引き、公開中で、本文にその画像の URL が入っているものだけを候補にする
+     (公開保留の図解・差し替え前の古い図解を流さない)
+  3. data/diagram_posts.json の posted に無い記事のうち、いちばん新しい図解を 1 本選ぶ
+
+本文は画像の alt から作る (AI は使わない)。リンクには SNS ごとに UTM を付ける。
+投稿の ID は data/diagram_posts.json に書き、61 (fetch_engagement_metrics.py) が反応を測る。
+
+  python scripts/diagram_post.py --dry-run                 # 選んで本文を出すだけ
+  python scripts/diagram_post.py --live --state data/diagram_posts.json
+
+exit code: 0 = 1 つ以上の SNS に出せた (dry-run は選べた) / 1 = 全部失敗 / 3 = 候補なし
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+import probe_diagram_post as probe  # noqa: E402  (画像の取得・Buffer/Bluesky の組み立てを共有する)
+from _x_text import X_LIMIT, weighted_len  # noqa: E402
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_STATE = REPO_ROOT / "data" / "diagram_posts.json"
+WP_BASE = "https://omcha.jp/wp-json/wp/v2"
+MEDIA_PAGES = 5                # 100 件 × 5 ページまで見る
+MAX_ARTICLE_LOOKUPS = 15       # 1 回に記事を引く上限 (候補が本文に入っていない場合の読み飛ばし)
+SLUG_RE = re.compile(r"^(?P<slug>.+)-zukai(?:-\d+)?$")
+CHANNELS = ("x", "threads", "bluesky")
+UTM = "utm_source={src}&utm_medium=social&utm_campaign=zukai"
+NO_CANDIDATE_EXIT = 3
+UA = "omochairo-diagram-post/1.0 (+https://navi.omcha.jp)"
+
+
+# ---------------------------------------------------------------- 状態
+
+def load_state(path: Path) -> dict:
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        state = {}
+    if not isinstance(state, dict):
+        state = {}
+    if not isinstance(state.get("posted"), dict):
+        state["posted"] = {}
+    return state
+
+
+def merge_posted(state: dict, others: list[dict]) -> dict:
+    """滞留している書き戻し PR の posted を取り込む (同じ記事を二度出さないため)。"""
+    for o in others:
+        for k, v in (o.get("posted") or {}).items():
+            state["posted"].setdefault(k, v)
+    return state
+
+
+# ---------------------------------------------------------------- 候補
+
+def _get_json(url: str):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def list_diagram_media(get=_get_json) -> list[dict]:
+    """slug が -zukai で終わる JPEG のメディアを新しい順に返す。"""
+    out: list[dict] = []
+    for page in range(1, MEDIA_PAGES + 1):
+        q = urllib.parse.urlencode({
+            "search": "zukai", "per_page": 100, "page": page, "orderby": "date", "order": "desc",
+            "_fields": "id,slug,date,alt_text,source_url,mime_type",
+        })
+        try:
+            items = get(f"{WP_BASE}/media?{q}")
+        except Exception as e:  # noqa: BLE001  (ページ切れは 400 で返る)
+            if page == 1:
+                raise
+            print(f"[media] page {page} で終わり: {type(e).__name__}")
+            break
+        if not items:
+            break
+        for m in items:
+            if m.get("mime_type") == "image/jpeg" and SLUG_RE.match(m.get("slug") or ""):
+                out.append(m)
+        if len(items) < 100:
+            break
+    return out
+
+
+def find_article(media: dict, get=_get_json) -> dict | None:
+    """図解の記事を返す。公開中で本文にその画像が入っていなければ None。"""
+    slug = SLUG_RE.match(media["slug"]).group("slug")
+    q = urllib.parse.urlencode({"slug": slug, "_fields": "id,link,status,title,content"})
+    posts = get(f"{WP_BASE}/posts?{q}")
+    if not posts:
+        return None
+    p = posts[0]
+    if p.get("status") != "publish":
+        return None
+    src = media.get("source_url") or ""
+    stem = src.rsplit(".", 1)[0]   # 縮小版 (-768x1024.jpg など) でも入っていればよい
+    if not stem or stem not in ((p.get("content") or {}).get("rendered") or ""):
+        return None
+    return p
+
+
+def pick(state: dict, get=_get_json) -> tuple[dict, dict] | None:
+    posted = state["posted"]
+    lookups = 0
+    seen: set[str] = set()
+    for m in list_diagram_media(get):
+        slug = SLUG_RE.match(m["slug"]).group("slug")
+        if slug in seen:
+            continue
+        seen.add(slug)
+        if any(rec.get("slug") == slug for rec in posted.values()):
+            continue
+        if lookups >= MAX_ARTICLE_LOOKUPS:
+            break
+        lookups += 1
+        art = find_article(m, get)
+        if art and str(art["id"]) not in posted:
+            return m, art
+        print(f"[pick] skip {slug}: 公開中の記事の本文に図解が無い")
+    return None
+
+
+# ---------------------------------------------------------------- 本文
+
+def _html_unescape(s: str) -> str:
+    import html
+    return html.unescape(re.sub(r"<[^>]+>", "", s or "")).strip()
+
+
+def compose(alt: str, title: str) -> tuple[str, str]:
+    """(見出し, 説明) を alt から作る。alt の形は「<見出し>の図解。<A>・<B>・<C>を1枚にまとめた」。"""
+    alt = (alt or "").strip()
+    if "の図解。" in alt:
+        head, rest = alt.split("の図解。", 1)
+        rest = rest.strip().rstrip("。")
+        if rest.endswith("を1枚にまとめた"):
+            rest = rest[: -len("を1枚にまとめた")] + "を1枚の図解にまとめました。"
+        elif rest:
+            rest += "。"
+        return head.strip(), rest
+    return _html_unescape(title), "1枚の図解にまとめました。"
+
+
+def link_for(article_link: str, channel: str) -> str:
+    sep = "&" if "?" in article_link else "?"
+    return f"{article_link}{sep}{UTM.format(src=channel)}"
+
+
+def _fits(channel: str, full: str) -> bool:
+    if channel == "x":
+        return weighted_len(full) <= X_LIMIT - 5
+    if channel == "bluesky":
+        return len(full) <= probe.BLUESKY_TEXT_LIMIT
+    return len(full) <= probe.THREADS_TEXT_LIMIT
+
+
+def build_post(channel: str, head: str, rest: str, link: str) -> str:
+    """上限に収まるように、説明 → 見出しの順に削る。リンクは必ず残す。"""
+    for text in (f"📌 {head}\n\n{rest}" if rest else f"📌 {head}", f"📌 {head}"):
+        full = probe.build_text(text, link)
+        if _fits(channel, full):
+            return full
+    h = head
+    while h and not _fits(channel, probe.build_text(f"📌 {h}…", link)):
+        h = h[:-1]
+    return probe.build_text(f"📌 {h}…", link)
+
+
+# ---------------------------------------------------------------- 投稿
+
+def post_x(full: str, image_url: str, alt: str) -> str | None:
+    import notify_buffer as nb
+    token, channel_id = os.environ.get("BUFFER_ACCESS_TOKEN"), os.environ.get("BUFFER_X_CHANNEL_ID")
+    if not token or not channel_id:
+        print("[X] BUFFER_ACCESS_TOKEN / BUFFER_X_CHANNEL_ID が無い", file=sys.stderr)
+        return None
+    res = nb.graphql_request(token, nb.CREATE_POST_MUTATION,
+                             {"input": probe.buffer_input(channel_id, full, image_url, alt, live=True)})
+    return nb.posted_id(res) if nb.report(res, "X") else None
+
+
+def post_threads(full: str, image_url: str, alt: str) -> str | None:
+    import notify_threads as nt
+    token, user_id = os.environ.get("THREADS_ACCESS_TOKEN"), os.environ.get("THREADS_USER_ID")
+    if not token or not user_id:
+        print("[Threads] THREADS_ACCESS_TOKEN / THREADS_USER_ID が無い", file=sys.stderr)
+        return None
+    cid = nt._report("Threads container", nt._post(f"{nt.GRAPH_BASE}/{user_id}/threads", {
+        "media_type": "IMAGE", "image_url": image_url, "text": full, "alt_text": alt, "access_token": token,
+    }))
+    if not cid:
+        return None
+    for _ in range(probe.THREADS_POLL_MAX):
+        q = urllib.parse.urlencode({"fields": "status", "access_token": token})
+        try:
+            with urllib.request.urlopen(f"{nt.GRAPH_BASE}/{cid}?{q}", timeout=30) as r:
+                status = json.loads(r.read().decode("utf-8")).get("status", "")
+        except Exception:  # noqa: BLE001  (URL に token が入るので中身は出さない)
+            status = ""
+        if status in ("FINISHED", "ERROR", "EXPIRED"):
+            break
+        time.sleep(probe.THREADS_POLL_SECONDS)
+    if status != "FINISHED":
+        print(f"[Threads] 画像を取り込めなかった (status={status or '不明'})", file=sys.stderr)
+        return None
+    return nt._report("Threads publish", nt.publish_container(user_id, token, cid))
+
+
+def post_bluesky(full: str, link: str, blob: bytes, ctype: str, alt: str) -> str | None:
+    import notify_bluesky as nbs
+    ident = os.environ.get("BLUESKY_IDENTIFIER") or os.environ.get("BLUESKY_HANDLE")
+    pw = os.environ.get("BLUESKY_APP_PASSWORD")
+    pds = os.environ.get("BLUESKY_PDS", nbs.DEFAULT_PDS).rstrip("/")
+    if not ident or not pw:
+        print("[Bluesky] BLUESKY_IDENTIFIER / BLUESKY_APP_PASSWORD が無い", file=sys.stderr)
+        return None
+    if len(blob) > probe.BLUESKY_BLOB_MAX:
+        print(f"[Bluesky] 画像が {len(blob)} bytes で上限超え", file=sys.stderr)
+        return None
+    sess = nbs.create_session(pds, ident, pw)
+    if not nbs._report("createSession", sess):
+        return None
+    up = nbs.upload_blob(pds, sess.get("accessJwt"), blob, ctype if ctype.startswith("image/") else "image/jpeg")
+    if not nbs._report("uploadBlob", up) or not up.get("blob"):
+        return None
+    rec = probe.bluesky_record(full, link, up["blob"], alt, probe.jpeg_size(blob))
+    res = nbs.create_record(pds, sess.get("accessJwt"), sess.get("did"), rec)
+    if not nbs._report("createRecord", res):
+        return None
+    print(f"[Bluesky] OK uri={res.get('uri')}")
+    return res.get("uri")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--dry-run", action="store_true", help="選んで本文を出すだけ")
+    mode.add_argument("--live", action="store_true", help="本当に投稿して state に書く")
+    ap.add_argument("--state", type=Path, default=DEFAULT_STATE)
+    ap.add_argument("--absorb", type=Path, action="append", default=[],
+                    help="滞留している書き戻し PR の diagram_posts.json (posted を取り込む)")
+    ap.add_argument("--channels", default=",".join(CHANNELS))
+    args = ap.parse_args(argv)
+    channels = [c for c in args.channels.split(",") if c]
+    if not channels or any(c not in CHANNELS for c in channels):
+        print(f"--channels は {CHANNELS} から選ぶ", file=sys.stderr)
+        return 2
+
+    state = merge_posted(load_state(args.state), [load_state(p) for p in args.absorb])
+    chosen = pick(state)
+    if not chosen:
+        print("[pick] 候補なし (新しい図解が公開されるまで待つ)")
+        if args.live and args.absorb:
+            args.state.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return NO_CANDIDATE_EXIT
+    media, art = chosen
+    alt = (media.get("alt_text") or "").strip() or _html_unescape(art["title"]["rendered"])
+    head, rest = compose(alt, art["title"]["rendered"])
+    image_url = media["source_url"]
+    posts = {c: build_post(c, head, rest, link_for(art["link"], c)) for c in channels}
+    print(f"[pick] post_id={art['id']} slug={media['slug']} image={image_url}")
+    for c, full in posts.items():
+        print(f"--- {c} ---\n{full}")
+    if args.dry_run:
+        return 0
+
+    try:
+        blob, ctype = probe.fetch_image(image_url)
+    except Exception as e:  # noqa: BLE001
+        print(f"[image] 取れない: {type(e).__name__}: {e}", file=sys.stderr)
+        return 1
+    if not ctype.startswith("image/") or not blob or len(blob) > probe.IMAGE_MAX:
+        print(f"[image] 使えない応答: type={ctype} size={len(blob)}", file=sys.stderr)
+        return 1
+
+    def _safe(label, fn, *a):
+        # 1 つの SNS の例外 (timeout など) で落ちると、先に出せた SNS の記録が残らず翌日に
+        # 二重投稿になる。例外はその SNS の失敗として扱う (中身は token を含みうるので型名だけ)。
+        try:
+            return fn(*a)
+        except Exception as e:  # noqa: BLE001
+            print(f"[{label}] 例外で失敗: {type(e).__name__}", file=sys.stderr)
+            return None
+
+    # 失敗した SNS は null で記録し、やり直さない (記事単位で 1 回だけ出す。成功した SNS への再投稿を防ぐ)。
+    result: dict[str, dict | None] = {}
+    if "x" in posts:
+        pid = _safe("X", post_x, posts["x"], image_url, alt)
+        result["x"] = {"post_id": pid, "text": posts["x"]} if pid else None
+    if "threads" in posts:
+        pid = _safe("Threads", post_threads, posts["threads"], image_url, alt)
+        result["threads"] = {"post_id": pid, "text": posts["threads"]} if pid else None
+    if "bluesky" in posts:
+        uri = _safe("Bluesky", post_bluesky, posts["bluesky"], link_for(art["link"], "bluesky"), blob, ctype, alt)
+        result["bluesky"] = {"uri": uri} if uri else None
+
+    if not any(result.values()):
+        print("[post] 全部の SNS で失敗。state は書かない (次回に同じ図解をやり直す)", file=sys.stderr)
+        if args.absorb:
+            args.state.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return 1
+    state["posted"][str(art["id"])] = {
+        "slug": SLUG_RE.match(media["slug"]).group("slug"),
+        "media_id": media["id"],
+        "image": image_url,
+        "published_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        **result,
+    }
+    args.state.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    ok = [c for c, v in result.items() if v]
+    print(f"[post] 出せた: {', '.join(ok)} / 失敗: {', '.join(c for c, v in result.items() if not v) or 'なし'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
