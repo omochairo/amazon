@@ -342,6 +342,42 @@ class DedupeSameProductTest(unittest.TestCase):
                 self._named("B", 90, "ピタゴラス BASIC ボールコースターサウンド")]
         self.assertEqual([r.asin for r in bch.dedupe_same_product(pool)], ["A"])
 
+    def test_listed_asin_group_is_same(self):
+        # 名前の判定では拾えない色違いは SAME_PRODUCT_ASINS の組で 1 件にする (navi-brain#240)
+        pool = [self._named("B0D2CKNQWY", 95, "あんよでキック！感覚が育つ4WAYバイリンガル・ピアノジム"),
+                self._named("B", 90, "べつの商品"),
+                self._named("B0GBTC7MJV", 85, "あんよでキック ピアノジム")]
+        self.assertEqual([r.asin for r in bch.dedupe_same_product(pool)], ["B0D2CKNQWY", "B"])
+        self.assertEqual([r.asin for r in bch.dedupe_same_product(pool[::-1])], ["B0GBTC7MJV", "B"])
+
+    def test_theme_brand_cap_applies_to_list_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            adir = pathlib.Path(tmp) / "articles"
+            adir.mkdir()
+            brands = ["ACME"] * 8 + ["BETA"] * 2
+            for i, brand in enumerate(brands):
+                asin = f"B0CAP{i}"
+                doc = {
+                    "slug": f"eigo-{asin}", "title": "英語のおもちゃ", "tags": ["英語"],
+                    "product": {
+                        "asin": asin, "name": f"商品その{i}番の英語トイ", "brand": brand,
+                        "ivs_score": 4.9 - i * 0.05, "best_price": 2000,
+                        "best_platform": "amazon",
+                        "prices": {"amazon": {"url": f"https://amazon/{asin}"}},
+                    },
+                }
+                (adir / f"2026-06-01-{asin}.json").write_text(
+                    json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+            out = pathlib.Path(tmp) / "features"
+            bch.run(adir, out, top_n=8, min_ivs=0.0, themes=["english", "programming"])
+            data = json.loads((out / "english.json").read_text(encoding="utf-8"))
+            listed = [it["asin"] for it in data["items"]]
+            self.assertEqual(len(listed), 8)
+            self.assertEqual(sum(brands[int(a[-1])] == "ACME" for a in listed), 6)
+            self.assertEqual(data["max_per_brand"], 6)
+            other = json.loads((out / "programming.json").read_text(encoding="utf-8"))
+            self.assertNotIn("max_per_brand", other)
+
     def test_short_names_are_not_merged(self):
         pool = [self._named("A", 95, "abc"), self._named("B", 90, "abc")]
         self.assertEqual([r.asin for r in bch.dedupe_same_product(pool)], ["A", "B"])
