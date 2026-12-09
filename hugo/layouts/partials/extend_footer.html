@@ -92,6 +92,12 @@
   {{- if $articleActions }}
 <script defer src="{{ $articleActions.RelPermalink }}" integrity="{{ $articleActions.Data.Integrity }}" crossorigin="anonymous"></script>
   {{- end }}
+  {{- /* navi-brain#165 R0: 本文の H2 の到達 (article_section_view) と購入クリックの直前の
+         セクション (article_click_section) の計測。表示は変えない。 */ -}}
+  {{- $articleSection := resources.Get "js/article_section.js" | resources.Minify | resources.Fingerprint "sha256" }}
+  {{- if $articleSection }}
+<script defer src="{{ $articleSection.RelPermalink }}" integrity="{{ $articleSection.Data.Integrity }}" crossorigin="anonymous"></script>
+  {{- end }}
   {{- $wiki := resources.Get "js/wiki_tooltip.js" | resources.Minify | resources.Fingerprint "sha256" }}
   {{- if $wiki }}
 <script defer src="{{ $wiki.RelPermalink }}" integrity="{{ $wiki.Data.Integrity }}" crossorigin="anonymous"></script>
