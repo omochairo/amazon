@@ -200,6 +200,23 @@ def board_for(categories: list[str]) -> str:
     return PIN_BOARD_TOYS
 
 
+PIN_BOARD_PHRASES = {
+    PIN_BOARD_TOYS: "年齢別の知育玩具・おもちゃ選びや、プレゼント選びの参考に。",
+    PIN_BOARD_PARENTING: "子育て・育児の悩みを解決するヒントに。",
+    PIN_BOARD_OUTING: "子連れのおでかけ・遊び場選びの参考に。",
+}
+PIN_SITE_LINE = "くわしくは記事で（おもちゃいろ）"
+
+
+def pin_description(head: str, rest: str, board: str) -> str:
+    """ピンの説明。図解の要点 + ボードごとの探される語 (リンクはピンのリンク先に付く)。"""
+    h = head if head.endswith(("。", "！", "？", "!", "?")) else f"{head}。"
+    lead = f"{h}{rest}"
+    parts = [lead, PIN_BOARD_PHRASES.get(board, ""), PIN_SITE_LINE]
+    text = "\n\n".join(p for p in parts if p)
+    return text[: probe.PINTEREST_TEXT_LIMIT]
+
+
 def link_for(article_link: str, channel: str) -> str:
     sep = "&" if "?" in article_link else "?"
     return f"{article_link}{sep}{UTM.format(src=channel)}"
@@ -339,16 +356,20 @@ def main(argv: list[str] | None = None) -> int:
     alt = (media.get("alt_text") or "").strip() or _html_unescape(art["title"]["rendered"])
     head, rest = compose(alt, art["title"]["rendered"])
     image_url = media["source_url"]
-    posts = {c: build_post(c, head, rest, link_for(art["link"], c)) for c in channels}
+    board = ""
+    if "pinterest" in channels:
+        names = category_names(art.get("categories") or [])
+        board = board_for(names) if names is not None else ""
+    # Pinterest は検索で見つけてもらう場所なので、題は検索語の入った記事タイトル、
+    # 説明は図解の要点 + ボードごとの探される語にする (navi-brain#273)
+    pin_title = probe.pin_title(_html_unescape(art["title"]["rendered"]), head)
+    posts = {c: (pin_description(head, rest, board) if c == "pinterest"
+                 else build_post(c, head, rest, link_for(art["link"], c))) for c in channels}
     print(f"[pick] post_id={art['id']} slug={media['slug']} image={image_url}")
     for c, full in posts.items():
         print(f"--- {c} ---\n{full}")
-    board = ""
-    if "pinterest" in posts:
-        names = category_names(art.get("categories") or [])
-        board = board_for(names) if names is not None else ""
     if board:
-        print(f"[Pinterest] board={board} title={probe.pin_title(head, head)}")
+        print(f"[Pinterest] board={board} title={pin_title}")
     if args.dry_run:
         return 0
 
@@ -387,7 +408,7 @@ def main(argv: list[str] | None = None) -> int:
         print("[Pinterest] ボードを決められないので飛ばす", file=sys.stderr)
         result["pinterest"] = None
     elif "pinterest" in posts:
-        pid = _safe("Pinterest", post_pinterest, posts["pinterest"], image_url, alt, head,
+        pid = _safe("Pinterest", post_pinterest, posts["pinterest"], image_url, alt, pin_title,
                     link_for(art["link"], "pinterest"), board)
         result["pinterest"] = {"post_id": pid, "board": board} if pid else None
     if "bluesky" in posts:
