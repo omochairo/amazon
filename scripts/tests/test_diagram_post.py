@@ -142,6 +142,13 @@ def test_board_for_by_category():
     assert dp.board_for([]) == dp.PIN_BOARD_TOYS
 
 
+def test_category_names_none_on_failure():
+    def boom(url):
+        raise TimeoutError
+    assert dp.category_names([1], get=boom) is None
+    assert dp.category_names([], get=boom) == []
+
+
 def test_build_post_pinterest_has_no_link():
     link = dp.link_for("https://omcha.jp/a/", "pinterest")
     full = dp.build_post("pinterest", "見出し", "説明。", link)

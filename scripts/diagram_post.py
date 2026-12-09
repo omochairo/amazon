@@ -178,16 +178,17 @@ def compose(alt: str, title: str) -> tuple[str, str]:
     return _html_unescape(title), "1枚の図解にまとめました。"
 
 
-def category_names(ids: list[int], get=None) -> list[str]:
+def category_names(ids: list[int], get=None) -> list[str] | None:
+    """カテゴリ名を返す。取れなければ None (違うボードに出さないよう、その日の Pinterest は飛ばす)。"""
     if not ids:
         return []
     get = get or _get_json
     q = urllib.parse.urlencode({"include": ",".join(str(i) for i in ids), "per_page": 100, "_fields": "id,name"})
     try:
         return [_html_unescape(c.get("name", "")) for c in get(f"{WP_BASE}/categories?{q}")]
-    except Exception as e:  # noqa: BLE001  (取れなければおもちゃのボードに出す)
-        print(f"[pinterest] カテゴリが取れない: {type(e).__name__}", file=sys.stderr)
-        return []
+    except Exception as e:  # noqa: BLE001
+        print(f"[Pinterest] カテゴリが取れない: {type(e).__name__}", file=sys.stderr)
+        return None
 
 
 def board_for(categories: list[str]) -> str:
@@ -342,7 +343,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[pick] post_id={art['id']} slug={media['slug']} image={image_url}")
     for c, full in posts.items():
         print(f"--- {c} ---\n{full}")
-    board = board_for(category_names(art.get("categories") or [])) if "pinterest" in posts else ""
+    board = ""
+    if "pinterest" in posts:
+        names = category_names(art.get("categories") or [])
+        board = board_for(names) if names is not None else ""
     if board:
         print(f"[Pinterest] board={board} title={probe.pin_title(head, head)}")
     if args.dry_run:
@@ -374,7 +378,10 @@ def main(argv: list[str] | None = None) -> int:
     if "threads" in posts:
         pid = _safe("Threads", post_threads, posts["threads"], image_url, alt)
         result["threads"] = {"post_id": pid, "text": posts["threads"]} if pid else None
-    if "pinterest" in posts:
+    if "pinterest" in posts and not board:
+        print("[Pinterest] ボードを決められないので飛ばす", file=sys.stderr)
+        result["pinterest"] = None
+    elif "pinterest" in posts:
         pid = _safe("Pinterest", post_pinterest, posts["pinterest"], image_url, alt, head,
                     link_for(art["link"], "pinterest"), board)
         result["pinterest"] = {"post_id": pid, "board": board} if pid else None
