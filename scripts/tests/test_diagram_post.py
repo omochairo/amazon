@@ -29,6 +29,8 @@ def _fake_get(media, posts):
     def get(url):
         if "/media?" in url:
             return media if "page=1&" in url or url.endswith("page=1") else []
+        if "/categories?" in url:
+            return [{"id": 7, "name": "遊べる施設・旅行"}]
         slug = url.split("slug=")[1].split("&")[0]
         return [posts[slug]] if slug in posts else []
     return get
@@ -91,6 +93,8 @@ def _run_live(monkeypatch, tmp_path, results):
     monkeypatch.setattr(dp, "post_x", lambda *a: results.get("x"))
     monkeypatch.setattr(dp, "post_threads", lambda *a: results.get("threads"))
     monkeypatch.setattr(dp, "post_bluesky", lambda *a: results.get("bluesky"))
+    monkeypatch.setattr(dp, "post_pinterest", lambda *a: results.get("pinterest_args", []).append(a)
+                        or results.get("pinterest"))
     state = tmp_path / "s.json"
     state.write_text(json.dumps({"posted": {}}), encoding="utf-8")
     # pick() は既定引数の get を使うので、モジュールの _get_json を差し替えたものを渡す
@@ -117,6 +121,7 @@ def test_live_exception_in_one_channel_keeps_others(monkeypatch, tmp_path):
     monkeypatch.setattr(dp, "post_x", lambda *a: "bx1")
     monkeypatch.setattr(dp, "post_threads", boom)
     monkeypatch.setattr(dp, "post_bluesky", lambda *a: None)
+    monkeypatch.setattr(dp, "post_pinterest", lambda *a: None)
     monkeypatch.setattr(dp, "pick", lambda st, get=None, _p=dp.pick: _p(st, get=dp._get_json))
     state = tmp_path / "s.json"
     state.write_text(json.dumps({"posted": {}}), encoding="utf-8")
@@ -128,6 +133,37 @@ def test_live_exception_in_one_channel_keeps_others(monkeypatch, tmp_path):
 def test_live_all_failed_does_not_record(monkeypatch, tmp_path):
     rc, st = _run_live(monkeypatch, tmp_path, {})
     assert rc == 1 and st["posted"] == {}
+
+
+def test_board_for_by_category():
+    assert dp.board_for(["遊べる施設・旅行", "おもちゃ図鑑"]) == dp.PIN_BOARD_OUTING
+    assert dp.board_for(["子育て悩みの知恵袋", "出産前の悩み"]) == dp.PIN_BOARD_PARENTING
+    assert dp.board_for(["子育て悩みの知恵袋", "おもちゃ図鑑"]) == dp.PIN_BOARD_TOYS
+    assert dp.board_for([]) == dp.PIN_BOARD_TOYS
+
+
+def test_build_post_pinterest_has_no_link():
+    link = dp.link_for("https://omcha.jp/a/", "pinterest")
+    full = dp.build_post("pinterest", "見出し", "説明。", link)
+    assert full == "📌 見出し\n\n説明。" and link not in full
+
+
+def test_live_pinterest_records_board_and_link(monkeypatch, tmp_path):
+    results = {"pinterest": "pin1", "pinterest_args": []}
+    posts = {"d": dict(_post(40, "d"), categories=[7])}
+    monkeypatch.setattr(dp, "_get_json", _fake_get([_media("d-zukai", 4)], posts))
+    monkeypatch.setattr(dp.probe, "fetch_image", lambda url: (b"\xff\xd8jpeg", "image/jpeg"))
+    for name in ("post_x", "post_threads", "post_bluesky"):
+        monkeypatch.setattr(dp, name, lambda *a: None)
+    monkeypatch.setattr(dp, "post_pinterest", lambda *a: results["pinterest_args"].append(a) or "pin1")
+    monkeypatch.setattr(dp, "pick", lambda st, get=None, _p=dp.pick: _p(st, get=dp._get_json))
+    state = tmp_path / "s.json"
+    state.write_text(json.dumps({"posted": {}}), encoding="utf-8")
+    assert dp.main(["--live", "--state", str(state)]) == 0
+    rec = json.loads(state.read_text(encoding="utf-8"))["posted"]["40"]
+    assert rec["pinterest"] == {"post_id": "pin1", "board": dp.PIN_BOARD_OUTING}
+    full, image_url, alt, title, link, board = results["pinterest_args"][0]
+    assert "utm_source=pinterest" in link and link not in full and board == dp.PIN_BOARD_OUTING
 
 
 def test_metrics_reads_diagram_rows(tmp_path):
