@@ -33,7 +33,8 @@ def now_iso() -> str:
 def make_record(*, ts: str, run_id: str, workflow: str, asin: str,
                  pool: str, source_keyword: str | None, priority_score=None,
                  priority_breakdown=None, character=None, cluster=None,
-                 experience_in_prompt=None, experience_generated_at=None) -> dict:
+                 experience_in_prompt=None, experience_generated_at=None,
+                 voices_in_prompt=None) -> dict:
     """1 行分のレコードを組み立てる。pool が不正なら ValueError。"""
     if pool not in POOLS:
         raise ValueError(f"pool must be one of {sorted(POOLS)}, got {pool!r}")
@@ -59,6 +60,9 @@ def make_record(*, ts: str, run_id: str, workflow: str, asin: str,
     if experience_in_prompt is not None:
         record["experience_in_prompt"] = bool(experience_in_prompt)
         record["experience_generated_at"] = experience_generated_at or None
+    # Muse の購入者の声を書く前に渡したか (navi-brain#185 U3)。記録しない書き手・古い行には無い
+    if voices_in_prompt is not None:
+        record["voices_in_prompt"] = bool(voices_in_prompt)
     return record
 
 
@@ -150,7 +154,8 @@ def main() -> int:
                         character=c.get("character"),
                         cluster=c.get("cluster"),
                         experience_in_prompt=c.get("experience_in_prompt"),
-                        experience_generated_at=c.get("experience_generated_at"))
+                        experience_generated_at=c.get("experience_generated_at"),
+                        voices_in_prompt=c.get("voices_in_prompt"))
             for c in candidates
         ]
     elif args.asin:

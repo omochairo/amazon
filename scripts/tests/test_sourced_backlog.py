@@ -155,7 +155,9 @@ def test_backlog_appended_after_regular_candidates(lane, monkeypatch):
     rows = [json.loads(x) for x in (lane.state / "origin_input.jsonl").read_text(encoding="utf-8").splitlines()]
     assert rows == [{"asin": A4, "pool": "sourced-backlog", "source_keyword": None,
                      # #4841 A: プロンプトに体験談素材を入れたか (この商品には無い)
-                     "experience_in_prompt": False, "experience_generated_at": None}]
+                     "experience_in_prompt": False, "experience_generated_at": None,
+                     # navi-brain#185 U3: Muse の購入者の声を渡したか (この商品には無い)
+                     "voices_in_prompt": False}]
 
 
 def test_backlog_off_and_excludes_in_flight(lane, monkeypatch):

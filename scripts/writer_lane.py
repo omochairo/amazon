@@ -658,7 +658,9 @@ def record_origin(env, prs, run_id, state_dir):
              # #4841 A: 情報量監査が「書いた時点で素材を渡したか」で群を分ける
              **({"experience_in_prompt": bool(p["experience_in_prompt"]),
                  "experience_generated_at": p.get("experience_generated_at")}
-                if "experience_in_prompt" in p else {})}
+                if "experience_in_prompt" in p else {}),
+             # navi-brain#185 U3: Muse の購入者の声を書く前に渡したか
+             **({"voices_in_prompt": bool(p["voices_in_prompt"])} if "voices_in_prompt" in p else {})}
             for p in prs if p.get("pool")]
     if not rows:
         return ""
@@ -897,6 +899,21 @@ def experience_info(asin, per_dir="data/raw/per_asin"):
     return bool(isinstance(snippets, list) and snippets), data.get("generated_at")
 
 
+def voices_info(asin, today=None, hugo_dir="hugo/data/voices", per_dir="data/raw/per_asin"):
+    """Muse の購入者の声を書き手に渡せるか (navi-brain#185 U3)。build_jules_prompt._voices_note と同じ条件。"""
+    import build_jules_prompt as bjp
+    return bjp.voices_material(asin, today=today, hugo_dir=hugo_dir, per_dir=per_dir) is not None
+
+
+def has_writer_material(asin, today=None):
+    """体験談素材 (マイニングの experience.json) か Muse の購入者の声のどちらかがある。
+
+    #4841 B の待ちは「素材が無いので 1 回だけ見送る」もので、Muse の声も素材として数える
+    (navi-brain#185 U3: 見送った商品は Muse にも口コミを頼む。先に届いた方で書く)。
+    """
+    return experience_info(asin)[0] or voices_info(asin, today=today)
+
+
 def material_origins(status, today_d, origins, busy, per_dir="data/raw/per_asin"):
     """素材の待ちが明けた商品を候補の先頭に戻す (#4841 B)。
 
@@ -931,7 +948,7 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
     import build_jules_prompt as bjp
     asin = origin["asin"]
     today_d = dt.date.fromisoformat(today)
-    has_material = experience_info(asin)[0]
+    has_material = has_writer_material(asin, today=today)
     if (status is not None and check_due and not has_material
             and source_status.material_waiting(status.get(asin), today_d)):
         # #4841 B: 体験談素材を待っている。素材が先に届けば待ちの途中でも書く
@@ -991,6 +1008,8 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
     # #4841 A: プロンプトに体験談素材を入れたかを記録する (情報量監査の群分けに使う)
     exp_in_prompt = EXPERIENCE_MARK in prompt
     exp_generated_at = experience_info(asin)[1] if exp_in_prompt else None
+    # navi-brain#185 U3: Muse の購入者の声を渡したか (渡した記事の本数を数える)
+    voices_in_prompt = bjp.VOICES_MARK in prompt
     adir = run_dir / asin
     save(adir, "prompt.txt", prompt)
     allowed = urls_in_text(prompt)
@@ -1050,11 +1069,13 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
                             "source_keyword": origin.get("source_keyword"),
                             "cluster": origin.get("cluster"),
                             "experience_in_prompt": exp_in_prompt,
-                            "experience_generated_at": exp_generated_at})
+                            "experience_generated_at": exp_generated_at,
+                            "voices_in_prompt": voices_in_prompt})
                 ledger.add("pr", asin=asin, url=url, branch=branch, score=score, attempts=attempt,
                            pool=origin.get("pool") or "", source_keyword=origin.get("source_keyword"),
                            experience_in_prompt=exp_in_prompt,
-                           experience_generated_at=exp_generated_at)
+                           experience_generated_at=exp_generated_at,
+                           voices_in_prompt=voices_in_prompt)
                 return ""
         if attempt == 1:
             # 1 回目の不合格の理由 (記事として読めたときだけ。読めなかったときは断りと区別できない)
