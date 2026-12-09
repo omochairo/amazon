@@ -1,4 +1,4 @@
-"""omcha.jp の図解 + 記事リンクを 1 日 1 本、X・Threads・Bluesky に画像付きで投稿する (amazon-navi-brain#140)。
+"""omcha.jp の図解 + 記事リンクを 1 日 1 本、X・Threads・Bluesky・Pinterest に画像付きで投稿する (amazon-navi-brain#140)。
 
 workflow 69 が毎日 1 回回す。候補は omcha.jp の WordPress の公開 API だけで決める
 (K8 の待ち行列は使わない):
@@ -9,6 +9,7 @@ workflow 69 が毎日 1 回回す。候補は omcha.jp の WordPress の公開 A
   3. data/diagram_posts.json の posted に無い記事のうち、いちばん新しい図解を 1 本選ぶ
 
 本文は画像の alt から作る (AI は使わない)。リンクには SNS ごとに UTM を付ける。
+Pinterest は Buffer 経由で、記事のカテゴリからボードを選ぶ (PIN_BOARDS)。リンクはピンのリンク先に付ける。
 投稿の ID は data/diagram_posts.json に書き、61 (fetch_engagement_metrics.py) が反応を測る。
 
   python scripts/diagram_post.py --dry-run                 # 選んで本文を出すだけ
@@ -44,10 +45,23 @@ WP_BASE = "https://omcha.jp/wp-json/wp/v2"
 MEDIA_PAGES = 5                # 100 件 × 5 ページまで見る
 MAX_ARTICLE_LOOKUPS = 15       # 1 回に記事を引く上限 (候補が本文に入っていない場合の読み飛ばし)
 SLUG_RE = re.compile(r"^(?P<slug>.+)-zukai(?:-\d+)?$")
-CHANNELS = ("x", "threads", "bluesky")
+CHANNELS = ("x", "threads", "bluesky", "pinterest")
 UTM = "utm_source={src}&utm_medium=social&utm_campaign=zukai"
 NO_CANDIDATE_EXIT = 3
 UA = "omochairo-diagram-post/1.0 (+https://navi.omcha.jp)"
+
+# Pinterest のボード (名前は Pinterest 側と一字一句同じ)。記事のカテゴリ名で選ぶ。
+# おでかけ → 育児の悩み (おもちゃのカテゴリが無いとき) → それ以外はおもちゃ、の順。
+PIN_BOARD_TOYS = "知育玩具・おもちゃの選び方｜図解"
+PIN_BOARD_PARENTING = "子育て・育児の悩み｜図解でわかるヒント"
+PIN_BOARD_OUTING = "子連れおでかけ・遊べる施設｜図解"
+OUTING_CATEGORIES = {"遊べる施設・旅行"}
+PARENTING_CATEGORIES = {"子育て悩みの知恵袋", "育児悩みと解決ヒント", "生活習慣の悩み", "幼児食や食育の悩み",
+                        "出産前の悩み", "親子関係の悩み", "心と発達の悩み"}
+TOY_CATEGORIES = {"おもちゃ図鑑", "知育玩具・学習系", "キャラクターもの", "おもちゃ知識と選び方", "ブロック・パズル",
+                  "人気ジャンル徹底比較", "ボードゲーム", "ぬいぐるみ", "メイキングトイ", "ドール・ドールハウス",
+                  "トレカ（トレーディングカード）", "電車/プラレール", "マグネットブロック", "運動遊具（室内外）",
+                  "ゲーム機・ゲームソフト", "お絵描き・塗り絵", "乗り物/大型遊具", "メリー・ジム", "赤ちゃん向け (0-1歳)"}
 
 
 # ---------------------------------------------------------------- 状態
@@ -108,7 +122,7 @@ def list_diagram_media(get=_get_json) -> list[dict]:
 def find_article(media: dict, get=_get_json) -> dict | None:
     """図解の記事を返す。公開中で本文にその画像が入っていなければ None。"""
     slug = SLUG_RE.match(media["slug"]).group("slug")
-    q = urllib.parse.urlencode({"slug": slug, "_fields": "id,link,status,title,content"})
+    q = urllib.parse.urlencode({"slug": slug, "_fields": "id,link,status,title,content,categories"})
     posts = get(f"{WP_BASE}/posts?{q}")
     if not posts:
         return None
@@ -164,6 +178,28 @@ def compose(alt: str, title: str) -> tuple[str, str]:
     return _html_unescape(title), "1枚の図解にまとめました。"
 
 
+def category_names(ids: list[int], get=None) -> list[str] | None:
+    """カテゴリ名を返す。取れなければ None (違うボードに出さないよう、その日の Pinterest は飛ばす)。"""
+    if not ids:
+        return []
+    get = get or _get_json
+    q = urllib.parse.urlencode({"include": ",".join(str(i) for i in ids), "per_page": 100, "_fields": "id,name"})
+    try:
+        return [_html_unescape(c.get("name", "")) for c in get(f"{WP_BASE}/categories?{q}")]
+    except Exception as e:  # noqa: BLE001
+        print(f"[Pinterest] カテゴリが取れない: {type(e).__name__}", file=sys.stderr)
+        return None
+
+
+def board_for(categories: list[str]) -> str:
+    cats = set(categories)
+    if cats & OUTING_CATEGORIES:
+        return PIN_BOARD_OUTING
+    if cats & PARENTING_CATEGORIES and not cats & TOY_CATEGORIES:
+        return PIN_BOARD_PARENTING
+    return PIN_BOARD_TOYS
+
+
 def link_for(article_link: str, channel: str) -> str:
     sep = "&" if "?" in article_link else "?"
     return f"{article_link}{sep}{UTM.format(src=channel)}"
@@ -174,19 +210,21 @@ def _fits(channel: str, full: str) -> bool:
         return weighted_len(full) <= X_LIMIT - 5
     if channel == "bluesky":
         return len(full) <= probe.BLUESKY_TEXT_LIMIT
+    if channel == "pinterest":
+        return len(full) <= probe.PINTEREST_TEXT_LIMIT
     return len(full) <= probe.THREADS_TEXT_LIMIT
 
 
 def build_post(channel: str, head: str, rest: str, link: str) -> str:
-    """上限に収まるように、説明 → 見出しの順に削る。リンクは必ず残す。"""
+    """上限に収まるように、説明 → 見出しの順に削る。リンクは必ず残す (Pinterest はリンク先に付ける)。"""
     for text in (f"📌 {head}\n\n{rest}" if rest else f"📌 {head}", f"📌 {head}"):
-        full = probe.build_text(text, link)
+        full = probe.build_text(text, link, channel)
         if _fits(channel, full):
             return full
     h = head
-    while h and not _fits(channel, probe.build_text(f"📌 {h}…", link)):
+    while h and not _fits(channel, probe.build_text(f"📌 {h}…", link, channel)):
         h = h[:-1]
-    return probe.build_text(f"📌 {h}…", link)
+    return probe.build_text(f"📌 {h}…", link, channel)
 
 
 # ---------------------------------------------------------------- 投稿
@@ -200,6 +238,27 @@ def post_x(full: str, image_url: str, alt: str) -> str | None:
     res = nb.graphql_request(token, nb.CREATE_POST_MUTATION,
                              {"input": probe.buffer_input(channel_id, full, image_url, alt, live=True)})
     return nb.posted_id(res) if nb.report(res, "X") else None
+
+
+def post_pinterest(full: str, image_url: str, alt: str, title: str, link: str, board_name: str) -> str | None:
+    import notify_buffer as nb
+    token = os.environ.get("BUFFER_ACCESS_TOKEN")
+    if not token:
+        print("[Pinterest] BUFFER_ACCESS_TOKEN が無い", file=sys.stderr)
+        return None
+    channel_id, boards, why = probe.find_pinterest(token, nb.graphql_request)
+    if not channel_id or not boards:
+        print(f"[Pinterest] {why}", file=sys.stderr)
+        return None
+    board = probe.choose_board(boards, board_name)
+    if not board:
+        # Buffer はボードの一覧を覚えていて、Pinterest で増やしても自動では読み直さない
+        # (Buffer の作成画面の「Refresh boards」で読み直す)
+        print(f"[Pinterest] Buffer にボード「{board_name}」が見えない", file=sys.stderr)
+        return None
+    res = nb.graphql_request(token, nb.CREATE_POST_MUTATION, {"input": probe.pinterest_input(
+        channel_id, full, image_url, alt, True, board["serviceId"], probe.pin_title(title, full), link)})
+    return nb.posted_id(res) if nb.report(res, "Pinterest") else None
 
 
 def post_threads(full: str, image_url: str, alt: str) -> str | None:
@@ -284,6 +343,12 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[pick] post_id={art['id']} slug={media['slug']} image={image_url}")
     for c, full in posts.items():
         print(f"--- {c} ---\n{full}")
+    board = ""
+    if "pinterest" in posts:
+        names = category_names(art.get("categories") or [])
+        board = board_for(names) if names is not None else ""
+    if board:
+        print(f"[Pinterest] board={board} title={probe.pin_title(head, head)}")
     if args.dry_run:
         return 0
 
@@ -313,11 +378,23 @@ def main(argv: list[str] | None = None) -> int:
     if "threads" in posts:
         pid = _safe("Threads", post_threads, posts["threads"], image_url, alt)
         result["threads"] = {"post_id": pid, "text": posts["threads"]} if pid else None
+    # 試し投稿 (68) で Pinterest にだけ先に出した記事は、Pinterest だけ飛ばして記録を引き継ぐ
+    pinned = (state.get("pinterest_already") or {}).get(str(art["id"]))
+    if "pinterest" in posts and isinstance(pinned, dict):
+        print("[Pinterest] 試し投稿で出し済みなので飛ばす")
+        result["pinterest"] = pinned
+    elif "pinterest" in posts and not board:
+        print("[Pinterest] ボードを決められないので飛ばす", file=sys.stderr)
+        result["pinterest"] = None
+    elif "pinterest" in posts:
+        pid = _safe("Pinterest", post_pinterest, posts["pinterest"], image_url, alt, head,
+                    link_for(art["link"], "pinterest"), board)
+        result["pinterest"] = {"post_id": pid, "board": board} if pid else None
     if "bluesky" in posts:
         uri = _safe("Bluesky", post_bluesky, posts["bluesky"], link_for(art["link"], "bluesky"), blob, ctype, alt)
         result["bluesky"] = {"uri": uri} if uri else None
 
-    if not any(result.values()):
+    if not any(v for c, v in result.items() if not (c == "pinterest" and isinstance(pinned, dict))):
         print("[post] 全部の SNS で失敗。state は書かない (次回に同じ図解をやり直す)", file=sys.stderr)
         if args.absorb:
             args.state.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
