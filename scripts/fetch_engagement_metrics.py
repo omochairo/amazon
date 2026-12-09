@@ -67,6 +67,9 @@ DIAGRAM_POSTS = REPO_ROOT / "data" / "diagram_posts.json"
 
 BUFFER_GRAPHQL_URL = "https://api.buffer.com/"
 THREADS_BASE = "https://graph.threads.net/v1.0"
+# Bluesky は公開の AppView から数を読む (キー不要。navi-brain#273)
+BLUESKY_GET_POSTS = "https://public.api.bsky.app/xrpc/app.bsky.feed.getPosts"
+BLUESKY_COLUMNS = {"likeCount": "いいね", "repostCount": "リポスト", "replyCount": "返信", "quoteCount": "引用"}
 THREADS_METRICS = ("views", "likes", "replies", "reposts", "quotes", "shares")
 # 表の列。X と Threads で呼び名が違うものを同じ列に揃える (Buffer の正規化名 → 列名)。
 X_COLUMNS = {
@@ -189,6 +192,21 @@ def fetch_buffer_metrics(post_id: str, token: str, columns: dict | None = None,
     return values, str(post.get("metricsUpdatedAt") or "")
 
 
+def fetch_bluesky_metrics(uri: str, _token: str = "") -> tuple[dict | None, str]:
+    """Bluesky の投稿 (at:// の URI) のいいね・リポスト・返信・引用の数。失敗は (None, 種別)。"""
+    req = urllib.request.Request(
+        BLUESKY_GET_POSTS + "?" + urllib.parse.urlencode({"uris": uri}),
+        headers={"Accept": "application/json"},
+    )
+    status, payload = _http(req)
+    if status != 200 or not isinstance(payload, dict):
+        return None, f"http={status}"
+    posts = payload.get("posts") or []
+    if not posts or not isinstance(posts[0], dict):
+        return None, "not_found"
+    return {col: posts[0].get(key) for key, col in BLUESKY_COLUMNS.items()}, ""
+
+
 def fetch_threads_insights(media_id: str, token: str) -> tuple[dict | None, str]:
     q = urllib.parse.urlencode({"metric": ",".join(THREADS_METRICS), "access_token": token})
     req = urllib.request.Request(f"{THREADS_BASE}/{media_id}/insights?{q}", method="GET")
@@ -291,8 +309,11 @@ def _head(text: str) -> str:
 
 def build_markdown(
     target: date, records: list[dict], fetched_at: datetime, source: str = "all", days_ago: int = 3,
+    channel_filter: str = "all",
 ) -> str:
     scope = {"article": "（記事投稿のみ）", "engagement": "（記事・図解投稿を除く）", "diagram": "（図解投稿のみ）"}.get(source, "")
+    if channel_filter != "all":
+        scope += f"（{channel_filter} のみ）"
     # 既定の 3 日後は見出しを変えない (過去のコメントと並べて読めるように)
     remeasure = "" if days_ago == 3 else f"（{days_ago} 日後の再測定）"
     conv_cols = tuple(CONVERSATION_COLUMNS)
@@ -324,13 +345,15 @@ def build_markdown(
         lines.append("| - | - | - | 対象の投稿なし | " + " | ".join([""] * len(all_cols)) + " |")
     lines += [
         "",
+        "Bluesky の値は公開の AppView から取った累計（表示数は無い）。"
         "X・Pinterest の値は Buffer の取り込み時点（1 日 1 回）のもの。Threads の表示・シェアは Meta 側で「開発中」扱いの指標。",
         "「相手の返信」「自分の返信」は Threads のスレッド全体（返信の返信を含む）から数えた値。"
         "自分の連投・補足は数えない。X は取れないので「-」。",
         "",
         "<!-- engagement-metrics-json",
         json.dumps(
-            {"target_date": target.isoformat(), "days_ago": days_ago, "records": records},
+            {"target_date": target.isoformat(), "days_ago": days_ago, "channel": channel_filter,
+             "records": records},
             ensure_ascii=False,
         ),
         "-->",
@@ -372,6 +395,10 @@ def load_diagram_rows(path: Path, channel: str) -> list[dict]:
 
     channel は "x" / "threads" / "pinterest"。種別は diagram/<記事の slug> (amazon-navi-brain#140)。
     Pinterest の記録は本文を持たないので、題 (無ければボード名) を本文の欄に出す。
+    Bluesky は投稿 ID の代わりに at:// の URI を持つ。
+    書き方 (variant)・試し投稿の印 (trial)・Threads の返信の有無 (reply_ok) も行に残し、
+    週次の比較が #140 の JSON だけで書き方別に分けられるようにする (navi-brain#273)。
+    試し投稿は SNS ごとの記録に実際の投稿時刻 (published_at) を持つので、そちらを優先する。
     """
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
@@ -384,21 +411,30 @@ def load_diagram_rows(path: Path, channel: str) -> list[dict]:
     for wp_id, rec in posts.items():
         if not isinstance(rec, dict) or not isinstance(rec.get(channel), dict):
             continue
-        rows.append({
+        ch = rec[channel]
+        row = {
             "id": f"diagram-{channel}-{wp_id}",
-            "post_id": rec[channel].get("post_id"),
-            "published_at": rec.get("published_at"),
+            "post_id": ch.get("uri") if channel == "bluesky" else ch.get("post_id"),
+            "published_at": ch.get("published_at") or rec.get("published_at"),
             "category": "diagram",
             "subcategory": rec.get("slug") or str(wp_id),
-            "text": rec[channel].get("text") or rec[channel].get("title") or rec[channel].get("board") or "",
-        })
+            "text": ch.get("text") or ch.get("title") or ch.get("board") or "",
+            "variant": ch.get("variant"),
+            "trial": bool(ch.get("trial") or rec.get("note")),
+        }
+        if ch.get("variant") == "title_reply":
+            # リンクは返信にしか無い。返信に失敗した投稿はリンク無しなので比べる対象から外す
+            row["reply_ok"] = bool(ch.get("reply_id"))
+        rows.append(row)
     return rows
 
 
 SOURCES = ("all", "engagement", "article", "diagram")
+CHANNEL_FILTERS = ("all", "X", "Threads", "Pinterest", "Bluesky")
 
 
-def collect(target: date, x_token: str, threads_token: str, source: str = "all") -> list[dict]:
+def collect(target: date, x_token: str, threads_token: str, source: str = "all",
+            channel_filter: str = "all") -> list[dict]:
     """source="article" は記事投稿だけ、"engagement" は従来の engagement 投稿だけを測る。
 
     過去の日付を記事投稿だけ取り直すときに、engagement の行を #140 に二重に載せないため。
@@ -406,6 +442,7 @@ def collect(target: date, x_token: str, threads_token: str, source: str = "all")
     x_rows: list[dict] = []
     threads_rows: list[dict] = []
     pin_rows: list[dict] = []
+    bsky_rows: list[dict] = []
     if source in ("all", "engagement"):
         x_rows += load_rows(QUEUE_X)
         threads_rows += load_rows(QUEUE_THREADS)
@@ -415,6 +452,7 @@ def collect(target: date, x_token: str, threads_token: str, source: str = "all")
         x_rows += load_diagram_rows(DIAGRAM_POSTS, "x")
         threads_rows += load_diagram_rows(DIAGRAM_POSTS, "threads")
         pin_rows += load_diagram_rows(DIAGRAM_POSTS, "pinterest")
+        bsky_rows += load_diagram_rows(DIAGRAM_POSTS, "bluesky")
     records = []
     own_username: str | None = None  # Threads の対象が 1 件以上あるときだけ /me を引く
     me_note = ""
@@ -423,7 +461,10 @@ def collect(target: date, x_token: str, threads_token: str, source: str = "all")
         ("Threads", threads_rows, threads_token, fetch_threads_insights),
         ("Pinterest", pin_rows, x_token,
          lambda pid, tok: fetch_buffer_metrics(pid, tok, PINTEREST_COLUMNS, keep_unknown=True)),
+        ("Bluesky", bsky_rows, "", fetch_bluesky_metrics),
     ):
+        if channel_filter not in ("all", channel):
+            continue
         for row in select_rows(rows, target):
             metrics, note = fetch(row["post_id"], token)
             at = _parse_ts(row["published_at"])
@@ -447,6 +488,7 @@ def collect(target: date, x_token: str, threads_token: str, source: str = "all")
                 "note": note,
                 "conversation": conversation,
                 "conversation_note": conv_note,
+                **{k: row[k] for k in ("variant", "trial", "reply_ok") if k in row},
             })
     return records
 
@@ -457,13 +499,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--days-ago", type=int, default=3, help="JST で何日前に配信した分を測るか (既定 3)")
     ap.add_argument("--source", choices=SOURCES, default="all",
                     help="測る投稿: all (既定) / engagement / article (記事投稿の X だけ)")
+    ap.add_argument("--channel", choices=CHANNEL_FILTERS, default="all",
+                    help="測る SNS を 1 つに絞る (Pinterest の 14・30 日後の再測定用)")
     args = ap.parse_args(argv)
 
     x_token = (os.environ.get("BUFFER_ACCESS_TOKEN") or "").strip()
     threads_token = (os.environ.get("THREADS_ACCESS_TOKEN") or "").strip()
     # 記事投稿は X だけなので、--source article のときは Threads の token を要求しない。
-    needed = [("BUFFER_ACCESS_TOKEN", x_token)]
-    if args.source != "article":
+    # Bluesky は公開の AppView から読むのでキーは要らない
+    needed = [("BUFFER_ACCESS_TOKEN", x_token)] if args.channel in ("all", "X", "Pinterest") else []
+    if args.source != "article" and args.channel in ("all", "Threads"):
         needed.append(("THREADS_ACCESS_TOKEN", threads_token))
     missing = [n for n, v in needed if not v]
     if missing:
@@ -472,8 +517,9 @@ def main(argv: list[str] | None = None) -> int:
 
     now = datetime.now(timezone.utc)
     target = now.astimezone(JST).date() - timedelta(days=args.days_ago)
-    records = collect(target, x_token, threads_token, args.source)
-    args.out.write_text(build_markdown(target, records, now, args.source, args.days_ago), encoding="utf-8")
+    records = collect(target, x_token, threads_token, args.source, args.channel)
+    args.out.write_text(build_markdown(target, records, now, args.source, args.days_ago, args.channel),
+                        encoding="utf-8")
 
     failed = [r for r in records if r["metrics"] is None]
     # 会話の取得だけの失敗は insights の値を残して warning に留める (赤にはしない)。

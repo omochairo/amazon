@@ -478,7 +478,7 @@ def main(argv: list[str] | None = None) -> int:
     if "bluesky" in posts:
         uri = _safe("Bluesky", post_bluesky, posts["bluesky"], link_for(art["link"], "bluesky", variants["bluesky"]),
                     blob, ctype, alt)
-        result["bluesky"] = {"uri": uri, "variant": variants["bluesky"]} if uri else None
+        result["bluesky"] = {"uri": uri, "text": posts["bluesky"], "variant": variants["bluesky"]} if uri else None
 
     if not any(v for c, v in result.items() if not (c == "pinterest" and isinstance(pinned, dict))):
         print("[post] 全部の SNS で失敗。state は書かない (次回に同じ図解をやり直す)", file=sys.stderr)

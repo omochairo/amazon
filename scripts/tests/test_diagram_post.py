@@ -276,6 +276,6 @@ def test_metrics_reads_diagram_rows(tmp_path):
     }}), encoding="utf-8")
     xr = fem.load_diagram_rows(p, "x")
     assert xr == [{"id": "diagram-x-40", "post_id": "bx1", "published_at": "2026-12-10T03:00:00+00:00",
-                   "category": "diagram", "subcategory": "d", "text": "t"}]
+                   "category": "diagram", "subcategory": "d", "text": "t", "variant": None, "trial": False}]
     assert fem.load_diagram_rows(p, "threads") == []
     assert fem.load_diagram_rows(tmp_path / "none.json", "x") == []

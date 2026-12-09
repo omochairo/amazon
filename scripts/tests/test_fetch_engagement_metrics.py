@@ -317,5 +317,81 @@ class PinterestMetricsTest(unittest.TestCase):
         self.assertEqual(rows[0]["id"], "diagram-pinterest-40")
 
 
+class DiagramLoopTest(unittest.TestCase):
+    """書き方・試し投稿・返信の有無・Bluesky を #140 の行に残す (navi-brain#273)。"""
+
+    def _rows(self, posted, channel):
+        import json as _json
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td) / "d.json"
+            p.write_text(_json.dumps({"posted": posted}), encoding="utf-8")
+            return fem.load_diagram_rows(p, channel)
+
+    def test_variant_and_reply_ok(self):
+        posted = {
+            "1": {"slug": "a", "published_at": "2026-12-10T03:00:00+00:00",
+                  "threads": {"post_id": "t1", "text": "x", "variant": "title_reply", "reply_id": None}},
+            "2": {"slug": "b", "published_at": "2026-12-11T03:00:00+00:00",
+                  "threads": {"post_id": "t2", "text": "y", "variant": "title_reply", "reply_id": "r2"}},
+            "3": {"slug": "c", "published_at": "2026-12-12T03:00:00+00:00",
+                  "threads": {"post_id": "t3", "text": "z", "variant": "head"}},
+        }
+        rows = {r["subcategory"]: r for r in self._rows(posted, "threads")}
+        self.assertFalse(rows["a"]["reply_ok"])
+        self.assertTrue(rows["b"]["reply_ok"])
+        self.assertNotIn("reply_ok", rows["c"])
+        self.assertEqual(rows["c"]["variant"], "head")
+        self.assertFalse(rows["c"]["trial"])
+
+    def test_trial_pin_keeps_its_own_time(self):
+        posted = {"6307": {"slug": "s", "published_at": "2026-12-10T03:00:00+00:00",
+                           "pinterest": {"post_id": "p", "board": "B", "trial": True,
+                                         "published_at": "2026-12-09T08:03:00+00:00"}}}
+        row = self._rows(posted, "pinterest")[0]
+        self.assertEqual(row["published_at"], "2026-12-09T08:03:00+00:00")
+        self.assertTrue(row["trial"])
+
+    def test_note_marks_trial(self):
+        posted = {"9": {"slug": "s", "published_at": "2026-12-09T03:00:00+00:00", "note": "試し投稿",
+                        "x": {"post_id": "x9", "text": "t"}}}
+        self.assertTrue(self._rows(posted, "x")[0]["trial"])
+
+    def test_bluesky_row_uses_uri(self):
+        posted = {"5": {"slug": "s", "published_at": "2026-12-09T03:00:00+00:00",
+                        "bluesky": {"uri": "at://did:plc:x/app.bsky.feed.post/1", "variant": "title"}}}
+        row = self._rows(posted, "bluesky")[0]
+        self.assertEqual(row["post_id"], "at://did:plc:x/app.bsky.feed.post/1")
+        self.assertEqual(row["variant"], "title")
+
+    def test_fetch_bluesky_metrics(self):
+        payload = {"posts": [{"likeCount": 3, "repostCount": 1, "replyCount": 0, "quoteCount": 0}]}
+        with mock.patch.object(fem, "_http", return_value=(200, payload)) as h:
+            values, note = fem.fetch_bluesky_metrics("at://x")
+        self.assertEqual(values, {"いいね": 3, "リポスト": 1, "返信": 0, "引用": 0})
+        self.assertEqual(note, "")
+        self.assertIn("uris=at%3A%2F%2Fx", h.call_args[0][0].full_url)
+        with mock.patch.object(fem, "_http", return_value=(200, {"posts": []})):
+            self.assertEqual(fem.fetch_bluesky_metrics("at://x"), (None, "not_found"))
+
+    def test_collect_channel_filter_and_record_fields(self):
+        from datetime import date
+        rows = [{"id": "diagram-bluesky-5", "post_id": "at://p", "published_at": "2026-12-09T03:00:00+00:00",
+                 "category": "diagram", "subcategory": "s", "text": "", "variant": "title", "trial": False}]
+
+        def fake_rows(path, channel):
+            return rows if channel == "bluesky" else []
+
+        with mock.patch.object(fem, "load_diagram_rows", side_effect=fake_rows), \
+             mock.patch.object(fem, "fetch_bluesky_metrics", return_value=({"いいね": 1}, "")):
+            recs = fem.collect(date(2026, 12, 9), "x", "t", "diagram", "Bluesky")
+            none = fem.collect(date(2026, 12, 9), "x", "t", "diagram", "Pinterest")
+        self.assertEqual(len(recs), 1)
+        self.assertEqual(recs[0]["channel"], "Bluesky")
+        self.assertEqual(recs[0]["variant"], "title")
+        self.assertFalse(recs[0]["trial"])
+        self.assertEqual(none, [])
+
+
 if __name__ == "__main__":
     unittest.main()
