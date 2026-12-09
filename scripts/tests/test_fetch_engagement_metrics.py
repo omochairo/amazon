@@ -292,8 +292,6 @@ class ConversationTest(unittest.TestCase):
         self.assertEqual([r["conversation"] is None for r in recs], [True, False, False])
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class PinterestMetricsTest(unittest.TestCase):
@@ -317,3 +315,7 @@ class PinterestMetricsTest(unittest.TestCase):
         self.assertEqual(rows[0]["post_id"], "bp1")
         self.assertEqual(rows[0]["text"], "題")
         self.assertEqual(rows[0]["id"], "diagram-pinterest-40")
+
+
+if __name__ == "__main__":
+    unittest.main()
