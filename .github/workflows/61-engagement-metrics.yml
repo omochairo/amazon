@@ -91,6 +91,17 @@ jobs:
             if [ "$code" = "2" ]; then exit 1; fi
             if [ "$code" -gt "$worst" ]; then worst=$code; fi
           done
+          # Pinterest は検索で後から見られるので、定時 run は 14 日後と 30 日後も Pinterest だけ測る (navi-brain#273)
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            for d in 14 30; do
+              python scripts/fetch_engagement_metrics.py --days-ago "$d" --source diagram --channel Pinterest --out "/tmp/engagement_metrics_${d}.md"
+              code=$?
+              if [ "$code" = "2" ]; then exit 1; fi
+              if [ "$code" -gt "$worst" ]; then worst=$code; fi
+              # 対象の投稿が無い日はコメントしない (#140 に空の表を並べない)
+              if grep -q "対象の投稿なし" "/tmp/engagement_metrics_${d}.md"; then rm -f "/tmp/engagement_metrics_${d}.md"; else DAYS_LIST="$DAYS_LIST $d"; fi
+            done
+          fi
           echo "code=$worst" >> "$GITHUB_OUTPUT"
           echo "days=$DAYS_LIST" >> "$GITHUB_OUTPUT"
           exit 0
