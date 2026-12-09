@@ -27,7 +27,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 try:
@@ -48,6 +48,7 @@ SLUG_RE = re.compile(r"^(?P<slug>.+)-zukai(?:-\d+)?$")
 CHANNELS = ("x", "threads", "bluesky", "pinterest")
 UTM = "utm_source={src}&utm_medium=social&utm_campaign=zukai"
 NO_CANDIDATE_EXIT = 3
+JST = timezone(timedelta(hours=9))
 UA = "omochairo-diagram-post/1.0 (+https://navi.omcha.jp)"
 
 # Pinterest のボード (名前は Pinterest 側と一字一句同じ)。記事のカテゴリ名で選ぶ。
@@ -217,9 +218,38 @@ def pin_description(head: str, rest: str, board: str) -> str:
     return text[: probe.PINTEREST_TEXT_LIMIT]
 
 
-def link_for(article_link: str, channel: str) -> str:
+def link_for(article_link: str, channel: str, variant: str | None = None) -> str:
     sep = "&" if "?" in article_link else "?"
-    return f"{article_link}{sep}{UTM.format(src=channel)}"
+    link = f"{article_link}{sep}{UTM.format(src=channel)}"
+    return f"{link}&utm_content={variant}" if variant else link
+
+
+# 文面の書き方 (navi-brain#273)。日ごとに入れ替えて、#140 の反応と GA4 の utm_content で比べる。
+#   head        : 「📌 図解の見出し + 要点 + リンク」(12-09 までの形)
+#   title       : 記事タイトル (何歳から？・比較 など読み手の疑問の形が多い) を書き出しに
+#   title_reply : title と同じ本文でリンクを外し、リンクは自分の返信に付ける (Threads だけ)
+TEXT_VARIANTS = ("head", "title")
+THREADS_VARIANTS = ("head", "title", "title_reply")
+THREADS_REPLY_TEXT = "図解の元の記事はこちら👇\n{link}"
+
+
+def variant_for(channel: str, day) -> str:
+    """その日の書き方。日付の通し番号で回す (同じ日は再実行しても同じ書き方)。"""
+    cycle = THREADS_VARIANTS if channel == "threads" else TEXT_VARIANTS
+    return cycle[day.toordinal() % len(cycle)]
+
+
+def compose_variant(channel: str, variant: str, head: str, rest: str, title: str,
+                    article_link: str) -> tuple[str, str | None]:
+    """(本文, 返信の本文 or None) を返す。"""
+    link = link_for(article_link, channel, variant)
+    if variant == "head":
+        return build_post(channel, head, rest, link), None
+    if variant == "title_reply":
+        # 本文はリンク無しで上限に収める。build_post はリンクを足すので、空のリンクで組んで末尾を外す
+        body = build_post(channel, title, rest, "", mark="").rstrip()
+        return body, THREADS_REPLY_TEXT.format(link=link)
+    return build_post(channel, title, rest, link, mark=""), None
 
 
 def _fits(channel: str, full: str) -> bool:
@@ -232,16 +262,16 @@ def _fits(channel: str, full: str) -> bool:
     return len(full) <= probe.THREADS_TEXT_LIMIT
 
 
-def build_post(channel: str, head: str, rest: str, link: str) -> str:
+def build_post(channel: str, head: str, rest: str, link: str, mark: str = "📌 ") -> str:
     """上限に収まるように、説明 → 見出しの順に削る。リンクは必ず残す (Pinterest はリンク先に付ける)。"""
-    for text in (f"📌 {head}\n\n{rest}" if rest else f"📌 {head}", f"📌 {head}"):
+    for text in (f"{mark}{head}\n\n{rest}" if rest else f"{mark}{head}", f"{mark}{head}"):
         full = probe.build_text(text, link, channel)
         if _fits(channel, full):
             return full
     h = head
-    while h and not _fits(channel, probe.build_text(f"📌 {h}…", link, channel)):
+    while h and not _fits(channel, probe.build_text(f"{mark}{h}…", link, channel)):
         h = h[:-1]
-    return probe.build_text(f"📌 {h}…", link, channel)
+    return probe.build_text(f"{mark}{h}…", link, channel)
 
 
 # ---------------------------------------------------------------- 投稿
@@ -278,7 +308,29 @@ def post_pinterest(full: str, image_url: str, alt: str, title: str, link: str, b
     return nb.posted_id(res) if nb.report(res, "Pinterest") else None
 
 
-def post_threads(full: str, image_url: str, alt: str) -> str | None:
+def post_threads(full: str, image_url: str, alt: str, reply_text: str | None = None) -> dict | None:
+    """{"post_id", "reply_id"} を返す。返信だけ失敗したときは本文の投稿を成功として返す
+    (本文は公開済みなので、失敗にするとやり直しで二重に出る)。"""
+    import notify_threads as nt
+    pid = _post_threads_image(full, image_url, alt)
+    if not pid:
+        return None
+    out = {"post_id": pid, "reply_id": None}
+    if reply_text:
+        token, user_id = os.environ.get("THREADS_ACCESS_TOKEN"), os.environ.get("THREADS_USER_ID")
+        try:  # 例外 (timeout など) でも本文の post_id は返す。失うと翌日に二重に出る
+            rcid = nt._report("Threads reply container",
+                              nt.create_container(user_id, token, reply_text, reply_to_id=pid))
+            if rcid:
+                out["reply_id"] = nt._report("Threads reply publish", nt.publish_container(user_id, token, rcid))
+        except Exception as e:  # noqa: BLE001  (中身は token を含みうるので型名だけ)
+            print(f"[Threads reply] 例外: {type(e).__name__}", file=sys.stderr)
+        if not out["reply_id"]:
+            print(f"::warning::[Threads] 本文は公開済み (id={pid}) だがリンクの返信に失敗", file=sys.stderr)
+    return out
+
+
+def _post_threads_image(full: str, image_url: str, alt: str) -> str | None:
     import notify_threads as nt
     token, user_id = os.environ.get("THREADS_ACCESS_TOKEN"), os.environ.get("THREADS_USER_ID")
     if not token or not user_id:
@@ -362,12 +414,22 @@ def main(argv: list[str] | None = None) -> int:
         board = board_for(names) if names is not None else ""
     # Pinterest は検索で見つけてもらう場所なので、題は検索語の入った記事タイトル、
     # 説明は図解の要点 + ボードごとの探される語にする (navi-brain#273)
-    pin_title = probe.pin_title(_html_unescape(art["title"]["rendered"]), head)
-    posts = {c: (pin_description(head, rest, board) if c == "pinterest"
-                 else build_post(c, head, rest, link_for(art["link"], c))) for c in channels}
+    article_title = _html_unescape(art["title"]["rendered"])
+    pin_title = probe.pin_title(article_title, head)
+    today = datetime.now(JST).date()
+    variants = {c: variant_for(c, today) for c in channels if c != "pinterest"}
+    posts: dict[str, str] = {}
+    replies: dict[str, str | None] = {}
+    for c in channels:
+        if c == "pinterest":
+            posts[c] = pin_description(head, rest, board)
+        else:
+            posts[c], replies[c] = compose_variant(c, variants[c], head, rest, article_title, art["link"])
     print(f"[pick] post_id={art['id']} slug={media['slug']} image={image_url}")
     for c, full in posts.items():
-        print(f"--- {c} ---\n{full}")
+        print(f"--- {c}{' (' + variants[c] + ')' if c in variants else ''} ---\n{full}")
+        if replies.get(c):
+            print(f"[返信] {replies[c]}")
     if board:
         print(f"[Pinterest] board={board} title={pin_title}")
     if args.dry_run:
@@ -395,10 +457,12 @@ def main(argv: list[str] | None = None) -> int:
     result: dict[str, dict | None] = {}
     if "x" in posts:
         pid = _safe("X", post_x, posts["x"], image_url, alt)
-        result["x"] = {"post_id": pid, "text": posts["x"]} if pid else None
+        result["x"] = {"post_id": pid, "text": posts["x"], "variant": variants["x"]} if pid else None
     if "threads" in posts:
-        pid = _safe("Threads", post_threads, posts["threads"], image_url, alt)
-        result["threads"] = {"post_id": pid, "text": posts["threads"]} if pid else None
+        th = _safe("Threads", post_threads, posts["threads"], image_url, alt, replies.get("threads"))
+        result["threads"] = ({"post_id": th["post_id"], "text": posts["threads"], "variant": variants["threads"],
+                              **({"reply_id": th["reply_id"]} if replies.get("threads") else {})}
+                             if th else None)
     # 試し投稿 (68) で Pinterest にだけ先に出した記事は、Pinterest だけ飛ばして記録を引き継ぐ
     pinned = (state.get("pinterest_already") or {}).get(str(art["id"]))
     if "pinterest" in posts and isinstance(pinned, dict):
@@ -412,8 +476,9 @@ def main(argv: list[str] | None = None) -> int:
                     link_for(art["link"], "pinterest"), board)
         result["pinterest"] = {"post_id": pid, "board": board, "title": pin_title} if pid else None
     if "bluesky" in posts:
-        uri = _safe("Bluesky", post_bluesky, posts["bluesky"], link_for(art["link"], "bluesky"), blob, ctype, alt)
-        result["bluesky"] = {"uri": uri} if uri else None
+        uri = _safe("Bluesky", post_bluesky, posts["bluesky"], link_for(art["link"], "bluesky", variants["bluesky"]),
+                    blob, ctype, alt)
+        result["bluesky"] = {"uri": uri, "variant": variants["bluesky"]} if uri else None
 
     if not any(v for c, v in result.items() if not (c == "pinterest" and isinstance(pinned, dict))):
         print("[post] 全部の SNS で失敗。state は書かない (次回に同じ図解をやり直す)", file=sys.stderr)
