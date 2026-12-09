@@ -138,10 +138,11 @@
     {{- with .voice }}
     <div class="cmp-voice"><span class="cmp-voice-tag">💬 買った人の声のまとめ</span>{{ . }}</div>
     {{- end }}
+    {{- /* 押すと yt_inline.js がその場で再生する (JS が無ければ YouTube へのリンク) */}}
     {{- with .video }}
     <a class="cmp-video" href="https://www.youtube.com/watch?v={{ .id }}" target="_blank" rel="noopener">
       <span class="cmp-video-thumb"><img src="https://i.ytimg.com/vi/{{ .id }}/mqdefault.jpg" alt="" loading="lazy" decoding="async" width="320" height="180"><span class="cmp-video-play" aria-hidden="true">▶</span></span>
-      <span class="cmp-video-title">🎬 <u>動画で見る：{{ .title }}</u></span>
+      <span class="cmp-video-title">🎬 <u>動画を再生：{{ .title }}</u></span>
     </a>
     {{- end }}
     {{- if or .price_cards_html .amazon_url }}

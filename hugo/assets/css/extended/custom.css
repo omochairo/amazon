@@ -9142,3 +9142,9 @@ a.sale-notice-main::after {
 .post-content .cmp-final-name { font-size: .82rem; font-weight: 700; line-height: 1.35; }
 .post-content .cmp-final-price { font-weight: 800; }
 .post-content .cmp-extra-card { --cmp: #8B8FA3; border-top-color: var(--cmp); border: 1px solid var(--border); border-top: 4px solid var(--cmp); }
+
+/* yt_inline.js: サムネイルを押した後のページ内プレイヤー (.yt-embed の寸法を使う)。
+   折りたたみの中・比較ページの型ごとの節では上の余白を詰める */
+.post-content .yt-embed.yt-inline { margin: .6em 0 .3em; }
+.post-content .yt-inline + .yt-caption { margin: .2em 0 1em; }
+.post-content .yt-thumb-item { margin: .6em 0; }
