@@ -82,6 +82,8 @@ def test_note_lists_rows_and_forbids_using_as_source(repo):
     assert "基本は 1 人用で複数人では遊べない（2 件・Amazon レビュー）" in note
     assert "年齢の実感:" in note
     assert "supporting_source_ids" in note and "出典になりません" in note
+    # 1 件の声を傾向として書かせない (件数に合わせた言い方)
+    assert "1 件は「〜という声もある」まで" in note
 
 
 def test_note_says_no_concerns_found_only_with_searched_posts(repo):
