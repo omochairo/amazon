@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import functools
 import json
 import logging
 import pathlib
@@ -46,6 +47,7 @@ import rewrite_identity
 import rewrite_queue
 from product_image import amazon_image, load_amazon_item, resolve_product_image
 import seo_title
+import source_sites
 import stock_status
 import toy_type
 import where_to_buy_format
@@ -4041,6 +4043,57 @@ def _build_yahoo_search_url(query: str) -> str:
     return f"{_VC_REFERRAL_BASE}?sid={sid}&pid={pid}&vc_url={urllib.parse.quote(raw, safe='')}"
 
 
+# 出典のリンクの出し分け (#12830 の水平展開)。出典の欄から紹介料の入らない店や
+# 価格比較サイトへ飛ぶと、読者がそこで比べて買い、ページ (購入ボタン) に戻ってこない
+# (2026-12-09 の実ビルドで kakaku.com 776 件・ヨドバシ 534 件・ビックカメラ 299 件)。
+# 出典の名前は残し (根拠は消さない)、リンクだけを外す。
+# 楽天・Yahoo!ショッピングの商品ページは、素の URL のままだと紹介料が入らないので
+# 紹介リンクで包む (楽天は任意の URL を包める。Yahoo は MyLink)。
+SOURCE_PRICE_COMPARE_HOSTS = frozenset({"kakaku.com"})
+# 他人のタグが付いているかもしれない短縮リンクと、閉じたモールはリンクを外す
+SOURCE_UNLINK_HOSTS = frozenset({"amzn.to", "amzn.asia", "paypaymall.yahoo.co.jp"})
+
+
+@functools.lru_cache(maxsize=None)
+def _source_affiliate_param(secret_name: str, param_name: str) -> str:
+    """出典ごとに config.toml を読み直さないよう、ビルド中は 1 回だけ解決する。"""
+    return _resolve_affiliate_param(secret_name, param_name)
+
+
+def source_link(url: str | None) -> dict[str, Any] | None:
+    """出典の URL を、表示に使う URL と「紹介リンクか」に振り分ける。
+
+    戻り値が None ならリンクを出さない (名前だけ)。Amazon のタグは post.md.j2 の
+    affiliate_url マクロが付けるので、ここでは affiliate=True だけ返す。
+    """
+    if not url or not isinstance(url, str):
+        return None
+    host = source_sites.host_of(url)
+    if not host:
+        return {"url": url, "affiliate": False}
+    if source_sites.host_in(host, SOURCE_UNLINK_HOSTS):
+        return None
+    if (source_sites.host_in(host, frozenset({"hb.afl.rakuten.co.jp", "valuecommerce.com"}))
+            or source_sites.host_in(host, frozenset({"amazon.co.jp"}))):
+        return {"url": url, "affiliate": True}
+    if source_sites.host_in(host, frozenset({"rakuten.co.jp"})):
+        affiliate_id = _source_affiliate_param("RAKUTEN_AFFILIATE_ID", "rakutenAffiliateId")
+        if not affiliate_id:
+            return None
+        return {"url": f"{_RAKUTEN_AFFILIATE_BASE}{affiliate_id}/?pc={urllib.parse.quote(url, safe='')}",
+                "affiliate": True}
+    if source_sites.host_in(host, frozenset({"shopping.yahoo.co.jp"})):
+        sid = _source_affiliate_param("VALUECOMMERCE_SID", "valuecommerceSid")
+        pid = _source_affiliate_param("VALUECOMMERCE_PID", "valuecommercePid")
+        if not sid or not pid:
+            return None
+        return {"url": f"{_VC_REFERRAL_BASE}?sid={sid}&pid={pid}&vc_url={urllib.parse.quote(url, safe='')}",
+                "affiliate": True}
+    if source_sites.is_retail(host) or source_sites.host_in(host, SOURCE_PRICE_COMPARE_HOSTS):
+        return None
+    return {"url": url, "affiliate": False}
+
+
 _SEARCH_URL_BUILDERS = {
     "rakuten": _build_rakuten_search_url,
     "yahoo": _build_yahoo_search_url,
@@ -5155,6 +5208,7 @@ def main() -> None:
         keep_trailing_newline=True,
     )
     env.filters["amazon_stock_state"] = amazon_stock_state
+    env.globals["source_link"] = source_link
     template = env.get_template(template_file.name)
 
     price_overlay_stats = {"price_watch": 0, "per_asin": 0, "none": 0, "body_stale": 0,

@@ -100,6 +100,9 @@ enableRobotsTXT = true
   mainSections = ["posts"]
   ShowReadingTime = true
   ShowShareButtons = true
+  # 日本の保護者が使う SNS だけ出す (テーマ既定の LinkedIn / Reddit / WhatsApp / Telegram /
+  # Hacker News は外す。#12830 の水平展開 2026-12-09)
+  ShareButtons = ["x", "line", "facebook", "pinterest"]
   ShowPostNavLinks = true
   ShowBreadCrumbs = true
   ShowCodeCopyButtons = false
