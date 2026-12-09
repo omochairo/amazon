@@ -156,3 +156,51 @@ def test_main_requires_env(monkeypatch, channel):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(pd, "fetch_image", lambda url: (_jpeg(10, 20), "image/jpeg"))
     assert pd.main(_args(channel)) == 2
+
+
+# ---------------------------------------------------------------- Pinterest
+
+def _fake_buffer(sent, boards=({"serviceId": "b1", "name": "知育"}, {"serviceId": "b2", "name": "図解"})):
+    def fake(token, query, variables):
+        if "organizations" in query:
+            return {"data": {"account": {"organizations": [{"id": "o1"}]}}}
+        if "channels(" in query:
+            return {"data": {"channels": [{"id": "cx", "service": "twitter", "name": "x"},
+                                          {"id": "cp", "service": "pinterest", "name": "pin"}]}}
+        if "PinterestMetadata" in query:
+            assert variables["id"] == "cp"
+            return {"data": {"channel": {"metadata": {"boards": list(boards)}}}}
+        sent.update(variables["input"])
+        return {"data": {"createPost": {"__typename": "PostActionSuccess", "post": {"id": "p9"}}}}
+    return fake
+
+
+def test_pinterest_text_has_no_link_and_title_from_first_line():
+    assert pd.build_text("📌 見出し\n\n説明", LINK, "pinterest") == "📌 見出し\n\n説明"
+    assert pd.pin_title(None, "📌 見出し\n\n説明") == "見出し"
+    assert pd.pin_title("題", "x") == "題"
+    assert len(pd.pin_title("あ" * 200, "x")) == pd.PINTEREST_TITLE_LIMIT
+
+
+def test_main_pinterest_draft_sends_board_title_url(monkeypatch):
+    import notify_buffer as nb
+    monkeypatch.setattr(pd, "fetch_image", lambda url: (_jpeg(10, 20), "image/jpeg"))
+    monkeypatch.setenv("BUFFER_ACCESS_TOKEN", "t")
+    sent = {}
+    monkeypatch.setattr(nb, "graphql_request", _fake_buffer(sent))
+    assert pd.main(_args("pinterest") + ["--board", "図解"]) == 0
+    assert sent["channelId"] == "cp" and sent["saveToDraft"] is True
+    assert sent["metadata"]["pinterest"] == {"boardServiceId": "b2", "title": "図解の本文", "url": LINK}
+    assert LINK not in sent["text"]
+
+
+def test_main_pinterest_unknown_board_or_no_channel(monkeypatch):
+    import notify_buffer as nb
+    monkeypatch.setattr(pd, "fetch_image", lambda url: (_jpeg(10, 20), "image/jpeg"))
+    monkeypatch.setenv("BUFFER_ACCESS_TOKEN", "t")
+    monkeypatch.setattr(nb, "graphql_request", _fake_buffer({}))
+    assert pd.main(_args("pinterest") + ["--board", "無い"]) == 2
+    monkeypatch.setattr(nb, "graphql_request", lambda t, q, v: (
+        {"data": {"account": {"organizations": [{"id": "o1"}]}}} if "organizations" in q
+        else {"data": {"channels": [{"id": "cx", "service": "twitter"}]}}))
+    assert pd.main(_args("pinterest")) == 1
