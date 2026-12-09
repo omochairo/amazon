@@ -250,7 +250,7 @@ class ConversationTest(unittest.TestCase):
         md = fem.build_markdown(date(2026, 10, 25), recs, datetime(2026, 11, 1, tzinfo=timezone.utc), days_ago=7)
         self.assertTrue(md.startswith("## 2026-10-25（JST）に配信した分（7 日後の再測定）"))
         self.assertIn("| 相手の返信 | 自分の返信 |", md)
-        self.assertIn("| 50 | - | - | - | - | - | - | - | 2 | 1 |", md)
+        self.assertIn("| 50 | - | - | - | - | - | - | - | - | 2 | 1 |", md)
         self.assertIn("| 9 | - | - | - | - | - | - | - | - | - |", md)
         blob = json.loads(md.split("<!-- engagement-metrics-json\n", 1)[1].split("\n-->", 1)[0])
         self.assertEqual(blob["days_ago"], 7)
@@ -294,3 +294,26 @@ class ConversationTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PinterestMetricsTest(unittest.TestCase):
+    def test_pinterest_columns_and_unknown_kept(self):
+        payload = {"data": {"post": {"metricsUpdatedAt": "2026-12-11T00:00:00Z", "metrics": [
+            {"type": "impressions", "value": 50.0}, {"type": "saves", "value": 2.0},
+            {"type": "clicks", "value": 1.0}, {"type": "outboundClicks", "value": 1.0}]}}}
+        with mock.patch.object(fem, "_http", return_value=(200, payload)):
+            values, _ = fem.fetch_buffer_metrics("p1", "t", fem.PINTEREST_COLUMNS, keep_unknown=True)
+        self.assertEqual(values, {"表示": 50.0, "保存": 2.0, "クリック": 1.0, "outboundClicks": 1.0})
+
+    def test_pinterest_rows_use_title_as_text(self):
+        import json as _json
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td) / "d.json"
+            p.write_text(_json.dumps({"posted": {"40": {
+                "slug": "d", "published_at": "2026-12-10T03:00:00+00:00", "x": None,
+                "pinterest": {"post_id": "bp1", "board": "B", "title": "題"}}}}), encoding="utf-8")
+            rows = fem.load_diagram_rows(p, "pinterest")
+        self.assertEqual(rows[0]["post_id"], "bp1")
+        self.assertEqual(rows[0]["text"], "題")
+        self.assertEqual(rows[0]["id"], "diagram-pinterest-40")

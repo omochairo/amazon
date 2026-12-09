@@ -195,7 +195,7 @@ def test_live_pinterest_records_board_and_link(monkeypatch, tmp_path):
     state.write_text(json.dumps({"posted": {}}), encoding="utf-8")
     assert dp.main(["--live", "--state", str(state)]) == 0
     rec = json.loads(state.read_text(encoding="utf-8"))["posted"]["40"]
-    assert rec["pinterest"] == {"post_id": "pin1", "board": dp.PIN_BOARD_OUTING}
+    assert rec["pinterest"] == {"post_id": "pin1", "board": dp.PIN_BOARD_OUTING, "title": "d の記事 & 比較"}
     full, image_url, alt, title, link, board = results["pinterest_args"][0]
     assert "utm_source=pinterest" in link and link not in full and board == dp.PIN_BOARD_OUTING
     assert title == "d の記事 & 比較"   # 題は記事タイトル (navi-brain#273)
