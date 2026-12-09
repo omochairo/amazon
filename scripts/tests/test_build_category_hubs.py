@@ -71,9 +71,28 @@ class MatchesTest(unittest.TestCase):
     def test_language_note_does_not_hide_real_english_content(self):
         theme = bch.THEMES["english"]
         self.assertTrue(bch._matches("アルファベットを学べる。説明書は英語", theme))
-        self.assertTrue(bch._matches("ひらがな、すうじ、abcの練習ができます", theme))
         self.assertTrue(bch._matches("日本語・英語・中国語の音声を収録", theme))
         self.assertTrue(bch._matches("この説明書は英語学習の手引き", theme))
+
+    def test_abc_listed_with_japanese_letters_does_not_count(self):
+        # navi-brain#240: ABC がひらがな・カタカナの練習と並ぶ 1 項目にすぎない商品は
+        # 英語のおもちゃとしない (スイスイおえかき れんしゅうボードなど)。
+        theme = bch.THEMES["english"]
+        for text in (
+            "ひらがな、カタカナ、すうじ、abcの練習ができます",
+            "ひらがな、すうじ、abcの練習ができます",
+            "あいさつ、ひらがな、カタカナ、数字、abcのお勉強ができる",
+            "ひらがな46字を学べ、カタカナ、アルファベット、数字にも興味を広げる",
+            "遊びながら自然にひらがな・アルファベット・数字を学べる",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(bch._matches(text, theme))
+        # 並びの部分だけを消すので、別に英語の要素があれば残る
+        self.assertTrue(bch._matches("ひらがな・abcの練習 えいごの歌も流れる", theme))
+        self.assertTrue(bch._matches("英語タブレット。ひらがな、アルファベット", theme))
+        self.assertTrue(bch._matches("ひらがなと英語のabcを学べる", theme))
+        # 文が切れた後のアルファベットは並びとみなさない
+        self.assertTrue(bch._matches("ひらがな表つき。アルファベットの発音を学ぶ", theme))
 
     def test_all_of_second_path(self):
         # #3654: montessori は明示語が無くても「木製 AND 教具形態」で合格する。
