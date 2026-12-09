@@ -142,6 +142,33 @@ def test_board_for_by_category():
     assert dp.board_for([]) == dp.PIN_BOARD_TOYS
 
 
+def _run_with_pinned(monkeypatch, tmp_path, x_result):
+    calls = []
+    monkeypatch.setattr(dp, "_get_json", _fake_get([_media("d-zukai", 4)], {"d": _post(40, "d")}))
+    monkeypatch.setattr(dp.probe, "fetch_image", lambda url: (b"\xff\xd8jpeg", "image/jpeg"))
+    monkeypatch.setattr(dp, "post_x", lambda *a: x_result)
+    monkeypatch.setattr(dp, "post_threads", lambda *a: None)
+    monkeypatch.setattr(dp, "post_bluesky", lambda *a: None)
+    monkeypatch.setattr(dp, "post_pinterest", lambda *a: calls.append(a) or "dup")
+    monkeypatch.setattr(dp, "pick", lambda st, get=None, _p=dp.pick: _p(st, get=dp._get_json))
+    state = tmp_path / "s.json"
+    pinned = {"post_id": "pin0", "board": dp.PIN_BOARD_TOYS}
+    state.write_text(json.dumps({"posted": {}, "pinterest_already": {"40": pinned}}), encoding="utf-8")
+    rc = dp.main(["--live", "--state", str(state)])
+    return rc, json.loads(state.read_text(encoding="utf-8")), calls, pinned
+
+
+def test_live_skips_pinterest_already_pinned(monkeypatch, tmp_path):
+    rc, st, calls, pinned = _run_with_pinned(monkeypatch, tmp_path, "bx1")
+    assert rc == 0 and calls == []
+    assert st["posted"]["40"]["pinterest"] == pinned and st["posted"]["40"]["x"]["post_id"] == "bx1"
+
+
+def test_live_pinned_alone_is_not_success(monkeypatch, tmp_path):
+    rc, st, calls, _ = _run_with_pinned(monkeypatch, tmp_path, None)
+    assert rc == 1 and calls == [] and st["posted"] == {}
+
+
 def test_category_names_none_on_failure():
     def boom(url):
         raise TimeoutError

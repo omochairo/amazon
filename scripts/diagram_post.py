@@ -378,7 +378,12 @@ def main(argv: list[str] | None = None) -> int:
     if "threads" in posts:
         pid = _safe("Threads", post_threads, posts["threads"], image_url, alt)
         result["threads"] = {"post_id": pid, "text": posts["threads"]} if pid else None
-    if "pinterest" in posts and not board:
+    # 試し投稿 (68) で Pinterest にだけ先に出した記事は、Pinterest だけ飛ばして記録を引き継ぐ
+    pinned = (state.get("pinterest_already") or {}).get(str(art["id"]))
+    if "pinterest" in posts and isinstance(pinned, dict):
+        print("[Pinterest] 試し投稿で出し済みなので飛ばす")
+        result["pinterest"] = pinned
+    elif "pinterest" in posts and not board:
         print("[Pinterest] ボードを決められないので飛ばす", file=sys.stderr)
         result["pinterest"] = None
     elif "pinterest" in posts:
@@ -389,7 +394,7 @@ def main(argv: list[str] | None = None) -> int:
         uri = _safe("Bluesky", post_bluesky, posts["bluesky"], link_for(art["link"], "bluesky"), blob, ctype, alt)
         result["bluesky"] = {"uri": uri} if uri else None
 
-    if not any(result.values()):
+    if not any(v for c, v in result.items() if not (c == "pinterest" and isinstance(pinned, dict))):
         print("[post] 全部の SNS で失敗。state は書かない (次回に同じ図解をやり直す)", file=sys.stderr)
         if args.absorb:
             args.state.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
