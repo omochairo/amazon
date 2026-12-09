@@ -30,19 +30,15 @@
         {{- else }}
         <span>&copy; {{ now.Year }} <a href="{{ "" | absLangURL }}">{{ site.Title }}</a></span>
         {{- end }}
-        {{- print " · "}}
+        {{- with site.Params.footer.text }}{{ print " · " }}{{ end }}
     {{- end }}
 
     {{- with site.Params.footer.text }}
         {{ . | markdownify }}
-        {{- print " · "}}
     {{- end }}
 
-    <span>
-        Powered by
-        <a href="https://gohugo.io/" rel="noopener noreferrer" target="_blank">Hugo</a> &
-        <a href="https://github.com/adityatelange/hugo-PaperMod/" rel="noopener" target="_blank">PaperMod</a>
-    </span>
+    {{- /* 作成ツール (Hugo / PaperMod) へのリンクは出さない。全ページから読者を外へ出す導線になっていた
+           (#12830 の水平展開 2026-12-09)。PaperMod は MIT で、表示の義務は無い */ -}}
 </footer>
 {{- end }}
 

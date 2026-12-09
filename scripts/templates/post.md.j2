@@ -547,7 +547,7 @@
 <p class="source-highlights__intro">おもちゃロボが収集した第三者サイト（販売ページを除く）の記述です。原文ママのため外国語が含まれる場合があります。出典はリンク先をご確認ください。</p>
 <ul class="source-highlights__list">
 {%- for h in source_highlights %}
-<li><blockquote>{{ h.snippet | e }}</blockquote><cite class="source-highlights__cite">出典：<a href="{{ h.url }}" target="_blank" rel="nofollow noopener noreferrer">{{ h.host | e }}</a></cite></li>
+<li><blockquote>{{ h.snippet | e }}</blockquote><cite class="source-highlights__cite">{% set _hl = source_link(h.url) if source_link is defined else {"url": h.url, "affiliate": false} %}出典：{% if _hl %}<a href="{{ affiliate_url(_hl.url) if _hl.affiliate else _hl.url }}" target="_blank" rel="nofollow noopener noreferrer{% if _hl.affiliate %} sponsored{% endif %}"{% if _hl.affiliate %} data-cta-slot="source"{% endif %}>{{ h.host | e }}</a>{% else %}{{ h.host | e }}{% endif %}</cite></li>
 {%- endfor %}
 </ul>
 </div>
@@ -627,9 +627,11 @@
 {{ product.name }}に関する記述は、以下の{{ sources|length }}件のソースと価格・在庫などの市場データをもとに、おもちゃロボが自動で作成しています。
 
 {# 2026-11-28 (ページを短くする): 先頭 3 件は出したまま、残りを折りたたむ (根拠は信頼を支えるので丸ごとは隠さない)。 #}
-<ul class="sources-list">{% for s in sources[:3] %}<li>{% if s.url %}<a href="{{ affiliate_url(s.url) }}" target="_blank" rel="noopener noreferrer nofollow sponsored" data-cta-slot="source">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}{% if s.tier %} <span class="source-tier source-tier--{{ s.tier }}">信頼度：{{ s.tier }}</span>{% endif %}{% if s.author %}<br><small class="source-author">執筆主体：{{ s.author }}{% if s.published_at %} / 確認日：{{ s.published_at }}{% endif %}</small>{% endif %}{% if s.notes %}<br><small class="source-notes">{{ s.notes }}</small>{% endif %}</li>{% endfor %}</ul>
+{# 出典のリンクは build_post.source_link で出し分ける: Amazon・楽天・Yahoo は紹介リンク (sponsored)、
+    そのほかの通販サイトと価格比較サイトは名前だけ (リンクを外す)、それ以外は素のリンク (sponsored を付けない)。 #}
+<ul class="sources-list">{% for s in sources[:3] %}<li>{% set _sl = source_link(s.url) if source_link is defined else ({"url": s.url, "affiliate": true} if s.url else none) %}{% if _sl %}<a href="{{ affiliate_url(_sl.url) if _sl.affiliate else _sl.url }}" target="_blank" rel="noopener noreferrer nofollow{% if _sl.affiliate %} sponsored{% endif %}"{% if _sl.affiliate %} data-cta-slot="source"{% endif %}>{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}{% if s.tier %} <span class="source-tier source-tier--{{ s.tier }}">信頼度：{{ s.tier }}</span>{% endif %}{% if s.author %}<br><small class="source-author">執筆主体：{{ s.author }}{% if s.published_at %} / 確認日：{{ s.published_at }}{% endif %}</small>{% endif %}{% if s.notes %}<br><small class="source-notes">{{ s.notes }}</small>{% endif %}</li>{% endfor %}</ul>
 {% if sources|length > 3 %}
-<details class="fold-more sources-more" data-wiki-skip><summary>ほかの参考ソースを見る（{{ sources|length - 3 }} 件）</summary><ul class="sources-list">{% for s in sources[3:] %}<li>{% if s.url %}<a href="{{ affiliate_url(s.url) }}" target="_blank" rel="noopener noreferrer nofollow sponsored" data-cta-slot="source">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}{% if s.tier %} <span class="source-tier source-tier--{{ s.tier }}">信頼度：{{ s.tier }}</span>{% endif %}{% if s.author %}<br><small class="source-author">執筆主体：{{ s.author }}{% if s.published_at %} / 確認日：{{ s.published_at }}{% endif %}</small>{% endif %}{% if s.notes %}<br><small class="source-notes">{{ s.notes }}</small>{% endif %}</li>{% endfor %}</ul></details>
+<details class="fold-more sources-more" data-wiki-skip><summary>ほかの参考ソースを見る（{{ sources|length - 3 }} 件）</summary><ul class="sources-list">{% for s in sources[3:] %}<li>{% set _sl = source_link(s.url) if source_link is defined else ({"url": s.url, "affiliate": true} if s.url else none) %}{% if _sl %}<a href="{{ affiliate_url(_sl.url) if _sl.affiliate else _sl.url }}" target="_blank" rel="noopener noreferrer nofollow{% if _sl.affiliate %} sponsored{% endif %}"{% if _sl.affiliate %} data-cta-slot="source"{% endif %}>{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}{% if s.tier %} <span class="source-tier source-tier--{{ s.tier }}">信頼度：{{ s.tier }}</span>{% endif %}{% if s.author %}<br><small class="source-author">執筆主体：{{ s.author }}{% if s.published_at %} / 確認日：{{ s.published_at }}{% endif %}</small>{% endif %}{% if s.notes %}<br><small class="source-notes">{{ s.notes }}</small>{% endif %}</li>{% endfor %}</ul></details>
 {% endif %}
 
 {% if claims %}
