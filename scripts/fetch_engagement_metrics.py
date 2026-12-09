@@ -506,7 +506,8 @@ def main(argv: list[str] | None = None) -> int:
     x_token = (os.environ.get("BUFFER_ACCESS_TOKEN") or "").strip()
     threads_token = (os.environ.get("THREADS_ACCESS_TOKEN") or "").strip()
     # 記事投稿は X だけなので、--source article のときは Threads の token を要求しない。
-    needed = [("BUFFER_ACCESS_TOKEN", x_token)]
+    # Bluesky は公開の AppView から読むのでキーは要らない
+    needed = [("BUFFER_ACCESS_TOKEN", x_token)] if args.channel in ("all", "X", "Pinterest") else []
     if args.source != "article" and args.channel in ("all", "Threads"):
         needed.append(("THREADS_ACCESS_TOKEN", threads_token))
     missing = [n for n, v in needed if not v]
