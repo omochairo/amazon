@@ -1,0 +1,82 @@
+name: Diagram post probe (omcha.jp の図解を SNS に画像付きで出せるか確かめる)
+# amazon-navi-brain#140: 図解 + omcha.jp の記事リンクを画像付きで投稿する仕組みを作る前の確かめ。
+# 1 回 1 SNS・手動起動だけ (定時実行はしない)。
+#   live=false: 公開しないで画像を受け付けるかだけ見る
+#     x       → Buffer に下書きを 1 件作る (X には出ない)
+#     threads → 画像の container を作り Meta が取り込めたか見る (publish しない)
+#     bluesky → uploadBlob だけ
+#   live=true : その SNS に 1 本だけ公開する
+# 書き込み (commit / PR) はしない。投稿の本文と ID は公開情報なのでログに出してよい。
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'SNS'
+        required: true
+        type: choice
+        options: [x, threads, bluesky]
+      image_url:
+        description: '図解の画像の URL (omcha.jp の wp-content/uploads)'
+        required: true
+        type: string
+      link:
+        description: '記事の URL'
+        required: true
+        type: string
+      text:
+        description: '本文 (リンクは末尾に自動で付く)'
+        required: true
+        type: string
+      alt:
+        description: '画像の代替テキスト'
+        required: true
+        type: string
+      live:
+        description: '本当に 1 本公開する'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: diagram-post-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Probe
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          IMAGE_URL: ${{ inputs.image_url }}
+          LINK: ${{ inputs.link }}
+          TEXT: ${{ inputs.text }}
+          ALT: ${{ inputs.alt }}
+          LIVE: ${{ inputs.live }}
+          BUFFER_ACCESS_TOKEN: ${{ secrets.BUFFER_ACCESS_TOKEN }}
+          BUFFER_X_CHANNEL_ID: ${{ secrets.BUFFER_X_CHANNEL_ID }}
+          THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+          THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}
+          BLUESKY_IDENTIFIER: ${{ secrets.BLUESKY_IDENTIFIER }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+        run: |
+          set -e
+          LIVE_FLAG=""
+          if [ "$LIVE" = "true" ]; then LIVE_FLAG="--live"; fi
+          python scripts/probe_diagram_post.py --channel "$CHANNEL" \
+            --image-url "$IMAGE_URL" --link "$LINK" --text "$TEXT" --alt "$ALT" $LIVE_FLAG
