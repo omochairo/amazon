@@ -198,6 +198,16 @@ def test_live_pinterest_records_board_and_link(monkeypatch, tmp_path):
     assert rec["pinterest"] == {"post_id": "pin1", "board": dp.PIN_BOARD_OUTING}
     full, image_url, alt, title, link, board = results["pinterest_args"][0]
     assert "utm_source=pinterest" in link and link not in full and board == dp.PIN_BOARD_OUTING
+    assert title == "d の記事 & 比較"   # 題は記事タイトル (navi-brain#273)
+    assert dp.PIN_BOARD_PHRASES[dp.PIN_BOARD_OUTING] in full and "おもちゃいろ" in full
+
+
+def test_pin_description():
+    d = dp.pin_description("年齢で選ぶ！アドベントカレンダー7種", "A・Bを1枚の図解にまとめました。", dp.PIN_BOARD_TOYS)
+    assert d.startswith("年齢で選ぶ！アドベントカレンダー7種。A・B")
+    assert dp.PIN_BOARD_PHRASES[dp.PIN_BOARD_TOYS] in d and "http" not in d
+    assert dp.pin_description("楽しむコツ！", "", "").startswith("楽しむコツ！\n\n")
+    assert len(dp.pin_description("見", "説" * 600, dp.PIN_BOARD_TOYS)) <= dp.probe.PINTEREST_TEXT_LIMIT
 
 
 def test_metrics_reads_diagram_rows(tmp_path):
