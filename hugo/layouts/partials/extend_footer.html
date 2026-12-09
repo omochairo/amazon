@@ -19,6 +19,13 @@
 <script defer src="{{ $affClick.RelPermalink }}" integrity="{{ $affClick.Data.Integrity }}" crossorigin="anonymous"></script>
 {{- end }}
 
+{{- /* 動画のサムネイルを押したらページの中で再生する (YouTube アプリへ移さない)。
+       商品記事の関連動画と比較ページの動画が対象。listener 1 個だけ。 */ -}}
+{{- $ytInline := resources.Get "js/yt_inline.js" | resources.Minify | resources.Fingerprint "sha256" }}
+{{- if $ytInline }}
+<script defer src="{{ $ytInline.RelPermalink }}" integrity="{{ $ytInline.Data.Integrity }}" crossorigin="anonymous"></script>
+{{- end }}
+
 {{- /* navi-brain#213: サイト内の移動 (nav_click) とトップの区画の到達 (home_section_view)
        の計測 — 全ページで読み込む。ヘッダー・カテゴリナビは全ページにある。 */ -}}
 {{- $navClick := resources.Get "js/nav_click.js" | resources.Minify | resources.Fingerprint "sha256" }}
