@@ -1,0 +1,143 @@
+"""scripts/diagram_post.py の選び方・本文・状態の書き方。外部 API は呼ばない。"""
+from __future__ import annotations
+
+import json
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+import diagram_post as dp  # noqa: E402
+import fetch_engagement_metrics as fem  # noqa: E402
+from _x_text import X_LIMIT, weighted_len  # noqa: E402
+
+ALT = "集中力が育つ！ドミノの選び方の図解。木製ドミノのいいところ・人気の木製ドミノ3選・自動のドミノトレインを1枚にまとめた"
+
+
+def _media(slug, mid, mime="image/jpeg"):
+    return {"id": mid, "slug": slug, "alt_text": ALT, "mime_type": mime,
+            "source_url": f"https://omcha.jp/wp-content/uploads/2026/12/{slug}.jpg"}
+
+
+def _post(pid, slug, embedded=True, status="publish"):
+    img = f"https://omcha.jp/wp-content/uploads/2026/12/{slug}-zukai-768x1024.jpg" if embedded else ""
+    return {"id": pid, "link": f"https://omcha.jp/{slug}/", "status": status,
+            "title": {"rendered": f"{slug} の記事 &amp; 比較"},
+            "content": {"rendered": f"<p>本文</p><img src=\"{img}\">"}}
+
+
+def _fake_get(media, posts):
+    def get(url):
+        if "/media?" in url:
+            return media if "page=1&" in url or url.endswith("page=1") else []
+        slug = url.split("slug=")[1].split("&")[0]
+        return [posts[slug]] if slug in posts else []
+    return get
+
+
+def test_compose_from_alt():
+    head, rest = dp.compose(ALT, "題")
+    assert head == "集中力が育つ！ドミノの選び方"
+    assert rest == "木製ドミノのいいところ・人気の木製ドミノ3選・自動のドミノトレインを1枚の図解にまとめました。"
+
+
+def test_compose_falls_back_to_title():
+    head, rest = dp.compose("ただの説明", "【比較】&amp; <b>題</b>")
+    assert head == "【比較】& 題"
+    assert rest == "1枚の図解にまとめました。"
+
+
+def test_link_for_adds_utm_per_channel():
+    assert dp.link_for("https://omcha.jp/a/", "x") == \
+        "https://omcha.jp/a/?utm_source=x&utm_medium=social&utm_campaign=zukai"
+    assert dp.link_for("https://omcha.jp/a/?p=1", "threads").startswith("https://omcha.jp/a/?p=1&utm_source=threads")
+
+
+def test_build_post_fits_limits_and_keeps_link():
+    link = dp.link_for("https://omcha.jp/" + "a" * 40 + "/", "x")
+    full = dp.build_post("x", "長い見出し" * 10, "説明" * 80, link)
+    assert weighted_len(full) <= X_LIMIT and full.endswith(link)
+    bs = dp.build_post("bluesky", "見出し", "説明" * 200, link)
+    assert len(bs) <= 300 and bs.endswith(link) and "説明" not in bs
+    normal = dp.build_post("threads", "見出し", "説明。", link)
+    assert normal == f"📌 見出し\n\n説明。\n\n{link}"
+
+
+def test_pick_skips_posted_unembedded_and_unpublished():
+    media = [_media("a-zukai", 1), _media("b-zukai", 2), _media("c-zukai-2", 3), _media("d-zukai", 4),
+             _media("e-zukai", 5, mime="image/png"), _media("f-zukai-summary", 6)]
+    posts = {"a": _post(10, "a"), "b": _post(20, "b", embedded=False), "c": _post(30, "c", status="draft"),
+             "d": _post(40, "d")}
+    state = {"posted": {"10": {"slug": "a"}}}
+    m, art = dp.pick(state, get=_fake_get(media, posts))
+    assert art["id"] == 40 and m["id"] == 4
+
+
+def test_pick_none_when_all_done():
+    media = [_media("a-zukai", 1)]
+    assert dp.pick({"posted": {"10": {"slug": "a"}}}, get=_fake_get(media, {"a": _post(10, "a")})) is None
+
+
+def test_merge_posted_absorbs_without_overwriting():
+    s = dp.merge_posted({"posted": {"1": {"slug": "a"}}},
+                        [{"posted": {"1": {"slug": "x"}, "2": {"slug": "b"}}}])
+    assert s["posted"] == {"1": {"slug": "a"}, "2": {"slug": "b"}}
+
+
+def _run_live(monkeypatch, tmp_path, results):
+    media = [_media("d-zukai", 4)]
+    posts = {"d": _post(40, "d")}
+    monkeypatch.setattr(dp, "_get_json", _fake_get(media, posts))
+    monkeypatch.setattr(dp.probe, "fetch_image", lambda url: (b"\xff\xd8jpeg", "image/jpeg"))
+    monkeypatch.setattr(dp, "post_x", lambda *a: results.get("x"))
+    monkeypatch.setattr(dp, "post_threads", lambda *a: results.get("threads"))
+    monkeypatch.setattr(dp, "post_bluesky", lambda *a: results.get("bluesky"))
+    state = tmp_path / "s.json"
+    state.write_text(json.dumps({"posted": {}}), encoding="utf-8")
+    # pick() は既定引数の get を使うので、モジュールの _get_json を差し替えたものを渡す
+    monkeypatch.setattr(dp, "pick", lambda st, get=None, _p=dp.pick: _p(st, get=dp._get_json))
+    rc = dp.main(["--live", "--state", str(state)])
+    return rc, json.loads(state.read_text(encoding="utf-8"))
+
+
+def test_live_records_partial_success(monkeypatch, tmp_path):
+    rc, st = _run_live(monkeypatch, tmp_path, {"x": "bx1", "threads": None, "bluesky": "at://u"})
+    assert rc == 0
+    rec = st["posted"]["40"]
+    assert rec["slug"] == "d" and rec["x"]["post_id"] == "bx1" and rec["threads"] is None
+    assert rec["bluesky"] == {"uri": "at://u"}
+    assert "utm_source=x" in rec["x"]["text"]
+
+
+def test_live_exception_in_one_channel_keeps_others(monkeypatch, tmp_path):
+    def boom(*a):
+        raise TimeoutError("token=secret")
+    media = [_media("d-zukai", 4)]
+    monkeypatch.setattr(dp, "_get_json", _fake_get(media, {"d": _post(40, "d")}))
+    monkeypatch.setattr(dp.probe, "fetch_image", lambda url: (b"\xff\xd8jpeg", "image/jpeg"))
+    monkeypatch.setattr(dp, "post_x", lambda *a: "bx1")
+    monkeypatch.setattr(dp, "post_threads", boom)
+    monkeypatch.setattr(dp, "post_bluesky", lambda *a: None)
+    monkeypatch.setattr(dp, "pick", lambda st, get=None, _p=dp.pick: _p(st, get=dp._get_json))
+    state = tmp_path / "s.json"
+    state.write_text(json.dumps({"posted": {}}), encoding="utf-8")
+    assert dp.main(["--live", "--state", str(state)]) == 0
+    rec = json.loads(state.read_text(encoding="utf-8"))["posted"]["40"]
+    assert rec["x"]["post_id"] == "bx1" and rec["threads"] is None
+
+
+def test_live_all_failed_does_not_record(monkeypatch, tmp_path):
+    rc, st = _run_live(monkeypatch, tmp_path, {})
+    assert rc == 1 and st["posted"] == {}
+
+
+def test_metrics_reads_diagram_rows(tmp_path):
+    p = tmp_path / "d.json"
+    p.write_text(json.dumps({"posted": {
+        "40": {"slug": "d", "published_at": "2026-12-10T03:00:00+00:00",
+               "x": {"post_id": "bx1", "text": "t"}, "threads": None, "bluesky": {"uri": "at://u"}},
+    }}), encoding="utf-8")
+    xr = fem.load_diagram_rows(p, "x")
+    assert xr == [{"id": "diagram-x-40", "post_id": "bx1", "published_at": "2026-12-10T03:00:00+00:00",
+                   "category": "diagram", "subcategory": "d", "text": "t"}]
+    assert fem.load_diagram_rows(p, "threads") == []
+    assert fem.load_diagram_rows(tmp_path / "none.json", "x") == []

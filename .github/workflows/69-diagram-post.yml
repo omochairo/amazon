@@ -1,0 +1,135 @@
+name: Diagram post (omcha.jp の図解 + 記事リンクを X・Threads・Bluesky に 1 日 1 本)
+# amazon-navi-brain#140: 図解の画像付き投稿の最小版。3〜4 週で記事リンク投稿 (20) と反応・流入を比べる。
+#   - 候補は omcha.jp の WordPress の公開 API だけで決める (scripts/diagram_post.py の docstring)
+#   - 投稿の ID は data/diagram_posts.json に書き、PR + auto-merge で main に戻す (20 と同じ流れ)
+#   - 反応は 61 (fetch_engagement_metrics.py) が #140 に載せる (種別 diagram)
+#   - 全 SNS 失敗は赤。候補なしは警告を出して緑 (新しい図解が公開されれば次回から戻る)
+# 手動起動の dry_run=true は選んで本文を出すだけ (投稿・書き戻しなし)。
+
+on:
+  schedule:
+    - cron: '0 3 * * *'   # 12:00 JST (03:00 UTC)。実際の起動は数時間遅れることがある
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '選んで本文を出すだけ (投稿しない)'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# 書き戻し PR がマージされる前に次の run が走ると同じ図解を選びうるので、run を重ねない。
+# 投稿の途中で殺さないよう cancel-in-progress は false。
+concurrency:
+  group: diagram-post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Generate App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          ref: main
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      # まだマージされていない書き戻し PR の posted を取り込む (同じ図解を二度出さない)。
+      - name: Absorb stale bookkeeping PRs
+        id: absorb
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -e
+          mkdir -p /tmp/absorb
+          ARGS=""
+          NUMS=""
+          while read -r num branch; do
+            [ -n "$num" ] || continue
+            git fetch --no-tags --depth=1 origin "$branch"
+            out="/tmp/absorb/${num}.json"
+            if git show "FETCH_HEAD:data/diagram_posts.json" > "$out" 2>/dev/null; then
+              ARGS="$ARGS --absorb $out"
+            fi
+            NUMS="$NUMS $num"
+          done < <(gh pr list --state open --limit 20 --json number,headRefName \
+                    --jq '.[] | select(.headRefName | startswith("diagram-post/")) | "\(.number) \(.headRefName)"')
+          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
+          echo "prs=$NUMS" >> "$GITHUB_OUTPUT"
+
+      - name: Post
+        id: post
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          ABSORB_ARGS: ${{ steps.absorb.outputs.args }}
+          BUFFER_ACCESS_TOKEN: ${{ secrets.BUFFER_ACCESS_TOKEN }}
+          BUFFER_X_CHANNEL_ID: ${{ secrets.BUFFER_X_CHANNEL_ID }}
+          THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+          THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}
+          BLUESKY_IDENTIFIER: ${{ secrets.BLUESKY_IDENTIFIER }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+        run: |
+          set +e
+          if [ "$DRY_RUN" = "true" ]; then
+            python scripts/diagram_post.py --dry-run $ABSORB_ARGS
+            RC=$?
+          else
+            python scripts/diagram_post.py --live $ABSORB_ARGS
+            RC=$?
+          fi
+          echo "rc=$RC" >> "$GITHUB_OUTPUT"
+          if [ "$RC" -eq 3 ]; then
+            echo "::warning::投稿できる図解の候補がありません (新しい図解の公開待ち)"
+            exit 0
+          fi
+          # rc=1 (全 SNS 失敗) は書き戻しのあとで赤にする
+          [ "$RC" -eq 0 ] || [ "$RC" -eq 1 ] || exit "$RC"
+
+      - name: Commit bookkeeping via PR
+        if: github.event_name != 'workflow_dispatch' || inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          RC: ${{ steps.post.outputs.rc }}
+          STALE_PRS: ${{ steps.absorb.outputs.prs }}
+        run: |
+          set -e
+          git add data/diagram_posts.json
+          if ! git diff --cached --quiet; then
+            BRANCH="diagram-post/${{ github.run_id }}"
+            git config user.name "omochairo-fetch-bot[bot]"
+            git config user.email "omochairo-fetch-bot[bot]@users.noreply.github.com"
+            git checkout -b "$BRANCH"
+            git commit -m "data: record diagram SNS post (run ${{ github.run_id }})"
+            git push -u origin "$BRANCH"
+            PR_URL=$(gh pr create --base main --head "$BRANCH" \
+              --title "data: record diagram SNS post (run ${{ github.run_id }})" \
+              --body "omcha.jp の図解投稿 (69-diagram-post.yml) の記録。\`data/diagram_posts.json\` に投稿 ID を追記した。")
+            echo "Created: $PR_URL"
+            if gh pr merge --auto --squash --delete-branch "$PR_URL"; then
+              echo "Auto-merge enabled on $PR_URL"
+            else
+              echo "::warning::Could not enable auto-merge on $PR_URL"
+            fi
+            for n in $STALE_PRS; do
+              gh pr comment "$n" --body "Superseded by $PR_URL (posted は取り込み済み)" || true
+              gh pr close "$n" --delete-branch || echo "::warning::Could not close stale PR #$n"
+            done
+          else
+            echo "No change in diagram_posts.json"
+          fi
+          [ "$RC" != "1" ] || { echo "::error::全部の SNS で投稿に失敗"; exit 1; }

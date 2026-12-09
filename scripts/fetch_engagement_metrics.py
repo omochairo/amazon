@@ -63,6 +63,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 QUEUE_X = REPO_ROOT / "data" / "engagement_queue_x.jsonl"
 QUEUE_THREADS = REPO_ROOT / "data" / "engagement_queue_threads.jsonl"
 SNS_PUBLISHED = REPO_ROOT / "data" / "sns_published.json"
+DIAGRAM_POSTS = REPO_ROOT / "data" / "diagram_posts.json"
 
 BUFFER_GRAPHQL_URL = "https://api.buffer.com/"
 THREADS_BASE = "https://graph.threads.net/v1.0"
@@ -279,7 +280,7 @@ def _head(text: str) -> str:
 def build_markdown(
     target: date, records: list[dict], fetched_at: datetime, source: str = "all", days_ago: int = 3,
 ) -> str:
-    scope = {"article": "（記事投稿のみ）", "engagement": "（記事投稿を除く）"}.get(source, "")
+    scope = {"article": "（記事投稿のみ）", "engagement": "（記事・図解投稿を除く）", "diagram": "（図解投稿のみ）"}.get(source, "")
     # 既定の 3 日後は見出しを変えない (過去のコメントと並べて読めるように)
     remeasure = "" if days_ago == 3 else f"（{days_ago} 日後の再測定）"
     conv_cols = tuple(CONVERSATION_COLUMNS)
@@ -354,7 +355,34 @@ def load_article_rows(path: Path) -> list[dict]:
     return rows
 
 
-SOURCES = ("all", "engagement", "article")
+def load_diagram_rows(path: Path, channel: str) -> list[dict]:
+    """diagram_posts.json (69-diagram-post.yml) の投稿を engagement の row と同じ形にして返す。
+
+    channel は "x" か "threads"。種別は diagram/<記事の slug> (amazon-navi-brain#140)。
+    """
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    posts = state.get("posted") if isinstance(state, dict) else None
+    if not isinstance(posts, dict):
+        return []
+    rows = []
+    for wp_id, rec in posts.items():
+        if not isinstance(rec, dict) or not isinstance(rec.get(channel), dict):
+            continue
+        rows.append({
+            "id": f"diagram-{channel}-{wp_id}",
+            "post_id": rec[channel].get("post_id"),
+            "published_at": rec.get("published_at"),
+            "category": "diagram",
+            "subcategory": rec.get("slug") or str(wp_id),
+            "text": rec[channel].get("text") or "",
+        })
+    return rows
+
+
+SOURCES = ("all", "engagement", "article", "diagram")
 
 
 def collect(target: date, x_token: str, threads_token: str, source: str = "all") -> list[dict]:
@@ -369,6 +397,9 @@ def collect(target: date, x_token: str, threads_token: str, source: str = "all")
         threads_rows += load_rows(QUEUE_THREADS)
     if source in ("all", "article"):
         x_rows += load_article_rows(SNS_PUBLISHED)
+    if source in ("all", "diagram"):
+        x_rows += load_diagram_rows(DIAGRAM_POSTS, "x")
+        threads_rows += load_diagram_rows(DIAGRAM_POSTS, "threads")
     records = []
     own_username: str | None = None  # Threads の対象が 1 件以上あるときだけ /me を引く
     me_note = ""
