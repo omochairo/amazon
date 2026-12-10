@@ -50,8 +50,11 @@ on:
   push:
     branches: [main]
   schedule:
-    # 30 分毎に「溜まった bot コミット」をまとめて転送する。
-    - cron: '*/30 * * * *'
+    # 「溜まった bot コミット」をまとめて転送する保険。push が来れば上の MAX_BATCH_AGE_MIN の判定で
+    # 先に転送されるので、これが効くのは「その後 push が 1 本も来なかった」ときだけ。
+    # 2026-12-10 に `*/30` から 1 日 2 回にした (amazon-navi-brain#273・2026-12-10)。omochairo の schedule は cron 1 行あたり
+    # 1 日約 2 回しか起動しない (実績 2.0 回/日) ので実態に合わせた。
+    - cron: '13 4,16 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -125,7 +128,7 @@ jobs:
               echo "::notice::記事・データのみの push だが、未転送の最古のコミットが ${stale_min} 分前 (定時の転送が来ていない)。今転送する"
             else
               echo "go=false" >> "$GITHUB_OUTPUT"
-              echo "::notice::記事・データのみの push。30 分毎の schedule 実行にまとめる (配信は最大 30 分遅延)。今すぐ配信したいときは本 workflow を workflow_dispatch で起動する"
+              echo "::notice::記事・データのみの push。未転送が ${MAX_BATCH_AGE_MIN} 分を超えた後の次の push か、定時 (1 日 2 回) でまとめて転送する。今すぐ配信したいときは本 workflow を workflow_dispatch で起動する"
             fi
           fi
 

@@ -1,12 +1,14 @@
 name: Jules Lock Cleanup
 # 2026-05-17 Step C-2: lock ブランチ (jules-lock/<ASIN>) のライフサイクル管理
-# - schedule (30分毎): committer.date が 1h 以上前の stale lock を削除 (Jules セッション失敗時の救済)
+# - schedule (1 日 2 回): committer.date が 1h 以上前の stale lock を削除 (書き手のセッション失敗時の救済)
+#   2026-12-10 に 30 分毎から変えた (amazon-navi-brain#273・2026-12-10)。omochairo の schedule は cron 1 行あたり 1 日約 2 回しか
+#   起動しない (`*/30` でも実績 2.0 回/日) ので実態に合わせた。stale lock が消えるまでの時間は今と同じ
 # - pull_request closed (merged): merge 済 Jules PR の lock を即時解放
 # - workflow_dispatch: 手動 cleanup
 on:
   # cron re-registered 2026-07-08 after unsuspension
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '37 3,15 * * *'
   pull_request:
     types: [closed]
   workflow_dispatch:
