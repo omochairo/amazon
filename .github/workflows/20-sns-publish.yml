@@ -15,6 +15,12 @@ name: SNS Publish (Buffer X + Meta Graph Threads + Bluesky)
 # Buffer キュー滞留の緩和は shareNow 化で構造的に解消済だが、配信頻度を
 # 絞り 1 記事/日を確実に届ける運用に統一):
 #   11:00 UTC = 20:00 JST          (夜のゴールデンタイム)
+#
+# 起動 (amazon-navi-brain#273): omochairo の schedule は 8〜14 時間遅れ、間引かれる日もあるので、
+# 本番の起動は K8 のタスク k8\navi_sns_publish が 20:00 JST に workflow_dispatch で行う
+# (amazon-home-ops の scripts/navi_sns_dispatch.cmd)。schedule は K8 が動かなかった日の予備で、
+# 直近 20 時間に投稿した run があれば guard が飛ばす (scripts/schedule_skip_guard.py)。
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'SNS Publish (dry-run)' || 'SNS Publish' }}
 on:
   workflow_dispatch:
     inputs:
@@ -28,7 +34,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '0 11 * * *'   # 20:00 JST (11:00 UTC) 夜のゴールデンタイム 1 記事/日
+    - cron: '0 11 * * *'   # 予備。20:00 JST (11:00 UTC) だが実際は数時間〜半日遅れる
 
 # GITHUB_TOKEN の権限を明記する (#5045)。このレーンの書き込み (branch push /
 # PR 作成 / auto-merge) は actions/create-github-app-token の App token で
@@ -54,7 +60,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # schedule の回だけ: 直近 20 時間に投稿した run (K8 の起動・前の予備) があれば publish を飛ばす。
+  # guard が落ちたときは publish も走らせない (二重投稿より 1 日抜ける方を選ぶ。run は赤になる)。
+  guard:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/schedule_skip_guard.py
+          sparse-checkout-cone-mode: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          gh run list -R "$GITHUB_REPOSITORY" -w 20-sns-publish.yml --limit 30 \
+            --json databaseId,createdAt,conclusion,displayTitle,event \
+            | python3 scripts/schedule_skip_guard.py --run-id "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+                --hours 20 --post-job publish >> "$GITHUB_OUTPUT"
+
   publish:
+    needs: guard
+    if: ${{ !cancelled() && (needs.guard.result == 'skipped' || (needs.guard.result == 'success' && needs.guard.outputs.skip != 'true')) }}
     runs-on: ubuntu-latest
     steps:
       - name: Generate App token
