@@ -197,6 +197,8 @@ class DecisionDecider:
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}")
             p = float(r.json()["answers"]["same_product"]["noul"])
+            if not 0.0 <= p <= 1.0:  # NaN もここで落ちる
+                raise RuntimeError("probability out of range")
         except Exception as e:  # noqa: BLE001 — 聞けなければ外さない側に倒す
             self.disabled = True
             print(f"same product decision disabled for this run: {e.__class__.__name__}"

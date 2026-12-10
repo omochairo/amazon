@@ -264,3 +264,8 @@ def test_decider_from_env(tmp_path):
     assert d.key == "abc" and d.cache_path == str(tmp_path / "c.json")
     assert g.decider_from_env({"GEMINI_API_KEY": "z"}).key == "z"
     assert g.decider_from_env({"SAME_PRODUCT_DECISION_KEY_FILE": str(tmp_path / "none")}) is None
+
+
+def test_decision_decider_rejects_out_of_range_probability():
+    d = g.DecisionDecider("k", None, post=lambda *a, **k: _FakeResp(200, 1.5))
+    assert d("a", "b") is None and d.disabled
