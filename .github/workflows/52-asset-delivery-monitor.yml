@@ -35,6 +35,9 @@ on:
     # 1 時間ごと。書き込みは異常時のみ・最大 1 回/run なので API バーストにならない。
     # デプロイは 1 日 50 本前後あるため、入れ替え窓の実害 (R1〜R3) を掴むには
     # 51 の 6h では粗すぎる。回帰ガード (R4) は頻度に依存しない。
+    # 本線の起動は omochairo/cron-relay (Cloudflare から 15 分刻み) が workflow_dispatch で約 2 時間毎に行う
+    # (amazon-navi-brain#273・2026-12-10)。この schedule は cron 1 行あたり 1 日約 2 回しか起動しない予備。
+    # **workflow_dispatch を消さない・入力を必須にしない** (中継は入力なしで起こす)。
     - cron: '20 * * * *'
   workflow_dispatch:
     inputs:
