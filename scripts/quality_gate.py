@@ -1347,6 +1347,16 @@ def check_sources_v5(data: dict) -> CheckResult:
             f"(自己引用は不可。外して別のサイトの出典で裏付ける)",
         )
 
+    # muse-inbox#8: ドメインが失効・売却されて中身が賭博サイト等に入れ替わった出典。
+    # 施行日の前の記事でも通さない (読者をそこへ送ることになり、引用の原文も読めない)
+    hijacked = [s["url"] for s in valid if source_sites.is_hijacked(str(s["url"]))]
+    if hijacked:
+        return CheckResult(
+            "sources_v5", False, 0.0,
+            f"中身が別物 (賭博・駐車ページ等) に入れ替わったドメインを出典にしている: "
+            f"{hijacked[0][:100]} (source_sites.HIJACKED_HOSTS。出典と、それを引いた本文を外す)",
+        )
+
     sites = _referenced_non_sales_sites(valid, data)
     asin = _article_asin(data)
     required = required_non_sales_sites(asin)

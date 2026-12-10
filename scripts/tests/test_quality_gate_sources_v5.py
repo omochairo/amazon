@@ -192,3 +192,21 @@ def test_registered_domain():
     assert rd("www.bbc.co.uk") == "bbc.co.uk"
     assert source_sites.site_key("www.youtube.com") == source_sites.site_key("x.com")
     assert source_sites.host_of("https://www.Example.org:443/a") == "example.org"
+
+
+def test_hijacked_domain_fails_even_for_old_article():
+    # muse-inbox#8: 中身が賭博サイトに入れ替わったドメインは、施行日前の記事でも通さない
+    srcs = [_src(i, f"site{i}.example") for i in range(4)]
+    srcs.append({"id": "s9", "name": "blog", "url": "https://koha9.com/kumon-ikimonocard/"})
+    r = check_sources_v5(_article(srcs, claim_ids=["s0", "s1", "s9"], slug=OLD_SLUG))
+    assert r.passed is False
+    assert "koha9.com" in r.message
+
+
+def test_is_hijacked_matches_registered_domain_only():
+    assert source_sites.is_hijacked("koha9.com")
+    assert source_sites.is_hijacked("https://www.koha9.com/a")
+    assert source_sites.is_hijacked("sub.koha9.com")
+    assert not source_sites.is_hijacked("notkoha9.com")
+    assert not source_sites.is_hijacked("https://example.org/koha9.com")
+    assert not source_sites.is_hijacked("")

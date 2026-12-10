@@ -143,3 +143,9 @@ def test_template_renders_affiliate_plain_and_unlinked():
 def test_template_without_global_keeps_old_output():
     html = _render_sources([{"name": "どこか", "url": "https://kakaku.com/item/K1/"}], with_global=False)
     assert '<a href="https://kakaku.com/item/K1/" target="_blank" rel="noopener noreferrer nofollow sponsored" data-cta-slot="source">どこか</a>' in html
+
+
+def test_hijacked_domain_is_unlinked():
+    # muse-inbox#8: ドメインが売却されて賭博サイトになった個人ブログはリンクを外す (名前は残る)
+    assert build_post.source_link("https://koha9.com/kumon-ikimonocard/") is None
+    assert build_post.source_link("https://www.koha9.com/x") is None
