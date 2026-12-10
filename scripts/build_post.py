@@ -58,6 +58,7 @@ from brand_normalizer import display_name as brand_display_name
 import page_scores
 import score_claims
 import release_tense
+from narrative_point import narrative_point
 from buy_offer_rules import (
     BUY_SITES as _BUY_SITES,
     amazon_stock_state,
@@ -5209,6 +5210,7 @@ def main() -> None:
     )
     env.filters["amazon_stock_state"] = amazon_stock_state
     env.globals["source_link"] = source_link
+    env.globals["narrative_point"] = narrative_point
     template = env.get_template(template_file.name)
 
     price_overlay_stats = {"price_watch": 0, "per_asin": 0, "none": 0, "body_stale": 0,
