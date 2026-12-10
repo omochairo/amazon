@@ -611,7 +611,8 @@ def pick_from_repo(existing, seed) -> list:
         genre_flagged = None
     try:
         import same_product_guard
-        same_product = same_product_guard.make_checker(same_product_guard.build_index(), items)
+        same_product = same_product_guard.make_checker(
+            same_product_guard.build_index(), items, decider=same_product_guard.decider_from_env())
     except Exception as e:  # 判定できなければ従来どおり (pick を止めない)
         _warn(f"same product check skipped: {e}")
         same_product = None

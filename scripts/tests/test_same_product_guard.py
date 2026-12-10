@@ -157,3 +157,115 @@ def test_sourced_backlog_uses_same_product(tmp_path, monkeypatch):
     out = sourced_backlog.candidates(set(), 5, per_dir=str(per),
                                      same_product={"B0AAAAAAA2": "B0OLD00001"}.get)
     assert out == ["B0AAAAAAA1"]
+
+
+# ---------------------------------------------------------------- 色違い (Decision, K 2026-12-10)
+
+class _FakeResp:
+    def __init__(self, status, p=None):
+        self.status_code = status
+        self._p = p
+
+    def json(self):
+        return {"answers": {"same_product": {"noul": self._p, "confidence": 0.9}}}
+
+
+def _decision_checker(tmp_path, answer, calls=None, items=()):
+    def decider(a, b):
+        if calls is not None:
+            calls.append((a, b))
+        return answer(a, b)
+    idx = g.build_index(str(tmp_path / "articles"), str(tmp_path / "per_asin"))
+    return g.make_checker(idx, items, per_asin_dir=str(tmp_path / "per_asin"), decider=decider)
+
+
+def test_colour_variant_is_same_product_when_decider_says_so(tmp_path):
+    _write(tmp_path, "B0AAAAAAA1", "ボーネルンド ボリー しわくちゃボール 150mm 黄 3歳頃 VO1500-Y")
+    _write(tmp_path, "B0AAAAAAA2", "ボーネルンド ボリー しわくちゃボール 150mm 赤 3歳頃 VO1500-R",
+           article=False)
+    calls = []
+    check = _decision_checker(tmp_path, lambda a, b: True, calls)
+    assert check("B0AAAAAAA2") == "B0AAAAAAA1"
+    assert len(calls) == 1
+
+
+def test_decider_false_keeps_candidate(tmp_path):
+    _write(tmp_path, "B0AAAAAAA1", "MAGBLOCK 30ピース マグネットブロック 磁石ブロック 知育玩具")
+    _write(tmp_path, "B0AAAAAAA2", "MAGBLOCK 70ピース マグネットブロック 磁石ブロック 知育玩具",
+           article=False)
+    assert _decision_checker(tmp_path, lambda a, b: False)("B0AAAAAAA2") is None
+
+
+def test_dissimilar_titles_are_not_asked(tmp_path):
+    _write(tmp_path, "B0AAAAAAA1", "レゴ シティ 除雪車 60490")
+    _write(tmp_path, "B0AAAAAAA2", "くもん出版 NEWたんぐらむ 知育玩具", article=False)
+    calls = []
+    assert _decision_checker(tmp_path, lambda a, b: True, calls)("B0AAAAAAA2") is None
+    assert calls == []
+
+
+def test_jan_match_does_not_ask_decider(tmp_path):
+    _write(tmp_path, "B0AAAAAAA1", "たまごっちパラダイス ホワイト", jan="4582770015775")
+    _write(tmp_path, "B0AAAAAAA2", "たまごっちパラダイス ホワイト 別", jan="4582770015775", article=False)
+    calls = []
+    assert _decision_checker(tmp_path, lambda a, b: True, calls)("B0AAAAAAA2") == "B0AAAAAAA1"
+    assert calls == []
+
+
+def test_decider_compares_with_claimed_candidate(tmp_path):
+    (tmp_path / "articles").mkdir()
+    _write(tmp_path, "B0AAAAAAA1", "シャオール 鈴付き わっかミラー さくら 割れない鏡 知育玩具", article=False)
+    _write(tmp_path, "B0AAAAAAA2", "シャオール 鈴付き わっかミラー ひまわり 割れない鏡 知育玩具", article=False)
+    check = _decision_checker(tmp_path, lambda a, b: True)
+    assert check("B0AAAAAAA1") is None
+    check.claim("B0AAAAAAA1")
+    assert check("B0AAAAAAA2") == "B0AAAAAAA1"
+
+
+def test_decider_error_fails_open(tmp_path):
+    _write(tmp_path, "B0AAAAAAA1", "ボーネルンド ボリー しわくちゃボール 150mm 黄")
+    _write(tmp_path, "B0AAAAAAA2", "ボーネルンド ボリー しわくちゃボール 150mm 赤", article=False)
+
+    def boom(a, b):
+        raise RuntimeError("x")
+    assert _decision_checker(tmp_path, boom)("B0AAAAAAA2") is None
+
+
+def test_decision_decider_threshold_cache_and_disable(tmp_path):
+    cache = tmp_path / "c.json"
+    posts = []
+
+    def post(url, json=None, headers=None, timeout=None):
+        posts.append(json)
+        return _FakeResp(200, 0.7 if "赤" in json["input"] else 0.3)
+    d = g.DecisionDecider("k", str(cache), post=post)
+    assert d("ボリー 黄", "ボリー 赤") is True
+    assert d("ボリー 赤", "ボリー 黄") is True  # 順番を入れ替えても同じ組 (聞き直さない)
+    assert d("ボリー 黄", "ボリー 青") is False
+    assert len(posts) == 2 and d.same == 2
+    d2 = g.DecisionDecider("k", str(cache), post=lambda *a, **k: _FakeResp(500))
+    assert d2("ボリー 黄", "ボリー 赤") is True  # ファイルに覚えた答え
+    assert d2("ボリー 黄", "ボリー 緑") is None and d2.disabled
+    assert d2("ボリー 黄", "ボリー 紫") is None and d2.calls == 1  # 失敗後は聞かない
+
+
+def test_decision_decider_max_calls(tmp_path):
+    d = g.DecisionDecider("k", None, post=lambda *a, **k: _FakeResp(200, 0.9), max_calls=1)
+    assert d("a", "b") is True
+    assert d("a", "c") is None
+
+
+def test_decider_from_env(tmp_path):
+    assert g.decider_from_env({}) is None
+    kf = tmp_path / "k.env"
+    kf.write_text("OTHER=1\nGEMINI_API_KEY='abc'\n", encoding="utf-8")
+    d = g.decider_from_env({"SAME_PRODUCT_DECISION_KEY_FILE": str(kf),
+                            "SAME_PRODUCT_DECISION_CACHE": str(tmp_path / "c.json")})
+    assert d.key == "abc" and d.cache_path == str(tmp_path / "c.json")
+    assert g.decider_from_env({"GEMINI_API_KEY": "z"}).key == "z"
+    assert g.decider_from_env({"SAME_PRODUCT_DECISION_KEY_FILE": str(tmp_path / "none")}) is None
+
+
+def test_decision_decider_rejects_out_of_range_probability():
+    d = g.DecisionDecider("k", None, post=lambda *a, **k: _FakeResp(200, 1.5))
+    assert d("a", "b") is None and d.disabled
