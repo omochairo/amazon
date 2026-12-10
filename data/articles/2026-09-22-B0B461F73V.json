@@ -206,17 +206,6 @@
       "notes": "対象年齢が7歳から9歳と設定されている。"
     },
     {
-      "id": "src-4",
-      "name": "知育玩具の選び方ガイド",
-      "url": "https://example.com/chiiku-guide",
-      "tier": "low",
-      "evidence_type": "secondary",
-      "published_at": "2026-09-22",
-      "author": "第三者ライター",
-      "conflict_of_interest": "none",
-      "notes": "カードゲーム全般の知育効果についての一般的な言及。"
-    },
-    {
       "id": "src-5",
       "name": "Yahoo!ショッピング 商品ページ",
       "url": "https://store.shopping.yahoo.co.jp/llhat/4977524488811.html",
@@ -226,6 +215,17 @@
       "author": "販売店",
       "conflict_of_interest": "possible",
       "notes": "販売価格の確認。"
+    },
+    {
+      "id": "src-6",
+      "name": "ライブドアニュース (おためし新商品ナビ) 『ジェスチャーゲーム』で遊んでみた",
+      "url": "https://news.livedoor.com/article/detail/23094643/",
+      "tier": "medium",
+      "evidence_type": "secondary",
+      "published_at": "2022-10-27",
+      "author": "第三者メディア",
+      "conflict_of_interest": "none",
+      "notes": "ジェスチャーカード55枚・お題330個・罰ゲームカード5枚・サイコロ入り。子どもからお年寄りまで幅広い世代が盛り上がる、発想力や表現力が養われると記者が親子3人で遊んだ体験を紹介。"
     }
   ],
   "claims": [
@@ -235,7 +235,8 @@
       "confidence": "high",
       "supporting_source_ids": [
         "src-1",
-        "src-2"
+        "src-2",
+        "src-6"
       ],
       "cross_checked": true,
       "notes": "メーカーのコンセプトと育児ブログの知育評価で一致。"
@@ -246,10 +247,10 @@
       "confidence": "high",
       "supporting_source_ids": [
         "src-2",
-        "src-4"
+        "src-6"
       ],
       "cross_checked": true,
-      "notes": "育児ブログと知育ガイドの解説に基づく。"
+      "notes": "育児ブログと第三者メディアの体験記事に基づく。"
     },
     {
       "claim": "お題によっては難易度が高く、小さな子どもには表現が難しい場合がある。",
@@ -266,9 +267,10 @@
       "category": "durability",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-1"
+        "src-1",
+        "src-6"
       ],
-      "cross_checked": false,
+      "cross_checked": true,
       "notes": "Amazon商品説明とブログ記事の両方で300問以上のお題があると言及。"
     }
   ],
@@ -291,7 +293,8 @@
         "text": "300問以上のお題があり、自分たちで考える手間なく盛り上がれる",
         "supporting_source_ids": [
           "src-1",
-          "src-2"
+          "src-2",
+          "src-6"
         ]
       },
       {

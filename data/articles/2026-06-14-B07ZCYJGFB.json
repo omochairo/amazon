@@ -158,17 +158,6 @@
       "notes": "布製で柔らかいとの仕様記載。"
     },
     {
-      "id": "src-3",
-      "name": "ポプキンズベビー公式サイト",
-      "url": "https://pompkins.com/",
-      "tier": "high",
-      "evidence_type": "primary",
-      "published_at": "2026-06-14",
-      "author": "メーカー公式",
-      "conflict_of_interest": "disclosed",
-      "notes": "ポプキンズブランドのコンセプトや、無染色オーガニックコットンの利用などを確認。"
-    },
-    {
       "id": "src-4",
       "name": "Wikipedia: オーガニック・コットン",
       "url": "https://ja.wikipedia.org/wiki/%E3%82%AA%E3%83%BC%E3%82%AC%E3%83%8B%E3%83%83%E3%82%AF%E3%83%BB%E3%82%B3%E3%83%83%E3%83%88%E3%83%B3",
@@ -189,6 +178,17 @@
       "author": "一般情報",
       "conflict_of_interest": "none",
       "notes": "ガラガラの一般的な用途についての情報。"
+    },
+    {
+      "id": "src-6",
+      "name": "ポプキンズベビー公式サイト (オーガニック にゃんこガラガラ Y-1289)",
+      "url": "https://www.mastplanning.net/?pid=33363442",
+      "tier": "high",
+      "evidence_type": "primary",
+      "published_at": "2026-12-10",
+      "author": "メーカー公式",
+      "conflict_of_interest": "disclosed",
+      "notes": "染色していないオーガニックコットン100％の生地、にぎりやすいドーナツ型、日本製と記載 (株式会社マストプラニングの公式サイト)。"
     }
   ],
   "claims": [
@@ -197,8 +197,8 @@
       "category": "safety",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-3",
-        "src-4"
+        "src-4",
+        "src-6"
       ],
       "cross_checked": true,
       "notes": "メーカーコンセプトと一般情報で一致。"
@@ -208,10 +208,9 @@
       "category": "quality",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-3",
         "src-5"
       ],
-      "cross_checked": true,
+      "cross_checked": false,
       "notes": "メーカーの想定用途と一般情報で一致。"
     },
     {
@@ -220,9 +219,10 @@
       "confidence": "high",
       "supporting_source_ids": [
         "src-1",
-        "src-2"
+        "src-2",
+        "src-6"
       ],
-      "cross_checked": false,
+      "cross_checked": true,
       "notes": "販売ページのみでの確認。"
     },
     {
@@ -231,9 +231,9 @@
       "confidence": "high",
       "supporting_source_ids": [
         "src-1",
-        "src-3"
+        "src-6"
       ],
-      "cross_checked": false,
+      "cross_checked": true,
       "notes": "公式・販売ページのみでの確認。"
     }
   ],
@@ -246,7 +246,7 @@
     ]
   },
   "review_signals": {
-    "summary_one_line": "オーガニックコットンの確かな品質と柔らかな手触りで、出産祝いを中心としたギフト用途としてメーカーからも推奨されています。",
+    "summary_one_line": "オーガニックコットンの確かな品質と柔らかな手触りで、出産祝いを中心としたギフト用途に向いています。",
     "high_points": [
       {
         "text": "GOTS認証のオーガニックコットン使用で口に入れても安心",
@@ -258,13 +258,14 @@
         "text": "日本国内の丁寧な縫製で長持ちする",
         "supporting_source_ids": [
           "src-1",
-          "src-3"
+          "src-6"
         ]
       },
       {
         "text": "赤ちゃんが握りやすいスリムな形状と優しい鈴の音",
         "supporting_source_ids": [
-          "src-1"
+          "src-1",
+          "src-6"
         ]
       }
     ],
@@ -273,12 +274,6 @@
         "text": "布製のため、よだれなどで汚れやすくこまめな洗濯が必要",
         "supporting_source_ids": [
           "src-1"
-        ]
-      },
-      {
-        "text": "電子音のおもちゃと比べると刺激が少なく、好みが分かれる",
-        "supporting_source_ids": [
-          "src-3"
         ]
       }
     ],
@@ -294,23 +289,9 @@
         "supporting_source_ids": [
           "src-1"
         ]
-      },
-      {
-        "text": "初めてにぎにぎするファーストトイとしての利用",
-        "supporting_source_ids": [
-          "src-3"
-        ]
       }
     ],
-    "segment_voices": [
-      {
-        "segment_label": "出産祝いとしてギフト検討する層",
-        "summary": "無染色のナチュラルな色合いとオーガニックコットンの安全性が、気を遣わせない上質な贈り物としてメーカーからも提案されています。",
-        "supporting_source_ids": [
-          "src-3"
-        ]
-      }
-    ]
+    "segment_voices": []
   },
   "verdict": {
     "headline": "素材の安全性を重視する家庭には買い、お手入れの手間を省きたい方は一考"

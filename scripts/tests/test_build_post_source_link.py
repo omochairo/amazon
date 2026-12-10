@@ -149,3 +149,7 @@ def test_hijacked_domain_is_unlinked():
     # muse-inbox#8: ドメインが売却されて賭博サイトになった個人ブログはリンクを外す (名前は残る)
     assert build_post.source_link("https://koha9.com/kumon-ikimonocard/") is None
     assert build_post.source_link("https://www.koha9.com/x") is None
+    # muse-inbox#9 / #10: 実在しない出典・タイのサービスに入れ替わったメーカー名のドメイン
+    assert build_post.source_link("https://www.example.com/mock1") is None
+    assert build_post.source_link("https://news.yahoo.co.jp/articles/dummy") is None
+    assert build_post.source_link("https://pompkins.com/") is None

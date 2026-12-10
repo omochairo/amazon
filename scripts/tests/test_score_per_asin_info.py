@@ -364,6 +364,7 @@ class ShouldDeferTest(unittest.TestCase):
         # muse-inbox#8: 中身が賭博サイトに入れ替わったドメインは書き手に渡さない
         self.assertEqual(S.host_kind("www.koha9.com", "https://www.koha9.com/kumon-ikimonocard/"),
                          "unrelated")
+        self.assertEqual(S.host_kind("pompkins.com"), "unrelated")
 
     def test_small_online_shops_are_retail_but_makers_are_not(self):
         # 10-12 以降に sources_v5 で落ちた記事の候補に多かった小さなネットショップ

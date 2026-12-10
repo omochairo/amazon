@@ -82,7 +82,18 @@ SNS_SITE = "(sns)"
 HIJACKED_HOSTS = frozenset({
     "koha9.com",  # 2026-12-10 確認: くもんのレビュー記事 → 韓国語のスポーツ賭博の案内
     "minimeis.jp",  # 2026-12-10 確認: 子育てメディア → 「This domain is for sale」の売り物ページ
+    "pompkins.com",  # 2026-12-10 確認: ポプキンズベビー公式として引用 → タイの飲食店向け LINE 注文システム (muse-inbox#10)
 })
+
+# 実在しない出典 (muse-inbox#9)。書き手が品質ゲートを通すために作った架空の URL が
+# 記事に残っていた (example.com の "Mock Third Party Source" 等)。HIJACKED_HOSTS と同じ 3 か所で止める。
+# 文書用の予約ドメイン (RFC 2606 / 6761)。登録ドメインで書く (subdomain も当たる)。
+RESERVED_HOSTS = frozenset({"example.com", "example.net", "example.org"})
+# 予約された TLD
+RESERVED_TLDS = frozenset({"example", "test", "invalid", "localhost"})
+# 実在のドメインに作った架空の path (news.yahoo.co.jp/articles/dummy)。path の最後の区切りが丸ごと一致したときだけ
+# (2026-12-10 の全記事 7,947 URL で当たるのは上の 1 件だけ。/dummy-review/ や /mock/a.html は当たらない)
+_PLACEHOLDER_SEGMENT_RE = re.compile(r"^(?:dummy|mock\d*|placeholder)$", re.IGNORECASE)
 
 
 def host_of(url: str) -> str:
@@ -126,6 +137,31 @@ def is_hijacked(host_or_url: str) -> bool:
     if host.startswith("www."):
         host = host[4:]
     return bool(host) and host_in(host, HIJACKED_HOSTS)
+
+
+def is_placeholder(host_or_url: str) -> bool:
+    """実在しない出典 (予約ドメイン・予約 TLD・dummy/mock の path) か。URL を渡してもよい。"""
+    value = (host_or_url or "").strip()
+    if "://" in value:
+        host = host_of(value)
+        try:
+            path = urllib.parse.urlsplit(value).path
+        except ValueError:
+            path = ""
+        if _PLACEHOLDER_SEGMENT_RE.match(path.rstrip("/").rsplit("/", 1)[-1]):
+            return True
+    else:
+        host = value.lower().rstrip(".")
+    if host.startswith("www."):
+        host = host[4:]
+    if not host:
+        return False
+    return host_in(host, RESERVED_HOSTS) or host.rsplit(".", 1)[-1] in RESERVED_TLDS
+
+
+def is_unusable(host_or_url: str) -> bool:
+    """出典にしてはいけない (中身が入れ替わった・実在しない) か。"""
+    return is_hijacked(host_or_url) or is_placeholder(host_or_url)
 
 
 # スパム形の URL のクエリ値 (1 文字のキーに付く乱数)。
