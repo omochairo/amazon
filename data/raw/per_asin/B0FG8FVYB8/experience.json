@@ -1,0 +1,44 @@
+{
+  "asin": "B0FG8FVYB8",
+  "generated_at": "2026-12-10T07:13:41Z",
+  "model": "gemma4:26b-a4b-it-qat",
+  "snippets": [
+    {
+      "aspect": "体験談",
+      "text": "子供がすぐに気に入って毎日楽しそうにたくさん叩いて遊んでいます。非常に丈夫な作りになっており、子供が無理な力を加えて倒してしまっても壊れることはありません。",
+      "source_type": "yahoo_review_aggregate",
+      "source_url": "",
+      "source_urls": [],
+      "usable_as": "paraphrase",
+      "confidence": "high"
+    },
+    {
+      "aspect": "安全",
+      "text": "ベルやウィンドチャイムは紐で繋がっている構造のため、倒れてしまっても元に戻りやすく、子供が遊ぶ際も危なくないので安心して使わせることができます。",
+      "source_type": "yahoo_review_aggregate",
+      "source_url": "",
+      "source_urls": [],
+      "usable_as": "paraphrase",
+      "confidence": "high"
+    },
+    {
+      "aspect": "不満",
+      "text": "届いた商品の足の部分に穴が開いていない不良品でした。ショップは交換を提案しましたが、既にプレゼントとして渡してしまったため、自分でドリルで穴を開けるなどの苦労を強いられました。",
+      "source_type": "yahoo_review_aggregate",
+      "source_url": "",
+      "source_urls": [],
+      "usable_as": "paraphrase",
+      "confidence": "high"
+    }
+  ],
+  "rating_stats": {
+    "yahoo": {
+      "count": 3,
+      "average": 3.67,
+      "distribution": {
+        "5": 2,
+        "1": 1
+      }
+    }
+  }
+}
