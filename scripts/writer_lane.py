@@ -369,7 +369,8 @@ def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=N
         scorer = None
     try:  # navi-brain#211 R0: 同じ商品の別出品 (既存記事・今回の候補と同じ商品) を外す
         import same_product_guard
-        same_product = same_product_guard.make_checker(same_product_guard.build_index())
+        same_product = same_product_guard.make_checker(
+            same_product_guard.build_index(), decider=same_product_guard.decider_from_env())
         for o in origins:
             same_product.claim(o["asin"])
     except Exception:  # noqa: BLE001 — 判定できなければ外さない (article_pick と同じ)
