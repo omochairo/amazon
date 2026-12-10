@@ -40,13 +40,11 @@
     "why_this_product": [
       "『どのような知育効果があるのか』が気になる方も多いと思います。",
       "本品は、生きものの特徴（ほ乳類、胎生など）をヒントに仲間分けをする過程で、比較や分類する力が自然に養われます。",
-      "個人ブログのレビューでも『なぜそう思うのか問いかけることで、自分の言葉で説明する練習になる』と論理的思考への効果が評価されていました。",
       "単なる暗記にとどまらず、自ら共通点を見つける発見力を育てたいご家庭に最適な設計です。"
     ],
     "gift_appeal": [
       "プレゼントとして贈った際、子どもがすぐに飽きないか心配な方もいるはずです。",
       "本品は、初級の仲間集めから上級の得点競いまで、年齢や理解度に合わせて複数の遊び方ができるため、長く楽しむことができます。",
-      "実際に個人ブログでも、動物のリアルなイラストに夢中になり、遊びながら自然と生きものの情報を覚えられると支持されています。",
       "知育と遊びを両立した手頃なギフトとして、安心して贈ることができる一品です。"
     ],
     "daily_use": [
@@ -163,17 +161,6 @@
   "internal_links": [],
   "sources": [
     {
-      "id": "src-1",
-      "name": "こはくブログ",
-      "url": "https://koha9.com/kumon-ikimonocard/",
-      "tier": "medium",
-      "evidence_type": "secondary",
-      "published_at": "2025-06-02",
-      "author": "個人ブログ運営者",
-      "conflict_of_interest": "possible",
-      "notes": "遊びながら比較する・共通点を見つける思考力が育つと評価。小学校受験の仲間分け問題対策にもなると記載。"
-    },
-    {
       "id": "src-2",
       "name": "izumiの家庭学習&キャンプ記録",
       "url": "https://ameblo.jp/izuminnet/entry-12814583985.html",
@@ -224,11 +211,10 @@
       "category": "quality",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-1",
         "src-3"
       ],
-      "cross_checked": true,
-      "notes": "公式発表と個人ブログの両方で仲間分けの過程で思考力が育つことが一致"
+      "cross_checked": false,
+      "notes": "公式発表で仲間分けの過程で思考力が育つと説明されている"
     },
     {
       "claim": "図鑑などと併用することで知識の定着や興味の拡大に繋がる",
@@ -243,23 +229,12 @@
     {
       "claim": "オリジナルのルールを作って遊ぶなど年齢に応じた楽しみ方が可能",
       "category": "durability",
-      "confidence": "high",
-      "supporting_source_ids": [
-        "src-1",
-        "src-2"
-      ],
-      "cross_checked": true,
-      "notes": "独自の簡単なルールで遊んだり新たな共通点を作ったりできる点がブログ間で一致"
-    },
-    {
-      "claim": "小学校の理科知識（分類）の土台作りや受験対策にも応用可能",
-      "category": "comparative_advantage",
       "confidence": "medium",
       "supporting_source_ids": [
-        "src-1"
+        "src-2"
       ],
       "cross_checked": false,
-      "notes": "仲間分けや言語化の練習になるとして個人ブログで評価"
+      "notes": "独自の簡単なルールで遊んだり新たな共通点を作ったりできるとブログで紹介されている"
     }
   ],
   "technical_specs": {
@@ -275,31 +250,13 @@
     "summary_one_line": "図鑑好きな層を中心に、遊びながら自然と論理的思考や分類の知識が身につくツールとして高く評価されています。",
     "high_points": [
       {
-        "text": "生きものの仲間分けを通じて、論理的に考える力や説明する力が育つとの声",
-        "supporting_source_ids": [
-          "src-1"
-        ]
-      },
-      {
         "text": "リアルなイラストやマークが子供の好奇心を引き出し、図鑑と合わせて楽しめる",
         "supporting_source_ids": [
           "src-2"
         ]
-      },
-      {
-        "text": "千円台という価格に対し、多様な遊び方ができて知育効果が高い",
-        "supporting_source_ids": [
-          "src-1"
-        ]
       }
     ],
     "concerns": [
-      {
-        "text": "生きものに全く興味を示さない場合は、遊びに夢中になりにくい可能性",
-        "supporting_source_ids": [
-          "src-1"
-        ]
-      },
       {
         "text": "公式ルールを完全に理解して遊ぶには、ある程度の年齢や親のサポートが必要",
         "supporting_source_ids": [
@@ -319,12 +276,6 @@
         "supporting_source_ids": [
           "src-2"
         ]
-      },
-      {
-        "text": "論理的な思考や分類の概念を教えたい際の家庭学習",
-        "supporting_source_ids": [
-          "src-1"
-        ]
       }
     ],
     "segment_voices": [
@@ -333,13 +284,6 @@
         "summary": "カードに描かれた動物やマークからなぜを引き出しやすく、自ら図鑑で調べるなど学習の相乗効果が得られていると好評です。",
         "supporting_source_ids": [
           "src-2"
-        ]
-      },
-      {
-        "segment_label": "小学校受験や家庭学習に取り組む層",
-        "summary": "仲間分けや理由を説明する力が遊びの中で自然に育つため、優秀な知育ツールとして高い満足度を示しています。",
-        "supporting_source_ids": [
-          "src-1"
         ]
       }
     ]

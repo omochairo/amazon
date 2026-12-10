@@ -360,6 +360,11 @@ class ShouldDeferTest(unittest.TestCase):
         self.assertEqual(S.host_kind("notyodobashi.com"), "third_party")
         self.assertEqual(S.host_kind("note.com"), "third_party")
 
+    def test_hijacked_domain_is_unrelated(self):
+        # muse-inbox#8: 中身が賭博サイトに入れ替わったドメインは書き手に渡さない
+        self.assertEqual(S.host_kind("www.koha9.com", "https://www.koha9.com/kumon-ikimonocard/"),
+                         "unrelated")
+
     def test_small_online_shops_are_retail_but_makers_are_not(self):
         # 10-12 以降に sources_v5 で落ちた記事の候補に多かった小さなネットショップ
         self.assertEqual(S.host_kind("goodsmiley.base.ec"), "retail")

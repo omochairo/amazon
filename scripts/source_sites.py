@@ -70,6 +70,20 @@ _MULTI_LABEL_SUFFIXES = frozenset({
 
 SNS_SITE = "(sns)"
 
+# 中身が別物に入れ替わったドメイン (muse-inbox#8)。個人ブログのドメインが失効・売却され、
+# 同じ URL が賭博・アダルト・駐車ページになっている。記事の出典に残ると、子ども向けの
+# ページから読者をそこへ送ることになるうえ、引用の原文にもたどり着けない。
+# 登録ドメインで書く (subdomain も当たる)。足すときは確かめた日と中身を書く。
+# 載っている host は:
+#   - 配信ビルド (build_post.source_link) がリンクを外す (出典の名前は残る)
+#   - 品質ゲート (quality_gate.check_sources_v5) が出典にしている記事を落とす
+#   - 生成前の候補 (score_per_asin_info.host_kind) が無関係と判定して書き手に渡さない
+# 新しく見つけるのは scripts/check_article_source_hijack.py (週 1 回)。
+HIJACKED_HOSTS = frozenset({
+    "koha9.com",  # 2026-12-10 確認: くもんのレビュー記事 → 韓国語のスポーツ賭博の案内
+    "minimeis.jp",  # 2026-12-10 確認: 子育てメディア → 「This domain is for sale」の売り物ページ
+})
+
 
 def host_of(url: str) -> str:
     """URL から host を小文字で取り出す (www. とポートは落とす)。判定不能なら空文字。"""
@@ -103,6 +117,15 @@ def is_retail(host: str) -> bool:
 
 def is_sns(host: str) -> bool:
     return host_in(host, SNS_HOSTS)
+
+
+def is_hijacked(host_or_url: str) -> bool:
+    """中身が別物に入れ替わったドメイン (HIJACKED_HOSTS) か。URL を渡してもよい。"""
+    value = (host_or_url or "").strip()
+    host = host_of(value) if "://" in value else value.lower().rstrip(".")
+    if host.startswith("www."):
+        host = host[4:]
+    return bool(host) and host_in(host, HIJACKED_HOSTS)
 
 
 # スパム形の URL のクエリ値 (1 文字のキーに付く乱数)。

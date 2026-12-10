@@ -239,7 +239,7 @@ def host_kind(host: str, url: str = "") -> str:
     host = (host or "").strip().lower()
     if host.startswith("www."):
         host = host[4:]
-    if _host_in(host, _UNRELATED_HOSTS):
+    if _host_in(host, _UNRELATED_HOSTS) or source_sites.is_hijacked(host):
         return "unrelated"
     if url and source_sites.is_spam_shaped_url(url):
         return "unrelated"
