@@ -12,6 +12,10 @@
      affiliate_click と同じ登録済みのカスタムディメンションで、新イベントの内訳は
      すべてこの 1 つに載せる (未登録のディメンションを指定するとリクエスト全体が 400)。
      この取得だけが失敗しても 1・2 の結果は書き出す (warning を出して続ける)
+  4. ARTICLE_EVENTS (article_section_view / article_click_section) を date × eventName × slot
+     で eventCount (navi-brain#165 R0。記事の H2 の到達と購入クリックの直前のセクション。
+     hugo/assets/js/article_section.js)。記事ごとには見ないので pagePath は取らない
+     (行数を抑える)。3 と同じく、失敗しても他の結果は書き出す
 
 数え方: クリックは `affiliate_click` だけで数える。追従バーは押すと `m_sticky_tap` と
 `affiliate_click` の両方が、セール告知は `sale_notice_click` と両方が飛ぶので、
@@ -82,6 +86,12 @@ NAV_EVENTS = ("nav_click", "home_section_view")
 NAV_DIMS = ["date", "pagePath", "eventName", "customEvent:slot"]
 NAV_KEYS = {"date": "date", "pagePath": "pagePath", "eventName": "eventName",
             "customEvent:slot": "slot"}
+
+# navi-brain#165 R0: hugo/assets/js/article_section.js が送るイベント。内訳は slot に載る
+# (到達 = "h2:NN"、クリック = "h2:NN|<CTA の slot>")。
+ARTICLE_EVENTS = ("article_section_view", "article_click_section")
+ARTICLE_DIMS = ["date", "eventName", "customEvent:slot"]
+ARTICLE_KEYS = {"date": "date", "eventName": "eventName", "customEvent:slot": "slot"}
 
 
 # ---------------------------------------------------------------- 純粋関数
@@ -202,6 +212,12 @@ def nav_filter():
                 _in_list_filter("eventName", NAV_EVENTS))
 
 
+def article_filter():
+    """hostName == navi かつ eventName が ARTICLE_EVENTS のどれか。"""
+    return _and(_string_filter("hostName", NAVI_HOST),
+                _in_list_filter("eventName", ARTICLE_EVENTS))
+
+
 def build_request(property_id: str, start: date, end: date, dims: list[str],
                   dimension_filter, *, offset: int = 0, limit: int = PAGE_SIZE):
     """RunReportRequest を組み立てる。
@@ -261,9 +277,18 @@ def fetch(client, property_id: str, start: date, end: date, *,
                             nav_filter(), page_size=page_size)
     except Exception as e:  # noqa: BLE001
         nav, w3 = [], [f"取得に失敗 ({type(e).__name__})。この表だけ欠ける"]
+    # 4 本目 (navi-brain#165 R0) も同じく、落ちても他の結果は捨てない
+    article: list[dict] = []
+    w4: list[str] = []
+    try:
+        article, w4 = run_paged(client, property_id, start, end, ARTICLE_DIMS, ARTICLE_KEYS,
+                                article_filter(), page_size=page_size)
+    except Exception as e:  # noqa: BLE001
+        article, w4 = [], [f"取得に失敗 ({type(e).__name__})。この表だけ欠ける"]
     warnings = list(dict.fromkeys(
         [f"クリックの取得: {w}" for w in w1] + [f"イベントの取得: {w}" for w in w2]
-        + [f"サイト内の移動の取得: {w}" for w in w3]))
+        + [f"サイト内の移動の取得: {w}" for w in w3]
+        + [f"記事のセクションの取得: {w}" for w in w4]))
     return {
         "meta": {
             "fetched_at": datetime.now(timezone.utc).isoformat(),
@@ -274,6 +299,7 @@ def fetch(client, property_id: str, start: date, end: date, *,
         "clicks": clicks,
         "events": events,
         "nav": nav,
+        "article": article,
     }
 
 
@@ -343,7 +369,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     write_jsonl(pathlib.Path(args.out),
-                result["clicks"] + result["events"] + result.get("nav", []))
+                result["clicks"] + result["events"] + result.get("nav", [])
+                + result.get("article", []))
     if args.meta_out:
         write_json(pathlib.Path(args.meta_out), result["meta"])
     in_actions = os.environ.get("GITHUB_ACTIONS") == "true"
