@@ -133,8 +133,11 @@ on:
   # main の赤は下の main-red-alert が issue 1 件で知らせ、緑に戻ると 56 が赤の間に
   # 落ちた PR を update-branch で拾い直す (recover_main_red_failures は main の
   # push / schedule の run の並びで赤の区間を決める)。
+  # 2026-12-10 に毎時から 1 日 2 回にした (amazon-navi-brain#273・2026-12-10)。omochairo の schedule は cron 1 行あたり
+  # 1 日約 2 回しか起動しない (毎時でも実績 2.0 回/日) ので実態に合わせた。日付で落ちる赤に
+  # 気づくまでの時間は今と同じ (最大で半日ほど)。
   schedule:
-    - cron: '23 * * * *'
+    - cron: '23 5,17 * * *'
   workflow_dispatch:
 
 permissions:
