@@ -335,7 +335,7 @@ class GateFailOutlookTest(unittest.TestCase):
         # 従来どおり参照数の tier (ここでは 1)。tier -1 にはしない
         date = "2026-09-01"
         path = os.path.join(self.d, f"{date}-B0FFFFFFFF.json")
-        srcs = [{"id": f"s{i}", "url": f"https://site{i}.example/a"} for i in range(5)]
+        srcs = [{"id": f"s{i}", "url": f"https://site{i}.jp/a"} for i in range(5)]
         with open(path, "w", encoding="utf-8") as f:
             json.dump({"slug": f"{date}-B0FFFFFFFF", "date": date, "sources": srcs,
                        "claims": [{"text": "x", "supporting_source_ids": ["s0"]}]}, f)

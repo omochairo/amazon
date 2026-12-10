@@ -1357,6 +1357,16 @@ def check_sources_v5(data: dict) -> CheckResult:
             f"{hijacked[0][:100]} (source_sites.HIJACKED_HOSTS。出典と、それを引いた本文を外す)",
         )
 
+    # muse-inbox#9: 実在しない出典 (example.com の "Mock Third Party Source" 等)。
+    # 数合わせで作られていた。施行日の前の記事でも通さない
+    placeholder = [s["url"] for s in valid if source_sites.is_placeholder(str(s["url"]))]
+    if placeholder:
+        return CheckResult(
+            "sources_v5", False, 0.0,
+            f"実在しない出典 (予約ドメイン・dummy/mock の URL) がある: {placeholder[0][:100]} "
+            f"(source_sites.is_placeholder。数合わせの出典は作らず、外して本文を出典に合わせる)",
+        )
+
     sites = _referenced_non_sales_sites(valid, data)
     asin = _article_asin(data)
     required = required_non_sales_sites(asin)

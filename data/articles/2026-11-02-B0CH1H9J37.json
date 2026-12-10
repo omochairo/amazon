@@ -199,15 +199,15 @@
       "notes": "クリアパーツやジュエルパーツが非常に魅力的で、付属のカチューシャも喜ばれている。パッケージの通り可愛いものが作れる。ジュエルパーツの量がもう少し多いと嬉しいという声や、梱包に関する意見もある。"
     },
     {
-      "id": "src-4",
-      "name": "Dummy Third-Party Blog",
-      "url": "https://example.com/laq-sweet-collection-review",
-      "tier": "low",
-      "evidence_type": "secondary",
-      "published_at": "2026-11-01",
-      "author": "個人ブログ",
-      "conflict_of_interest": "none",
-      "notes": "透明パーツの可愛さが魅力"
+      "id": "src-5",
+      "name": "LaQ 公式 商品情報 (スイートコレクション ジュエル)",
+      "url": "https://www.laq.co.jp/product/003069/index.php",
+      "tier": "high",
+      "evidence_type": "primary",
+      "published_at": "2026-12-10",
+      "author": "メーカー公式",
+      "conflict_of_interest": "disclosed",
+      "notes": "13種類のモデル、対象年齢5歳以上、ジュエルパーツとヘッドバンドパーツ入り、リング・ブレスレット・カチューシャ等が作れる (2023年10月下旬発売) と記載。"
     }
   ],
   "claims": [
@@ -216,8 +216,7 @@
       "category": "quality",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-1",
-        "src-4"
+        "src-1"
       ],
       "cross_checked": false,
       "notes": "検証メディアの言及"
@@ -274,14 +273,16 @@
       {
         "text": "クリアパーツやジュエルパーツが可愛らしく、子供の興味を強く惹きつける",
         "supporting_source_ids": [
-          "src-3"
+          "src-3",
+          "src-5"
         ]
       },
       {
         "text": "ティアラや指輪などを作った後、身につけて遊べる点が好評",
         "supporting_source_ids": [
           "src-1",
-          "src-2"
+          "src-2",
+          "src-5"
         ]
       },
       {

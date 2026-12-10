@@ -15,8 +15,10 @@
   当たるので使わない):
     - ドメインの売り物ページの決まり文句 ("This domain is for sale" 等)
     - <title> に賭博の語 (토토・카지노・casino・オンラインカジノ 等)
-    - 本文がハングル主体 (日本語のかなより多く 200 字以上)。.kr のドメインは除く
-- 判定に当たった host と、source_sites.HIJACKED_HOSTS に載っているのにまだ記事が引いている host を
+    - 本文がハングルかタイ文字の主体 (日本語のかなより多く 200 字以上)。.kr / .th のドメインは除く
+      (タイ文字は muse-inbox#10: pompkins.com がタイの飲食店向けサービスに入れ替わっていた)
+- 判定に当たった host と、source_sites.HIJACKED_HOSTS に載っているのにまだ記事が引いている host と、
+  実在しない出典 (source_sites.is_placeholder: example.com・dummy の path 等。muse-inbox#9) を
   一覧にして終了コード 1 (run が赤になり通知が届く)。直し方は HIJACKED_HOSTS に足して、
   記事から出典と、それを引いた本文を外す (品質ゲートが同じ一覧で落とす)
 - DNS で引けない host は「失効して誰かが取り直す前」の候補として一覧に出すだけ (赤にしない)
@@ -71,6 +73,9 @@ GAMBLING_TITLE_RE = re.compile(
     r"|オンラインカジノ|ブックメーカー|カジノ",
     re.IGNORECASE)
 HANGUL_RE = re.compile(r"[가-힣]")
+THAI_RE = re.compile(r"[\u0e00-\u0e7f]")
+# (文字の正規表現, その国のドメインの末尾)。その国のサイトなら外国語が主体でも正常
+FOREIGN_SCRIPTS = ((HANGUL_RE, ".kr"), (THAI_RE, ".th"))
 KANA_RE = re.compile(r"[぀-ヿ]")
 TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 HANGUL_MIN = 200
@@ -91,6 +96,8 @@ def collect(articles_dir: pathlib.Path) -> dict[str, dict]:
             url = str(src.get("url") or "")
             if not url.startswith(("http://", "https://")) or sc.is_search_result_url(url):
                 continue
+            if source_sites.is_placeholder(url):
+                continue  # 実在しない出典は開かない (collect_placeholders が拾う)
             host = source_sites.host_of(url)
             if not host or source_sites.is_sns(host):
                 continue
@@ -106,16 +113,37 @@ def collect(articles_dir: pathlib.Path) -> dict[str, dict]:
     return dict(hosts)
 
 
+def collect_placeholders(articles_dir: pathlib.Path) -> list[dict]:
+    """実在しない出典 (source_sites.is_placeholder) を URL ごとに [{"url", "articles"}]。開かずに分かる。"""
+    found: dict[str, set] = defaultdict(set)
+    for path in sorted(articles_dir.glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        sources = data.get("sources") if isinstance(data, dict) else None
+        for src in sources if isinstance(sources, list) else []:
+            url = str(src.get("url") or "") if isinstance(src, dict) else ""
+            if url.startswith(("http://", "https://")) and source_sites.is_placeholder(url):
+                found[url].add(path.name)
+    return [{"url": u, "articles": sorted(a)} for u, a in sorted(found.items())]
+
+
 def classify(host: str, title: str, text: str) -> str | None:
     """入れ替わりの種類 ("parked" / "gambling" / "foreign_script") か None。"""
     if PARKED_RE.search(title) or PARKED_RE.search(text[:5000]):
         return "parked"
     if GAMBLING_TITLE_RE.search(title):
         return "gambling"
-    hangul = len(HANGUL_RE.findall(text))
-    if (hangul >= HANGUL_MIN and hangul > len(KANA_RE.findall(text))
-            and not host.endswith(".kr")):
-        return "foreign_script"
+    kana = None
+    for script_re, own_tld in FOREIGN_SCRIPTS:
+        n = len(script_re.findall(text))
+        if n < HANGUL_MIN or host.endswith(own_tld):
+            continue
+        if kana is None:
+            kana = len(KANA_RE.findall(text))
+        if n > kana:
+            return "foreign_script"
     return None
 
 
@@ -159,7 +187,7 @@ def check_host(host: str, entry: dict, timeout: float) -> dict:
 
 
 def render(flagged: list[dict], listed_still_cited: list[dict], dns_dead: list[dict],
-           checked: int) -> str:
+           checked: int, placeholders: list[dict] | None = None) -> str:
     lines = [f"## 記事の出典ドメインの入れ替わり点検 (muse-inbox#8)", "",
              f"開いた host: {checked}", ""]
     if flagged:
@@ -173,12 +201,17 @@ def render(flagged: list[dict], listed_still_cited: list[dict], dns_dead: list[d
         for r in listed_still_cited:
             lines.append(f"- `{r['host']}` — " + ", ".join(r["articles"][:10]))
         lines.append("")
+    if placeholders:
+        lines += ["### 実在しない出典 (予約ドメイン・dummy/mock の URL。外して本文を出典に合わせる)", ""]
+        for r in placeholders:
+            lines.append(f"- {r['url']} — " + ", ".join(r["articles"][:10]))
+        lines.append("")
     if dns_dead:
         lines += ["### DNS で引けない host (失効の疑い。誰かが取り直すと入れ替わる。赤にはしない)", ""]
         for r in dns_dead:
             lines.append(f"- `{r['host']}` — 記事 {len(r['articles'])} 本")
         lines.append("")
-    if not (flagged or listed_still_cited):
+    if not (flagged or listed_still_cited or placeholders):
         lines.append("入れ替わりの疑いは無し。")
     return "\n".join(lines) + "\n"
 
@@ -193,6 +226,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     hosts = collect(pathlib.Path(args.articles))
+    placeholders = [] if args.host else collect_placeholders(pathlib.Path(args.articles))
     if args.host:
         hosts = {h: e for h, e in hosts.items() if h in set(args.host)}
     print(f"[source_hijack] hosts={len(hosts)}", file=sys.stderr)
@@ -214,20 +248,23 @@ def main(argv: list[str] | None = None) -> int:
     for r in rows:
         counts[r["status"]] += 1
     print(f"[source_hijack] opened={len(rows)} " + " ".join(f"{k}={v}" for k, v in sorted(counts.items()))
-          + f" flagged={len(flagged)} listed_still_cited={len(listed_still_cited)} dns_dead={len(dns_dead)}",
+          + f" flagged={len(flagged)} listed_still_cited={len(listed_still_cited)}"
+          f" placeholders={len(placeholders)} dns_dead={len(dns_dead)}",
           file=sys.stderr)
 
-    report = render(flagged, listed_still_cited, dns_dead, len(rows))
+    report = render(flagged, listed_still_cited, dns_dead, len(rows), placeholders)
     print(report)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as f:
             f.write(report)
-    if flagged or listed_still_cited:
+    if flagged or listed_still_cited or placeholders:
         for r in flagged:
             print(f"::error::出典ドメインの入れ替わりの疑い: {r['host']} ({r['kind']}) — 記事 {len(r['articles'])} 本")
         for r in listed_still_cited:
             print(f"::error::HIJACKED_HOSTS の {r['host']} をまだ出典にしている記事がある — {len(r['articles'])} 本")
+        for r in placeholders:
+            print(f"::error::実在しない出典: {r['url']} — 記事 {len(r['articles'])} 本")
         return 1
     return 0
 

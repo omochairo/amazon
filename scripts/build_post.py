@@ -4071,7 +4071,7 @@ def source_link(url: str | None) -> dict[str, Any] | None:
     host = source_sites.host_of(url)
     if not host:
         return {"url": url, "affiliate": False}
-    if source_sites.host_in(host, SOURCE_UNLINK_HOSTS) or source_sites.is_hijacked(host):
+    if source_sites.host_in(host, SOURCE_UNLINK_HOSTS) or source_sites.is_unusable(url):
         return None
     if (source_sites.host_in(host, frozenset({"hb.afl.rakuten.co.jp", "valuecommerce.com"}))
             or source_sites.host_in(host, frozenset({"amazon.co.jp"}))):

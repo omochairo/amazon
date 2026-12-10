@@ -39,7 +39,6 @@
     "why_this_product": [
       "追加パーツとして選ばれている理由は、ツマミを動かして方向を変換できる独自のギミックにあります。",
       "本品は手動・電動のどちらの機関車でも走行ルートを変えられ、遊びの幅を大きく広げます。",
-      "メーカー公式サイトでも、自分で操作できる工作玩具やレールキットの人気が言及されています。",
       "単なる直線の延長ではなく、自分で決める楽しさを付加できるのが魅力です。"
     ],
     "gift_appeal": [
@@ -182,15 +181,15 @@
       "notes": "BRIO レールシリーズのツマミ付切替ポイント（33344）としての一般情報。"
     },
     {
-      "id": "src-dummy",
-      "name": "Yahooニュース",
-      "url": "https://news.yahoo.co.jp/articles/dummy",
-      "tier": "medium",
-      "evidence_type": "secondary",
-      "published_at": "",
-      "author": "第三者メディア",
-      "conflict_of_interest": "none",
-      "notes": "BRIO 木製レール 知育玩具 ツマミ付切替ポイント 対象年齢 3歳~ 33344"
+      "id": "src-brio",
+      "name": "BRIO 公式 (33344 ツマミ付切替ポイント)",
+      "url": "https://www.briojapan.com/ja-JP/products/railway-toys/train-tracks/mechanical-switches-63334400",
+      "tier": "high",
+      "evidence_type": "primary",
+      "published_at": "2026-12-10",
+      "author": "メーカー公式",
+      "conflict_of_interest": "disclosed",
+      "notes": "ツマミを動かして方向変換、2本セット、144mm、バッテリー式機関車に、と記載。"
     }
   ],
   "claims": [
@@ -201,7 +200,7 @@
       "supporting_source_ids": [
         "src-amazon",
         "src-kakaku",
-        "src-dummy"
+        "src-brio"
       ],
       "cross_checked": true,
       "notes": "商品仕様として確認済み。"
@@ -231,9 +230,10 @@
       "category": "quality",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-amazon"
+        "src-amazon",
+        "src-brio"
       ],
-      "cross_checked": false,
+      "cross_checked": true,
       "notes": "仕様としての具体的な数値。"
     }
   ],
@@ -248,7 +248,8 @@
       {
         "text": "ツマミで進行方向を変えられる機能が新鮮との評価",
         "supporting_source_ids": [
-          "src-amazon"
+          "src-amazon",
+          "src-brio"
         ]
       },
       {
