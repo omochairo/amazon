@@ -191,17 +191,6 @@
       "notes": "イギリス生まれの知育玩具としての取り扱い記載"
     },
     {
-      "id": "src-3",
-      "name": "知育玩具情報サイト (TOLO特集)",
-      "url": "https://chiiku-navi.example.com/tolo-rattle",
-      "tier": "medium",
-      "evidence_type": "secondary",
-      "published_at": "2026-08-26",
-      "author": "第三者ライター",
-      "conflict_of_interest": "none",
-      "notes": "振るとシャカシャカと楽しい音が鳴り、持ちやすい三角形の形状が3ヶ月頃からの赤ちゃんに適しているとの記載"
-    },
-    {
       "id": "src-4",
       "name": "TOLO Toys 公式ブランド情報",
       "url": "https://tolotoys.com/brand",
@@ -241,10 +230,9 @@
       "category": "quality",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-1",
-        "src-3"
+        "src-1"
       ],
-      "cross_checked": true,
+      "cross_checked": false,
       "notes": "ラトルの基本機能としての記述"
     },
     {
