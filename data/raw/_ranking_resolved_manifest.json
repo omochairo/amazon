@@ -1,141 +1,48 @@
 {
-  "jan_candidates_before_limit": 3,
-  "input_unmatched_jans": 3,
-  "resolved": [
+  "jan_candidates_before_limit": 1,
+  "input_unmatched_jans": 1,
+  "resolved": [],
+  "unresolved": [],
+  "skipped_already_covered": [
     {
-      "jan": "5702017589275",
-      "asin": "B0CFVWNVHQ",
-      "rank": null,
-      "title": "レゴ (LEGO) フレンズ ハートレイクシティのうきうきショッピングモール おもちゃ 玩具 誕生日 プレゼント ブロック 女の子 男の子 子供 8歳 9歳 10歳 小学生 ごっこ遊び おままごと 42604"
+      "jan": "4977489026844",
+      "asin": "B08WQW66Q5",
+      "rank": null
     }
   ],
-  "unresolved": [
-    {
-      "jan": "4573616920841",
-      "rank": null,
-      "title": "【スーパーSALE対象商品】へび ラジコン ヘビ おもちゃ rocotto スネークゲーム ワニ ラジコン ぱくぱく スネイクラジコン 知育玩具 知育ゲーム 2台セット ブロック 対戦ゲーム ヘビ型ラジコン 子ども 親子 室内遊び ギフト クリスマスプレゼント"
-    },
-    {
-      "jan": "850054268471",
-      "rank": null,
-      "title": "myFirst 3dPen Artist 3dペン アセット 低温 立体 お絵描き フィラメント 6色 充電式 アートペン 知育玩具 夏休み 工作 自由研究 子ども 女の子 男の子 誕生日 クリスマス プレゼント ギフト 12歳以上"
-    }
-  ],
-  "skipped_already_covered": [],
   "skipped_non_b0": [],
   "new_asins": [
-    "B0CFVWNVHQ"
+    "B07CXKHJYR"
   ],
   "title_fuzzy": {
-    "title_fuzzy_candidates_before_limit": 12,
-    "title_fuzzy_input": 12,
-    "title_fuzzy_resolved": [],
+    "title_fuzzy_candidates_before_limit": 14,
+    "title_fuzzy_input": 14,
+    "title_fuzzy_resolved": [
+      {
+        "rank": 29,
+        "title": "【2026年限定カラー / 残りわずか】 ストライダー スポーツモデル 12インチ MOSS モス 2年保証 キックバイク キッズバイク 子供用 ペダルなし 自転車 誕生日 クリスマス プレゼント ギフト 男の子 女の子 こども 1歳 2歳 3歳 バランスバイク",
+        "item_code": "mamegyorai:10047560",
+        "asin": "B07CXKHJYR",
+        "match_method": "title_fuzzy",
+        "candidate_title": "ストライダー スポーツモデル (STRIDER Sport) 12インチ 車体 オレンジ 日本正規品",
+        "brand_match": true,
+        "rakuten_brand": "ストライダー",
+        "candidate_brand": "ストライダー",
+        "model_token_match": false,
+        "common_tokens": [],
+        "spec_match": true,
+        "price_ok": true,
+        "rakuten_price": 16940.0,
+        "candidate_price": 16940.0,
+        "image_sim": null,
+        "vision_gate_mode": "shadow",
+        "vision_gate_passed": true
+      }
+    ],
     "title_fuzzy_rejected": [
       {
-        "rank": 27,
-        "title": "【予約受付中】メロジョイ Mellojoy 贅沢スフレ スクイーズ クリーミークリーム 水感タイプ とろとろ ぷにぷに 超やわらかい スイーツ 低反発風 かわいい プレゼント",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0HPT6637Z",
-            "candidate_title": "メロジョイ 贅沢スフレ シーソルト スクイーズ おもちゃ シュリンク付き",
-            "candidate_price": 10980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0HPTBN4BS",
-            "candidate_title": "メロジョイ 贅沢スフレ タロ芋スクイーズ 未開封",
-            "candidate_price": 10498.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0HT6SQ6D8",
-            "candidate_title": "メロ ジョイ 贅沢スフレ タロ芋 Mサイズ Z072 スクイーズ ムースクリーム触感 もちもち ぷにぷに シリコン製 パープル ホワイト クリスマスプレゼント 誕生日 ギフト [並行輸入品]",
-            "candidate_price": 0.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          }
-        ]
-      },
-      {
-        "rank": 26,
-        "title": "【最大20%PB】【楽天1位★あんしん保証】【グッド・トイ受賞】 KitWell 公式ストア キットウェル 正規品 マグビルド ベーシックセット マグネットブロック 70ピース 知育おもちゃ 知育玩具 誕生日 男の子 女の子 プレゼント 3歳 4歳 5歳 クリスマス",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B076ZDQB15",
-            "candidate_title": "グッド・トイ 受賞 キットウェル マグビルド スロープセット 72ピース 知育玩具 マグネット ブロック おもちゃ 玉の道",
-            "candidate_price": 8499.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B08LPGVDMH",
-            "candidate_title": "グッド・トイ 受賞 キットウェル マグビルド ベーシックセット 70ピース 知育玩具 マグネット ブロック おもちゃ",
-            "candidate_price": 8799.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0BHP31NKW",
-            "candidate_title": "グッド・トイ 受賞 知育玩具 キットウェル マグビルド カラーズ 130ピース 13色 インテリア マグネットブロック",
-            "candidate_price": 13299.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          }
-        ]
-      },
-      {
         "rank": 25,
-        "title": "「12/10 限定先着 トップバナーにて最大1000円クーポン配布中」【オンライン限定価格】 マジカルプレイタイム 夢中がいっぱい！Myドリームトイパッド ディズニーキャラクターズ タブレット ディズニープリンセス タッチ 誕生日 プレゼント ギフト 2歳 3歳 4歳",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0FB2L89SR",
-            "candidate_title": "タカラトミー(TAKARA TOMY) ディズニー マジカルプレイタイム 夢中がいっぱい! Myドリームトイパッド ディズニーキャラクターズ",
-            "candidate_price": 10900.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0FBGBTVQ6",
-            "candidate_title": "ミヤビックス マジカルプレイタイム 夢中がいっぱい! Myドリームトイパッド ディズニーキャラクターズ 対応 保護 フィルム ブルーライトカット 光沢 目に優しい 日本製",
-            "candidate_price": 998.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0B2CM6ZB4",
-            "candidate_title": "ディズニー さわって知育 ビジーパッド ディズニーキャラクターズ",
-            "candidate_price": 9980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          }
-        ]
-      },
-      {
-        "rank": 24,
-        "title": "【クーポン利用で1点24％OFF・2点27％OFF】【ギフトバッグおまけ】 マイクラ 磁石 ブロック マイクラ マグネットブロック マグネットキューブ 磁石ブロック基礎板 マインクラフト風 マイクラ 玩具 誕生日 クリスマス 入園ギフト 卒業プレゼント おもちゃ",
+        "title": "【年間ランキング入賞】【クーポン利用で1個8%、2個13%OFF】磁石ブロック マインクラフト風 レゴ互換 マイクラ風 マグネットキューブ マイクラ風 知育玩具 誕生日プレゼント クリスマス 入園ギフト 卒業プレゼント マグネット 磁石 ブロック おもちゃ クリスマスプレゼント",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
@@ -157,9 +64,77 @@
             "price_ok": true
           },
           {
-            "asin": "B0FFFNJNVW",
-            "candidate_title": "Vexolite マグネットブロック マイクラ風 磁石ブロック 積み木 立体パズル 知育玩具 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント 554PCS T字型別荘",
-            "candidate_price": 13699.0,
+            "asin": "B0HPB6GRKW",
+            "candidate_title": "Vexolite マグネットブロック マイクラ風 磁石ブロック 積み木 マグネット 立体パズル 2.3cm 秘密基地 | 知育玩具 マグネットパズル 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント",
+            "candidate_price": 3299.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          }
+        ]
+      },
+      {
+        "rank": 24,
+        "title": "ミニピク 専用 キッズカメラカバー シリコン素材 安全機能付きストラップ付属 キッズカメラ トイカメラ",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0G58CNDLB",
+            "candidate_title": "キッズカメラカバー MiNiPiC専用 ミニピク トイカメラ 子供用カメラ (パステルミント)",
+            "candidate_price": 1990.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0G589PX4V",
+            "candidate_title": "キッズカメラカバー MiNiPiC専用 ミニピク トイカメラ 子供用カメラ (パステルピンク)",
+            "candidate_price": 1990.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0G58957JN",
+            "candidate_title": "キッズカメラカバー MiNiPiC専用 ミニピク トイカメラ 子供用カメラ (パステルブラック)",
+            "candidate_price": 1990.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 22,
+        "title": "タカラトミー ディズニープリンセス なんでもキラキラスキャンレジスター DNナンデモキラキラスキヤンレジスタ- [DNナンデモキラキラスキヤンレジスタ-]",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0CTB4116X",
+            "candidate_title": "ディズニー ディズニープリンセス なんでもキラキラスキャンレジスター 【日本おもちゃ大賞2024 共遊玩具部門 優秀賞】",
+            "candidate_price": 5002.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B09WMV24RC",
+            "candidate_title": "タカラトミー(TAKARA TOMY) マジカルプレイタイム ホンモノバーコードをJANJANスキャン! おしゃべりバーコードレジスター",
+            "candidate_price": 4980.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B09H7NPH77",
+            "candidate_title": "マジカルプレイタイム ホンモノバーコードをJANJANスキャン! おしゃべりバーコードレジスター (初回版)",
+            "candidate_price": 0.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
@@ -169,31 +144,31 @@
       },
       {
         "rank": 19,
-        "title": "＼CICINELL【正規品】／ バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び おすすめ こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用　バランス フィットヨガボード おもちゃ 木育 プレゼント",
+        "title": "【15%OFFクーポン】＼詰まり解消の新構造/【公式】3Dペン 3Doodler Start+ アートペン 女の子 男の子 クリスマス プレゼント 子供 小学生 6歳 7歳 8歳 9歳 10歳 おもちゃ 誕生日 キッズ 知育 玩具 セット 立体 ペン 低温 お絵かき 工作 キット 作る メイキングトイ おすすめ",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B0BH4TC54Q",
-            "candidate_title": "CICINELL バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 室内遊び 小学生 遊具 フィットネス 子供用 フィットヨガボード おもちゃ 木育 プレゼント (グレー)",
-            "candidate_price": 3980.0,
+            "asin": "B09BLQLYL5",
+            "candidate_title": "【公式】3Doodler Start+ 3Dペン 低温設計 火傷しにくい 知育玩具 工作キット 6歳から プレゼント 男の子 女の子 正規品 | 【NEWモデル】もっと使いやすく。3Doodler Start+が大きく進化しました｜6歳からの3Dペン・知育玩具｜工作・自由研究・誕生日・クリスマスプレゼントに",
+            "candidate_price": 9800.0,
+            "brand_match": false,
+            "model_token_match": true,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HG5LCXXR",
+            "candidate_title": "【全国19の教育現場で採用】 3Dペン SCRIB3D ジュニア 知育玩具 低温設計 誕生日 クリスマス プレゼント 子供 男の子 女の子 小学生 | 【2026年 最新】 米・英・独で一位 スクリブ3D 3Dプリントペン アートペン メイキングトイ 工作キット 軽量 6歳 7歳 8歳 おもちゃ こども 親子向け 立体 ぬりえ 3Dアート ギフト お祝い 贈り物 自由研究 室内遊び",
+            "candidate_price": 7980.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
           },
           {
-            "asin": "B0BH54DF59",
-            "candidate_title": "CICINELL バランスボード 木製 体幹 トレーニング アスレチック 軽量 大人 室内遊び こども 小学生 遊具 フィットネス ヨガ 子供用 おもちゃ 木育 プレゼント (ナチュラル)",
-            "candidate_price": 3980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0BH4RWQ5W",
-            "candidate_title": "CICINELL バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用 バランス フィットヨガボード おもちゃ 木育 プレゼント (ライラックアッシュ)",
-            "candidate_price": 3980.0,
+            "asin": "B0G29QHL8V",
+            "candidate_title": "トイオブザイヤー2026 受 賞 子ども向けお絵かきキット 3Dペン 3Dニコペン 低温設計 PCL17色 小学生 プレゼント 室内遊び（ブルー） | キッズデザイン賞2026受賞の確かな安心設計 約58gの軽量ボディで小さな手でも扱いやすい立体アートペン 描いたアイデアを形にして空間認識力や集中力を養うSTEAM教育教材 充実のテンプレート付きですぐに遊べる大人気のメイキングトイ",
+            "candidate_price": 8480.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
@@ -202,32 +177,32 @@
         ]
       },
       {
-        "rank": 18,
-        "title": "O タカラトミー クロミ スマホ ワイド リチウム電池使用(内蔵) サンリオキャラクターズ サンリオ マイメロディ おもちゃ 携帯 かわいい スマートフォン 6歳 室内遊び ギフト プレゼント 誕生日 お祝い ブラックフライデー クリスマス",
+        "rank": 17,
+        "title": "【オンライン限定価格】 マジカルプレイタイム 夢中がいっぱい！Myドリームトイパッド ディズニーキャラクターズ タブレット ディズニープリンセス タッチ 誕生日 プレゼント ギフト 2歳 3歳 4歳",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B0FNM3S4WV",
-            "candidate_title": "タカラトミー(TAKARA TOMY) クロミ スマホ ワイド",
-            "candidate_price": 15800.0,
-            "brand_match": true,
+            "asin": "B0FB2L89SR",
+            "candidate_title": "タカラトミー(TAKARA TOMY) ディズニー マジカルプレイタイム 夢中がいっぱい! Myドリームトイパッド ディズニーキャラクターズ",
+            "candidate_price": 10849.0,
+            "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
           },
           {
-            "asin": "B0FFGJ8P3Q",
-            "candidate_title": "タカラトミー(TAKARA TOMY) ぷにるんず サンリオキャラクターズ 【日本おもちゃ大賞2025 デジタル部門 優秀賞】",
-            "candidate_price": 6435.0,
-            "brand_match": true,
+            "asin": "B0GPPC7LKV",
+            "candidate_title": "タカラトミー(TAKARA TOMY) ディズニー よみかきレッスン! マジカルボードずかん ディズニーキャラクターズ マジカルプレイタイム | 日本おもちゃ大賞2026 エデュケーショナル部門 大賞",
+            "candidate_price": 9200.0,
+            "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
-            "price_ok": false
+            "price_ok": true
           },
           {
-            "asin": "B0DJ8J8DL8",
-            "candidate_title": "マルカ(Maruka) サンリオキャラクターズ おしゃべりケータイでんわ おもちゃ ごっこあそび 3歳以上 197925",
-            "candidate_price": 1320.0,
+            "asin": "B08JVTXM3S",
+            "candidate_title": "タカラトミー(TAKARA TOMY) ディズニー マジカルプレイタイム 日本語英語ことばがいっぱい! ペンでタッチ! ドリームおとずかん",
+            "candidate_price": 4980.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
@@ -236,54 +211,14 @@
         ]
       },
       {
-        "rank": 16,
-        "title": "【年間ランキング入賞】【クーポン利用で1個12%、2個17%OFF】磁石ブロック マインクラフト風 レゴ互換 マイクラ風 マグネットキューブ マイクラ風 知育玩具 誕生日プレゼント クリスマス 入園ギフト 卒業プレゼント マグネット 磁石 ブロック おもちゃ クリスマスプレゼント",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0GJD5421Z",
-            "candidate_title": "レゴ(LEGO) マインクラフト チキンジョッキー 21582 おもちゃ 男の子 女の子 | 玩具 誕生日 プレゼント ブロック 9歳 10歳 11歳 小学生 マイクラ Minecraft グッズ ごっこ遊び おままごと ゲーム 子供 344ピース",
-            "candidate_price": 4018.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0FP26MR3C",
-            "candidate_title": "YOIKO マグネットブロック 180PCS テレポートテーマ マイクラ風 磁石ブロックセット | 2cm 発光ブロック15個付き 知育玩具 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント",
-            "candidate_price": 6099.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0FFFNJNVW",
-            "candidate_title": "Vexolite マグネットブロック マイクラ風 磁石ブロック 積み木 立体パズル 知育玩具 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント 554PCS T字型別荘",
-            "candidate_price": 13699.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          }
-        ]
-      },
-      {
-        "rank": 14,
-        "title": "「12/10 限定先着 トップバナーにて最大1000円クーポン配布中」【オンライン限定価格】 パウチャーム サンリオキャラクターズ アクセサリー 手作り 誕生日 プレゼント ギフト 6歳 7歳 8歳",
-        "reason": "no_guardrail_pass",
-        "candidates": []
-      },
-      {
-        "rank": 13,
+        "rank": 15,
         "title": "タカラトミー ぷにるんず ぷにすたる ぷれみあむ プニルンズプニスタルプレミアム [プニルンズプニスタルプレミアム]",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
             "asin": "B0HG8S6QYV",
             "candidate_title": "タカラトミー(TAKARA TOMY) ぷにるんず ぷにすたる ぷれみあむ",
-            "candidate_price": 6591.0,
+            "candidate_price": 7127.0,
             "brand_match": true,
             "model_token_match": false,
             "spec_match": false,
@@ -301,7 +236,115 @@
           {
             "asin": "B0CTBB9YRB",
             "candidate_title": "タカラトミー(TAKARA TOMY) ぷにるんず ぷにともつーしんぷれみあむ",
-            "candidate_price": 8890.0,
+            "candidate_price": 8000.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 14,
+        "title": "タカラトミー トミカ コースがのび〜る!2WAYにぎやか高速どうろ コ-スノビ-ル2WAYニギヤカコウソクドウロ [コ-スノビ-ル2WAYニギヤカコウソクドウロ]",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0DF75517P",
+            "candidate_title": "タカラトミー コースがのび～る！２ＷＡＹにぎやか高速どうろ",
+            "candidate_price": 5336.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0GPPHVJ31",
+            "candidate_title": "タカラトミー(TAKARA TOMY) トミカ トミカビークルタウン ビッグに変形 2階だてバスロータリー (トミカ付き) ミニカー おもちゃ 3歳以上",
+            "candidate_price": 4764.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HTZZBTQZ",
+            "candidate_title": "コースがのび～る！２ＷＡＹにぎやか高速どうろ",
+            "candidate_price": 7494.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          }
+        ]
+      },
+      {
+        "rank": 13,
+        "title": "バンダイ おでかけしよ♪お世話して、かわいがって?おしゃべりポチタン オシヤベリポチタン [オシヤベリポチタン]",
+        "reason": "no_guardrail_pass",
+        "candidates": []
+      },
+      {
+        "rank": 12,
+        "title": "【1点14％OFF・2点19％OFFクーポン配布中】【ギフトバッグおまけ】 マイクラ 磁石 ブロック マイクラ マグネットブロック マグネットキューブ 磁石ブロック基礎板 マインクラフト風 マイクラ 玩具 誕生日 クリスマス 入園ギフト 卒業プレゼント おもちゃ",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0FP26MR3C",
+            "candidate_title": "YOIKO マグネットブロック 180PCS テレポートテーマ マイクラ風 磁石ブロックセット | 2cm 発光ブロック15個付き 知育玩具 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント",
+            "candidate_price": 6099.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0DMNX7L28",
+            "candidate_title": "Vexolite マグネットブロック マイクラ風 磁石ブロック 積み木 マグネット 立体パズル 知育玩具 マグネットパズル 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント 100PCS 牧場風の小屋",
+            "candidate_price": 3999.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0DMNWNG1B",
+            "candidate_title": "Vexolite マグネットブロック マイクラ風 磁石ブロック 積み木 マグネット 立体パズル 知育玩具 マグネットパズル 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント 64PCS エンドポータル",
+            "candidate_price": 2599.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          }
+        ]
+      },
+      {
+        "rank": 10,
+        "title": "変身ベルト DXマイスドライバー 仮面ライダーマイス＆リドセット(1セット)【バンダイ(仮面ライダー)】",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0HC1LPK5T",
+            "candidate_title": "[バンダイ(BANDAI)] 変身ベルト DXマイスドライバー 仮面ライダーマイス＆リドセット 対象年齢 3 才以上 | 日本おもちゃ大賞2026キャラクター部門大賞　仮面ライダーマイス",
+            "candidate_price": 7700.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HDBJVTZB",
+            "candidate_title": "[BANDAI] [バンダイ SUPER BEST 変身ベルト DXビルドドライバー 仮面ライダービルド 対象年齢 3 才以上",
+            "candidate_price": 8680.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HC1NMBWL",
+            "candidate_title": "[バンダイ(BANDAI)] 変身ベルト DXマイスドライバー 対象年齢 3 才以上 | 2026Amazon トイオブザイヤー ベーシックトイ部門 3位 仮面ライダーマイス",
+            "candidate_price": 5859.0,
             "brand_match": true,
             "model_token_match": false,
             "spec_match": false,
@@ -311,40 +354,6 @@
       },
       {
         "rank": 9,
-        "title": "メロジョイ Mellojoy ミニランド ミニ ブラインドボックス スクイーズ おもちゃ プレゼント ギフト 人気 ストレス発散 即納 正規品 公式 902121",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0HQWCCQ4Y",
-            "candidate_title": "メロ ジョイ ミニランド 【公式替え袋付き・未開封品・正規品】スクイーズ ブラインドボックス 1箱 ランダム ミニランド クリスマスプレゼント | 公式替え袋付き, 未開封品, 正規品, クリスマスプレゼント",
-            "candidate_price": 10980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0HSZL3J72",
-            "candidate_title": "スクイーズ　メロｼﾞｮｲ　ミニランド未開封（中身は選択できません）小袋２枚マジックパウダー付き　ASMR",
-            "candidate_price": 8980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0HS7CT7Y2",
-            "candidate_title": "メロ ジョイ メロイアの暮らしの図鑑 スクイーズ ブラインドボックス 生活シリーズ 未開封 ランダム1個 もちもち 低反発 専門職人手作り 握る 癒しグッズ 大人 プレゼント [並行輸入品]",
-            "candidate_price": 5800.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          }
-        ]
-      },
-      {
-        "rank": 7,
         "title": "キラ★ガチャシール ぷっくりドロップ DXセット サンリオキャラクターズ",
         "reason": "no_guardrail_pass",
         "candidates": [
@@ -378,97 +387,118 @@
         ]
       },
       {
-        "rank": 3,
-        "title": "バンダイ おでかけしよ♪お世話して、かわいがって?おしゃべりポチタン オシヤベリポチタン [オシヤベリポチタン]",
+        "rank": 5,
+        "title": "【最大20%PB】【楽天1位★あんしん保証】【グッド・トイ受賞】 KitWell 公式ストア キットウェル 正規品 マグビルド ベーシックセット マグネットブロック 70ピース 知育おもちゃ 知育玩具 誕生日 男の子 女の子 プレゼント 3歳 4歳 5歳 クリスマス",
         "reason": "no_guardrail_pass",
-        "candidates": []
+        "candidates": [
+          {
+            "asin": "B076ZDQB15",
+            "candidate_title": "グッド・トイ 受賞 キットウェル マグビルド スロープセット 72ピース 知育玩具 マグネット ブロック おもちゃ 玉の道",
+            "candidate_price": 8499.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B08LPGVDMH",
+            "candidate_title": "グッド・トイ 受賞 キットウェル マグビルド ベーシックセット 70ピース 知育玩具 マグネット ブロック おもちゃ",
+            "candidate_price": 8799.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0BHP31NKW",
+            "candidate_title": "グッド・トイ 受賞 知育玩具 キットウェル マグビルド カラーズ 130ピース 13色 インテリア マグネットブロック",
+            "candidate_price": 13299.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          }
+        ]
+      },
+      {
+        "rank": 2,
+        "title": "＼CICINELL【正規品】／ バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び おすすめ こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用　バランス フィットヨガボード おもちゃ 木育 プレゼント",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0BH4TC54Q",
+            "candidate_title": "CICINELL バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 室内遊び 小学生 遊具 フィットネス 子供用 フィットヨガボード おもちゃ 木育 プレゼント (グレー)",
+            "candidate_price": 3980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0BH4RWQ5W",
+            "candidate_title": "CICINELL バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用 バランス フィットヨガボード おもちゃ 木育 プレゼント (ライラックアッシュ)",
+            "candidate_price": 3980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0BZDND24V",
+            "candidate_title": "CICINELL バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用 バランス フィットヨガボード おもちゃ 木育 プレゼント (オレンジ)",
+            "candidate_price": 3980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
       }
     ],
-    "title_fuzzy_page_matches": []
+    "title_fuzzy_page_matches": [
+      {
+        "rank": 29,
+        "title": "【2026年限定カラー / 残りわずか】 ストライダー スポーツモデル 12インチ MOSS モス 2年保証 キックバイク キッズバイク 子供用 ペダルなし 自転車 誕生日 クリスマス プレゼント ギフト 男の子 女の子 こども 1歳 2歳 3歳 バランスバイク",
+        "item_code": "mamegyorai:10047560",
+        "asin": "B07CXKHJYR",
+        "match_method": "title_fuzzy",
+        "candidate_title": "ストライダー スポーツモデル (STRIDER Sport) 12インチ 車体 オレンジ 日本正規品",
+        "brand_match": true,
+        "rakuten_brand": "ストライダー",
+        "candidate_brand": "ストライダー",
+        "model_token_match": false,
+        "common_tokens": [],
+        "spec_match": true,
+        "price_ok": true,
+        "rakuten_price": 16940.0,
+        "candidate_price": 16940.0,
+        "image_sim": null,
+        "vision_gate_mode": "shadow",
+        "vision_gate_passed": true
+      }
+    ]
   },
   "genre_gate_enabled": true,
   "genre_gate_dropped": 0,
   "genre_gate_dropped_items": [],
   "yahoo_jan": {
-    "yahoo_jan_candidates_before_limit": 12,
-    "yahoo_jan_input": 12,
+    "yahoo_jan_candidates_before_limit": 14,
+    "yahoo_jan_input": 14,
     "yahoo_jan_adopted": 0,
     "yahoo_jan_entries": [
       {
-        "rank": 27,
-        "title": "【予約受付中】メロジョイ Mellojoy 贅沢スフレ スクイーズ クリーミークリーム 水感タイプ とろとろ ぷにぷに 超やわらかい スイーツ 低反発風 かわいい プレゼント",
-        "query": "メロジョイ Mellojoy クリーミークリーム",
+        "rank": 29,
+        "title": "【2026年限定カラー / 残りわずか】 ストライダー スポーツモデル 12インチ MOSS モス 2年保証 キックバイク キッズバイク 子供用 ペダルなし 自転車 誕生日 クリスマス プレゼント ギフト 男の子 女の子 こども 1歳 2歳 3歳 バランスバイク",
+        "query": "ストライダー スポーツモデル 12インチ MOSS",
         "jan": "",
-        "votes": {
-          "4570266740430": 2,
-          "4570266740010": 1,
-          "4570266740058": 1
-        },
+        "votes": {},
         "asin": "",
         "adopted": false,
-        "reason": "too_few_votes"
-      },
-      {
-        "rank": 26,
-        "title": "【最大20%PB】【楽天1位★あんしん保証】【グッド・トイ受賞】 KitWell 公式ストア キットウェル 正規品 マグビルド ベーシックセット マグネットブロック 70ピース 知育おもちゃ 知育玩具 誕生日 男の子 女の子 プレゼント 3歳 4歳 5歳 クリスマス",
-        "query": "KitWell ストア ベーシックセット",
-        "jan": "",
-        "votes": {
-          "4589749480114": 1
-        },
-        "asin": "",
-        "adopted": false,
-        "reason": "too_few_votes"
+        "reason": "no_jan_in_hits"
       },
       {
         "rank": 25,
-        "title": "「12/10 限定先着 トップバナーにて最大1000円クーポン配布中」【オンライン限定価格】 マジカルプレイタイム 夢中がいっぱい！Myドリームトイパッド ディズニーキャラクターズ タブレット ディズニープリンセス タッチ 誕生日 プレゼント ギフト 2歳 3歳 4歳",
-        "query": "12/10 限定先着 マジカルプレイタイム",
-        "jan": "",
-        "votes": {},
-        "asin": "",
-        "adopted": false,
-        "reason": "no_jan_in_hits"
-      },
-      {
-        "rank": 24,
-        "title": "【クーポン利用で1点24％OFF・2点27％OFF】【ギフトバッグおまけ】 マイクラ 磁石 ブロック マイクラ マグネットブロック マグネットキューブ 磁石ブロック基礎板 マインクラフト風 マイクラ 玩具 誕生日 クリスマス 入園ギフト 卒業プレゼント おもちゃ",
-        "query": "マイクラ 磁石 マグネットブロック",
-        "jan": "",
-        "votes": {},
-        "asin": "",
-        "adopted": false,
-        "reason": "no_jan_in_hits"
-      },
-      {
-        "rank": 19,
-        "title": "＼CICINELL【正規品】／ バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び おすすめ こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用　バランス フィットヨガボード おもちゃ 木育 プレゼント",
-        "query": "バランスボード 木製 フィットヨガボード",
-        "jan": "",
-        "votes": {},
-        "asin": "",
-        "adopted": false,
-        "reason": "no_jan_in_hits"
-      },
-      {
-        "rank": 18,
-        "title": "O タカラトミー クロミ スマホ ワイド リチウム電池使用(内蔵) サンリオキャラクターズ サンリオ マイメロディ おもちゃ 携帯 かわいい スマートフォン 6歳 室内遊び ギフト プレゼント 誕生日 お祝い ブラックフライデー クリスマス",
-        "query": "O タカラトミー サンリオキャラクターズ",
-        "jan": "",
-        "votes": {
-          "4904790111112": 2,
-          "4573604195879": 2,
-          "4573604195886": 2,
-          "4573604195947": 2,
-          "4573604195732": 2
-        },
-        "asin": "",
-        "adopted": false,
-        "reason": "too_few_votes"
-      },
-      {
-        "rank": 16,
-        "title": "【年間ランキング入賞】【クーポン利用で1個12%、2個17%OFF】磁石ブロック マインクラフト風 レゴ互換 マイクラ風 マグネットキューブ マイクラ風 知育玩具 誕生日プレゼント クリスマス 入園ギフト 卒業プレゼント マグネット 磁石 ブロック おもちゃ クリスマスプレゼント",
+        "title": "【年間ランキング入賞】【クーポン利用で1個8%、2個13%OFF】磁石ブロック マインクラフト風 レゴ互換 マイクラ風 マグネットキューブ マイクラ風 知育玩具 誕生日プレゼント クリスマス 入園ギフト 卒業プレゼント マグネット 磁石 ブロック おもちゃ クリスマスプレゼント",
         "query": "磁石ブロック マインクラフト風 マグネットキューブ",
         "jan": "",
         "votes": {},
@@ -477,9 +507,9 @@
         "reason": "no_jan_in_hits"
       },
       {
-        "rank": 14,
-        "title": "「12/10 限定先着 トップバナーにて最大1000円クーポン配布中」【オンライン限定価格】 パウチャーム サンリオキャラクターズ アクセサリー 手作り 誕生日 プレゼント ギフト 6歳 7歳 8歳",
-        "query": "12/10 限定先着 サンリオキャラクターズ",
+        "rank": 24,
+        "title": "ミニピク 専用 キッズカメラカバー シリコン素材 安全機能付きストラップ付属 キッズカメラ トイカメラ",
+        "query": "ミニピク 専用 キッズカメラカバー",
         "jan": "",
         "votes": {},
         "asin": "",
@@ -487,7 +517,53 @@
         "reason": "no_jan_in_hits"
       },
       {
-        "rank": 13,
+        "rank": 22,
+        "title": "タカラトミー ディズニープリンセス なんでもキラキラスキャンレジスター DNナンデモキラキラスキヤンレジスタ- [DNナンデモキラキラスキヤンレジスタ-]",
+        "query": "タカラトミー ディズニープリンセス なんでもキラキラスキャンレジスター DNナン",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 19,
+        "title": "【15%OFFクーポン】＼詰まり解消の新構造/【公式】3Dペン 3Doodler Start+ アートペン 女の子 男の子 クリスマス プレゼント 子供 小学生 6歳 7歳 8歳 9歳 10歳 おもちゃ 誕生日 キッズ 知育 玩具 セット 立体 ペン 低温 お絵かき 工作 キット 作る メイキングトイ おすすめ",
+        "query": "3Dペン 3Doodler Start+ アートペン",
+        "jan": "",
+        "votes": {
+          "0817005023657": 2,
+          "0817005023848": 1
+        },
+        "asin": "",
+        "adopted": false,
+        "reason": "too_few_votes"
+      },
+      {
+        "rank": 17,
+        "title": "【オンライン限定価格】 マジカルプレイタイム 夢中がいっぱい！Myドリームトイパッド ディズニーキャラクターズ タブレット ディズニープリンセス タッチ 誕生日 プレゼント ギフト 2歳 3歳 4歳",
+        "query": "マジカルプレイタイム 夢中がいっぱい ディズニーキャラクターズ",
+        "jan": "4904810957300",
+        "votes": {
+          "4904810957300": 13,
+          "4573604134427": 2,
+          "4907953771871": 1,
+          "4582684351921": 1,
+          "4582684351914": 1
+        },
+        "asin": "B0FB2L89SR",
+        "adopted": false,
+        "reason": "no_brand_or_model_match",
+        "item_code": "toysrus:10712960",
+        "amazon_title": "タカラトミー(TAKARA TOMY) ディズニー マジカルプレイタイム 夢中がいっぱい! Myドリームトイパッド ディズニーキャラクターズ",
+        "rakuten_brand": "",
+        "amazon_brand": "タカラトミー",
+        "common_codes": [],
+        "identity_ok": false,
+        "identity_reason": "no_brand_or_model_match"
+      },
+      {
+        "rank": 15,
         "title": "タカラトミー ぷにるんず ぷにすたる ぷれみあむ プニルンズプニスタルプレミアム [プニルンズプニスタルプレミアム]",
         "query": "タカラトミー ぷにるんず プニルンズプニスタルプレミアム",
         "jan": "",
@@ -499,9 +575,30 @@
         "reason": "too_few_votes"
       },
       {
-        "rank": 9,
-        "title": "メロジョイ Mellojoy ミニランド ミニ ブラインドボックス スクイーズ おもちゃ プレゼント ギフト 人気 ストレス発散 即納 正規品 公式 902121",
-        "query": "メロジョイ Mellojoy ブラインドボックス 902121",
+        "rank": 14,
+        "title": "タカラトミー トミカ コースがのび〜る!2WAYにぎやか高速どうろ コ-スノビ-ル2WAYニギヤカコウソクドウロ [コ-スノビ-ル2WAYニギヤカコウソクドウロ]",
+        "query": "タカラトミー トミカ コースがのび〜る 2WAYにぎやか高速どうろ",
+        "jan": "4904810919247",
+        "votes": {
+          "4904810919247": 13,
+          "0000000000000": 1,
+          "4904810953739": 1
+        },
+        "asin": "B0DF75517P",
+        "adopted": false,
+        "reason": "already_covered",
+        "item_code": "edion:10851721",
+        "amazon_title": "タカラトミー コースがのび～る！２ＷＡＹにぎやか高速どうろ",
+        "rakuten_brand": "タカラトミー",
+        "amazon_brand": "タカラトミー",
+        "common_codes": [],
+        "identity_ok": true,
+        "identity_reason": ""
+      },
+      {
+        "rank": 13,
+        "title": "バンダイ おでかけしよ♪お世話して、かわいがって?おしゃべりポチタン オシヤベリポチタン [オシヤベリポチタン]",
+        "query": "バンダイ おでかけしよ オシヤベリポチタン",
         "jan": "",
         "votes": {},
         "asin": "",
@@ -509,12 +606,44 @@
         "reason": "no_jan_in_hits"
       },
       {
-        "rank": 7,
+        "rank": 12,
+        "title": "【1点14％OFF・2点19％OFFクーポン配布中】【ギフトバッグおまけ】 マイクラ 磁石 ブロック マイクラ マグネットブロック マグネットキューブ 磁石ブロック基礎板 マインクラフト風 マイクラ 玩具 誕生日 クリスマス 入園ギフト 卒業プレゼント おもちゃ",
+        "query": "マイクラ 磁石 マグネットブロック",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 10,
+        "title": "変身ベルト DXマイスドライバー 仮面ライダーマイス＆リドセット(1セット)【バンダイ(仮面ライダー)】",
+        "query": "変身ベルト DXマイスドライバー 仮面ライダーマイス＆リドセット",
+        "jan": "4582770021356",
+        "votes": {
+          "4582770021356": 11,
+          "4537689837215": 2,
+          "4582770018608": 2,
+          "4582770084610": 2
+        },
+        "asin": "B0HC1LPK5T",
+        "adopted": false,
+        "reason": "already_covered",
+        "item_code": "netbaby:10056133",
+        "amazon_title": "[バンダイ(BANDAI)] 変身ベルト DXマイスドライバー 仮面ライダーマイス＆リドセット 対象年齢 3 才以上 | 日本おもちゃ大賞2026キャラクター部門大賞　仮面ライダーマイス",
+        "rakuten_brand": "バンダイ",
+        "amazon_brand": "バンダイ",
+        "common_codes": [],
+        "identity_ok": true,
+        "identity_reason": ""
+      },
+      {
+        "rank": 9,
         "title": "キラ★ガチャシール ぷっくりドロップ DXセット サンリオキャラクターズ",
         "query": "キラ★ガチャシール ぷっくりドロップ サンリオキャラクターズ",
         "jan": "4904810072034",
         "votes": {
-          "4904810072034": 17
+          "4904810072034": 18
         },
         "asin": "B0HG8D1Q5F",
         "adopted": false,
@@ -528,9 +657,21 @@
         "identity_reason": "brand_mismatch"
       },
       {
-        "rank": 3,
-        "title": "バンダイ おでかけしよ♪お世話して、かわいがって?おしゃべりポチタン オシヤベリポチタン [オシヤベリポチタン]",
-        "query": "バンダイ おでかけしよ オシヤベリポチタン",
+        "rank": 5,
+        "title": "【最大20%PB】【楽天1位★あんしん保証】【グッド・トイ受賞】 KitWell 公式ストア キットウェル 正規品 マグビルド ベーシックセット マグネットブロック 70ピース 知育おもちゃ 知育玩具 誕生日 男の子 女の子 プレゼント 3歳 4歳 5歳 クリスマス",
+        "query": "KitWell ストア ベーシックセット",
+        "jan": "",
+        "votes": {
+          "4589749480114": 1
+        },
+        "asin": "",
+        "adopted": false,
+        "reason": "too_few_votes"
+      },
+      {
+        "rank": 2,
+        "title": "＼CICINELL【正規品】／ バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び おすすめ こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用　バランス フィットヨガボード おもちゃ 木育 プレゼント",
+        "query": "バランスボード 木製 フィットヨガボード",
         "jan": "",
         "votes": {},
         "asin": "",
@@ -541,6 +682,6 @@
     "mode": "enforce",
     "genre_gate_dropped_items": []
   },
-  "generated_at": "2026-12-09T04:01:15.920474+00:00",
-  "ranking_pool_size": 74
+  "generated_at": "2026-12-11T09:34:43.352982+00:00",
+  "ranking_pool_size": 75
 }
