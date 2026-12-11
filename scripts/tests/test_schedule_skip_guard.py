@@ -40,15 +40,92 @@ def test_dispatch_skipped_by_guard_is_not_a_post():
     assert g.recent_posts([run(5, "2026-12-11T03:00:00Z")], 99, 22, NOW, "post", jobs.__getitem__) == []
 
 
-def test_dispatch_after_late_schedule_skips_within_12h():
+def test_dispatch_after_late_schedule_skips_within_20h():
     # 12-11 の実例: 予備の schedule が 04:11 UTC に投稿 → 11:00 UTC の K8 の起動は飛ばす
     at = datetime(2026, 12, 11, 11, 0, tzinfo=timezone.utc)
-    jobs = {7: {"guard": "success", "publish": "success"}}
+    jobs = {7: {"guard": "success", "publish": "success"}, 8: {"guard": "success", "publish": "success"}}
     runs = [run(7, "2026-12-11T04:11:20Z", event="schedule")]
-    assert ids(g.recent_posts(runs, 99, 12, at, "publish", jobs.__getitem__)) == [7]
+    assert ids(g.recent_posts(runs, 99, 20, at, "publish", jobs.__getitem__)) == [7]
+    # 前の日の分の予備が早朝 (23:00 UTC = 08:00 JST) に出た日も、20:00 JST の K8 は飛ばす
+    runs = [run(8, "2026-12-10T23:00:00Z", event="schedule")]
+    assert ids(g.recent_posts(runs, 99, 20, at, "publish", jobs.__getitem__)) == [8]
     # 前の日の K8 の起動 (24 時間前) では飛ばさない
     jobs2 = {6: {"guard": "skipped", "publish": "success"}}
-    assert g.recent_posts([run(6, "2026-12-10T11:00:05Z")], 99, 12, at, "publish", jobs2.__getitem__) == []
+    assert g.recent_posts([run(6, "2026-12-10T11:00:05Z")], 99, 20, at, "publish", jobs2.__getitem__) == []
+
+
+def test_window_boundary():
+    at = datetime(2026, 12, 11, 11, 0, tzinfo=timezone.utc)
+    inside = run(1, "2026-12-10T15:00:01Z")
+    outside = run(2, "2026-12-10T14:59:59Z")
+    assert ids(g.recent_posts([inside, outside], 99, 20, at, "post", posted)) == [1]
+
+
+class _Proc:
+    def __init__(self, stdout):
+        self.stdout = stdout
+
+
+def test_gh_job_conclusions_retries_transient_failure():
+    calls = []
+
+    def runner(cmd, **kw):
+        calls.append(cmd)
+        if len(calls) < 3:
+            raise g.subprocess.CalledProcessError(1, cmd)
+        return _Proc(json.dumps({"jobs": [{"name": "post", "conclusion": "success"}]}))
+
+    fetch = g.gh_job_conclusions("o/r", runner=runner, sleep=lambda s: None)
+    assert fetch(5) == {"post": "success"}
+    assert len(calls) == 3
+
+
+def test_gh_job_conclusions_gives_up_after_tries():
+    def runner(cmd, **kw):
+        raise g.subprocess.CalledProcessError(1, cmd)
+
+    fetch = g.gh_job_conclusions("o/r", tries=2, runner=runner, sleep=lambda s: None)
+    try:
+        fetch(5)
+    except g.subprocess.CalledProcessError:
+        pass
+    else:
+        raise AssertionError("最後は例外で guard を落とす (投稿しない側)")
+
+
+def test_main_passes_hours_and_post_job(monkeypatch, capsys):
+    now = datetime.now(timezone.utc)
+    recent = (now - g.timedelta(hours=15)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps([run(5, recent, event="schedule")])))
+    seen = []
+    monkeypatch.setattr(g, "gh_job_conclusions",
+                        lambda repo: (lambda rid: seen.append(rid) or {"publish": "success"}))
+    assert g.main(["--run-id", "1", "--repo", "o/r", "--hours", "20", "--post-job", "publish"]) == 0
+    assert capsys.readouterr().out.strip() == "skip=true"
+    assert seen == [5]
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps([run(5, recent, event="schedule")])))
+    assert g.main(["--run-id", "1", "--repo", "o/r", "--hours", "12", "--post-job", "publish"]) == 0
+    assert capsys.readouterr().out.strip() == "skip=false"
+
+
+def _guard(wf):
+    import yaml
+    root = Path(__file__).resolve().parents[2]
+    doc = yaml.safe_load((root / ".github" / "workflows" / wf).read_text(encoding="utf-8"))
+    return doc["jobs"]["guard"]
+
+
+def test_workflow_guards_cover_k8_dispatch():
+    for wf, extra in (("69-diagram-post.yml", None), ("20-sns-publish.yml", "inputs.asin == ''")):
+        guard = _guard(wf)
+        cond = guard["if"]
+        assert "github.event_name == 'schedule'" in cond, wf
+        assert "!inputs.dry_run" in cond and "!inputs.force" in cond, wf
+        if extra:
+            assert extra in cond, wf
+        env = guard["steps"][-1]["env"]
+        assert env["HOURS"] == "${{ github.event_name == 'schedule' && '22' || '20' }}", wf
+        assert '--hours "$HOURS"' in guard["steps"][-1]["run"], wf
 
 
 def test_self_failed_and_dry_run_are_ignored():

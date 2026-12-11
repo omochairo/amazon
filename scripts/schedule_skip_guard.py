@@ -5,8 +5,10 @@ omochairo の定時起動は 8〜17 時間遅れ、一部は間引かれる (12-
 守るため、69・20 は K8 のタスクから workflow_dispatch で起こし、schedule は K8 が動かなかった
 日の予備に残す。同じ日に 2 本出さないよう、両方の向きでこの判定を通す。
 - 予備の schedule (--hours 22): 遅れて来たとき、K8 の起動が既に出していれば飛ばす
-- K8 の起動 (--hours 12): 予備の schedule が遅れて同じ日の昼に出していれば飛ばす
+- K8 の起動 (--hours 20): 予備の schedule が遅れて出した後なら飛ばす
   (12-11 に 20 の予備が 17 時間遅れの 13:11 JST に投稿し、20:00 の K8 の回と重なりかけた)
+  K8 の起動は毎日同じ時刻なので、前の日の K8 の回 (24 時間前) では飛ばない
+投稿のジョブが success でも候補なしで出さなかった回は投稿と数える (出さない側に倒れるだけ)。
 人が force=true で起動した回は判定しない (ワークフロー側の if)。
 
 標準入力: `gh run list --json databaseId,createdAt,conclusion,displayTitle,event` の JSON
@@ -24,6 +26,7 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
@@ -34,11 +37,22 @@ def _parse(ts: str) -> datetime:
     return datetime.fromisoformat(ts.replace("Z", "+00:00"))
 
 
-def gh_job_conclusions(repo: str) -> Callable[[int], dict[str, str]]:
+def gh_job_conclusions(repo: str, tries: int = 3, wait_s: float = 10.0,
+                       runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+                       sleep: Callable[[float], None] = time.sleep) -> Callable[[int], dict[str, str]]:
+    """run のジョブ名 -> conclusion。K8 の起動 (投稿の主経路) も通るので、gh の一時的な失敗は
+    tries 回まで待ってやり直す (窓の中の run は 1〜3 本なので、最悪でも 1 分台で guard の 5 分に収まる)。"""
     def fetch(run_id: int) -> dict[str, str]:
-        out = subprocess.run(["gh", "run", "view", str(run_id), "-R", repo, "--json", "jobs"],
+        for i in range(tries):
+            try:
+                out = runner(["gh", "run", "view", str(run_id), "-R", repo, "--json", "jobs"],
                              capture_output=True, text=True, check=True).stdout
-        return {j.get("name"): j.get("conclusion") for j in json.loads(out).get("jobs") or []}
+                return {j.get("name"): j.get("conclusion") for j in json.loads(out).get("jobs") or []}
+            except (subprocess.CalledProcessError, json.JSONDecodeError):
+                if i == tries - 1:
+                    raise
+                sleep(wait_s)
+        return {}
     return fetch
 
 
