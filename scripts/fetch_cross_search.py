@@ -29,7 +29,7 @@ import requests
 import urllib.parse
 import collections
 import functools
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _api_health  # noqa: E402
@@ -288,6 +288,16 @@ def _parse_rakuten_item(raw_item, is_books=False):
         "free_shipping": free_shipping,
         "asuraku": asuraku,
     }
+
+
+def _first_in_stock(items):
+    """JAN 検索の候補から、在庫のある最初の出品を返す (全部在庫切れなら 1 件目)。
+
+    JAN 検索は在庫で絞らない (Yahoo) か、並びの 1 件目が在庫切れのことがある (楽天ブックス)。
+    人気商品ほど在庫切れの店が先に来て、在庫のある店があるのに在庫切れの価格を出していた
+    (2026-12-11 に人気商品で確認)。
+    """
+    return next((it for it in items if it.get("availability") != "outofstock"), items[0])
 
 
 def _select_median_priced_item(items):
@@ -549,7 +559,7 @@ def search_rakuten_tiered(keyword, app_id, access_key="", aff_id="", jan_code=""
                 parsed_items = _filter_text_candidates(parsed_items, "", "rakuten", asin)
                 if parsed_items:
                     logger.info(f"Rakuten Stage0a (Books isbnjan={jan_code}): {len(parsed_items)} hit(s)")
-                    best = parsed_items[0]
+                    best = _first_in_stock(parsed_items)
                     best["source"] = "Rakuten Books"
                     best["_match_method"] = "jan_books"
                     best["_jan_attempt"] = "jan_books"
@@ -579,7 +589,7 @@ def search_rakuten_tiered(keyword, app_id, access_key="", aff_id="", jan_code=""
                 if parsed_items:
                     api_label = "Ichiba RMS" if access_key else "Ichiba"
                     logger.info(f"Rakuten Stage0b ({api_label} keyword=JAN:{ichiba_jan}): {len(parsed_items)} hit(s)")
-                    best = parsed_items[0]
+                    best = _first_in_stock(parsed_items)
                     best["source"] = "Rakuten"
                     best["_match_method"] = "jan_ichiba"
                     best["_jan_attempt"] = "jan_ichiba"
@@ -797,7 +807,8 @@ def search_yahoo(keyword, client_id, sid="", pid="", jan_code="", amazon_title="
         items = _filter_text_candidates(items, "", "yahoo", asin)
         if items:
             logger.info(f"Yahoo Stage0 (jan_code={jan_code}): {len(items)} hits")
-            best = items[0]
+            # JAN 検索は在庫で絞らない (上の _yahoo_query の説明) ので、在庫のある出品を選ぶ
+            best = _first_in_stock(items)
             best["_match_method"] = "jan"
             best["_jan_attempt"] = "jan"
             return best
@@ -996,6 +1007,21 @@ def _collect_targets(amazon_items: list, articles_dir: pathlib.Path, per_asin_ro
 #   - JAN が付いた・変わった ASIN (記録の JAN と今の JAN が違う)
 MISS_FILE_NAME = "cross_search_misses.json"
 MISS_RECHECK_DAYS = 14
+
+# 在庫切れのマッチの探し直し。refresh_shop_prices.py は同じ出品を確かめ直すだけなので、
+# 一度在庫切れの店にマッチすると、ページが消えるまでその店のまま残っていた
+# (2026-12-11: 楽天 401 件・Yahoo 681 件。売れ筋の商品ほど多い)。
+# 1 回の実行でショップごとに OOS_RESEARCH_MAX 件まで、同じ出品は OOS_RESEARCH_DAYS 日に 1 回。
+# 対象は JAN で照合したものが大半 (Yahoo 626/681・楽天 349/401) で、呼び出しは 1 件 1 回
+# (JAN で当たらなければ商品名で最大 3 回・楽天は Books→Ichiba で 2 回のことも)。
+# 01 は 1 日 2 回なので 1 日最大 2×40 件/ショップ。
+# Yahoo は 1 分 30 回が上限なので、探し直しの後は OOS_YAHOO_INTERVAL 秒待つ (2.1 秒 → 28 回/分)。
+# 1 回あたりの増分: Yahoo 40×約 2.5 秒 ≈ 2 分、楽天 40×1.4〜8 秒 ≈ 1〜5 分。
+# 一時的な失敗 (429・5xx・通信エラー) が出たら、そのショップの探し直しはその回は打ち切る
+OOS_RESEARCH_DAYS = 3
+OOS_RESEARCH_MAX = 40
+OOS_YAHOO_INTERVAL = 2.1
+OOS_STAMP = "_oos_research_at"
 _MISS_SHOPS = ("rakuten", "yahoo")
 
 
@@ -1074,6 +1100,47 @@ def _save_misses(path: pathlib.Path, misses: dict, keep_asins=None) -> int:
     tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     os.replace(tmp, path)
     return len(payload["items"])
+
+
+def _pick_oos_research(index: dict, targets: dict, now: datetime, max_n: int = OOS_RESEARCH_MAX,
+                       days: float = OOS_RESEARCH_DAYS) -> set:
+    """在庫切れのマッチのうち、この実行で探し直す ASIN を選ぶ。
+
+    対象は targets にあり、生きている (``_has_live_match``) のに在庫切れのもの。
+    探し直したことが無いもの → 古いものの順に max_n 件。``days`` 日以内に探し直したものは除く。
+    同じ順位の中は ASIN の降順 (ASIN はおおむね採番順なので新しい商品から)。売れ筋は
+    新発売の商品に多いので、一巡する前にそちらを先に直す。
+    """
+    cands = []
+    for asin, target in targets.items():
+        # その日の amazon.json の ASIN (force_refresh) は毎回探し直すので、枠を使わせない
+        if target[1]:
+            continue
+        entry = index.get(asin)
+        if not _has_live_match(index, asin) or entry.get("availability") != "outofstock":
+            continue
+        stamp = str(entry.get(OOS_STAMP) or "")
+        if stamp:
+            ts = _parse_iso(stamp)
+            if ts is not None and now - ts < timedelta(days=days):
+                continue
+        cands.append((stamp, asin))
+    cands.sort(key=lambda c: c[1], reverse=True)
+    cands.sort(key=lambda c: c[0])  # 安定ソート: 日付の古い順、同じ日付の中は ASIN の降順
+    return {asin for _, asin in cands[:max_n]}
+
+
+def _oos_replacement_ok(old: dict, new: dict) -> bool:
+    """在庫切れのマッチを、探し直した結果で置き換えてよいか。
+
+    在庫のある出品だけで置き換える。JAN で照合していたものを商品名の照合で
+    置き換えない (別の商品に変わるおそれ)。
+    """
+    if not new or new.get("availability") == "outofstock":
+        return False
+    old_jan = str(old.get("_match_method") or "").startswith("jan")
+    new_jan = str(new.get("_match_method") or "").startswith("jan")
+    return new_jan or not old_jan
 
 
 def _has_live_match(index: dict, asin: str) -> bool:
@@ -1252,6 +1319,15 @@ def main():
     r_miss_held, y_miss_held = 0, 0
     r_miss_recorded, y_miss_recorded = 0, 0
 
+    # 在庫切れのマッチの探し直し。通常の実行だけ (--asins・低信頼再検索は今まで通り)
+    if not re_search_mode and not only_asins:
+        r_oos_pick = _pick_oos_research(rakuten_index, targets, now_dt, max_n=OOS_RESEARCH_MAX)
+        y_oos_pick = _pick_oos_research(yahoo_index, targets, now_dt, max_n=OOS_RESEARCH_MAX)
+    else:
+        r_oos_pick, y_oos_pick = set(), set()
+    oos_stats = {"rakuten": [0, 0, 0], "yahoo": [0, 0, 0]}  # 探した・置き換えた・残した
+    oos_halted: set[str] = set()  # 一時的な失敗が出て、この回の探し直しを打ち切ったショップ
+
     for asin, (title, force_refresh, jan_code) in targets.items():
         # ピース数ガード (#9244) にも Amazon の題名を渡す。build_post / quality_gate と
         # 同じ判定にしないと、表示で外れた行を「低信頼ではない」と見て再検索しない
@@ -1267,6 +1343,13 @@ def main():
         y_has = _has_live_match(yahoo_index, asin)
         need_rakuten = force_refresh or not r_has
         need_yahoo = force_refresh or not y_has
+        # 在庫切れのマッチの探し直し (他の理由で探すときは今まで通りの置き換え)
+        r_oos = (asin in r_oos_pick and not need_rakuten and bool(rakuten_app_id)
+                 and "rakuten" not in oos_halted)
+        y_oos = (asin in y_oos_pick and not need_yahoo and bool(yahoo_client_id)
+                 and "yahoo" not in oos_halted)
+        need_rakuten = need_rakuten or r_oos
+        need_yahoo = need_yahoo or y_oos
 
         # マッチの無い記事の ASIN で、最近探して見つからなかったものは見送る (#12305)。
         # その日の amazon.json の ASIN (force_refresh) は抑制しない
@@ -1327,10 +1410,15 @@ def main():
         else:
             logger.info(f"Cross-searching: {keyword} (ASIN: {asin}, force={force_refresh})")
 
+        r_old = rakuten_index.get(asin)
+        y_old = yahoo_index.get(asin)
+        transient = {"rakuten": False, "yahoo": False}
+
         # 楽天検索
         if rakuten_app_id and need_rakuten:
             failures_before = _TRANSIENT_FAILURES
             r_result = search_rakuten_tiered(keyword, rakuten_app_id, rakuten_access_key, rakuten_aff_id, jan_code=jan_code, amazon_title=title, asin=asin)
+            transient["rakuten"] = _TRANSIENT_FAILURES != failures_before
             if r_result:
                 _clear_miss(misses, asin, "rakuten")
                 r_result["matched_asin"] = asin
@@ -1342,7 +1430,11 @@ def main():
                 # --re-search-low-confidence: no-worse-than-old guard
                 # 旧エントリが quality pass で新結果が fail なら旧を保持
                 replace = True
-                if check_fn and r_has:
+                if r_oos and not _oos_replacement_ok(rakuten_index[asin], r_result):
+                    replace = False
+                    r_kept += 1
+                    logger.info(f"  → Rakuten: 在庫のある出品が無い (在庫切れのマッチを残す)")
+                elif check_fn and r_has:
                     amazon_price_local = amazon_price_by_asin.get(asin, 0) or \
                         _load_amazon_price_from_per_asin(per_asin_root, asin)
                     new_passed = check_fn(r_result, amazon_price_local)
@@ -1389,6 +1481,7 @@ def main():
         if yahoo_client_id and need_yahoo:
             failures_before = _TRANSIENT_FAILURES
             y_result = search_yahoo(keyword, yahoo_client_id, vc_sid, vc_pid, jan_code=jan_code, amazon_title=title, asin=asin)
+            transient["yahoo"] = _TRANSIENT_FAILURES != failures_before
             if y_result:
                 _clear_miss(misses, asin, "yahoo")
                 y_result["matched_asin"] = asin
@@ -1398,7 +1491,11 @@ def main():
                 method = y_result.get("_match_method", "text")
 
                 replace = True
-                if check_fn and y_has:
+                if y_oos and not _oos_replacement_ok(yahoo_index[asin], y_result):
+                    replace = False
+                    y_kept += 1
+                    logger.info(f"  → Yahoo: 在庫のある出品が無い (在庫切れのマッチを残す)")
+                elif check_fn and y_has:
                     amazon_price_local = amazon_price_by_asin.get(asin, 0) or \
                         _load_amazon_price_from_per_asin(per_asin_root, asin)
                     new_passed = check_fn(y_result, amazon_price_local)
@@ -1436,9 +1533,34 @@ def main():
                         logger.info(f"  → Yahoo: not found")
                     else:
                         logger.info(f"  → Yahoo: not found (一時的な失敗があったので空振りとして記録しない)")
-            time.sleep(1.0)  # Yahoo rate limit: 1 query/sec
+            # Yahoo rate limit。探し直しは件数が多いので 1 分 30 回に収まる間隔にする
+            time.sleep(OOS_YAHOO_INTERVAL if y_oos else 1.0)
         elif y_has:
             y_kept += 1
+
+        # 在庫切れのマッチを探し直した結果。残したものには日付を付け、OOS_RESEARCH_DAYS 日は探さない。
+        # 一時的な失敗があったものは日付を付けず (次の回にまた探す)、そのショップの探し直しを打ち切る
+        for shop, picked, index, old in (("rakuten", r_oos, rakuten_index, r_old),
+                                         ("yahoo", y_oos, yahoo_index, y_old)):
+            if not picked:
+                continue
+            stats = oos_stats[shop]
+            if transient[shop]:
+                oos_halted.add(shop)
+                logger.info(f"  → {shop}: 一時的な失敗があったので、この回の在庫切れの探し直しを打ち切る")
+                continue
+            stats[0] += 1
+            if index.get(asin) is old:
+                old[OOS_STAMP] = now_iso
+                stats[2] += 1
+            else:
+                stats[1] += 1
+
+    logger.info(
+        "Out-of-stock re-search: "
+        + " ".join(f"{s}(searched={v[0]}, replaced={v[1]}, kept={v[2]})" for s, v in oos_stats.items())
+        + f" halted={sorted(oos_halted)} max={OOS_RESEARCH_MAX}/shop every {OOS_RESEARCH_DAYS}d"
+    )
 
     # 保存 (累積マージ後)
     out_dir.mkdir(parents=True, exist_ok=True)
