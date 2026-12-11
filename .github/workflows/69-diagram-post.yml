@@ -9,7 +9,9 @@ name: Diagram post (omcha.jp の図解 + 記事リンクを X・Threads・Bluesk
 # 起動 (amazon-navi-brain#273): omochairo の schedule は 8〜14 時間遅れ、間引かれる日もあるので、
 # 本番の起動は K8 のタスク k8\navi_diagram_post が 12:00 JST に workflow_dispatch (dry_run=false) で行う
 # (amazon-home-ops の scripts/navi_sns_dispatch.cmd)。schedule は K8 が動かなかった日の予備で、
-# 直近 20 時間に投稿した run があれば guard が飛ばす (scripts/schedule_skip_guard.py)。
+# 直近 22 時間に投稿した run があれば guard が飛ばす。K8 の起動も、直近 12 時間に予備が投稿していれば
+# 飛ばす (12-11 に予備が 17 時間遅れで昼に出し、20:00 の回と重なりかけた)。判定は scripts/schedule_skip_guard.py。
+# 人が判定を飛ばして出すときは force=true。
 run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'Diagram post (dry-run)' || 'Diagram post' }}
 
 on:
@@ -22,6 +24,11 @@ on:
         required: false
         type: boolean
         default: true
+      force:
+        description: '直近の投稿があっても出す (二重投稿の判定を飛ばす)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,10 +40,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # schedule の回だけ: 直近 20 時間に投稿した run (K8 の起動・前の予備) があれば post を飛ばす。
+  # schedule の回は直近 22 時間、K8 の起動 (dispatch) は直近 12 時間に投稿した run があれば post を飛ばす。
+  # dry_run と force=true の手動起動は判定しない。
   # guard が落ちたときは post も走らせない (二重投稿より 1 日抜ける方を選ぶ。run は赤になる)。
   guard:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && !inputs.force)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -52,12 +60,13 @@ jobs:
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
+          HOURS: ${{ github.event_name == 'schedule' && '22' || '12' }}
         run: |
           set -eo pipefail
           gh run list -R "$GITHUB_REPOSITORY" -w 69-diagram-post.yml --limit 30 \
             --json databaseId,createdAt,conclusion,displayTitle,event \
             | python3 scripts/schedule_skip_guard.py --run-id "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
-                --hours 20 --post-job post >> "$GITHUB_OUTPUT"
+                --hours "$HOURS" --post-job post >> "$GITHUB_OUTPUT"
 
   post:
     needs: guard

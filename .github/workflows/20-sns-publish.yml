@@ -19,7 +19,9 @@ name: SNS Publish (Buffer X + Meta Graph Threads + Bluesky)
 # 起動 (amazon-navi-brain#273): omochairo の schedule は 8〜14 時間遅れ、間引かれる日もあるので、
 # 本番の起動は K8 のタスク k8\navi_sns_publish が 20:00 JST に workflow_dispatch で行う
 # (amazon-home-ops の scripts/navi_sns_dispatch.cmd)。schedule は K8 が動かなかった日の予備で、
-# 直近 20 時間に投稿した run があれば guard が飛ばす (scripts/schedule_skip_guard.py)。
+# 直近 22 時間に投稿した run があれば guard が飛ばす。K8 の起動も、直近 12 時間に予備が投稿していれば
+# 飛ばす (12-11 に予備が 17 時間遅れで昼に出し、20:00 の回と重なりかけた)。判定は scripts/schedule_skip_guard.py。
+# 人が判定を飛ばして出すときは force=true。
 run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'SNS Publish (dry-run)' || 'SNS Publish' }}
 on:
   workflow_dispatch:
@@ -30,6 +32,11 @@ on:
         type: string
       dry_run:
         description: 'draft 投入のみで queue に流さない'
+        required: false
+        type: boolean
+        default: false
+      force:
+        description: '直近の投稿があっても出す (二重投稿の判定を飛ばす)'
         required: false
         type: boolean
         default: false
@@ -60,10 +67,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # schedule の回だけ: 直近 20 時間に投稿した run (K8 の起動・前の予備) があれば publish を飛ばす。
+  # schedule の回は直近 22 時間、K8 の起動 (dispatch) は直近 12 時間に投稿した run があれば publish を飛ばす。
+  # dry_run と force=true の手動起動は判定しない。
   # guard が落ちたときは publish も走らせない (二重投稿より 1 日抜ける方を選ぶ。run は赤になる)。
   guard:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && !inputs.force && inputs.asin == '')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -79,12 +87,13 @@ jobs:
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
+          HOURS: ${{ github.event_name == 'schedule' && '22' || '12' }}
         run: |
           set -eo pipefail
           gh run list -R "$GITHUB_REPOSITORY" -w 20-sns-publish.yml --limit 30 \
             --json databaseId,createdAt,conclusion,displayTitle,event \
             | python3 scripts/schedule_skip_guard.py --run-id "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
-                --hours 20 --post-job publish >> "$GITHUB_OUTPUT"
+                --hours "$HOURS" --post-job publish >> "$GITHUB_OUTPUT"
 
   publish:
     needs: guard

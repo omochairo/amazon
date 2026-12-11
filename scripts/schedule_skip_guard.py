@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""定時 (schedule) の投稿を、直近に投稿した run があれば飛ばす (amazon-navi-brain#273)。
+"""直近に投稿した run があれば、この回の投稿を飛ばす (amazon-navi-brain#273)。
 
-omochairo の定時起動は 8〜14 時間遅れ、一部は間引かれる (12-10 の実測。他のアカウントの
-リポジトリは 10 分以内)。投稿の時刻を守るため、69・20 は K8 のタスクから
-workflow_dispatch で起こし、schedule は K8 が動かなかった日の予備に残す。
-予備の schedule が遅れて来たときに同じ日に 2 本出さないよう、この判定を通す。
+omochairo の定時起動は 8〜17 時間遅れ、一部は間引かれる (12-10・12-11 の実測)。投稿の時刻を
+守るため、69・20 は K8 のタスクから workflow_dispatch で起こし、schedule は K8 が動かなかった
+日の予備に残す。同じ日に 2 本出さないよう、両方の向きでこの判定を通す。
+- 予備の schedule (--hours 22): 遅れて来たとき、K8 の起動が既に出していれば飛ばす
+- K8 の起動 (--hours 12): 予備の schedule が遅れて同じ日の昼に出していれば飛ばす
+  (12-11 に 20 の予備が 17 時間遅れの 13:11 JST に投稿し、20:00 の K8 の回と重なりかけた)
+人が force=true で起動した回は判定しない (ワークフロー側の if)。
 
 標準入力: `gh run list --json databaseId,createdAt,conclusion,displayTitle,event` の JSON
 出力: GitHub Actions の output 形式 `skip=true` / `skip=false` (1 行)
@@ -12,8 +15,8 @@ workflow_dispatch で起こし、schedule は K8 が動かなかった日の予�
 飛ばす条件: 自分以外の run で、conclusion が success、作られたのが --hours 時間以内、
 題に "dry-run" を含まない (69・20 の run-name が dry-run の回に付ける) ものが 1 本でもある。
 - 失敗した run は数えない (K8 の起動が投稿に失敗した日は、予備の schedule が出す)
-- schedule の run は、投稿のジョブ (--post-job) が success だったものだけ数える。guard に
-  飛ばされた予備の回 (投稿していないのに success) を数えると、翌日の予備まで連鎖して飛ぶ
+- 投稿のジョブ (--post-job) が success だった run だけ数える (schedule も dispatch も)。
+  guard に飛ばされた回 (投稿していないのに success) を数えると、翌日の回まで連鎖して飛ぶ
 """
 from __future__ import annotations
 
@@ -55,9 +58,8 @@ def recent_posts(runs: list[dict], run_id: int, hours: float, now: datetime,
         ts = r.get("createdAt")
         if not ts or _parse(ts) < cutoff:
             continue
-        if r.get("event") == "schedule":
-            if job_conclusions is None or job_conclusions(rid).get(post_job) != "success":
-                continue
+        if job_conclusions is None or job_conclusions(rid).get(post_job) != "success":
+            continue
         out.append(r)
     return out
 
@@ -65,7 +67,7 @@ def recent_posts(runs: list[dict], run_id: int, hours: float, now: datetime,
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--run-id", type=int, required=True, help="自分の run (github.run_id)")
-    ap.add_argument("--repo", required=True, help="owner/name (schedule の run のジョブを見る)")
+    ap.add_argument("--repo", required=True, help="owner/name (各 run の投稿ジョブの結果を見る)")
     ap.add_argument("--hours", type=float, default=20.0)
     ap.add_argument("--post-job", default="post", help="投稿するジョブの名前")
     args = ap.parse_args(argv)
