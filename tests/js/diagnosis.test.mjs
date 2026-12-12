@@ -530,8 +530,10 @@ test("GA4: 開始・完了 (回答の選択肢と経路)・順位つきクリッ
   await ui.pick("〜10,000円");
   await tick(20);
   const names = events.map((e) => e.name);
-  assert.deepEqual(names.slice(-2), ["diagnosis_edit", "diagnosis_complete"]);
+  // 答え直しは開始を伴わないので完了に混ぜず、結果の開き直しとして送る (navi-brain#169 対策 4)
+  assert.deepEqual(names.slice(-2), ["diagnosis_edit", "diagnosis_result_view"]);
   assert.equal(events.at(-1).params.entry, "edit");
+  assert.equal(names.filter((n) => n === "diagnosis_complete").length, 1, "完了は 1 回だけ");
   assert.equal(names.filter((n) => n === "diagnosis_start").length, 1, "開始は 1 回だけ");
 });
 
@@ -539,8 +541,9 @@ test("GA4: 共有リンクと年齢別ベスト10 は経路を区別して送る
   const events = [];
   const shared = boot({ search: "?w=gift&a=3y&i=pretend&b=5000&p=safety", gtag: (t, n, p) => events.push({ n, p }) });
   await tick(20);
-  assert.equal(events.at(-1).n, "diagnosis_complete");
+  assert.equal(events.at(-1).n, "diagnosis_result_view", "共有リンクは開始が無いので完了に数えない");
   assert.equal(events.at(-1).p.entry, "shared");
+  assert.ok(!events.some((e) => e.n === "diagnosis_complete"));
 
   const ev2 = [];
   const age = boot({ search: "?age=0-1", gtag: (t, n, p) => ev2.push({ n, p }) });
@@ -700,4 +703,39 @@ test("カードを描けないときは、どの商品か分からないボタ�
   const ui = boot({ search: "?age=0-1", noCard: true });
   await tick(20);
   assert.equal(bodyOf(ui.$("dx-top").children[0]).children.length, 0);
+});
+
+test("GA4 (navi-brain#169 対策 4): 2 人目の診断・最初からやり直しも開始を数え直し、開始と完了が対になる", async () => {
+  const events = [];
+  const ui = boot({ gtag: (t, n, p) => events.push({ n, p }) });
+  await answerChild3y(ui);
+  ui.$("dx-multi-next").click();
+  await tick(20);
+  ui.$("dx-compare-start").click();
+  await answerChildVehicle3y(ui);
+  ui.$("dx-retry").click();
+  await answerChild3y(ui);
+  ui.$("dx-multi-next").click();
+  await tick(20);
+  const names = events.map((e) => e.n);
+  assert.equal(names.filter((n) => n === "diagnosis_start").length, 3);
+  assert.equal(names.filter((n) => n === "diagnosis_complete").length, 3);
+  assert.ok(!names.includes("diagnosis_result_view"));
+});
+
+test("GA4 (navi-brain#169 対策 4): 共有リンクから「だれに」を選び直して答え終えると、開始と完了が対で 1 回ずつ", async () => {
+  const events = [];
+  const ui = boot({ search: "?w=gift&a=3y&i=pretend&b=5000&p=safety", gtag: (t, n, p) => events.push({ n, p }) });
+  await tick(20);
+  ui.$("dx-chips").children.find((c) => c.textContent.includes("プレゼント")).click();
+  await ui.pick("わが子に");
+  await ui.pick("3歳");
+  await ui.pick("つくる・組み立てる");
+  await ui.pick("〜3,000円");
+  await ui.pick("安全・安心");
+  ui.$("dx-multi-next").click();
+  await tick(20);
+  const names = events.map((e) => e.n);
+  assert.deepEqual(names.filter((n) => n.startsWith("diagnosis_") && n !== "diagnosis_edit"),
+    ["diagnosis_result_view", "diagnosis_start", "diagnosis_complete"]);
 });

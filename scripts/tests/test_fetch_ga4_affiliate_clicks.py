@@ -32,7 +32,8 @@ class FakeClient:
 
     def run_report(self, req):
         self.requests.append(req)
-        return self.responses.pop(0)
+        # 用意した応答が尽きたら空の応答 (後から足したクエリが既存のテストの応答を食わないように)
+        return self.responses.pop(0) if self.responses else _resp([])
 
 
 # ---------------------------------------------------------------- 日付の窓
@@ -240,7 +241,7 @@ def test_fetch_includes_nav_rows():
     out = m.fetch(client, "1", date(2026, 11, 1), date(2026, 11, 7))
     assert out["nav"] == [{"date": "2026-11-26", "pagePath": "/", "eventName": "home_section_view",
                            "slot": "sec:latest", "eventCount": 4}]
-    assert len(client.requests) == 4
+    assert len(client.requests) == 5  # クリック・イベント・サイト内の移動・記事のセクション・クリスマスページ経由
     assert [d.name for d in client.requests[2].dimensions][-1] == "customEvent:slot"
 
 
@@ -308,6 +309,60 @@ def test_fetch_keeps_other_rows_when_article_query_fails():
     assert len(out["clicks"]) == 1 and len(out["nav"]) == 1 and out["article"] == []
     assert any(w.startswith("記事のセクションの取得") and "RuntimeError" in w
                for w in out["meta"]["warnings"])
+    assert not any("bad dimension" in w for w in out["meta"]["warnings"])
+
+
+# ---------------------------------------------------------------- クリスマスページ経由 (navi-brain#169 対策 5)
+
+def test_xmas_ref_request_dims_and_filter():
+    req = m.build_request("123", date(2026, 12, 1), date(2026, 12, 14), m.XMAS_REF_DIMS,
+                          m.xmas_ref_filter())
+    assert [d.name for d in req.dimensions] == ["date", "pagePath", "pageReferrer"]
+    assert _filter_fields(req.dimension_filter) == [
+        ("hostName", "navi.omcha.jp", "EXACT"),
+        ("eventName", "affiliate_click", "EXACT"),
+        ("pageReferrer", "https://navi.omcha.jp/xmas-", "BEGINS_WITH")]
+
+
+def test_referrer_path_keeps_only_navi_xmas_and_drops_query():
+    assert m.referrer_path("https://navi.omcha.jp/xmas-age-3/") == "/xmas-age-3/"
+    assert m.referrer_path("https://navi.omcha.jp/xmas-age-5-boy/?utm_source=x#top") == "/xmas-age-5-boy/"
+    assert m.referrer_path("https://www.google.com/search?q=xmas") is None
+    assert m.referrer_path("https://navi.omcha.jp/products/b0bsh34yr8/") is None
+    assert m.referrer_path("") is None
+
+
+def test_xmas_ref_rows_mark_and_merge():
+    rows = [
+        {"date": "2026-12-10", "pagePath": "/products/b0a/", "referrer": "https://navi.omcha.jp/xmas-age-3/", "eventCount": 2},
+        {"date": "2026-12-10", "pagePath": "/products/b0a/", "referrer": "https://navi.omcha.jp/xmas-age-3/?x=1", "eventCount": 1},
+        {"date": "2026-12-10", "pagePath": "/products/b0a/", "referrer": "https://example.com/xmas-age-3/", "eventCount": 9},
+    ]
+    assert m.xmas_ref_rows(rows) == [{"date": "2026-12-10", "pagePath": "/products/b0a/",
+                                      "referrer": "/xmas-age-3/", "eventName": m.XMAS_REF_EVENT,
+                                      "eventCount": 3}]
+
+
+def test_fetch_includes_xmas_ref_rows_and_survives_failure():
+    ref = _resp([(["20261210", "/products/b0a/", "https://navi.omcha.jp/xmas-age-3/"], 2)])
+    client = FakeClient([_resp([]), _resp([]), _resp([]), _resp([]), ref])
+    out = m.fetch(client, "1", date(2026, 12, 1), date(2026, 12, 14))
+    assert out["xmas_ref"] == [{"date": "2026-12-10", "pagePath": "/products/b0a/",
+                                "referrer": "/xmas-age-3/", "eventName": m.XMAS_REF_EVENT,
+                                "eventCount": 2}]
+    assert out["meta"]["warnings"] == []
+
+    class _Boom(FakeClient):
+        def run_report(self, req):
+            if len(self.requests) == 4:
+                self.requests.append(req)
+                raise RuntimeError("400 bad dimension")
+            return super().run_report(req)
+
+    clicks = _resp([(["20261105", "/p/", "buy-top", "amazon", "B0BSH34YR8"], 2)])
+    out = m.fetch(_Boom([clicks]), "1", date(2026, 12, 1), date(2026, 12, 14))
+    assert len(out["clicks"]) == 1 and out["xmas_ref"] == []
+    assert any(w.startswith("クリスマスページ経由の取得") for w in out["meta"]["warnings"])
     assert not any("bad dimension" in w for w in out["meta"]["warnings"])
 
 
