@@ -188,3 +188,16 @@ def KEY_RE_MATCHES(folder: pathlib.Path) -> int:
             assert p.read_text(encoding="utf-8").strip() == p.stem
             n += 1
     return n
+
+
+def test_changed_without_lastmod_is_not_sent_but_logged(site, capsys):
+    """omcha-ops#1143: 差分にあって lastmod の無い URL (特集ページが一度も送られなかった型) は
+    送らない。毎日の価格の変化で差分に入るので、送ると毎日送り直しになる。代わりに件数を出す。"""
+    tmp, pub = site
+    diff = _write_diff(tmp, _diff(["products/new1/index.html", "products/nolm/index.html", "build.json"]))
+    posted = []
+    rc = ci.run(diff, pub, NOW, 72, True, get=lambda u: (200, KEY), post=lambda u, b: posted.append(b))
+    err = capsys.readouterr().err
+    assert rc == 0 and posted == []
+    assert "lastmod の無い URL 1 件" in err and f"{B}/products/nolm/" in err
+    assert ci.no_lastmod_changed(None, ci.read_sitemap(pub / "sitemap.xml")) == []

@@ -206,6 +206,11 @@ build-site:
     # fail-soft する (git checkout 時点の features/*.json がそのまま使われる)。
     - python scripts/build_feature_lists.py --top-n 40
     - python scripts/build_category_hubs.py --top-n 24
+    # omcha-ops#1143: 特集など content 直下の md の「本文が変わった日」(最終コミット時刻) を
+    # hugo/data/page_lastmod.json に書き出す。sitemap.xml が .Lastmod の空いたページにだけ使い、
+    # indexnow ジョブが特集の新設・書き直しを送れるようにする。GIT_DEPTH: "0" が前提
+    # (浅い履歴だと空の {} を書いて続ける)。
+    - python scripts/build_page_lastmod.py
     - cd hugo && hugo --minify --buildFuture --destination ../public && cd ..
     # omcha-ops#19 P1 catch 層: 配信物の Amazon リンクが全て SSOT の
     # トラッキング ID を持つことを配信前に確認する。prevent 層

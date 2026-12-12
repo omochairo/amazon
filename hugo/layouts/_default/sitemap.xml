@@ -45,9 +45,17 @@
     {{- end -}}
   {{- end -}}
   {{- if and (not $skip) $p.Permalink -}}
+  {{- /* omcha-ops#1143: content 直下の手書きページ (特集など) は front matter に日付が無く
+         .Lastmod が空になる。scripts/build_page_lastmod.py が書き出した「その md を最後に
+         変えたコミットの時刻」を、.Lastmod が空のときだけ使う (商品ページなどは不変)。
+         無いと ci_indexnow.py が特集ページを一度も送らない。 */ -}}
+  {{- $lastmod := $p.Lastmod -}}
+  {{- if and $lastmod.IsZero $p.File -}}
+    {{- with index (site.Data.page_lastmod | default dict) $p.File.Path -}}{{- $lastmod = time.AsTime . -}}{{- end -}}
+  {{- end }}
   <url>
     <loc>{{ $p.Permalink }}</loc>
-    {{- if not $p.Lastmod.IsZero }}<lastmod>{{ $p.Lastmod.Format "2006-01-02T15:04:05-07:00" }}</lastmod>{{- end }}
+    {{- if not $lastmod.IsZero }}<lastmod>{{ $lastmod.Format "2006-01-02T15:04:05-07:00" }}</lastmod>{{- end }}
     {{- with $p.Sitemap.ChangeFreq }}<changefreq>{{ . }}</changefreq>{{- end }}
     {{- if ge $p.Sitemap.Priority 0.0 }}<priority>{{ $p.Sitemap.Priority }}</priority>{{- end }}
   </url>
