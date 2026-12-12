@@ -27,12 +27,15 @@
 {%- endif -%}
 {%- endif -%}
 {%- endmacro -%}
-{#- δ-A: narrative section が string なら従来描画、array なら段落分割 -#}
+{#- δ-A: narrative section が string なら従来描画、array なら段落分割。
+    navi-brain#165 R1: 要点の段落と前置きの段落を span で包む (どれを包むかは
+    scripts/narrative_point.py。本文の文字と順番は変えない)。 -#}
 {%- macro narrative_section(v) -%}
 {%- if v is string -%}
 {{ v }}
 {%- elif v is iterable -%}
-{% for p in v %}{{ p }}
+{%- set marks = narrative_point(v) if narrative_point is defined else (none, none) -%}
+{% for p in v %}{% if marks[0] == loop.index0 %}<span class="nar-point">{{ p }}</span>{% elif marks[1] == loop.index0 %}<span class="nar-lead">{{ p }}</span>{% else %}{{ p }}{% endif %}
 
 {% endfor %}
 {%- endif -%}

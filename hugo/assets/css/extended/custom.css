@@ -9138,3 +9138,19 @@ a.sale-notice-main::after {
 .post-content details.yt-source-player { margin: .5em 0 .3em; }
 .post-content details.yt-source-player > summary { cursor: pointer; font-size: .85rem; color: var(--secondary); }
 .post-content details.yt-source-player .yt-embed.yt-inline { margin: .4em 0 0; }
+
+/* navi-brain#165 R1: 各セクションの「要点」の段落と、その前の問いかけ (build_post の narrative_point) */
+.post-content .nar-point {
+  display: block;
+  padding: .55em .8em;
+  border-left: 4px solid #E8A33D;
+  border-radius: 0 8px 8px 0;
+  background: rgba(232, 163, 61, .10);
+  font-weight: 700;
+}
+.post-content .nar-lead {
+  display: block;
+  font-size: .9em;
+  color: var(--secondary);
+}
+[data-theme="dark"] .post-content .nar-point { background: rgba(232, 163, 61, .16); }
