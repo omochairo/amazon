@@ -58,6 +58,11 @@ RATE_LIMIT_WAIT = 65.0
 CYCLE_DAYS = 7
 MIN_AGE_DAYS = 6
 GONE_AFTER_MISSES = 2
+# API が 400 などで答えず (SKIPPED)、商品ページも「開く」とも「消えた」とも言えない回が
+# この回数続いたら、見つからない 1 回に数える。2026-12-10〜12 の 3 回、楽天 kai-shop の
+# 6 件 (店ごと閉店。12-08 に手で 404 を確かめた) は Actions からのページ確認が
+# 404 と判定されず、毎回 skipped のまま先頭に残っていた
+SKIPS_BEFORE_MISSING = 3
 STATE_FILE = "_shop_refresh_state.json"
 ICHIBA_ITEM_URL = "https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20260701"
 
@@ -160,6 +165,15 @@ def _request(api: str, url: str, *, params: dict, headers: dict | None = None):
     raise RateLimited(api)  # 到達しない
 
 
+def _log_api_error(api: str, key, status, body) -> None:
+    """API が 200・404 以外で答えたときに、楽天の error / error_description だけを出す。"""
+    detail = ""
+    if isinstance(body, dict):
+        parts = [str(body.get(k))[:120] for k in ("error", "error_description") if body.get(k)]
+        detail = " ".join(parts)
+    logger.info(f"  {api} {key}: HTTP {status} {detail}".rstrip())
+
+
 def _is_failure(status, body) -> bool:
     if status is None or status in (401, 403) or status >= 500:
         return True
@@ -178,17 +192,24 @@ def page_status(url: str) -> str:
         return PAGE_UNKNOWN
     try:
         resp = requests.get(target, headers=_PAGE_HEADERS, timeout=PAGE_TIMEOUT, allow_redirects=True)
-    except requests.exceptions.RequestException:
+    except requests.exceptions.RequestException as e:
+        logger.info(f"  page {target}: 通信エラー {type(e).__name__} -> {PAGE_UNKNOWN}")
         return PAGE_UNKNOWN
     status = getattr(resp, "status_code", None)
-    if status in (404, 410):
-        return PAGE_GONE
-    if status != 200:
-        return PAGE_UNKNOWN
     final = getattr(resp, "url", None)
     if not isinstance(final, str) or not final:
         final = target
-    return PAGE_LIVE if url_key(final) == url_key(target) else PAGE_GONE
+    if status in (404, 410):
+        result = PAGE_GONE
+    elif status != 200:
+        result = PAGE_UNKNOWN
+    else:
+        result = PAGE_LIVE if url_key(final) == url_key(target) else PAGE_GONE
+    # どう返ってきたかを残す (Actions から開いたときの返り方は手元と違うことがある)。
+    # 出すのはショップの公開ページの URL と HTTP の状態だけ
+    moved = "" if url_key(final) == url_key(target) else f" -> {final}"
+    logger.info(f"  page {target}: HTTP {status}{moved} -> {result}")
+    return result
 
 
 # --- ショップ別の確かめ方 -----------------------------------------------------------
@@ -218,6 +239,7 @@ def check_rakuten_ichiba(entry: dict, keys: dict):
     if status == 404:
         return MISSING, None
     if status != 200:
+        _log_api_error("rakuten_ichiba_refresh", entry.get("itemCode"), status, body)
         return SKIPPED, None
     for raw in body.get("Items") or []:
         item = fcs._parse_rakuten_item(raw, is_books=False)
@@ -337,6 +359,7 @@ def apply_result(entry: dict, outcome: str, item: dict | None, now_iso: str,
         entry["_refreshed_at"] = now_iso
         entry["_refresh_method"] = "recheck"
         entry.pop("_recheck_misses", None)
+        entry.pop("_recheck_skips", None)
         entry.pop("_gone_at", None)
         entry.pop("_page_live_at", None)
         return "found"
@@ -353,24 +376,41 @@ def apply_result(entry: dict, outcome: str, item: dict | None, now_iso: str,
             entry.pop("_page_live_at", None)
             return "gone"
         return f"missing({n})"
+    if outcome == SKIPPED and page == PAGE_LIVE:
+        # API は答えないが、ページは開く。消えたとはせず、毎日は確かめ直さない (pick を参照)
+        entry.pop("_recheck_skips", None)
+        entry["_page_live_at"] = now_iso
+        return "skipped_live"
     return outcome
 
 
 # --- 対象の選び方 ------------------------------------------------------------------
 
-def _age_key(entry: dict) -> str:
-    return entry.get("_refreshed_at") or ""
+_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+
+
+def _age_key(entry: dict) -> datetime:
+    """確かめ直す順番を決める時刻。確かめたことが無ければ一番古い扱い。
+
+    ``_page_live_at`` (API では見つからないがページは開いた) も見る。確認日
+    (``_refreshed_at``) は進めないので 14 日を超えれば価格は隠れるが、毎日先頭に残って
+    枠を食わないよう、確かめ直しは他と同じ 1 周期に 1 回にする。
+    2026-12-10〜12 の 3 回で missing_live が 18 → 46 → 74 件と積み上がっていた。
+    """
+    stamps = [fcs._parse_iso(entry.get(k) or "") for k in ("_refreshed_at", "_page_live_at")]
+    stamps = [t for t in stamps if t]
+    return max(stamps) if stamps else _EPOCH
 
 
 def pick(entries: dict, shop: str, targets, now: datetime, limit: int, min_age_days: float):
     """記事の対象 ASIN のマッチを古い順に limit 件。最近確かめたものは除く。"""
-    cutoff = (now - timedelta(days=min_age_days)).isoformat()
+    cutoff = now - timedelta(days=min_age_days)
     cands = []
     for asin, e in entries.items():
         if asin not in targets or method_for(shop, e) is None:
             continue
         ts = _age_key(e)
-        if ts and fcs._parse_iso(ts) and fcs._parse_iso(ts) > fcs._parse_iso(cutoff):
+        if ts > cutoff:
             continue
         cands.append((ts, asin))
     cands.sort()
@@ -436,6 +476,13 @@ def run(queues: dict, entries_by_shop: dict, keys: dict, *, deadline: float, dry
                 page = page_check(entry.get("url", ""))
                 if page == PAGE_GONE:
                     outcome = MISSING
+                elif page == PAGE_UNKNOWN:
+                    # ページで裏が取れない回が続いたら、見つからないに数える。一度ここに
+                    # 達したら、その後の同じ回も見つからないに数える (次の回で gone になる)
+                    skips = int(entry.get("_recheck_skips", 0) or 0) + 1
+                    entry["_recheck_skips"] = skips
+                    if skips >= SKIPS_BEFORE_MISSING:
+                        outcome = MISSING
             elif (outcome == MISSING and entry.get("url")
                   and int(entry.get("_recheck_misses", 0) or 0) + 1 >= GONE_AFTER_MISSES):
                 page = page_check(entry.get("url", ""))
