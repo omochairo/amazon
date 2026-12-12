@@ -1,52 +1,43 @@
 {
-  "generated_at": "2026-12-11T10:43:00Z",
+  "generated_at": "2026-12-12T10:49:00Z",
   "processed": 15,
   "dry_run": false,
   "links": [
     {
-      "source_asin": "B07NY71Z4Z",
-      "target_asin": "B0G2KQ3CF9",
-      "section": "gift_appeal",
-      "paragraph_index": 2,
-      "anchor_text": "ちょっとしたプレゼントにおすすめ",
-      "semantic_score": 0.919,
-      "reason": "リンク先の商品が「ちょっとしたプレゼント」として紹介されており、用途が合致するため。"
-    },
-    {
-      "source_asin": "B07P198M6J",
-      "target_asin": "B0G2KQ3CF9",
-      "section": "daily_use",
-      "paragraph_index": 2,
-      "anchor_text": "3歳以上",
-      "semantic_score": 0.926,
-      "reason": "リンク先の商品も対象年齢が3歳以上であり、年齢に関する記述が共通しているため。"
-    },
-    {
-      "source_asin": "B07V79CLRB",
-      "target_asin": "B0CMCW78ZG",
-      "section": "gift_appeal",
-      "paragraph_index": 2,
-      "anchor_text": "外さないギフト",
-      "semantic_score": 0.879,
-      "reason": "プレゼント選びに迷っている層に対し、ギフトとしての適性を示す文脈で自然に繋げられるため。"
-    },
-    {
-      "source_asin": "B07YFQHKLD",
-      "target_asin": "B0BQJ4NPBB",
+      "source_asin": "B0C96DN49W",
+      "target_asin": "B07JMX9YF8",
       "section": "how_to_choose",
-      "paragraph_index": 0,
-      "anchor_text": "長く遊べるか",
-      "semantic_score": 0.894,
-      "reason": "リンク先の紹介文に「長く遊べるかどうかのポイント」という記述があり、ユーザーの悩みとして共通しているため。"
+      "paragraph_index": 1,
+      "anchor_text": "はぁって言うゲーム",
+      "semantic_score": 0.864,
+      "reason": "競合商品として具体名が挙げられており、比較対象として自然なため。"
     },
     {
-      "source_asin": "B092783HS7",
-      "target_asin": "B00JZKYHOQ",
+      "source_asin": "B0CWG579QK",
+      "target_asin": "B0D2MZY2JL",
       "section": "why_this_product",
       "paragraph_index": 1,
-      "anchor_text": "8段階の音色",
-      "semantic_score": 0.89,
-      "reason": "リンク先の商品の特徴である「本格的な音色」という要素と、音色に関する記述が関連するため。"
+      "anchor_text": "キューブをひねったりボタンを押したりすることで",
+      "semantic_score": 0.92,
+      "reason": "アクティビティキューブの遊び方（型はめやルーピングなど）と、指先を使う動作が共通しているため。"
+    },
+    {
+      "source_asin": "B0CWG579QK",
+      "target_asin": "B0DF724WKX",
+      "section": "daily_use",
+      "paragraph_index": 1,
+      "anchor_text": "成長に合わせて遊び方が広がる",
+      "semantic_score": 0.916,
+      "reason": "3WAYへんしん知育ボックスの「成長に合わせて3段階に遊び方が変化する」という特徴と内容が合致するため。"
+    },
+    {
+      "source_asin": "B0D2H23FH4",
+      "target_asin": "B0933SV616",
+      "section": "why_this_product",
+      "paragraph_index": 1,
+      "anchor_text": "アンパンマンのキャラクターデザイン",
+      "semantic_score": 0.944,
+      "reason": "リンク先の商品もアンパンマンのキャラクターを用いた知育玩具であるため、キャラクターへの関心から自然に誘導できるため。"
     }
   ]
 }
