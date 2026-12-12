@@ -118,6 +118,13 @@ class CheckTest(unittest.TestCase):
             (outcome, _), _g = self._call(rsp.check_rakuten_ichiba, _ichiba(), resp)
             self.assertEqual(outcome, rsp.MISSING)
 
+    def test_ichiba_400_is_skipped_and_logs_the_reason(self):
+        body = {"error": "wrong_parameter", "error_description": "specify valid itemCode"}
+        with self.assertLogs("refresh_shop_prices", level="INFO") as cm:
+            (outcome, _), _g = self._call(rsp.check_rakuten_ichiba, _ichiba(), _resp(400, body))
+        self.assertEqual(outcome, rsp.SKIPPED)
+        self.assertIn("shop:10001: HTTP 400 wrong_parameter specify valid itemCode", cm.output[0])
+
     def test_failures_change_nothing(self):
         for resp in (_resp(500), _resp(401), _resp(403), _resp(200, bad_json=True)):
             (outcome, _), _g = self._call(rsp.check_rakuten_ichiba, _ichiba(), resp)
@@ -274,6 +281,14 @@ class PageStatusTest(unittest.TestCase):
         self.assertEqual(self._page(403, page)[0], rsp.PAGE_UNKNOWN)
         self.assertEqual(self._page(exc=rsp.requests.exceptions.Timeout())[0], rsp.PAGE_UNKNOWN)
 
+    def test_logs_how_the_page_answered(self):
+        page = "https://store.shopping.yahoo.co.jp/mystore/abc123.html"
+        with self.assertLogs("refresh_shop_prices", level="INFO") as cm:
+            self._page(403, page)
+            self._page(200, "https://store.shopping.yahoo.co.jp/mystore/suspend.html")
+        self.assertIn("HTTP 403 -> unknown", cm.output[0])
+        self.assertIn("-> https://store.shopping.yahoo.co.jp/mystore/suspend.html -> gone", cm.output[1])
+
     def test_opens_unwrapped_product_url(self):
         _out, g = self._page(200, "https://store.shopping.yahoo.co.jp/mystore/abc123.html")
         self.assertEqual(g.call_args.args[0], "https://store.shopping.yahoo.co.jp/mystore/abc123.html")
@@ -294,6 +309,19 @@ class PickTest(unittest.TestCase):
         self.assertEqual(got, ["B0NONE0001", "B0OLD00001", "B0MID00001"])
         self.assertEqual(rsp.pick(entries, "rakuten", targets, NOW, limit=2, min_age_days=6),
                          ["B0NONE0001", "B0OLD00001"])
+
+    def test_page_live_entries_wait_a_cycle(self):
+        # missing_live は確認日を進めないが、ページを確かめた日から 1 周期は選ばない。
+        # 2026-12-10〜12 に、毎回先頭に残って 18 → 46 → 74 件と積み上がっていた
+        entries = {
+            "B0LIVE0001": _ichiba(_refreshed_at="2026-01-01T00:00:00+00:00",
+                                  _page_live_at=(NOW - timedelta(days=1)).isoformat()),
+            "B0LIVE0002": _ichiba(_refreshed_at=None,
+                                  _page_live_at=(NOW - timedelta(days=8)).isoformat()),
+            "B0OLD00001": _ichiba(_refreshed_at="2026-06-01T00:00:00+00:00"),
+        }
+        got = rsp.pick(entries, "rakuten", set(entries), NOW, limit=10, min_age_days=6)
+        self.assertEqual(got, ["B0OLD00001", "B0LIVE0002"])
 
     def test_default_limit_is_a_seventh(self):
         entries = {f"B0{i:08d}": _ichiba() for i in range(15)}
@@ -403,13 +431,38 @@ class RunTest(unittest.TestCase):
         self.assertEqual(e["_recheck_misses"], 1)
         stats, _ = self._run_one(e, rsp.SKIPPED, rsp.PAGE_GONE)
         self.assertEqual(stats["rakuten"]["gone"], 1)
-        # ページが開く・分からないときは今までどおり何も変えない
-        for page in (rsp.PAGE_LIVE, rsp.PAGE_UNKNOWN):
-            e2 = _ichiba()
-            before = dict(e2)
-            stats, _ = self._run_one(e2, rsp.SKIPPED, page)
+        # ページが開くときは消えたとしない。確認日は進めず、ページを確かめた日だけ残す
+        e2 = _ichiba(_recheck_skips=2)
+        stats, _ = self._run_one(e2, rsp.SKIPPED, rsp.PAGE_LIVE)
+        self.assertEqual(stats["rakuten"]["skipped_live"], 1)
+        self.assertEqual(e2["_page_live_at"], "T")
+        self.assertEqual(e2["_refreshed_at"], _ichiba()["_refreshed_at"])
+        self.assertNotIn("_recheck_skips", e2)
+        self.assertNotIn("_recheck_misses", e2)
+
+    def test_skipped_with_unknown_page_becomes_gone_after_streak(self):
+        # 2026-12-10〜12: kai-shop の 6 件は API が 400、Actions からのページ確認も
+        # 404 と言えず、毎回 skipped のままだった。続いたら見つからないに数える
+        e = _ichiba()
+        before = {k: v for k, v in e.items()}
+        for i in range(1, rsp.SKIPS_BEFORE_MISSING):
+            stats, calls = self._run_one(e, rsp.SKIPPED, rsp.PAGE_UNKNOWN)
             self.assertEqual(stats["rakuten"]["skipped"], 1)
-            self.assertEqual(e2, before)
+            self.assertEqual(e["_recheck_skips"], i)
+            self.assertNotIn("_recheck_misses", e)
+            self.assertEqual({k: v for k, v in e.items() if k != "_recheck_skips"}, before)
+        stats, _ = self._run_one(e, rsp.SKIPPED, rsp.PAGE_UNKNOWN)
+        self.assertEqual(stats["rakuten"]["missing"], 1)
+        self.assertEqual(e["_recheck_misses"], 1)
+        self.assertNotIn("_gone_at", e)
+        stats, _ = self._run_one(e, rsp.SKIPPED, rsp.PAGE_UNKNOWN)
+        self.assertEqual(stats["rakuten"]["gone"], 1)
+        self.assertIn("_gone_at", e)
+
+    def test_found_resets_skip_streak(self):
+        e = _ichiba(_recheck_skips=2)
+        rsp.apply_result(e, rsp.FOUND, {"price": 900}, "T2")
+        self.assertNotIn("_recheck_skips", e)
 
     def test_dry_run_does_not_open_pages(self):
         t, clock, sleep = self._clock()
