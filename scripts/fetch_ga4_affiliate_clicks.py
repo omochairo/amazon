@@ -71,6 +71,7 @@ EVENT_NAMES = (
     "sale_notice_click",
     "diagnosis_start",
     "diagnosis_complete",
+    "diagnosis_result_view",  # 共有リンク・前回の診断・答え直しで結果を開いた (#169 対策 4)
     "diagnosis_pick_click",
     "diagnosis_more",
     "diagnosis_share",
@@ -92,6 +93,16 @@ NAV_KEYS = {"date": "date", "pagePath": "pagePath", "eventName": "eventName",
 ARTICLE_EVENTS = ("article_section_view", "article_click_section")
 ARTICLE_DIMS = ["date", "eventName", "customEvent:slot"]
 ARTICLE_KEYS = {"date": "date", "eventName": "eventName", "customEvent:slot": "slot"}
+
+# navi-brain#169 対策 5: クリスマスページ (/xmas-*) から直接進んだページでの購入クリック。
+# affiliate_click を GA4 標準の pageReferrer (そのページの 1 つ前のページの URL) で分ける。
+# サイトの外の URL (検索エンジン等) を持ち出さないよう、navi のクリスマスページから来た行だけを取り、
+# URL はパスにして持つ。行は eventName に XMAS_REF_EVENT を入れて、本物のイベントの行と分ける
+# (format 側の load_rows はイベントの行に入れ、ほかの表は eventName で絞るので混ざらない)。
+XMAS_REF_EVENT = "affiliate_click_from_xmas"
+XMAS_REF_PREFIX = f"https://{NAVI_HOST}/xmas-"
+XMAS_REF_DIMS = ["date", "pagePath", "pageReferrer"]
+XMAS_REF_KEYS = {"date": "date", "pagePath": "pagePath", "pageReferrer": "referrer"}
 
 
 # ---------------------------------------------------------------- 純粋関数
@@ -218,6 +229,45 @@ def article_filter():
                 _in_list_filter("eventName", ARTICLE_EVENTS))
 
 
+def xmas_ref_filter():
+    """hostName == navi かつ affiliate_click かつ pageReferrer がクリスマスページで始まる。"""
+    from google.analytics.data_v1beta.types import Filter, FilterExpression
+    ref = FilterExpression(filter=Filter(
+        field_name="pageReferrer",
+        string_filter=Filter.StringFilter(
+            value=XMAS_REF_PREFIX, match_type=Filter.StringFilter.MatchType.BEGINS_WITH,
+        ),
+    ))
+    return _and(_string_filter("hostName", NAVI_HOST),
+                _string_filter("eventName", CLICK_EVENT), ref)
+
+
+def referrer_path(url: str) -> str | None:
+    """navi のクリスマスページの URL をパス (/xmas-age-3/ 等) にする。それ以外は None。
+
+    クエリ・断片は落とす。GA4 のフィルタの取りこぼし (大文字・http) に備えてここでも確かめる。
+    """
+    if not url.startswith(XMAS_REF_PREFIX):
+        return None
+    path = url[len(f"https://{NAVI_HOST}"):]
+    for sep in ("?", "#"):
+        path = path.split(sep, 1)[0]
+    return path
+
+
+def xmas_ref_rows(rows: Iterable[dict]) -> list[dict]:
+    """pageReferrer の行を、パスにした referrer と XMAS_REF_EVENT を持つ行にする。同じキーは足す。"""
+    agg: dict[tuple[str, str, str], int] = {}
+    for r in rows:
+        path = referrer_path(str(r.get("referrer") or ""))
+        if path is None:
+            continue
+        k = (r.get("date", ""), r.get("pagePath", ""), path)
+        agg[k] = agg.get(k, 0) + int(r.get("eventCount", 0))
+    return [{"date": d, "pagePath": p, "referrer": ref, "eventName": XMAS_REF_EVENT,
+             "eventCount": n} for (d, p, ref), n in sorted(agg.items())]
+
+
 def build_request(property_id: str, start: date, end: date, dims: list[str],
                   dimension_filter, *, offset: int = 0, limit: int = PAGE_SIZE):
     """RunReportRequest を組み立てる。
@@ -285,10 +335,20 @@ def fetch(client, property_id: str, start: date, end: date, *,
                                 article_filter(), page_size=page_size)
     except Exception as e:  # noqa: BLE001
         article, w4 = [], [f"取得に失敗 ({type(e).__name__})。この表だけ欠ける"]
+    # 5 本目 (navi-brain#169 対策 5) も同じく、落ちても他の結果は捨てない
+    xmas_ref: list[dict] = []
+    w5: list[str] = []
+    try:
+        raw, w5 = run_paged(client, property_id, start, end, XMAS_REF_DIMS, XMAS_REF_KEYS,
+                            xmas_ref_filter(), page_size=page_size)
+        xmas_ref = xmas_ref_rows(raw)
+    except Exception as e:  # noqa: BLE001
+        xmas_ref, w5 = [], [f"取得に失敗 ({type(e).__name__})。この表だけ欠ける"]
     warnings = list(dict.fromkeys(
         [f"クリックの取得: {w}" for w in w1] + [f"イベントの取得: {w}" for w in w2]
         + [f"サイト内の移動の取得: {w}" for w in w3]
-        + [f"記事のセクションの取得: {w}" for w in w4]))
+        + [f"記事のセクションの取得: {w}" for w in w4]
+        + [f"クリスマスページ経由の取得: {w}" for w in w5]))
     return {
         "meta": {
             "fetched_at": datetime.now(timezone.utc).isoformat(),
@@ -300,6 +360,7 @@ def fetch(client, property_id: str, start: date, end: date, *,
         "events": events,
         "nav": nav,
         "article": article,
+        "xmas_ref": xmas_ref,
     }
 
 
@@ -370,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
 
     write_jsonl(pathlib.Path(args.out),
                 result["clicks"] + result["events"] + result.get("nav", [])
-                + result.get("article", []))
+                + result.get("article", []) + result.get("xmas_ref", []))
     if args.meta_out:
         write_json(pathlib.Path(args.meta_out), result["meta"])
     in_actions = os.environ.get("GITHUB_ACTIONS") == "true"

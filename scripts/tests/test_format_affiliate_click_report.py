@@ -198,6 +198,7 @@ def test_report_tables():
     dg = _rows_of(md, "### (e)")
     assert dg[1:] == ["| diagnosis_start | 10 | — |",
                       "| diagnosis_complete | 4 | 40.0% |",
+                      "| diagnosis_result_view (開き直し・答え直し) | 0 | (別枠) |",
                       "| affiliate_click (slot=diagnosis) | 1 | 25.0% |"]
 
 
@@ -541,3 +542,60 @@ def test_article_sections_no_data():
     md = f.build_report([click("2026-11-27", ART, "buy-top")], [], META_NAV)
     assert "### (k)" in md
     assert "まだデータがありません（計測: hugo/assets/js/article_section.js）" in md
+
+
+# ---------------------------------------------------------------- navi-brain#169 対策 4・5
+
+def test_diagnosis_result_view_is_its_own_row_and_joins_the_click_denominator():
+    events = [event("2026-11-12", "/diagnosis/", "diagnosis_start", 8),
+              event("2026-11-12", "/diagnosis/", "diagnosis_complete", 6),
+              event("2026-11-12", "/diagnosis/", "diagnosis_result_view", 4)]
+    clicks = [click("2026-11-12", "/diagnosis/", "diagnosis", n=2)]
+    rows = [ln for ln in f.table_diagnosis(clicks, events) if ln.startswith("| ") and "---" not in ln]
+    assert rows[1:] == ["| diagnosis_start | 8 | — |",
+                        "| diagnosis_complete | 6 | 75.0% |",
+                        "| diagnosis_result_view (開き直し・答え直し) | 4 | (別枠) |",
+                        "| affiliate_click (slot=diagnosis) | 2 | 20.0% |"]
+
+
+def xref(d, dest, ref, n=1):
+    return {"date": d, "pagePath": dest, "referrer": ref, "eventName": f.XMAS_REF_EVENT,
+            "eventCount": n}
+
+
+def test_load_rows_puts_xmas_ref_rows_with_events(tmp_path):
+    p = tmp_path / "rows.jsonl"
+    p.write_text("\n".join(json.dumps(r) for r in [
+        click("2026-12-10", ART, "buy-top"),
+        xref("2026-12-10", ART, "/xmas-age-3/", 2),
+    ]) + "\n", encoding="utf-8")
+    clicks, events, nav = f.load_rows(p)
+    assert len(clicks) == 1 and nav == []
+    assert events[0]["eventName"] == f.XMAS_REF_EVENT
+
+
+def test_xmas_referred_table_counts_clicks_after_the_xmas_page():
+    events = [xref("2026-12-10", ART, "/xmas-age-3/", 3),
+              xref("2026-12-11", "/products/b0zzzzzzzz/", "/xmas-age-3/", 1),
+              xref("2026-12-11", ART, "/xmas-age-5-boy/", 2),
+              xref("2026-12-11", "/ranking/", "/xmas-age-5-boy/", 1),
+              xref("2026-12-11", "/xmas-age-3/", "/xmas-age-5-boy/", 8),  # 行き先がクリスマスページ: (h) に入る
+              xref("2026-12-11", ART, "/xmas-gift/", 5),  # (h) の形でないページ: 落ちずに外す
+              event("2026-12-11", ART, "page_view", 50)]  # 本物のイベントは数えない
+    nav = [nav_row("2026-12-10", "/xmas-age-3/", "nav_click", "xmas-table", 4),
+           nav_row("2026-12-10", "/xmas-age-3/", "nav_click", "xmas-card-open", 9),  # 記事へではない
+           nav_row("2026-12-11", "/xmas-age-5-boy/", "nav_click", "xmas-top3", 6)]
+    lines = f.table_xmas_referred(events, nav)
+    rows = [ln for ln in lines if ln.startswith("| ") and "---" not in ln]
+    assert rows[1:] == ["| `/xmas-age-3/` | 4 | 4 | 100.0% |",
+                        "| `/xmas-age-5-boy/` | 6 | 3 | 50.0% |",
+                        "| **計** | 10 | 7 | 70.0% |"]
+    assert any("記事のページで押された分: 6 / 7" in ln for ln in lines)
+    assert any(f"`{ART}` 5" in ln for ln in lines)
+
+
+def test_xmas_referred_table_says_when_empty_and_report_has_heading():
+    assert f.table_xmas_referred([], [])[0].startswith("(クリスマスページから進んだ先での購入クリックなし")
+    md = f.build_report([], [event("2026-11-12", ART, "page_view", 1)], META)
+    assert "### (l) クリスマスページから進んだ先での購入クリック" in md
+    assert md.index("### (h)") < md.index("### (l)") < md.index("### (i)")

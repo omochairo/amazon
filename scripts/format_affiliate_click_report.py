@@ -17,6 +17,7 @@ Actions のログ・job summary には出さない (workflow 23 の冒頭を参�
   (h) クリスマスページ (/xmas-age-N/) の押された位置と、ページごとの記事へ・店へ (navi-brain#214)
   (i) 家族で遊べるゲーム (/family-games/) の押された位置と、記事へ・店へ (navi-brain#216)
   (k) 記事のセクション (H2) の到達と、購入クリックの直前のセクション (navi-brain#165 R0)
+  (l) クリスマスページから直接進んだページでの購入クリック (navi-brain#169 対策 5。(h) の直後に出す)
 
 (a)〜(c)・(e)〜(h) は期間の終わりから --summary-days 日、(d) は取得した期間ぜんぶを
 7 日ずつ区切る (期間の終わりにそろえる。7 日に満たない端の週は出さない)。
@@ -43,6 +44,8 @@ NAV_EVENTS = ("nav_click", "home_section_view")
 # navi-brain#165 R0: hugo/assets/js/article_section.js が送るイベント (fetch 側の ARTICLE_EVENTS と同じ)。
 # 行は pagePath を持たない (記事全体で数える)。load_rows では nav の行に入れる。
 ARTICLE_EVENTS = ("article_section_view", "article_click_section")
+# navi-brain#169 対策 5: fetch 側の XMAS_REF_EVENT と同じ。本物のイベントではなく、fetch が付ける印
+XMAS_REF_EVENT = "affiliate_click_from_xmas"
 ARTICLE_SECTION_ROWS = 15  # (k) の到達の表に 1 行ずつ出す H2 の数。それより後ろは 1 行にまとめる
 # トップの区画 (index.html の data-nav-section) の上からの並び。条件付きは再訪者のみ表示
 HOME_SECTIONS = ("last-diagnosis", "spotlight", "xmas", "games", "characters", "new-arrivals",
@@ -386,12 +389,18 @@ def table_diagnosis(clicks, events) -> list[str]:
                     and page_type(r.get("pagePath", "")) == "診断")
     start = ev("diagnosis_start")
     complete = ev("diagnosis_complete")
+    # navi-brain#169 対策 4: 共有リンク・前回の診断・答え直しで開いた結果は、完了と分けて送る
+    reopen = ev("diagnosis_result_view")
     click = _sum(r for r in clicks if r.get("slot") == "diagnosis"
                  and page_type(r.get("pagePath", "")) == "診断")
     rows = [["diagnosis_start", start, "—"],
             ["diagnosis_complete", complete, _rate(complete, start)],
-            ["affiliate_click (slot=diagnosis)", click, _rate(click, complete)]]
-    return _table(["段", "件数", "前の段からの割合"], rows, align="lrr")
+            ["diagnosis_result_view (開き直し・答え直し)", reopen, "(別枠)"],
+            ["affiliate_click (slot=diagnosis)", click, _rate(click, complete + reopen)]]
+    return _table(["段", "件数", "前の段からの割合"], rows, align="lrr") + [
+        "", "完了は開始と対になる分だけ。共有リンク・前回の診断で開いた結果と、完了後の答え直しは"
+        " diagnosis_result_view に分けた。購入クリックの割合の分母 = 完了 + 開き直し（結果を表示した回数）。"
+        "分ける前 (2026-12 中旬より前) の期間は、完了に開き直しも入っている"]
 
 
 def _type_breakdown(counts: dict[str, int], top: int = 3) -> str:
@@ -525,6 +534,47 @@ def table_xmas(clicks, events, nav, first: str | None = None) -> list[str]:
             "`xmas-card-open` はたたみを閉じるときも数える"]
     if not any(r.get("eventName") == "nav_click" for r in nav):
         out.append("⚠️ この期間の nav_click の行がありません（取得の失敗を含む）。サイト内の列は 0 になっています")
+    return out
+
+
+def table_xmas_referred(events, nav) -> list[str]:
+    """(l) クリスマスページから直接進んだページでの購入クリック (navi-brain#169 対策 5)。
+
+    events のうち XMAS_REF_EVENT の行 (fetch 側で pageReferrer がクリスマスページのものだけ) を、
+    来たクリスマスページごとに数える。「記事へ」は (h) と同じ nav_click の数で、割合の分母にする。
+    数えるのは 1 つ先のページでの購入クリックだけ (さらに別のページへ移ってからの分は入らない)。
+    """
+    # 来たページが (h) と同じクリスマスページの形のものだけ。行き先がクリスマスページの分は
+    # (h) の「店へ」に入っているので数えない (二重に数えない)
+    ref_rows = [r for r in events if r.get("eventName") == XMAS_REF_EVENT
+                and _XMAS_PATH_RE.match(r.get("referrer") or "")
+                and not _XMAS_PATH_RE.match(r.get("pagePath") or "")]
+    to_article: dict[str, int] = defaultdict(int)
+    for r in nav:
+        if (r.get("eventName") == "nav_click" and r.get("slot") in XMAS_TO_ARTICLE
+                and _XMAS_PATH_RE.match(r.get("pagePath") or "")):
+            to_article[r["pagePath"]] += int(r.get("eventCount", 0))
+    if not ref_rows:
+        return ["(クリスマスページから進んだ先での購入クリックなし。取得の失敗を含む)"]
+    by_ref: dict[str, int] = defaultdict(int)
+    by_dest: dict[str, int] = defaultdict(int)
+    on_article = 0
+    for r in ref_rows:
+        n = int(r.get("eventCount", 0))
+        by_ref[r.get("referrer", "")] += n
+        by_dest[r.get("pagePath", "")] += n
+        if page_type(r.get("pagePath", "")) == "記事":
+            on_article += n
+    refs = sorted(set(by_ref) | set(to_article), key=_xmas_page_order)
+    rows = [[f"`{p}`", to_article.get(p, 0), by_ref.get(p, 0), _rate(by_ref.get(p, 0), to_article.get(p, 0))]
+            for p in refs]
+    ta, tc = sum(to_article.values()), sum(by_ref.values())
+    rows.append(["**計**", ta, tc, _rate(tc, ta)])
+    out = _table(["来たページ", "記事へ (nav_click)", "進んだ先での購入クリック", "記事へ 1 回あたり"], rows)
+    top = sorted(by_dest.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
+    out += ["", "購入クリックのうち記事のページで押された分: "
+            f"{on_article} / {tc}。多かった行き先: "
+            + "・".join(f"`{p}` {n}" for p, n in top)]
     return out
 
 
@@ -700,6 +750,10 @@ def build_report(clicks: list[dict], events: list[dict], meta: dict, *,
                 f"まだデータがありません（計測を入れた日: {NAV_LAUNCH} 以降）"]
     out += ["", "### (h) クリスマスページ (`/xmas-age-*/`)", ""]
     out += table_xmas(s_clicks, s_events, s_nav, first=_xmas_first_day(clicks, nav or []))
+    out += ["", "### (l) クリスマスページから進んだ先での購入クリック", "",
+            "クリスマスページから直接開いたページ (GA4 の pageReferrer がクリスマスページ) で押された"
+            " affiliate_click。(h) の「店へ」はクリスマスページの上で押された分で、ここには入らない", ""]
+    out += table_xmas_referred(s_events, s_nav)
     out += ["", f"### (i) 家族で遊べるゲーム (`{GAMES_PATH}`)", ""]
     out += table_games(s_clicks, s_events, s_nav)
     if repo_root is not None:

@@ -56,6 +56,10 @@
     var lastView = "diagnosis"; // diagnosis | age_best
     var entry = "quiz";    // 計測用: 結果に来た経路 (quiz | shared | restore | edit)
     var started = false;
+    // navi-brain#169 対策 4: diagnosis_start を送ってから、まだ完了を送っていない診断がある。
+    // 完了は開始と対にしたいので、これが true のときだけ diagnosis_complete、
+    // それ以外 (共有リンク・?restore=1 で開いた結果、完了後の答え直し) は diagnosis_result_view で送る
+    var quizOpen = false;
 
     // GA4 計測。回答の選択肢 (年齢帯・予算帯など) だけを送り、個人を特定する値は送らない。
     // 計測の失敗で操作を妨げない。
@@ -215,7 +219,7 @@
       // 「だれに」を変えると聞くべき設問そのものが変わる (プレゼント → わが子なら
       // 「持っているもの」が増える) ので、結果へ直行せず残りを順に聞く
       if (id === "who" && answers.who !== value) editing = false;
-      if (!started && id === "who") { started = true; track("diagnosis_start", { who: value }); }
+      if (!started && id === "who") { started = true; quizOpen = true; track("diagnosis_start", { who: value }); }
       answers[id] = value;
       dropInvalidAnswers();
       var siblings = els.options.children || [];
@@ -271,7 +275,8 @@
 
     function startQuiz(keepAnswers) {
       token++;
-      if (!keepAnswers) answers = D.emptyAnswers();
+      // 最初からやり直す・「きょうだい・友だちも診断する」は新しい診断なので、開始も数え直す (#169 対策 4)
+      if (!keepAnswers) { answers = D.emptyAnswers(); started = false; quizOpen = false; }
       editing = false;
       stepIndex = 0;
       show("quiz");
@@ -531,7 +536,11 @@
       renderPicks();
       writeUrl(D.toQuery(answers));
       save();
-      track("diagnosis_complete", {
+      // navi-brain#169 対策 4: 開始を伴わない結果の表示を完了に混ぜると「開始 < 完了」になり、
+      // 開始から完了までの割合が読めない。開始と対になる 1 回だけを完了として送る
+      var quizDone = quizOpen;
+      quizOpen = false;
+      track(quizDone ? "diagnosis_complete" : "diagnosis_result_view", {
         entry: entry,
         who: answers.who,
         age: answers.age || "",
