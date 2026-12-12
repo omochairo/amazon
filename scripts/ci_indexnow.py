@@ -16,6 +16,9 @@
      → 価格だけ変わった日のページは lastmod が古いので送らない。毎日数千件を
        送り直さないための条件
 
+  差分にあって lastmod の無い URL は送らない (件数をログに出す)。手書きのページ
+  (特集など) の lastmod は scripts/build_page_lastmod.py が md の最終コミット時刻で補う。
+
   差分が読めない (前世代が無い・件数が合わない等) ときは 1 を外し、2 と 3 だけで選ぶ。
   削除されたページは送らない (v1)。
 
@@ -139,6 +142,14 @@ def select_urls(
     return sorted(u for u in picked if u.startswith(BASE + "/"))
 
 
+def no_lastmod_changed(changed: list[str] | None, sitemap: dict[str, dt.datetime | None]) -> list[str]:
+    """今回の差分にあり、sitemap.xml に載っているのに lastmod が無い URL。"""
+    if changed is None:
+        return []
+    changed_urls = {u for u in (path_to_url(p) for p in changed) if u}
+    return sorted(u for u in changed_urls if u in sitemap and sitemap[u] is None)
+
+
 def http_get(url: str) -> tuple[int, str]:
     req = urllib.request.Request(url, headers={"User-Agent": "navi-indexnow/1.0"})
     try:
@@ -173,7 +184,15 @@ def run(
     post: Callable[[str, dict], tuple[int, str]] = http_post_json,
 ) -> int:
     key = find_key(public)
-    urls = select_urls(read_changed_paths(diff), read_sitemap(public / "sitemap.xml"), now, hours)
+    changed = read_changed_paths(diff)
+    sitemap = read_sitemap(public / "sitemap.xml")
+    urls = select_urls(changed, sitemap, now, hours)
+    # 差分にあって lastmod の無い URL は送らない (毎日の価格の変化で差分に入るため)。
+    # 特集ページが一度も送られなかったのはこれ (omcha-ops#1143)。黙って落とすと
+    # 気づけないので件数と例を出す。0 でなければ sitemap.xml の lastmod の出し方を見る
+    no_lastmod = no_lastmod_changed(changed, sitemap)
+    if no_lastmod:
+        log(f"差分にあって lastmod の無い URL {len(no_lastmod)} 件 (送らない): {', '.join(no_lastmod[:5])}")
     log(f"送る URL {len(urls)} 件 (lastmod が直近 {hours:g} 時間以内)")
     if not urls:
         return 0
