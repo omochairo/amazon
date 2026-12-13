@@ -8,8 +8,12 @@
     "type" : 呼び出し元の feature_type
     "mode" : "siblings" = 誕生日ページの下に、ほかの年齢の誕生日ページを並べる
              "hub"      = 年齢 hub に、その年齢の誕生日ページへの案内を出す (1 年中)
+             "xmas"     = クリスマスのページ (xmas-*) に、同じ年齢の誕生日ページへの案内を 1 本出す
+                          (amazon-navi-brain#217)。年齢は xmas_index.json の age で合わせ、学年別は「小学生」へ。
+                          誕生日ページが無い年齢 (0 歳) は何も出さない
 */ -}}
 {{- $type := .type -}}
+{{- $slot := cond (eq .mode "xmas") "birthday-xmas-callout" "birthday-hub-callout" -}}
 {{- $pages := site.Data.features.birthday_index -}}
 {{- if $pages }}
   {{- if eq .mode "siblings" }}
@@ -27,12 +31,20 @@
   </nav>
   {{- else }}
     {{- $mine := slice -}}
-    {{- range $pages }}{{ if eq .hub $type }}{{ $mine = $mine | append . }}{{ end }}{{ end -}}
+    {{- if eq .mode "xmas" }}
+      {{- $age := "" -}}
+      {{- range site.Data.features.xmas_index }}
+        {{- if eq .key $type }}{{ $age = cond (eq .kind "grade") "school" .age }}{{ end }}
+      {{- end }}
+      {{- range $pages }}{{ if eq .age $age }}{{ $mine = $mine | append . }}{{ end }}{{ end -}}
+    {{- else }}
+      {{- range $pages }}{{ if eq .hub $type }}{{ $mine = $mine | append . }}{{ end }}{{ end -}}
+    {{- end }}
     {{- with $mine }}
   <p class="xmas-hub-callout">
     <span class="xmas-hub-callout-label">🎂 誕生日プレゼントに選ぶなら</span>
     {{- range . }}
-    <a href="{{ .url }}" data-nav-slot="birthday-hub-callout">{{ .label }}の誕生日プレゼント（{{ if eq .age "school" }}1万5千円{{ else }}1万円{{ end }}まで）</a>
+    <a href="{{ .url }}" data-nav-slot="{{ $slot }}">{{ .label }}の誕生日プレゼント（{{ if eq .age "school" }}1万5千円{{ else }}1万円{{ end }}まで）</a>
     {{- end }}
   </p>
     {{- end }}

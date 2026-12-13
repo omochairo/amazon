@@ -382,6 +382,7 @@
          price には $isInfoHub が false のまま = 出ない。 */ -}}
   {{- if $isXmas }}
   {{- partial "xmas_links.html" (dict "type" $type "mode" "siblings") }}
+  {{- partial "birthday_links.html" (dict "type" $type "mode" "xmas") }}
   {{- with $gamesBand }}{{ partial "games_links.html" (dict "band" .) }}{{ end }}
   {{- else if $isBday }}
   {{- partial "birthday_links.html" (dict "type" $type "mode" "siblings") }}
