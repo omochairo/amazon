@@ -16,7 +16,10 @@ analytics history を恒久蓄積する read-mostly スクリプト。
                        上記と同スキーマの WP (omcha.jp) レーン
 - ga4_pages.jsonl      {date, hostName, pagePath, screenPageViews, engagedSessions,
                         averageSessionDuration, bounceRate, engagementRate}
-- ga4_totals.jsonl     {date, screenPageViews_sum, engagedSessions_sum, rows_by_page}
+- ga4_totals.jsonl     {date, screenPageViews_sum, engagedSessions_sum, rows_by_page,
+                        screenPageViews_sitewide, engagedSessions_sitewide}
+                       *_sum は上位ページだけの計。後ろの 2 つがサイト全体の合計
+                       (2026-12-14 追加。それより前の行にはキーが無い)
 - seen_dates.json      {gsc: {...}, gsc_wp: {...}, ga4: {...}}  (idempotency sidecar)
 
 GSC の 2 レーン構成 (2026-07-26 追加):
@@ -217,6 +220,9 @@ def process_ga4(ga4: dict, history_dir: pathlib.Path,
         "screenPageViews_sum": totals.get("screenPageViews_sum", 0),
         "engagedSessions_sum": totals.get("engagedSessions_sum", 0),
         "rows_by_page": totals.get("rows_by_page", 0),
+        # *_sum は上位ページだけの足し算。こちらがサイト全体の合計 (欠測は 0 でなく None)
+        "screenPageViews_sitewide": totals.get("screenPageViews_sitewide"),
+        "engagedSessions_sitewide": totals.get("engagedSessions_sitewide"),
     }
 
     n1 = append_jsonl(history_dir / GA4_PAGES_FILE, pages_rows)

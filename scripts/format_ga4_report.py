@@ -114,8 +114,12 @@ def render(data: dict, top_page: int, top_source: int) -> str:
     lines.append("")
     lines.append(f"- 取得時刻: `{data.get('fetched_at', '')}`")
     lines.append(f"- Property: `{data.get('property_id', '')}`")
-    lines.append(f"- 合計 PV: **{_fmt_int(t.get('screenPageViews_sum'))}**")
-    lines.append(f"- 合計 engagedSessions: **{_fmt_int(t.get('engagedSessions_sum'))}**")
+    for label, key in (("PV", "screenPageViews"), ("engagedSessions", "engagedSessions")):
+        if f"{key}_sitewide" in t:
+            lines.append(f"- 合計 {label}: **{_fmt_int(t[key + '_sitewide'])}**")
+        else:
+            # *_sum は上位ページだけの足し算。全体の合計と取り違えないように名前を分ける
+            lines.append(f"- 上位ページの {label} の計（全体の合計ではない）: **{_fmt_int(t.get(key + '_sum'))}**")
     lines.append("")
 
     if by_host:

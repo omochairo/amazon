@@ -166,6 +166,26 @@ def _build_entrances_by_key(rows: list[dict],
     return out
 
 
+def _build_totals(by_page: list[dict], site_rows: list[dict]) -> dict[str, Any]:
+    """totals を組み立てる (pure function)。
+
+    `*_sum` は by_page (上位 top_n + navi の上位 top_n) の足し算で、サイト全体の
+    合計ではない。履歴 ga4_totals.jsonl が同じ定義で続いているので値は変えない。
+    全体の合計は次元なしのレポート (site_rows の 1 行) から `*_sitewide` に
+    入れる (GSC 側の clicks_sitewide と同じ名付け)。行が返らないときは 0 にせずキーを置かない。
+    """
+    totals: dict[str, Any] = {
+        "rows_by_page": len(by_page),
+        "screenPageViews_sum": sum(r.get("screenPageViews", 0) for r in by_page),
+        "engagedSessions_sum": sum(r.get("engagedSessions", 0) for r in by_page),
+    }
+    if site_rows:
+        for key in ("screenPageViews", "engagedSessions"):
+            if key in site_rows[0]:
+                totals[f"{key}_sitewide"] = site_rows[0][key]
+    return totals
+
+
 def compute_range(days: int, end_date: str | None = None, lag_days: int = 0,
                   inclusive_days: bool = False,
                   today: date | None = None) -> tuple[date, date]:
@@ -277,15 +297,19 @@ def fetch(property_id: str, sa_json: str, days: int, top_n: int,
     )
     by_source.sort(key=lambda r: r.get("screenPageViews", 0), reverse=True)
 
+    # サイト全体の合計。engagedSessions は複数のページ・ホストにまたがる 1 セッションを
+    # 重ねて数えるので、by_page や by_host の足し算では出せない。次元なしで GA4 に聞く。
+    # 失敗は握りつぶさない (日次レーンが合計の欠けた日を取得済みとして確定させるため)。
+    site_rows = _run_report(
+        client, property_id, start_s, end_s,
+        dims=[], metrics=["screenPageViews", "engagedSessions"],
+    )
+
     result = {
         "fetched_at": datetime.now(timezone.utc).isoformat(),
         "property_id": property_id,
         "range": {"start": start_s, "end": end_s, "days": days},
-        "totals": {
-            "rows_by_page": len(by_page),
-            "screenPageViews_sum": sum(r.get("screenPageViews", 0) for r in by_page),
-            "engagedSessions_sum": sum(r.get("engagedSessions", 0) for r in by_page),
-        },
+        "totals": _build_totals(by_page, site_rows),
         "by_host": by_host,
         "by_page": by_page,
         "by_device": by_device,

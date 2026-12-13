@@ -50,9 +50,10 @@
     },
     "ga4_totals.jsonl": {
       "description": "GA4 site totals, 1 line per date",
-      "fields": ["date", "screenPageViews_sum", "engagedSessions_sum", "rows_by_page"],
+      "fields": ["date", "screenPageViews_sum", "engagedSessions_sum", "rows_by_page", "screenPageViews_sitewide", "engagedSessions_sitewide"],
       "key": ["date"],
-      "source": "scripts/fetch_ga4.py --days 1"
+      "source": "scripts/fetch_ga4.py --days 1",
+      "notes": "*_sum are sums over the fetched top pages only and undercount the property. *_sitewide come from a dimensionless report and are the authoritative totals. Lines written before 2026-12-14 omit the *_sitewide keys; a missing value is null, never 0."
     },
     "crux_history.jsonl": {
       "description": "Google Chrome UX Report monthly fetch, 1 line per (date, key_type, key_value, form_factor). LCP / CLS / INP / FCP / TTFB の p75 + histogram density 3 bin (good/ni/poor)",
