@@ -343,9 +343,11 @@ def _books_by_isbnjan(entry: dict) -> bool:
 
 
 def _searched_by_title(shop: str, entry: dict) -> bool:
-    """商品名の検索で確かめているか (楽天ブックスの商品名照合)。検索の外れで見つからないことがある。
+    """商品名の検索で確かめているか (楽天ブックスの商品名照合)。
 
-    2026-12-13 の回で missing_live になった楽天ブックス 11 件は、手元で開くと 11 件とも売っていた。
+    検索語が悪くて 400 が続くことがあるので、400 の繰り返しは見つからないに数えない (run を参照)。
+    検索が答えて 2 回続けて見つからないものは消えたとする。2026-12-14 に、3 回見つからなかった
+    9 件のうち 8 件のページを手元で開くと、8 件とも 200 で開くが「ご注文できない商品」だった。
     """
     return shop == "rakuten" and not entry.get("itemCode") and not _books_by_isbnjan(entry)
 
@@ -526,15 +528,15 @@ def run(queues: dict, entries_by_shop: dict, keys: dict, *, deadline: float, dry
                     skips = int(entry.get("_recheck_skips", 0) or 0) + 1
                     entry["_recheck_skips"] = skips
                     if skips >= SKIPS_BEFORE_MISSING:
-                        outcome = MISSING
+                        if _searched_by_title(shop, entry):
+                            # 商品名の検索語が悪くて 400 が続くだけかもしれない。見つからないに
+                            # 数えず (_recheck_misses を増やさず)、1 周期あとに確かめ直す
+                            page = PAGE_LIVE
+                        else:
+                            outcome = MISSING
             elif (reliable and outcome == MISSING and entry.get("url")
                   and int(entry.get("_recheck_misses", 0) or 0) + 1 >= GONE_AFTER_MISSES):
                 page = page_check(entry.get("url", ""))
-            if (not reliable and outcome == MISSING and _searched_by_title(shop, entry)
-                    and int(entry.get("_recheck_misses", 0) or 0) + 1 >= GONE_AFTER_MISSES):
-                # 商品名の検索に当たらない・400 が続くだけかもしれない。ページで裏も取れないので、
-                # 消えたとはせず今までどおり missing_live に置く (ページは開いていない)
-                page = PAGE_LIVE
             label = apply_result(entry, outcome, item, now_iso, page=page)
             if label != "no_price" and outcome in (FOUND, MISSING):
                 progress["applied"] += 1
