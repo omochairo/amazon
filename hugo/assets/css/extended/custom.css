@@ -6855,6 +6855,8 @@ body:has(#compare-floating-bar) .favorites-wrapper {
   color: var(--primary) !important;
   transition: all 0.18s ease;
 }
+/* 白い塗りのままだと、ダークの薄い文字 (--primary) が 1.4 で読めない */
+:where([data-theme="dark"]) .favorites-empty-btn:not(.primary) { background: var(--entry); }
 .favorites-empty-btn:hover {
   background: var(--brand-gradient-subtle);
   transform: translateY(-2px);
@@ -8731,7 +8733,8 @@ a.sale-notice-main::after {
 .post-content .xmas-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 8px; }
 .post-content table.xmas-compare { display: table; width: 100%; min-width: 600px; margin: 0; border-collapse: collapse; font-size: .84rem; }
 .post-content table.xmas-compare th, .post-content table.xmas-compare td { padding: .45rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; text-align: left; }
-.post-content table.xmas-compare thead th { background: var(--entry); white-space: nowrap; font-size: .78rem; }
+/* 塗りが --entry なので、文字も配色に合わせる。共通の thead th (グラデ用の濃い文字) のままだと、ダークで 1.2 まで落ちて読めない */
+.post-content table.xmas-compare thead th { background: var(--entry); color: var(--primary) !important; white-space: nowrap; font-size: .78rem; }
 .post-content table.xmas-compare .xmas-compare-name { min-width: 8.5rem; max-width: 10rem; white-space: normal; font-weight: 500; position: sticky; left: 0; z-index: 1; background: var(--entry); box-shadow: 1px 0 0 var(--border); }
 .post-content table.xmas-compare thead th:first-child { position: sticky; left: 0; z-index: 2; }
 .post-content table.xmas-compare td { white-space: nowrap; }
