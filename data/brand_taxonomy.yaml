@@ -1746,6 +1746,9 @@ brands:
   # kebo=磁石ブロックの出品名 (Amazon・楽天で同じ商品名)。運営会社は未確認 (#11730)。
   - {canonical: キューフラ, tier: D, region: JP, noindex: true, aliases: [キューフラ, キューフラ(Q-FLA), Q-FLA]}
   - {canonical: kebo, tier: D, region: unknown, noindex: true, aliases: [kebo, KEBO]}
+  # TOKOTOYZ (トコトイズ)=ライフスタイルカンパニー (東京) のホビーブランド。スクイーズ「ぷにっこ」の発売元で、
+  # 同社の発表 (atpress 5875063) と公式ストアで確かめた。記事が 2 件の薄いハブなので noindex (#12978)。
+  - {canonical: TOKOTOYZ, tier: B, region: JP, noindex: true, aliases: [TOKOTOYZ, TOKOTOYZ(トコトイズ), トコトイズ]}
   # #9819: 楽天ランキング常連のキックバイク。題名照合 (resolve_ranking_asins) のブランド判定に要る。
   # 「ゴーストライダー」にも部分一致するので、ほかのブランドに負けるよう末尾に置く
   # (brand_normalizer の fuzzy 一致は taxonomy の並び順で最初に当たったものを採る)。
