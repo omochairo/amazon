@@ -6151,6 +6151,12 @@ details.development-stage-accordion[open] > summary::before {
   }
 }
 
+/* 著作権表示を折り返す。PaperMod の footer.css が nowrap にしていて、サイト名が長いので
+   幅 384px 以下の画面でページ全体が横にはみ出す */
+.footer span:last-child {
+  white-space: normal;
+}
+
 /* ---- フッター運営リンクブロック ---- */
 /* omcha-ops#19 P3: アソシエイト・プログラム運営規約 第5条が要求する表示。
    規約は「目立つように明示」を求めているので、footer の他のテキストより
