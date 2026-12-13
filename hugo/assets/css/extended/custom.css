@@ -5039,6 +5039,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   text-align: left;
 }
 .post-content .price-history-block .price-history-spark {
+  max-width: 100%; /* 図は幅 300 の固定なので、320px の画面で枠を越える */
   display: block;
   margin: 0 auto;
   color: #2563eb;
@@ -6149,6 +6150,12 @@ details.development-stage-accordion[open] > summary::before {
     padding: 0.35rem 0.7rem;
     font-size: 13px;
   }
+}
+
+/* 著作権表示を折り返す。PaperMod の footer.css が nowrap にしていて、サイト名が長いので
+   幅 384px 以下の画面でページ全体が横にはみ出す */
+.footer span:last-child {
+  white-space: normal;
 }
 
 /* ---- フッター運営リンクブロック ---- */
@@ -8743,7 +8750,8 @@ a.sale-notice-main::after {
 .post-content table.xmas-compare .xmas-compare-price { white-space: nowrap; }
 .post-content .xmas-compare-drop { font-size: .75rem; color: #b4232c; }
 [data-theme="dark"] .post-content .xmas-compare-drop { color: #ff8a8a; }
-.post-content .xmas-cards { list-style: none; padding: 0; margin: 0; display: grid; gap: .9rem; }
+/* minmax(0, 1fr) が無いと、幅 350px 未満の画面で列がカードの中身の最小幅まで広がり、ページが横にはみ出す */
+.post-content .xmas-cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; }
 .post-content .xmas-card { margin: 0; padding: .8rem .9rem; border: 1px solid var(--border); border-radius: 12px; background: var(--entry); scroll-margin-top: 12px; }
 .post-content .xmas-card.ranking-item--rank-1 { border-color: #e0b100; }
 .post-content .xmas-card-head { display: flex; align-items: flex-start; gap: .6rem; }
@@ -8800,6 +8808,12 @@ a.sale-notice-main::after {
 .post-content .xmas-card-cta .xmas-btn--shop { flex: 1 1 0; white-space: nowrap; }
 .post-content table.xmas-compare .xmas-compare-name { word-break: normal; overflow-wrap: anywhere; line-break: strict; }
 .post-content .xmas-card-cta .xmas-btn { white-space: nowrap; font-size: .84rem; padding: .45rem .6rem; }
+/* 幅 350px 以下ではボタン 2 つが横に並びきらずカードの枠を越えるので、縦に折り返す。札も折り返す */
+@media (max-width: 350px) {
+  .post-content .xmas-card-cta { flex-wrap: wrap; }
+  .post-content .xmas-card-cta .xmas-btn--article, .post-content .xmas-card-cta .xmas-btn--shop { flex: 1 1 auto; }
+  .post-content .xmas-card-badges span { white-space: normal; }
+}
 .post-content .xmas-card-more summary { list-style: none; gap: .35rem; }
 .post-content .xmas-card-more summary::-webkit-details-marker { display: none; }
 .post-content .xmas-card-more summary::before { content: "▸"; flex: none; transition: transform .15s; }
