@@ -35,6 +35,7 @@ on:
       - 'hugo/layouts/**'
       - 'hugo/config.toml'
       - 'scripts/tests/test_head_robots_meta.py'
+      - 'scripts/tests/test_birthday_links_partial.py'
       # UA マーカーの送り側。値を変えるとビルド出力の受け側テストが落ちる (#7896)
       - 'scripts/run_lighthouse_lane.py'
       - '.github/workflows/45-template-tests.yml'
@@ -113,4 +114,4 @@ jobs:
         env:
           HUGO_TEMPLATE_TESTS: required
           HUGO_TEST_BUILD_TIMEOUT: '900'
-        run: python -m pytest scripts/tests/test_head_robots_meta.py -q
+        run: python -m pytest scripts/tests/test_head_robots_meta.py scripts/tests/test_birthday_links_partial.py -q
