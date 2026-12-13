@@ -119,19 +119,24 @@ def url_key(url: str) -> str:
     return f"{p.netloc.lower()}{p.path.rstrip('/')}"
 
 
-_YAHOO_STORE_RES = (
-    re.compile(r"^https?://store\.shopping\.yahoo\.co\.jp/([^/?#]+)/", re.I),
-    # LOHACO の出品も商品検索 v3 の応答から照合したもの。URL の /store/<ストア ID>/ を seller_id に使う
-    re.compile(r"^https?://lohaco\.yahoo\.co\.jp/store/([^/?#]+)/item/", re.I),
-)
+_YAHOO_STORE_RE = re.compile(r"^https?://store\.shopping\.yahoo\.co\.jp/([^/?#]+)/", re.I)
+# LOHACO の出品も商品検索 v3 の応答から照合したもの。ただし URL の /store/<ID>/ (h-lohaco) と
+# API の sellerId (rd-lohaco) が違う。2026-12-13 に Yahoo の API で、h-lohaco・h-lohaco3・h-lohaco4
+# の出品の sellerId が rd-lohaco・rd-lohaco3・rd-lohaco4 だと確かめた。URL の ID で絞ると 0 件で、
+# 12-10〜13 の 4 回、LOHACO は 12 件確かめて found 0 だった (#12305)
+_LOHACO_STORE_RE = re.compile(r"^https?://lohaco\.yahoo\.co\.jp/store/([^/?#]+)/item/", re.I)
 
 
 def yahoo_seller_id(url: str) -> str:
+    """商品検索 v3 の seller_id に渡すストア ID。"""
     u = _unwrap(url)
-    for rx in _YAHOO_STORE_RES:
-        m = rx.match(u)
-        if m:
-            return m.group(1)
+    m = _YAHOO_STORE_RE.match(u)
+    if m:
+        return m.group(1)
+    m = _LOHACO_STORE_RE.match(u)
+    if m:
+        store = m.group(1)
+        return "rd-" + store[2:] if store.lower().startswith("h-") else store
     return ""
 
 

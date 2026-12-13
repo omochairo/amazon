@@ -70,8 +70,11 @@ class UrlTest(unittest.TestCase):
     def test_yahoo_seller_id(self):
         self.assertEqual(rsp.yahoo_seller_id(Y_URL), "mystore")
         # LOHACO も /store/<ストア ID>/item/ から取る (2026-12-08: 取れずに 8 件が確かめ直せていなかった)
+        # LOHACO は URL の h-lohaco と API の sellerId (rd-lohaco) が違う
         self.assertEqual(rsp.yahoo_seller_id("https://lohaco.yahoo.co.jp/store/h-lohaco/item/aau7499/"),
-                         "h-lohaco")
+                         "rd-lohaco")
+        self.assertEqual(rsp.yahoo_seller_id("https://lohaco.yahoo.co.jp/store/h-lohaco3/item/en54569/"),
+                         "rd-lohaco3")
         self.assertEqual(rsp.yahoo_seller_id("https://lohaco.yahoo.co.jp/x"), "")
 
 
@@ -176,7 +179,7 @@ class CheckTest(unittest.TestCase):
         body = {"hits": [{"url": url, "price": 500, "name": "n"}]}
         (outcome, item), g = self._call(rsp.check_yahoo, entry, _resp(200, body))
         self.assertEqual((outcome, item["price"]), (rsp.FOUND, 500))
-        self.assertEqual(g.call_args.kwargs["params"]["seller_id"], "h-lohaco")
+        self.assertEqual(g.call_args.kwargs["params"]["seller_id"], "rd-lohaco")
 
     def test_yahoo_text_match_with_jan_searches_by_title(self):
         # JAN はあるが照合は商品名 (JAN の検索が 0 件だった)。JAN で引くと 0 件で「消えた」と誤る
