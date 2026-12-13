@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import urllib.parse
 
 DEFAULT_PATH = pathlib.Path("data/asin_redirects.json")
 
@@ -45,6 +46,16 @@ def aliases_for(asin: str, redirects: dict[str, list[str]]) -> list[str]:
 def retired_asins(redirects: dict[str, list[str]]) -> frozenset[str]:
     """外した ASIN の集合（比較相手の候補から外すのに使う。navi-brain#220）。"""
     return frozenset(s for srcs in redirects.values() for s in srcs)
+
+
+def is_retired_page(url: str, retired: frozenset[str]) -> bool:
+    """検索データの URL が、外して転送した商品ページか。
+
+    転送したあとも、Google の表示はしばらく旧 URL に付く。読者が見るのは転送先なので、
+    旧 URL を直す対象（クリック率が低い・奪い合い）として挙げない。
+    """
+    parts = urllib.parse.urlsplit(str(url)).path.strip("/").split("/")
+    return len(parts) == 2 and parts[0] == "products" and parts[1].upper() in retired
 
 
 def conflicts(redirects: dict[str, list[str]], live_asins: set[str]) -> list[str]:

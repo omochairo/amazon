@@ -56,6 +56,9 @@ import pathlib
 import sys
 from typing import Any
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import asin_redirects  # noqa: E402
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("detect_low_ctr_pages")
 
@@ -210,7 +213,8 @@ def detect(gsc: dict[str, Any], *,
            top_queries_per_page: int = DEFAULT_TOP_QUERIES_PER_PAGE,
            min_known_query_imp: int = DEFAULT_MIN_KNOWN_QUERY_IMP,
            band_ctr: dict[str, dict[str, Any]] | None = None,
-           alpha: float = DEFAULT_ALPHA) -> dict[str, Any]:
+           alpha: float = DEFAULT_ALPHA,
+           retired: frozenset[str] = frozenset()) -> dict[str, Any]:
     """GSC weekly JSON から低 CTR ページを抽出する。
 
     `band_ctr` (load_band_ctr の戻り値) を渡すと、履歴が足りる順位帯では
@@ -247,6 +251,8 @@ def detect(gsc: dict[str, Any], *,
         ctr = row.get("ctr", 0.0)
         if not page or impressions < min_impressions:
             continue
+        if asin_redirects.is_retired_page(page, retired):
+            continue  # もう転送してあるページ。直す対象が無い
         eligible += 1
         if position <= 0 or position > max_position:
             continue
@@ -342,6 +348,7 @@ def main() -> int:
 
     result = detect(
         gsc,
+        retired=asin_redirects.retired_asins(asin_redirects.load()),
         min_impressions=args.min_impressions,
         max_position=args.max_position,
         ratio=args.ratio,

@@ -66,3 +66,12 @@ def test_retired_asins():
     assert asin_redirects.retired_asins({"B0DST": ["B0SRC1", "B0SRC2"], "B0X": ["B0Y"]}) == frozenset(
         {"B0SRC1", "B0SRC2", "B0Y"})
     assert asin_redirects.retired_asins({}) == frozenset()
+
+
+def test_is_retired_page():
+    r = frozenset({"B0SRC00001"})
+    assert asin_redirects.is_retired_page("https://navi.omcha.jp/products/b0src00001/", r)
+    assert asin_redirects.is_retired_page("/products/B0SRC00001", r)
+    assert not asin_redirects.is_retired_page("https://navi.omcha.jp/products/b0dst00001/", r)
+    assert not asin_redirects.is_retired_page("https://navi.omcha.jp/tags/b0src00001/", r)
+    assert not asin_redirects.is_retired_page("https://navi.omcha.jp/", r)

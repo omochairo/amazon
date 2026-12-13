@@ -126,3 +126,15 @@ def test_navigational_boundary_is_inclusive():
     ]))
     assert result["detected"] == []
     assert result["params"]["navigational_max_position"] == 1.5
+
+
+def test_retired_page_is_not_competing():
+    # 転送済みの旧 URL は Google の表示が残るだけ。毎週「奪い合い」に挙がっていた (amazon-navi-brain#276)
+    rows = [_combo("q", "https://x/products/b0dst00001/", 10), _combo("q", "https://x/products/b0src00001/", 8)]
+    assert len(detect(_gsc(rows))["detected"]) == 1
+    result = detect(_gsc(rows), retired=frozenset({"B0SRC00001"}))
+    assert (result["eligible"], result["detected"]) == (0, [])
+    # 残りの 2 ページで奪い合っていれば、今までどおり挙げる
+    rows.append(_combo("q", "https://x/products/b0oth00001/", 7))
+    result = detect(_gsc(rows), retired=frozenset({"B0SRC00001"}))
+    assert [d["competing_page_count"] for d in result["detected"]] == [2]
