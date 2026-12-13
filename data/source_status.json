@@ -316,6 +316,10 @@
   "state": "insufficient",
   "recheck_after": "2027-03-06"
  },
+ "B007JAC3FY": {
+  "state": "written",
+  "checked_at": "2026-12-14"
+ },
  "B009Y9XN1Q": {
   "sites": 0,
   "need": 2,
@@ -1628,18 +1632,19 @@
   "recheck_after": "2027-03-08"
  },
  "B09VBZWNW7": {
-  "sites": 0,
+  "sites": 1,
   "need": 2,
-  "checked_at": "2026-11-27",
+  "checked_at": "2026-12-14",
   "checked_urls": [
-   "https://tavily.com/knowledge/company/RIm1ufGztV8r",
    "https://www.artec-kk.co.jp/artec/ec/g/g55974/",
+   "https://www.komamono-honpo.com/zakka/toy_hobby/artec/55974.html",
+   "https://www.novelty-gift-mall.com/item/detail.php?id=SNS-1700035",
    "https://www.youtube.com/watch?v=Wj8jyF1Sx0w&pp=0gcJCVgCo7VqN5tD"
   ],
-  "checks": 1,
+  "checks": 2,
   "first_seen": "2026-07-13",
   "state": "article_short",
-  "recheck_after": "2026-12-27"
+  "recheck_after": "2027-01-13"
  },
  "B09VGCS8C2": {
   "sites": 0,
@@ -1835,6 +1840,23 @@
   "checks": 1,
   "state": "insufficient",
   "recheck_after": "2027-02-24"
+ },
+ "B0BN1J5QKJ": {
+  "sites": 3,
+  "need": 2,
+  "checked_at": "2026-12-14",
+  "checked_urls": [
+   "https://achikochi-data.com/product_popularity_ranking_2189322051",
+   "https://bestpresent.jp/capsule/CPpL5C5Y?p=7",
+   "https://monolog.r-n-i.jp/item/4901772880028",
+   "https://note.com/nagichan2000/n/n3c36b3c5b55b"
+  ],
+  "checks": 1,
+  "state": "writable",
+  "material_requested": "2026-12-14",
+  "material_wait_until": "2026-12-16",
+  "material_pool": "sourced-backlog",
+  "material_source_keyword": null
  },
  "B0BNQ41HZR": {
   "sites": 1,
@@ -3368,20 +3390,8 @@
   "recheck_after": "2027-02-22"
  },
  "B0FCWVBQQY": {
-  "sites": 1,
-  "need": 2,
-  "checked_at": "2026-11-24",
-  "checked_urls": [
-   "https://toy.bandai.co.jp/ja/series/anpanman/item/01_5547/",
-   "https://toy.bandai.co.jp/ja/series/anpanman/item?c=ap-indoor",
-   "https://www.bandai.co.jp/catalog/item.php?jan_cd=4582769805868000",
-   "https://www.youtube.com/watch?v=Kf2eyWkWOYA",
-   "https://www.youtube.com/watch?v=m7oNAvxE1CU"
-  ],
-  "checks": 1,
-  "first_seen": "2026-07-13",
-  "state": "article_short",
-  "recheck_after": "2026-12-24"
+  "state": "written",
+  "checked_at": "2026-12-14"
  },
  "B0FDFF9ZXM": {
   "sites": 1,
@@ -3400,21 +3410,22 @@
   "recheck_after": "2026-12-23"
  },
  "B0FDWJNCQF": {
-  "sites": 1,
+  "sites": 2,
   "need": 2,
-  "checked_at": "2026-11-25",
+  "checked_at": "2026-12-14",
   "checked_urls": [
    "https://greenbeans.com/products/14971404322735/details",
+   "https://kurababy.jp/products/agatsuma-anpanman-2038",
+   "https://prtimes.jp/main/html/rd/p/000000059.000010750.html",
    "https://www.agatsuma.co.jp/product/anpanman/2143",
-   "https://www.anpanman.jp/goods/baby.html",
+   "https://www.anpanman.jp/goods/3skeb1h3qrbty2ex.html",
+   "https://www.nicebaby.co.jp/products/0-655",
    "https://www.youtube.com/watch?v=CWe4U7VCUnc",
-   "https://www.youtube.com/watch?v=E4u976CdtGg",
    "https://www.youtube.com/watch?v=tUoRnlxXEMc"
   ],
-  "checks": 1,
+  "checks": 2,
   "first_seen": "2026-07-13",
-  "state": "article_short",
-  "recheck_after": "2026-12-25"
+  "state": "writable_article"
  },
  "B0FFMF7TNW": {
   "sites": 1,
@@ -4016,6 +4027,24 @@
   "state": "waiting_new",
   "recheck_after": "2026-12-11"
  },
+ "B0G91BYM7Y": {
+  "sites": 0,
+  "need": 1,
+  "checked_at": "2026-12-14",
+  "checked_urls": [
+   "https://assistivecommunication.com/ja/about",
+   "https://green-teacher.com/%E3%80%90%E8%87%AA%E7%AB%8B%E6%B4%BB%E5%8B%95%E3%80%91%E3%82%B3%E3%83%9F%E3%83%A5%E3%83%8B%E3%82%B1%E3%83%BC%E3%82%B7%E3%83%A7%E3%83%B3%E3%82%92%E8%82%B2%E3%81%A6%E3%82%8B%E3%81%8A%E3%81%99%E3%81%99",
+   "https://health.free-counter.jp/%E7%99%BA%E9%81%94%E9%9A%9C%E5%AE%B3%E3%81%A8%E3%82%B3%E3%83%9F%E3%83%A5%E3%83%8B%E3%82%B1%E3%83%BC%E3%82%B7%E3%83%A7%E3%83%B3%E6%94%AF%E6%8F%B4%E6%8A%80%E8%A1%93%E3%81%AE%E5%8F%AF%E8%83%BD%E6%80%A7",
+   "https://kyozai.nise.go.jp/equipments?frame_24_page=5",
+   "https://nenkin.info/chitekishogai/communication-tool",
+   "https://www.artec-kk.co.jp/goods/tokushi?product-id=075224",
+   "https://www.kyoikushinsha.co.jp/book/0138/index.html"
+  ],
+  "checks": 1,
+  "first_seen": "2026-12-08",
+  "state": "waiting_new",
+  "recheck_after": "2026-12-22"
+ },
  "B0G91GVLW2": {
   "sites": 0,
   "need": 1,
@@ -4113,19 +4142,19 @@
  "B0GLX274WW": {
   "sites": 0,
   "need": 1,
-  "checked_at": "2026-11-25",
+  "checked_at": "2026-12-14",
   "checked_urls": [
+   "https://ameblo.jp/myubabygram/entry-12898719767.html",
    "https://buzzlog.site/archives/5826",
    "https://buzzlog.site/archives/5826#注意点・ここは気をつけて",
    "https://jisaku.com/products/106290",
-   "https://shibatoko-life.com/%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83/%E3%82%A2%E3%83%8A%E3%83%AD%E3%82%B0%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83/7016",
-   "https://www.tiktok.com/@kadekano/video/7461524849958161680",
-   "https://www.youtube.com/watch?v=KNl1u9uZr-k"
+   "https://note.com/masachi_an/n/n4282cf86c3ab",
+   "https://sakidori.co/article/2943806"
   ],
-  "checks": 1,
+  "checks": 2,
   "first_seen": "2026-07-13",
   "state": "article_short",
-  "recheck_after": "2026-12-25"
+  "recheck_after": "2027-01-13"
  },
  "B0GMDYS21K": {
   "state": "written",
