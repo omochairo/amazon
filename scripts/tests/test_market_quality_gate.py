@@ -390,6 +390,21 @@ class JanMatchSkipsTitleChecksTest(unittest.TestCase):
     def test_jan_still_checks_price_band(self):
         self.assertFalse(market_prices.matched_passes_quality(self._m("jan_ichiba", price=9000), 1132))
 
+    def test_jan_without_amazon_price_keeps_title_checks(self):
+        # Amazon の価格が無いと価格帯で裏付けられないので、型番の判定をかける
+        self.assertFalse(market_prices.matched_passes_quality(self._m("jan_ichiba"), 0))
+
+    def test_jan_with_bundle_words_only_in_shop_title_keeps_title_checks(self):
+        for words in ("（5セット）", "10個セット", "専用ケース", "互換ブロック", "交換用パーツ"):
+            m = self._m("jan_ichiba", title="ピープル まじまじ マジミルミラー " + words)
+            self.assertFalse(market_prices.matched_passes_quality(m, 1132), words)
+
+    def test_bundle_words_in_both_titles_do_not_conflict(self):
+        self.assertFalse(market_prices.bundle_or_accessory_conflict(
+            "ボーネルンド マグ・フォーマー 追加パーツ", "マグフォーマー 追加パーツ 五角形"))
+        self.assertTrue(market_prices.bundle_or_accessory_conflict(
+            "スクイーズ 30個セット", "スクイーズ玩具 １０個セット"))
+
     def test_jan_still_checks_other_asin_url_and_used(self):
         other = self._m("jan_ichiba", url="https://www.amazon.co.jp/dp/B000000000")
         self.assertFalse(market_prices.matched_passes_quality(other, 1132))
