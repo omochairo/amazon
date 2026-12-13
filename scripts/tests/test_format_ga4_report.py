@@ -94,3 +94,17 @@ def test_birthday_pages_are_summed_into_one_column():
     month = summarize_feature_events(rows)[0]
     assert month["affiliate"]["/birthday-age-*/"] == 5
     assert month["affiliate_total"] == 5
+
+
+def test_render_total_uses_site_total_not_top_page_sum():
+    report = render({"totals": {"screenPageViews_sum": 1500, "engagedSessions_sum": 700,
+                                "screenPageViews_sitewide": 2000, "engagedSessions_sitewide": 900}}, 20, 10)
+    assert "- 合計 PV: **2,000**" in report
+    assert "- 合計 engagedSessions: **900**" in report
+    assert "1,500" not in report
+
+
+def test_render_without_site_total_does_not_call_the_sum_a_total():
+    report = render({"totals": {"screenPageViews_sum": 1500, "engagedSessions_sum": 700}}, 20, 10)
+    assert "- 合計 PV" not in report
+    assert "- 上位ページの PV の計（全体の合計ではない）: **1,500**" in report

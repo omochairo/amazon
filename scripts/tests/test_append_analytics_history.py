@@ -168,6 +168,8 @@ def test_process_ga4_writes_two_files(tmp_path, ga4_fixture):
         "screenPageViews_sum": 20,
         "engagedSessions_sum": 8,
         "rows_by_page": 2,
+        "screenPageViews_sitewide": None,
+        "engagedSessions_sitewide": None,
     }]
 
 
@@ -305,3 +307,12 @@ def test_process_gsc_wp_lane_is_idempotent(tmp_path, gsc_fixture):
     n = process_gsc(gsc_fixture, tmp_path, seen, GSC_LANE_WP)
     assert n == 0
     assert len(_read_jsonl(tmp_path / GSC_WP_TOTALS_FILE)) == 1
+
+
+def test_process_ga4_keeps_site_total_when_present(tmp_path, ga4_fixture):
+    ga4_fixture["totals"].update(screenPageViews_sitewide=50, engagedSessions_sitewide=0)
+    process_ga4(ga4_fixture, tmp_path, {})
+    row = _read_jsonl(tmp_path / GA4_TOTALS_FILE)[0]
+    assert row["screenPageViews_sum"] == 20
+    assert row["screenPageViews_sitewide"] == 50
+    assert row["engagedSessions_sitewide"] == 0

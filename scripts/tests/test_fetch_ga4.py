@@ -5,8 +5,11 @@ _merge_unique_rows / _build_entrances_by_key は pure function (GA4 API 呼び�
 """
 from __future__ import annotations
 
+import sys
+import types
 from datetime import date
 
+from scripts import fetch_ga4
 from scripts.fetch_ga4 import (_build_entrances_by_key, _merge_unique_rows,
                                build_parser, compute_range, feature_events_range)
 
@@ -103,3 +106,40 @@ def test_feature_events_range_january_starts_previous_december():
 def test_parser_accepts_feature_events_flag():
     args = build_parser().parse_args(["--feature-events"])
     assert args.feature_events is True
+
+
+def _stub_fetch(monkeypatch, site_rows: list[dict]) -> dict:
+    """GA4 に触れずに fetch() を通す。by_page は上位だけ・全体はもっと多い、という形。"""
+    beta = types.ModuleType("google.analytics.data_v1beta")
+    beta.BetaAnalyticsDataClient = lambda credentials: None
+    for name in ("google", "google.analytics"):
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    monkeypatch.setitem(sys.modules, "google.analytics.data_v1beta", beta)
+    monkeypatch.setattr(fetch_ga4, "_load_credentials", lambda s: None)
+    monkeypatch.setattr(fetch_ga4, "_navi_dimension_filter", lambda: None)
+    monkeypatch.setattr(fetch_ga4, "_metric_order_by", lambda *a, **k: None)
+
+    def run(client, pid, start, end, dims, metrics, **kwargs):
+        if not dims:
+            return site_rows
+        if dims == ["hostName", "pagePath"]:
+            return [{"hostName": "omcha.jp", "pagePath": "/a/",
+                     "screenPageViews": 60, "engagedSessions": 25}]
+        return []
+
+    monkeypatch.setattr(fetch_ga4, "_run_report", run)
+    return fetch_ga4.fetch("1", "{}", 7, 100, end_date="2026-12-11")["totals"]
+
+
+def test_totals_keep_top_page_sum_and_add_site_total(monkeypatch):
+    assert _stub_fetch(monkeypatch, [{"screenPageViews": 100, "engagedSessions": 30}]) == {
+        "rows_by_page": 1, "screenPageViews_sum": 60, "engagedSessions_sum": 25,
+        "screenPageViews_sitewide": 100, "engagedSessions_sitewide": 30,
+    }
+
+
+def test_totals_omit_site_total_when_no_rows(monkeypatch):
+    """行が返らない日を 0 PV と読ませない。"""
+    assert _stub_fetch(monkeypatch, []) == {
+        "rows_by_page": 1, "screenPageViews_sum": 60, "engagedSessions_sum": 25,
+    }
