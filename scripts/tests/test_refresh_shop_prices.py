@@ -118,6 +118,11 @@ class CheckTest(unittest.TestCase):
             (outcome, _), _g = self._call(rsp.check_rakuten_ichiba, _ichiba(), resp)
             self.assertEqual(outcome, rsp.MISSING)
 
+    def test_ichiba_400_shop_not_exist_is_missing(self):
+        body = {"error": "wrong_parameter", "error_description": "This itemCode's shop is not exist"}
+        (outcome, _), _g = self._call(rsp.check_rakuten_ichiba, _ichiba(), _resp(400, body))
+        self.assertEqual(outcome, rsp.MISSING)
+
     def test_ichiba_400_is_skipped_and_logs_the_reason(self):
         body = {"error": "wrong_parameter", "error_description": "specify valid itemCode"}
         with self.assertLogs("refresh_shop_prices", level="INFO") as cm:
@@ -393,7 +398,8 @@ class RunTest(unittest.TestCase):
         self.assertEqual(stats["yahoo"]["rate_limited"], 1)
         self.assertEqual(stats["yahoo"]["left"], 1)
 
-    def _run_one(self, entry, outcome, page):
+    def _run_one(self, entry, outcome, page, shop="yahoo"):
+        # ページで裏を取るのは Yahoo だけ (楽天は API の結果だけで決める)
         t, clock, sleep = self._clock()
         calls = []
 
@@ -401,11 +407,49 @@ class RunTest(unittest.TestCase):
             calls.append(url)
             return page
 
-        entries = {"rakuten": {"R1": entry}}
+        entries = {shop: {"A1": entry}}
         with patch.object(rsp, "method_for", side_effect=lambda s, e: (lambda en, k: (outcome, None))):
-            stats = rsp.run({"rakuten": ["R1"]}, entries, KEYS, deadline=1e9, dry_run=False,
+            stats = rsp.run({shop: ["A1"]}, entries, KEYS, deadline=1e9, dry_run=False,
                             now_iso="T", clock=clock, sleep=sleep, page_check=check)
-        return stats, calls
+        return {"rakuten": stats[shop]} if shop == "yahoo" else stats, calls
+
+    def test_rakuten_never_opens_pages_and_goes_by_api(self):
+        # 2026-12-13: Actions から開いた楽天のページは消えたものも 200 で live になった
+        e = _ichiba()
+        stats, calls = self._run_one(e, rsp.MISSING, rsp.PAGE_LIVE, shop="rakuten")
+        self.assertEqual((calls, stats["rakuten"]["missing"]), ([], 1))
+        stats, calls = self._run_one(e, rsp.MISSING, rsp.PAGE_LIVE, shop="rakuten")
+        self.assertEqual((calls, stats["rakuten"]["gone"]), ([], 1))
+        self.assertIn("_gone_at", e)
+
+    def test_rakuten_skipped_counts_streak_without_opening_page(self):
+        e = _ichiba()
+        stats, calls = self._run_one(e, rsp.SKIPPED, rsp.PAGE_LIVE, shop="rakuten")
+        self.assertEqual((calls, stats["rakuten"]["skipped"], e["_recheck_skips"]), ([], 1, 1))
+        self.assertNotIn("_page_live_at", e)
+
+    def test_rakuten_books_by_title_is_not_gone_on_search_miss(self):
+        # 商品名の検索に当たらないだけかもしれないので、消えたとはしない
+        e = {"matched_asin": "B0AAAAAAAA", "url": B_URL, "title": "ほん", "_match_method": "text",
+             "_recheck_misses": 1}
+        stats, calls = self._run_one(e, rsp.MISSING, rsp.PAGE_GONE, shop="rakuten")
+        self.assertEqual((calls, stats["rakuten"]["missing_live"]), ([], 1))
+        self.assertNotIn("_gone_at", e)
+        # 400 などが続いて「見つからない」に繰り上がっても、消えたとはしない
+        e3 = {"matched_asin": "B0AAAAAAAA", "url": B_URL, "title": "ほん", "_match_method": "text",
+              "_recheck_misses": 1, "_recheck_skips": rsp.SKIPS_BEFORE_MISSING - 1}
+        stats, calls = self._run_one(e3, rsp.SKIPPED, rsp.PAGE_GONE, shop="rakuten")
+        self.assertEqual((calls, stats["rakuten"]["missing_live"]), ([], 1))
+        self.assertNotIn("_gone_at", e3)
+        # 市場は 400 が続けば API の結果だけで gone まで進む
+        e4 = _ichiba(_recheck_misses=1, _recheck_skips=rsp.SKIPS_BEFORE_MISSING - 1)
+        stats, _ = self._run_one(e4, rsp.SKIPPED, rsp.PAGE_LIVE, shop="rakuten")
+        self.assertEqual(stats["rakuten"]["gone"], 1)
+        # isbnjan で引く本は API の結果だけで gone にする
+        e2 = {"matched_asin": "B0AAAAAAAA", "url": B_URL, "jan_code": "9784000000000",
+              "_match_method": "jan_books", "_recheck_misses": 1}
+        stats, _ = self._run_one(e2, rsp.MISSING, rsp.PAGE_LIVE, shop="rakuten")
+        self.assertEqual(stats["rakuten"]["gone"], 1)
 
     def test_page_is_checked_only_before_gone(self):
         # 1 回目の「見つからない」ではページを開かない

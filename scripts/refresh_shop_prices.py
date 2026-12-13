@@ -221,6 +221,16 @@ def _rakuten_headers() -> dict:
     }
 
 
+def _rakuten_shop_closed(status, body) -> bool:
+    """楽天の API が「店が無い」と答えたか (`400 wrong_parameter This itemCode's shop is not exist`)。
+
+    2026-12-10〜13 の 4 回、閉店した kai-shop の 6 件がこの応答だった (12-08 に手で 404 を確かめた)。
+    """
+    if status != 400 or not isinstance(body, dict):
+        return False
+    return "shop is not exist" in str(body.get("error_description") or "")
+
+
 def check_rakuten_ichiba(entry: dict, keys: dict):
     params = {
         "applicationId": keys["rakuten_app_id"],
@@ -240,6 +250,8 @@ def check_rakuten_ichiba(entry: dict, keys: dict):
         return MISSING, None
     if status != 200:
         _log_api_error("rakuten_ichiba_refresh", entry.get("itemCode"), status, body)
+        if _rakuten_shop_closed(status, body):
+            return MISSING, None
         return SKIPPED, None
     for raw in body.get("Items") or []:
         item = fcs._parse_rakuten_item(raw, is_books=False)
@@ -251,7 +263,7 @@ def check_rakuten_ichiba(entry: dict, keys: dict):
 def check_rakuten_books(entry: dict, keys: dict):
     url, params, headers = fcs._rakuten_books_params(
         keys["rakuten_app_id"], keys["rakuten_access_key"], keys.get("rakuten_aff_id", ""))
-    if entry.get("jan_code") and entry.get("_match_method") != "text":
+    if _books_by_isbnjan(entry):
         params.update({"isbnjan": fcs._to_ean13(entry.get("jan_code", "")), "formatVersion": 2, "hits": 5})
     else:
         # 商品名で照合した本。isbnjan で同じ本が返る保証がないので商品名で引き、URL で選ぶ
@@ -306,6 +318,31 @@ def check_yahoo(entry: dict, keys: dict):
             "free_shipping": (hit.get("shipping") or {}).get("code") == 2,
         }
     return MISSING, None
+
+
+def page_check_is_reliable(shop: str) -> bool:
+    """商品ページを開いた結果で、消えたかどうかの裏が取れるショップか。
+
+    楽天は取れない: 2026-12-13 の回で、Actions から開いた楽天のページ 33 件 (市場 22・ブックス 11)
+    は全部 HTTP 200 (転送なし) で live になった。うち 3 件 (kai-shop を含む) は手元で開くと
+    404 だった。そのため楽天の新しい gone は 12-10 以降 0 件になり、1 件約 10 秒かかる
+    ページ確認の間は Yahoo も止まっていた。楽天は API の結果だけで決める
+    (12-08 に gone の付いた楽天 34 件をページで確かめ、34 件とも本当に消えていた)。
+    """
+    return shop != "rakuten"
+
+
+def _books_by_isbnjan(entry: dict) -> bool:
+    """楽天ブックスを isbnjan で引くか (そうでなければ商品名で引く)。check_rakuten_books と同じ条件。"""
+    return bool(entry.get("jan_code")) and entry.get("_match_method") != "text"
+
+
+def _searched_by_title(shop: str, entry: dict) -> bool:
+    """商品名の検索で確かめているか (楽天ブックスの商品名照合)。検索の外れで見つからないことがある。
+
+    2026-12-13 の回で missing_live になった楽天ブックス 11 件は、手元で開くと 11 件とも売っていた。
+    """
+    return shop == "rakuten" and not entry.get("itemCode") and not _books_by_isbnjan(entry)
 
 
 def method_for(shop: str, entry: dict):
@@ -471,9 +508,11 @@ def run(queues: dict, entries_by_shop: dict, keys: dict, *, deadline: float, dry
                         f"({fn.__name__})")
         else:
             page = None
+            reliable = page_check_is_reliable(shop)
             if outcome == SKIPPED and entry.get("url"):
-                # API が 400 などで答えない (店ごと閉じた等)。ページが消えていれば「見つからない」
-                page = page_check(entry.get("url", ""))
+                # API が 400 などで答えない (店ごと閉じた等)。ページが消えていれば「見つからない」。
+                # ページで裏が取れないショップ (楽天) は開かず、裏が取れない回として数える
+                page = page_check(entry.get("url", "")) if reliable else PAGE_UNKNOWN
                 if page == PAGE_GONE:
                     outcome = MISSING
                 elif page == PAGE_UNKNOWN:
@@ -483,9 +522,14 @@ def run(queues: dict, entries_by_shop: dict, keys: dict, *, deadline: float, dry
                     entry["_recheck_skips"] = skips
                     if skips >= SKIPS_BEFORE_MISSING:
                         outcome = MISSING
-            elif (outcome == MISSING and entry.get("url")
+            elif (reliable and outcome == MISSING and entry.get("url")
                   and int(entry.get("_recheck_misses", 0) or 0) + 1 >= GONE_AFTER_MISSES):
                 page = page_check(entry.get("url", ""))
+            if (not reliable and outcome == MISSING and _searched_by_title(shop, entry)
+                    and int(entry.get("_recheck_misses", 0) or 0) + 1 >= GONE_AFTER_MISSES):
+                # 商品名の検索に当たらない・400 が続くだけかもしれない。ページで裏も取れないので、
+                # 消えたとはせず今までどおり missing_live に置く (ページは開いていない)
+                page = PAGE_LIVE
             label = apply_result(entry, outcome, item, now_iso, page=page)
             if label != "no_price" and outcome in (FOUND, MISSING):
                 progress["applied"] += 1
