@@ -354,3 +354,11 @@ def test_tested_pages_come_before_legacy_ones():
     got = detect(gsc, band_ctr=thin)["detected"]
     assert [(r["page"], r["rule"]) for r in got] == [
         ("/p/tested", "position_poisson"), ("/p/legacy", "sitewide_ratio")]
+
+
+def test_retired_page_is_skipped():
+    # 転送済みの旧 URL は直す対象が無い (amazon-navi-brain#276)
+    gsc = _make_gsc(by_page=[{"page": "https://x/products/b0src00001/", "clicks": 0, "impressions": 200,
+                              "ctr": 0.0, "position": 5.0}])
+    assert len(detect(gsc)["detected"]) == 1
+    assert detect(gsc, retired=frozenset({"B0SRC00001"}))["detected"] == []

@@ -177,3 +177,11 @@ def test_known_query_gate_disabled_with_zero():
     )
     result = detect(gsc, min_known_query_imp=0)
     assert [d["page"] for d in result["detected"]] == ["/p/"]
+
+
+def test_retired_page_is_skipped():
+    # 転送済みの旧 URL は直す対象が無い (amazon-navi-brain#276)
+    gsc = _make_gsc(by_page=[{"page": "https://x/products/b0src00001/", "clicks": 0, "impressions": 200,
+                              "ctr": 0.0, "position": 13.5}])
+    assert len(detect(gsc)["detected"]) == 1
+    assert detect(gsc, retired=frozenset({"B0SRC00001"}))["detected"] == []

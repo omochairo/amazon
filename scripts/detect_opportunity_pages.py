@@ -27,6 +27,9 @@ import pathlib
 import sys
 from typing import Any
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import asin_redirects  # noqa: E402
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("detect_opportunity_pages")
 
@@ -96,7 +99,8 @@ def detect(gsc: dict[str, Any], *,
            max_position: float = DEFAULT_MAX_POSITION,
            max_results: int = DEFAULT_MAX_RESULTS,
            top_queries_per_page: int = DEFAULT_TOP_QUERIES_PER_PAGE,
-           min_known_query_imp: int = DEFAULT_MIN_KNOWN_QUERY_IMP) -> dict[str, Any]:
+           min_known_query_imp: int = DEFAULT_MIN_KNOWN_QUERY_IMP,
+           retired: frozenset[str] = frozenset()) -> dict[str, Any]:
     queries_by_page = collect_top_queries_by_page(
         gsc.get("by_combo", []), top_queries_per_page,
     )
@@ -116,6 +120,8 @@ def detect(gsc: dict[str, Any], *,
         position = row.get("position", 0.0)
         if not page or impressions < min_impressions:
             continue
+        if asin_redirects.is_retired_page(page, retired):
+            continue  # もう転送してあるページ。直す対象が無い
         eligible += 1
         if position < min_position or position > max_position:
             continue
@@ -176,6 +182,7 @@ def main() -> int:
 
     result = detect(
         gsc,
+        retired=asin_redirects.retired_asins(asin_redirects.load()),
         min_impressions=args.min_impressions,
         min_position=args.min_position,
         max_position=args.max_position,

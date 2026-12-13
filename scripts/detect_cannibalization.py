@@ -15,6 +15,8 @@ GSC weekly JSON の query×page (`by_combo`) から「クエリ・カニバリ�
 - クエリ全体の impressions 合計 >= MIN_QUERY_IMPRESSIONS
 - 上位 1 位 URL の impressions シェアが DOMINANCE_MAX 未満
   (1 ページが圧倒的なら実質カニバってない → 除外)
+- 外して転送した商品ページ (data/asin_redirects.json) は数えない
+  (Google の表示がしばらく旧 URL に残るだけで、もう 1 本にまとめてある)
 - competing ページのどれかの順位が NAVIGATIONAL_MAX_POSITION を超える
   (全ページが 1 位 = サイト名の指名検索でサイトリンクが並んでいるだけ → 除外)
 
@@ -33,6 +35,9 @@ import pathlib
 import sys
 from collections import defaultdict
 from typing import Any
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import asin_redirects  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("detect_cannibalization")
@@ -77,12 +82,13 @@ def detect(gsc: dict[str, Any], *,
            dominance_max: float = DEFAULT_DOMINANCE_MAX,
            max_results: int = DEFAULT_MAX_RESULTS,
            navigational_max_position: float = DEFAULT_NAVIGATIONAL_MAX_POSITION,
+           retired: frozenset[str] = frozenset(),
            ) -> dict[str, Any]:
     by_query: dict[str, list[dict]] = defaultdict(list)
     for row in gsc.get("by_combo", []):
         query = row.get("query")
         page = row.get("page")
-        if not query or not page:
+        if not query or not page or asin_redirects.is_retired_page(page, retired):
             continue
         by_query[query].append({
             "page": page,
@@ -161,6 +167,7 @@ def main() -> int:
 
     result = detect(
         gsc,
+        retired=asin_redirects.retired_asins(asin_redirects.load()),
         min_page_impressions=args.min_page_impressions,
         min_query_impressions=args.min_query_impressions,
         competing_pages=args.competing_pages,
