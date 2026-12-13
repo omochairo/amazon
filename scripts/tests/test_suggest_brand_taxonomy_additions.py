@@ -263,6 +263,16 @@ def test_suggest_skips_bandai_product_name_tokens():
     assert result["candidates"] == []
 
 
+def test_suggest_skips_product_names_and_generic_words_12977():
+    # #12977: 10 語とも登録済みブランドの商品名・商品の種類・キャラクター・季節の語でブランドではない
+    words = ("シャインアルカナロッド", "バレットグリフォン", "トレーサー", "テンペラクレヨン", "エアー",
+             "クリスマスプレゼント", "ハンドスピナー", "ポケットロボット", "ライバルランブルパック", "ブルーイ")
+    gsc = _make_gsc(by_query=[
+        {"query": q, "impressions": 18, "clicks": 0, "ctr": 0.0, "position": 5.0} for q in words
+    ])
+    assert suggest(gsc, set())["candidates"] == []
+
+
 def test_suggest_skips_rejected_brand_exact_match_only():
     # #9362: 供給側で却下済みの brand (Ghbunuz) は大小無視の完全一致で落とす。
     # 部分一致では落とさない (短い却下名が別ブランドを巻き込まないように)
