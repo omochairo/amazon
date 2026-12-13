@@ -346,19 +346,104 @@ class JanAttemptObservabilityTest(unittest.TestCase):
         self.assertEqual(result["_match_method"], "text")
         self.assertEqual(result["_jan_attempt"], "jan_zero")
 
-    def test_yahoo_jan_http_5xx_classified(self):
+    def test_yahoo_jan_http_5xx_stops_before_text(self):
+        """JAN が 5xx で終わったら商品名の照合はせず None (#12305)。"""
         err = MagicMock(); err.status_code = 503; err.json.return_value = {}; err.text = ""
         text = MagicMock(); text.status_code = 200; text.json.return_value = {"hits": [
             {"name": "T", "price": 1500, "url": "http://y/t",
              "image": {"medium": "http://i"}, "inStock": True, "shipping": {"code": 2}}
         ]}
         with patch.object(fetch_cross_search.requests, "get",
-                          side_effect=[err, text]), \
+                          side_effect=[err, text]) as mock_get, \
              patch.object(fetch_cross_search.time, "sleep"):
             result = fetch_cross_search.search_yahoo(
                 "kw", "appid", jan_code="4900000000022"
             )
-        self.assertEqual(result["_jan_attempt"], "jan_5xx")
+        self.assertIsNone(result)
+        self.assertEqual(mock_get.call_count, 1)
+
+    def test_yahoo_jan_broken_200_stops_before_text(self):
+        """200 でも本文が読めなければ 0 件と取り違えず止める (#12305)。"""
+        broken = MagicMock(); broken.status_code = 200; broken.text = "<html>"
+        broken.json.side_effect = ValueError("not json")
+        text = MagicMock(); text.status_code = 200; text.json.return_value = {"hits": [
+            {"name": "T", "price": 1500, "url": "http://y/t",
+             "image": {"medium": "http://i"}, "inStock": True, "shipping": {"code": 2}}
+        ]}
+        before = fetch_cross_search._TRANSIENT_FAILURES
+        with patch.object(fetch_cross_search.requests, "get",
+                          side_effect=[broken, text]) as mock_get, \
+             patch.object(fetch_cross_search.time, "sleep"):
+            result = fetch_cross_search.search_yahoo(
+                "kw", "appid", jan_code="4900000000023"
+            )
+        self.assertIsNone(result)
+        self.assertEqual(mock_get.call_count, 1)
+        self.assertGreater(fetch_cross_search._TRANSIENT_FAILURES, before)
+
+    def test_rakuten_jan_429_stops_before_text(self):
+        """0a・0b とも 429 (再試行込み) なら商品名の照合をせず None (#12305)。
+        Osmo Coding Starter Kit に楽天ブックスの句集が付いたのはこの道。"""
+        r429 = self._mk_resp(429, {}, text="Try again in 1 seconds.")
+        text_hit = self._mk_resp(200, {"Items": [
+            {"itemName": "句集", "itemPrice": 2970, "itemUrl": "http://x/b", "availability": 1}
+        ]})
+        before = fetch_cross_search._TRANSIENT_FAILURES
+        with patch.object(fetch_cross_search.requests, "get",
+                          side_effect=[r429, r429, r429, r429, text_hit]) as mock_get, \
+             patch.object(fetch_cross_search.time, "sleep"):
+            result = fetch_cross_search.search_rakuten_tiered(
+                "Osmo Coding Starter Kit", app_id="x", jan_code="4900000000013"
+            )
+        self.assertIsNone(result)
+        self.assertEqual(mock_get.call_count, 4)  # 0a・0b を各 2 回。商品名の検索は呼ばない
+        # 呼び出し側が空振りとして記録しないよう、一時的な失敗に数えられている
+        self.assertGreater(fetch_cross_search._TRANSIENT_FAILURES, before)
+
+    def test_rakuten_jan_parse_error_counts_as_transient(self):
+        """通信以外の例外で JAN が終わっても一時的な失敗に数える (空振りとして記録させない)。"""
+        broken = self._mk_resp(200, None)
+        broken.json.side_effect = KeyError("Items")
+        before = fetch_cross_search._TRANSIENT_FAILURES
+        with patch.object(fetch_cross_search.requests, "get",
+                          side_effect=[broken, broken]) as mock_get, \
+             patch.object(fetch_cross_search.time, "sleep"):
+            result = fetch_cross_search.search_rakuten_tiered(
+                "kw", app_id="x", jan_code="4900000000016"
+            )
+        self.assertIsNone(result)
+        self.assertEqual(mock_get.call_count, 2)
+        self.assertGreater(fetch_cross_search._TRANSIENT_FAILURES, before)
+
+    def test_rakuten_books_429_then_ichiba_zero_still_stops(self):
+        """0a が 429・0b が 0 件でも、Books の答えは出ていないので照合しない。"""
+        r429 = self._mk_resp(429, {}, text="Try again in 1 seconds.")
+        empty = self._mk_resp(200, {"Items": []})
+        text_hit = self._mk_resp(200, {"Items": [
+            {"itemName": "T", "itemPrice": 1500, "itemUrl": "http://x/t", "availability": 1}
+        ]})
+        with patch.object(fetch_cross_search.requests, "get",
+                          side_effect=[r429, r429, empty, text_hit]) as mock_get, \
+             patch.object(fetch_cross_search.time, "sleep"):
+            result = fetch_cross_search.search_rakuten_tiered(
+                "ブランド ワード", app_id="x", jan_code="4900000000014"
+            )
+        self.assertIsNone(result)
+        self.assertEqual(mock_get.call_count, 3)
+
+    def test_rakuten_books_429_then_ichiba_hit_is_kept(self):
+        """0a が 429 でも 0b の JAN で当たれば、それを使う。"""
+        r429 = self._mk_resp(429, {}, text="Try again in 1 seconds.")
+        ichiba_hit = self._mk_resp(200, {"Items": [
+            {"itemName": "I", "itemPrice": 2000, "itemUrl": "http://x/i", "availability": 1}
+        ]})
+        with patch.object(fetch_cross_search.requests, "get",
+                          side_effect=[r429, r429, ichiba_hit]), \
+             patch.object(fetch_cross_search.time, "sleep"):
+            result = fetch_cross_search.search_rakuten_tiered(
+                "kw", app_id="x", jan_code="4900000000015"
+            )
+        self.assertEqual(result["_match_method"], "jan_ichiba")
 
 
 class CollectTargetsJanTest(unittest.TestCase):
