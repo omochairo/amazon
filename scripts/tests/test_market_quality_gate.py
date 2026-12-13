@@ -367,5 +367,37 @@ class OtherAsinPriceLinkTest(unittest.TestCase):
         self.assertFalse(y["verified"])
 
 
+class JanMatchSkipsTitleChecksTest(unittest.TestCase):
+    """JAN で引いた照合には型番・題名の語の判定をかけない (#12305)。"""
+
+    def _m(self, method, **kw):
+        m = {"title": "ピープル まじまじ 気になるものを観察したい! マジミルミラー", "price": 1320,
+             "url": "https://item.rakuten.co.jp/shop/1/",
+             "search_keyword": "ピープル まじまじ BC-011", "_match_method": method,
+             "matched_asin": "B0GR3L6Q4N"}
+        m.update(kw)
+        return m
+
+    def test_jan_passes_without_model_number_in_title(self):
+        self.assertTrue(market_prices.matched_passes_quality(self._m("jan_ichiba"), 1132))
+        self.assertTrue(market_prices.matched_passes_quality(self._m("jan_books"), 1132))
+        self.assertTrue(market_prices.matched_passes_quality(self._m("jan"), 1132))
+
+    def test_text_match_still_needs_model_number(self):
+        self.assertFalse(market_prices.matched_passes_quality(self._m("text"), 1132))
+        self.assertFalse(market_prices.matched_passes_quality(self._m(None), 1132))
+
+    def test_jan_still_checks_price_band(self):
+        self.assertFalse(market_prices.matched_passes_quality(self._m("jan_ichiba", price=9000), 1132))
+
+    def test_jan_still_checks_other_asin_url_and_used(self):
+        other = self._m("jan_ichiba", url="https://www.amazon.co.jp/dp/B000000000")
+        self.assertFalse(market_prices.matched_passes_quality(other, 1132))
+        used = self._m("jan_ichiba", title="【中古】ピープル まじまじ マジミルミラー")
+        self.assertFalse(market_prices.matched_passes_quality(used, 1132))
+        gone = self._m("jan_ichiba", _gone_at="2026-12-10T00:00:00+00:00")
+        self.assertFalse(market_prices.matched_passes_quality(gone, 1132))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -266,6 +266,10 @@ def load_matched_index(path: pathlib.Path) -> dict[str, dict[str, Any]]:
     return index
 
 
+# fetch_cross_search が JAN で照合したときの _match_method (楽天 Books・楽天市場・Yahoo)
+JAN_MATCH_METHODS = frozenset({"jan_books", "jan_ichiba", "jan"})
+
+
 def matched_passes_quality(
     matched: dict[str, Any],
     amazon_price: int,
@@ -318,6 +322,14 @@ def matched_passes_quality(
     # 「赤ちゃん」の「赤」や「黒 / ブラック」の表記揺れで誤検出の方が多かったので入れない
     if pieces_conflict(amazon_title, title):
         return False
+
+    # JAN (EAN) で引いた照合は同じ商品なので、下の型番・題名の語の判定はかけない (#12305)。
+    # 検索語の型番 (BC-011 など) をショップが題名に書かない・語の言い回しが違うだけで、
+    # 正しい照合が楽天 970 件・Yahoo 1,127 件落ちていた (2026-12-13 の main。記事のある
+    # ASIN では楽天 534・Yahoo 604)。抜き取り 40 件で同じ商品でなかったのは 1〜2 件
+    # (まとめ売り・互換品の出品)。価格帯・別 ASIN の URL・ピース数・中古・消えた商品の判定は残す。
+    if matched.get("_match_method") in JAN_MATCH_METHODS:
+        return True
 
     kw = matched.get("search_keyword") or ""
     kw_tokens = [t for t in re.split(r"\s+", kw) if len(t) >= 2]
