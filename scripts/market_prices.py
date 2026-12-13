@@ -266,6 +266,34 @@ def load_matched_index(path: pathlib.Path) -> dict[str, dict[str, Any]]:
     return index
 
 
+# まとめ売り・互換品・付属品の語 (#12305)。JAN の照合で題名の判定を外すかどうかにだけ使う
+_BUNDLE_OR_ACCESSORY_RE = re.compile(
+    r"(\d+\s*(?:個|点|本|枚|台|箱)?\s*(?:セット|組|入り?)|まとめ(?:売り|買い)?|互換|専用|交換用|替え|"
+    r"ケース|カバー|フィルム|保護|部品|パーツ|付属品|アクセサリ)"
+)
+
+
+def bundle_or_accessory_conflict(amazon_title: str, shop_title: str) -> bool:
+    """ショップの題名にだけ、まとめ売り・互換品・付属品の語があるか。
+
+    Amazon の題名にも同じ語があれば (追加パーツの商品など) 衝突とみなさない。
+    Amazon の題名が無いときは、ショップの題名に語があれば衝突とみなす。
+    """
+    # _normalize_for_match は長音「ー」もハイフンにするので (パーツ → パ-ツ)、ここでは使わない
+    def _norm(t: str) -> str:
+        return unicodedata.normalize("NFKC", html.unescape(t or ""))
+
+    shop_hits = {m.group(0) for m in _BUNDLE_OR_ACCESSORY_RE.finditer(_norm(shop_title))}
+    if not shop_hits:
+        return False
+    amazon_norm = _norm(amazon_title)
+    return any(h not in amazon_norm for h in shop_hits)
+
+
+# fetch_cross_search が JAN で照合したときの _match_method (楽天 Books・楽天市場・Yahoo)
+JAN_MATCH_METHODS = frozenset({"jan_books", "jan_ichiba", "jan"})
+
+
 def matched_passes_quality(
     matched: dict[str, Any],
     amazon_price: int,
@@ -318,6 +346,22 @@ def matched_passes_quality(
     # 「赤ちゃん」の「赤」や「黒 / ブラック」の表記揺れで誤検出の方が多かったので入れない
     if pieces_conflict(amazon_title, title):
         return False
+
+    # JAN (EAN) で引いた照合は同じ商品なので、下の型番・題名の語の判定はかけない (#12305)。
+    # 検索語の型番 (BC-011 など) をショップが題名に書かない・語の言い回しが違うだけで、
+    # 正しい照合が楽天 970 件・Yahoo 1,127 件落ちていた (2026-12-13 の main。記事のある
+    # ASIN では楽天 534・Yahoo 604)。抜き取り 40 件で同じ商品でなかったのは 1〜2 件
+    # (まとめ売り・互換品の出品)。価格帯・別 ASIN の URL・ピース数・中古・消えた商品の判定は残す。
+    # ただし次のときは裏付けが足りないので、今までどおり下の判定をかける (agy のレビュー):
+    #   - Amazon の価格が無い (価格帯で外れ値を弾けない)
+    #   - ショップの題名にだけ、まとめ売り・互換品・付属品の語がある (楽天市場の JAN は自由文検索で、
+    #     JAN を説明に書いた別の出品も当たる)
+    if (
+        matched.get("_match_method") in JAN_MATCH_METHODS
+        and amazon_price > 0
+        and not bundle_or_accessory_conflict(amazon_title, title)
+    ):
+        return True
 
     kw = matched.get("search_keyword") or ""
     kw_tokens = [t for t in re.split(r"\s+", kw) if len(t) >= 2]
