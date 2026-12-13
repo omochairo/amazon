@@ -381,6 +381,21 @@ class JanAttemptObservabilityTest(unittest.TestCase):
         # 呼び出し側が空振りとして記録しないよう、一時的な失敗に数えられている
         self.assertGreater(fetch_cross_search._TRANSIENT_FAILURES, before)
 
+    def test_rakuten_jan_parse_error_counts_as_transient(self):
+        """通信以外の例外で JAN が終わっても一時的な失敗に数える (空振りとして記録させない)。"""
+        broken = self._mk_resp(200, None)
+        broken.json.side_effect = KeyError("Items")
+        before = fetch_cross_search._TRANSIENT_FAILURES
+        with patch.object(fetch_cross_search.requests, "get",
+                          side_effect=[broken, broken]) as mock_get, \
+             patch.object(fetch_cross_search.time, "sleep"):
+            result = fetch_cross_search.search_rakuten_tiered(
+                "kw", app_id="x", jan_code="4900000000016"
+            )
+        self.assertIsNone(result)
+        self.assertEqual(mock_get.call_count, 2)
+        self.assertGreater(fetch_cross_search._TRANSIENT_FAILURES, before)
+
     def test_rakuten_books_429_then_ichiba_zero_still_stops(self):
         """0a が 429・0b が 0 件でも、Books の答えは出ていないので照合しない。"""
         r429 = self._mk_resp(429, {}, text="Try again in 1 seconds.")

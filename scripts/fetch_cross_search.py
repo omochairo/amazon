@@ -540,6 +540,17 @@ def _jan_failed_transiently(jan_attempt: str) -> bool:
     return jan_attempt in _JAN_TRANSIENT_ATTEMPTS
 
 
+def _count_transient_if_missed(failures_at_start: int) -> None:
+    """JAN の段で止めたのに _TRANSIENT_FAILURES が増えていなければ 1 足す。
+
+    通信以外の例外 (応答の読み取りの不具合など) は _get を通らないので数えられない。
+    数えないと呼び出し側が空振りとして記録し、その商品を 14 日探し直さなくなる。
+    """
+    global _TRANSIENT_FAILURES
+    if _TRANSIENT_FAILURES == failures_at_start:
+        _TRANSIENT_FAILURES += 1
+
+
 def search_rakuten_tiered(keyword, app_id, access_key="", aff_id="", jan_code="", amazon_title="", asin=""):
     """楽天で階層的検索を行う (JAN優先 → Books → Ichiba → Shortened Ichiba)
 
@@ -560,6 +571,7 @@ def search_rakuten_tiered(keyword, app_id, access_key="", aff_id="", jan_code=""
     jan_attempt = "no_jan" if not jan_code else "jan_skipped"
     # 0a・0b のどちらかが一時的な失敗なら、もう片方が 0 件でも JAN の答えは出ていない
     jan_transient = False
+    failures_at_start = _TRANSIENT_FAILURES
 
     # Stage 0a: JAN 直引き (Rakuten Books `isbnjan`)
     if jan_code:
@@ -627,6 +639,7 @@ def search_rakuten_tiered(keyword, app_id, access_key="", aff_id="", jan_code=""
                 f"Rakuten: JAN={jan_code} の検索が一時的な失敗 ({jan_attempt}) で終わったので、"
                 f"商品名の照合はせず次の回に回す (#12305)"
             )
+            _count_transient_if_missed(failures_at_start)
             return None
 
     # テキスト検索 (Stage 1〜3) は同じ keyword を使う。'Playmobil X F-150' の 'X' のような
@@ -821,6 +834,7 @@ def search_yahoo(keyword, client_id, sid="", pid="", jan_code="", amazon_title="
     """
     jan_code = _to_ean13(jan_code)
     jan_attempt = "no_jan" if not jan_code else "jan_skipped"
+    failures_at_start = _TRANSIENT_FAILURES
     if jan_code:
         status_out: list[int] = []
         try:
@@ -848,6 +862,7 @@ def search_yahoo(keyword, client_id, sid="", pid="", jan_code="", amazon_title="
                 f"Yahoo: JAN={jan_code} の検索が一時的な失敗 ({jan_attempt}) で終わったので、"
                 f"商品名の照合はせず次の回に回す (#12305)"
             )
+            _count_transient_if_missed(failures_at_start)
             return None
         time.sleep(1.0)  # Yahoo rate limit: 1 query/sec
 
