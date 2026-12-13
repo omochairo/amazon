@@ -5039,6 +5039,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   text-align: left;
 }
 .post-content .price-history-block .price-history-spark {
+  max-width: 100%; /* 図は幅 300 の固定なので、320px の画面で枠を越える */
   display: block;
   margin: 0 auto;
   color: #2563eb;
