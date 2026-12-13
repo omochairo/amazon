@@ -362,6 +362,25 @@ class JanAttemptObservabilityTest(unittest.TestCase):
         self.assertIsNone(result)
         self.assertEqual(mock_get.call_count, 1)
 
+    def test_yahoo_jan_broken_200_stops_before_text(self):
+        """200 でも本文が読めなければ 0 件と取り違えず止める (#12305)。"""
+        broken = MagicMock(); broken.status_code = 200; broken.text = "<html>"
+        broken.json.side_effect = ValueError("not json")
+        text = MagicMock(); text.status_code = 200; text.json.return_value = {"hits": [
+            {"name": "T", "price": 1500, "url": "http://y/t",
+             "image": {"medium": "http://i"}, "inStock": True, "shipping": {"code": 2}}
+        ]}
+        before = fetch_cross_search._TRANSIENT_FAILURES
+        with patch.object(fetch_cross_search.requests, "get",
+                          side_effect=[broken, text]) as mock_get, \
+             patch.object(fetch_cross_search.time, "sleep"):
+            result = fetch_cross_search.search_yahoo(
+                "kw", "appid", jan_code="4900000000023"
+            )
+        self.assertIsNone(result)
+        self.assertEqual(mock_get.call_count, 1)
+        self.assertGreater(fetch_cross_search._TRANSIENT_FAILURES, before)
+
     def test_rakuten_jan_429_stops_before_text(self):
         """0a・0b とも 429 (再試行込み) なら商品名の照合をせず None (#12305)。
         Osmo Coding Starter Kit に楽天ブックスの句集が付いたのはこの道。"""

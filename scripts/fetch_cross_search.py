@@ -571,6 +571,7 @@ def search_rakuten_tiered(keyword, app_id, access_key="", aff_id="", jan_code=""
     jan_attempt = "no_jan" if not jan_code else "jan_skipped"
     # 0a・0b のどちらかが一時的な失敗なら、もう片方が 0 件でも JAN の答えは出ていない
     jan_transient = False
+    transient_reason = ""  # ログ用。0b の jan_zero で 0a の失敗の理由を上書きしない
     failures_at_start = _TRANSIENT_FAILURES
 
     # Stage 0a: JAN 直引き (Rakuten Books `isbnjan`)
@@ -594,7 +595,9 @@ def search_rakuten_tiered(keyword, app_id, access_key="", aff_id="", jan_code=""
                     logger.info(f"Rakuten Stage0a (Books isbnjan={jan_code}): 0 hits")
             else:
                 jan_attempt = _classify_http_status(resp.status_code)
-                jan_transient = jan_transient or _jan_failed_transiently(jan_attempt)
+                if _jan_failed_transiently(jan_attempt):
+                    jan_transient = True
+                    transient_reason = transient_reason or jan_attempt
                 logger.warning(
                     f"Rakuten Stage0a failed (Books isbnjan={jan_code}): "
                     f"HTTP {resp.status_code} {resp.text[:200]}"
@@ -603,6 +606,7 @@ def search_rakuten_tiered(keyword, app_id, access_key="", aff_id="", jan_code=""
         except Exception as e:
             jan_attempt = "jan_error"
             jan_transient = True
+            transient_reason = transient_reason or jan_attempt
             logger.error(f"Rakuten Stage0a error: {e}")
 
         # Stage 0b: JAN を Ichiba の keyword に投入
@@ -626,17 +630,20 @@ def search_rakuten_tiered(keyword, app_id, access_key="", aff_id="", jan_code=""
                     logger.info(f"Rakuten Stage0b (keyword=JAN:{ichiba_jan}): 0 hits")
             else:
                 jan_attempt = _classify_http_status(resp.status_code)
-                jan_transient = jan_transient or _jan_failed_transiently(jan_attempt)
+                if _jan_failed_transiently(jan_attempt):
+                    jan_transient = True
+                    transient_reason = transient_reason or jan_attempt
                 logger.warning(f"Rakuten Stage0b failed (keyword=JAN:{ichiba_jan}): HTTP {resp.status_code} {resp.text[:200]}")
             time.sleep(RAKUTEN_REQUEST_INTERVAL)
         except Exception as e:
             jan_attempt = "jan_error"
             jan_transient = True
+            transient_reason = transient_reason or jan_attempt
             logger.error(f"Rakuten Stage0b error: {e}")
 
         if jan_transient:
             logger.info(
-                f"Rakuten: JAN={jan_code} の検索が一時的な失敗 ({jan_attempt}) で終わったので、"
+                f"Rakuten: JAN={jan_code} の検索が一時的な失敗 ({transient_reason}) で終わったので、"
                 f"商品名の照合はせず次の回に回す (#12305)"
             )
             _count_transient_if_missed(failures_at_start)
@@ -837,9 +844,13 @@ def search_yahoo(keyword, client_id, sid="", pid="", jan_code="", amazon_title="
     failures_at_start = _TRANSIENT_FAILURES
     if jan_code:
         status_out: list[int] = []
+        jan_raised = False
         try:
             items = _yahoo_query("", client_id, sid, pid, jan_code=jan_code, out_status=status_out)
         except Exception as e:
+            # 200 の後に本文の読み取りで落ちた場合も status_out には 200 が入っているので、
+            # 例外が出たことを別に覚えておく (0 件と取り違えて商品名の照合に進まない。#12305)
+            jan_raised = True
             logger.error(f"Yahoo JAN error for '{jan_code}': {e}")
             items = []
         items = _filter_text_candidates(items, "", "yahoo", asin)
@@ -851,7 +862,7 @@ def search_yahoo(keyword, client_id, sid="", pid="", jan_code="", amazon_title="
             best["_jan_attempt"] = "jan"
             return best
         # JAN miss の原因を分類
-        if not status_out:
+        if jan_raised or not status_out:
             jan_attempt = "jan_error"
         elif status_out[0] != 200:
             jan_attempt = _classify_http_status(status_out[0])
