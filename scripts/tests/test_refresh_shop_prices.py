@@ -431,18 +431,20 @@ class RunTest(unittest.TestCase):
         self.assertEqual((calls, stats["rakuten"]["skipped"], e["_recheck_skips"]), ([], 1, 1))
         self.assertNotIn("_page_live_at", e)
 
-    def test_rakuten_books_by_title_is_not_gone_on_search_miss(self):
-        # 商品名の検索に当たらないだけかもしれないので、消えたとはしない
+    def test_rakuten_books_by_title_is_gone_on_search_miss_but_not_on_400(self):
+        # 検索が答えて 2 回見つからなければ消えた (ページは開いても「ご注文できない商品」だった)
         e = {"matched_asin": "B0AAAAAAAA", "url": B_URL, "title": "ほん", "_match_method": "text",
              "_recheck_misses": 1}
-        stats, calls = self._run_one(e, rsp.MISSING, rsp.PAGE_GONE, shop="rakuten")
-        self.assertEqual((calls, stats["rakuten"]["missing_live"]), ([], 1))
-        self.assertNotIn("_gone_at", e)
-        # 400 などが続いて「見つからない」に繰り上がっても、消えたとはしない
+        stats, calls = self._run_one(e, rsp.MISSING, rsp.PAGE_LIVE, shop="rakuten")
+        self.assertEqual((calls, stats["rakuten"]["gone"]), ([], 1))
+        self.assertIn("_gone_at", e)
+        # 400 などが続いても見つからないに数えない。次の 1 回の空振りで消えたとしないため
         e3 = {"matched_asin": "B0AAAAAAAA", "url": B_URL, "title": "ほん", "_match_method": "text",
-              "_recheck_misses": 1, "_recheck_skips": rsp.SKIPS_BEFORE_MISSING - 1}
+              "_recheck_misses": 0, "_recheck_skips": rsp.SKIPS_BEFORE_MISSING - 1}
         stats, calls = self._run_one(e3, rsp.SKIPPED, rsp.PAGE_GONE, shop="rakuten")
-        self.assertEqual((calls, stats["rakuten"]["missing_live"]), ([], 1))
+        self.assertEqual((calls, stats["rakuten"]["skipped_live"], e3["_recheck_misses"]), ([], 1, 0))
+        stats, _ = self._run_one(e3, rsp.MISSING, rsp.PAGE_GONE, shop="rakuten")
+        self.assertEqual(stats["rakuten"]["missing"], 1)
         self.assertNotIn("_gone_at", e3)
         # 市場は 400 が続けば API の結果だけで gone まで進む
         e4 = _ichiba(_recheck_misses=1, _recheck_skips=rsp.SKIPS_BEFORE_MISSING - 1)
