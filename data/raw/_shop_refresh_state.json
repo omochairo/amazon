@@ -1,21 +1,21 @@
 {
   "first_write_at": "2026-11-28T17:36:03.496328+00:00",
-  "last_run_jst": "2026-12-12",
-  "last_run_at": "2026-12-12T02:55:32.780232+00:00",
+  "last_run_jst": "2026-12-13",
+  "last_run_at": "2026-12-13T01:15:51.643755+00:00",
   "stats": {
     "rakuten": {
-      "skipped": 6,
-      "missing_live": 59,
-      "found": 367,
-      "missing": 27,
+      "skipped_live": 6,
+      "missing_live": 27,
+      "found": 395,
+      "missing": 31,
       "left": 0
     },
     "yahoo": {
-      "missing_live": 15,
-      "found": 255,
-      "gone": 6,
-      "missing": 12,
-      "left": 176
+      "gone": 5,
+      "missing_live": 6,
+      "found": 363,
+      "missing": 8,
+      "left": 82
     }
   }
 }
