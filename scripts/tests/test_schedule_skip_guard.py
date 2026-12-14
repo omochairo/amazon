@@ -151,3 +151,46 @@ def test_main_prints_output_line(monkeypatch, capsys):
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps([])))
     assert g.main(["--run-id", "1", "--repo", "o/r"]) == 0
     assert capsys.readouterr().out.strip() == "skip=false"
+
+
+def test_schedule_skips_when_k8_dispatch_alive():
+    # 12-14 の実例: 前日 11:00 UTC の K8 の回は guard に飛ばされた (post=skipped) が run は success。
+    # 予備の schedule が 12-14 02:20 UTC に来たら、K8 が生きているので投稿しない
+    at = datetime(2026, 12, 14, 2, 20, tzinfo=timezone.utc)
+    runs = [run(2, "2026-12-13T11:00:01Z"), run(1, "2026-12-13T02:35:18Z", event="schedule")]
+    assert ids(g.recent_dispatches(runs, 99, 22, at)) == [2]
+
+
+def test_dispatch_alive_ignores_old_failed_dry_and_schedule():
+    at = datetime(2026, 12, 14, 2, 20, tzinfo=timezone.utc)
+    runs = [
+        run(99, "2026-12-14T02:19:00Z"),                                   # 自分
+        run(3, "2026-12-13T11:00:01Z", conclusion="failure"),              # K8 の回が失敗した日は予備が出す
+        run(4, "2026-12-13T11:00:01Z", title="SNS Publish (dry-run)"),
+        run(5, "2026-12-13T11:00:01Z", event="schedule"),
+        run(6, "2026-12-12T11:00:01Z"),                                    # 前の日の K8 の回 (39 時間前)
+    ]
+    assert g.recent_dispatches(runs, 99, 22, at) == []
+    # 0 は見ない (K8 の起動そのものの guard)
+    assert g.recent_dispatches([run(2, "2026-12-13T11:00:01Z")], 99, 0, at) == []
+
+
+def test_main_dispatch_hours_skips_without_job_lookup(monkeypatch, capsys):
+    now = datetime.now(timezone.utc)
+    recent = (now - g.timedelta(hours=9)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps([run(5, recent)])))
+    monkeypatch.setattr(g, "gh_job_conclusions",
+                        lambda repo: (lambda rid: {"guard": "success", "post": "skipped"}))
+    assert g.main(["--run-id", "1", "--repo", "o/r", "--hours", "22", "--dispatch-hours", "22"]) == 0
+    assert capsys.readouterr().out.strip() == "skip=true"
+    # dispatch の回 (--dispatch-hours 0) は従来どおり投稿だけを見る
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps([run(5, recent)])))
+    assert g.main(["--run-id", "1", "--repo", "o/r", "--hours", "20", "--dispatch-hours", "0"]) == 0
+    assert capsys.readouterr().out.strip() == "skip=false"
+
+
+def test_workflow_schedule_guard_checks_k8_dispatch():
+    for wf in ("69-diagram-post.yml", "20-sns-publish.yml"):
+        step = _guard(wf)["steps"][-1]
+        assert step["env"]["DISPATCH_HOURS"] == "${{ github.event_name == 'schedule' && '22' || '0' }}", wf
+        assert '--dispatch-hours "$DISPATCH_HOURS"' in step["run"], wf

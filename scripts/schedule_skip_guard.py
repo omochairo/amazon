@@ -8,6 +8,11 @@ omochairo の定時起動は 8〜17 時間遅れ、一部は間引かれる (12-
 - K8 の起動 (--hours 20): 予備の schedule が遅れて出した後なら飛ばす
   (12-11 に 20 の予備が 17 時間遅れの 13:11 JST に投稿し、20:00 の K8 の回と重なりかけた)
   K8 の起動は毎日同じ時刻なので、前の日の K8 の回 (24 時間前) では飛ばない
+- 予備の schedule は、さらに K8 の起動 (dispatch) が直近 --dispatch-hours 時間 (22) に success で
+  終わっていれば、投稿の有無を問わず飛ばす。K8 が動いている間は予備が投稿しない
+  (12-11〜12-14 の実測: 予備が前日の投稿から 22 時間を過ぎて先に投稿し、K8 の回が毎日 guard に
+  飛ばされていた。20 は 11〜13 時 JST、69 は 2〜3 時 JST に出ていた)
+  K8 の回が失敗した日 (run が failure) は数えないので、予備が出す
 投稿のジョブが success でも候補なしで出さなかった回は投稿と数える (出さない側に倒れるだけ)。
 人が force=true で起動した回は判定しない (ワークフロー側の if)。
 
@@ -78,15 +83,42 @@ def recent_posts(runs: list[dict], run_id: int, hours: float, now: datetime,
     return out
 
 
+def recent_dispatches(runs: list[dict], run_id: int, hours: float, now: datetime) -> list[dict]:
+    """K8 の起動が生きている印: 自分以外の dispatch の run で、success で終わり、dry-run でなく、
+    hours 時間以内に作られたもの。投稿したか (guard に飛ばされたか) は問わない。"""
+    if hours <= 0:
+        return []
+    cutoff = now - timedelta(hours=hours)
+    out = []
+    for r in runs:
+        if int(r.get("databaseId") or 0) == run_id or r.get("event") != "workflow_dispatch":
+            continue
+        if r.get("conclusion") != "success" or DRY_RUN_MARK in (r.get("displayTitle") or ""):
+            continue
+        ts = r.get("createdAt")
+        if ts and _parse(ts) >= cutoff:
+            out.append(r)
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--run-id", type=int, required=True, help="自分の run (github.run_id)")
     ap.add_argument("--repo", required=True, help="owner/name (各 run の投稿ジョブの結果を見る)")
     ap.add_argument("--hours", type=float, default=20.0)
     ap.add_argument("--post-job", default="post", help="投稿するジョブの名前")
+    ap.add_argument("--dispatch-hours", type=float, default=0.0,
+                    help="この時間内に K8 の起動 (dispatch) が success で終わっていれば飛ばす (0 で見ない。予備の schedule 用)")
     args = ap.parse_args(argv)
     runs = json.load(sys.stdin)
-    hits = recent_posts(runs, args.run_id, args.hours, datetime.now(timezone.utc),
+    now = datetime.now(timezone.utc)
+    alive = recent_dispatches(runs, args.run_id, args.dispatch_hours, now)
+    if alive:
+        r = alive[0]
+        print(f"K8 の起動あり: run {r.get('databaseId')} {r.get('createdAt')}", file=sys.stderr)
+        print("skip=true")
+        return 0
+    hits = recent_posts(runs, args.run_id, args.hours, now,
                         args.post_job, gh_job_conclusions(args.repo))
     for r in hits:
         print(f"直近の投稿: run {r.get('databaseId')} ({r.get('event')}) {r.get('createdAt')}", file=sys.stderr)
