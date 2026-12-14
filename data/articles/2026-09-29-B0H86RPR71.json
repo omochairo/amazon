@@ -77,6 +77,18 @@
     {
       "question": "バタースクイーズ 2本セットの素材は何ですか？",
       "answer": "本製品にはEVA（エチレン・酢酸ビニル共重合体）素材が採用されており、無毒・無臭で肌に優しい作りです。"
+    },
+    {
+      "question": "バタースクイーズの「本物」はどれですか？見分け方はありますか？",
+      "answer": "バタースクイーズには「この会社の品が本家」と言える元祖のメーカーは確認できませんでした。手ざわりや色では見分けられないため、メーカー名・販売元、素材、対象年齢の表示があるかを確かめて選ぶのが確実です。本品は販売元がYDS-直営店、素材はEVAと表示されています（対象年齢の記載はありません）。"
+    },
+    {
+      "question": "バタースクイーズはダイソーで売っていますか？",
+      "answer": "ダイソーにもバターの形をしたスクイーズ「ムギュ（バター）」があり、2026年12月にダイソーの公式通販への掲載が確認されています。こちらは1個入りで、素材はポリウレタン、大きさは約13cmです。本品はEVA素材で、バターと金油棒の2本セットという違いがあります。"
+    },
+    {
+      "question": "本物のバターと間違えて子どもが口に入れる心配はありませんか？",
+      "answer": "消費者庁は、お菓子やパンなど食品に似た形のスクイーズは乳幼児が口に入れて誤飲・窒息するおそれがあるとして注意を呼びかけています。食べ物ではないことを伝え、遊んだ後は小さな子どもの手の届かない場所にしまいましょう。"
     }
   ],
   "product": {
@@ -215,6 +227,39 @@
       "author": "第三者",
       "conflict_of_interest": "none",
       "notes": "音フェチとしての楽しみ方が紹介されている。"
+    },
+    {
+      "id": "src-6",
+      "name": "スクイーズノート「バタースクイーズの本物の見分け方は？」",
+      "url": "https://sukuizu-note.com/butter-squishy-honmono/",
+      "tier": "medium",
+      "evidence_type": "secondary",
+      "published_at": "",
+      "author": "第三者",
+      "conflict_of_interest": "none",
+      "notes": "本家と言える1社は確認できず、見分けられるのはメーカー名・販売元・素材・対象年齢の表示の有無。"
+    },
+    {
+      "id": "src-7",
+      "name": "TOREMY「バタースクイーズはダイソーにある？」",
+      "url": "https://toremy.net/butter-squeeze/",
+      "tier": "medium",
+      "evidence_type": "secondary",
+      "published_at": "",
+      "author": "第三者",
+      "conflict_of_interest": "none",
+      "notes": "ダイソーの「ムギュ（バター）」が2026年12月14日時点でダイソーネットストアに掲載。大きさ13.2×3.8×3.8cm、材質ポリウレタン。"
+    },
+    {
+      "id": "src-8",
+      "name": "消費者庁「スクイーズによる事故に注意!」",
+      "url": "https://www.caa.go.jp/policies/policy/consumer_safety/caution/caution_089/",
+      "tier": "high",
+      "evidence_type": "primary",
+      "published_at": "",
+      "author": "消費者庁",
+      "conflict_of_interest": "none",
+      "notes": "食品に似た形状のスクイーズは乳幼児が誤飲・窒息するおそれがあるため、口に入れさせず手の届かない場所に保管するよう注意喚起。"
     }
   ],
   "claims": [
@@ -262,6 +307,36 @@
       ],
       "cross_checked": false,
       "notes": "販売ページの公式説明に基づく"
+    },
+    {
+      "claim": "バタースクイーズに本家と言える元祖のメーカーは確認できず、本物かどうかは表示（販売元・素材・対象年齢）で確かめる",
+      "category": "quality",
+      "confidence": "medium",
+      "supporting_source_ids": [
+        "src-6"
+      ],
+      "cross_checked": false,
+      "notes": "第三者の解説記事に基づく"
+    },
+    {
+      "claim": "ダイソーにもバター形のスクイーズ「ムギュ（バター）」（ポリウレタン・1個入り）がある",
+      "category": "quality",
+      "confidence": "medium",
+      "supporting_source_ids": [
+        "src-7"
+      ],
+      "cross_checked": false,
+      "notes": "2026年12月時点の第三者記事に基づく"
+    },
+    {
+      "claim": "食品に似た形のスクイーズは乳幼児の誤飲・窒息のおそれがある",
+      "category": "safety",
+      "confidence": "high",
+      "supporting_source_ids": [
+        "src-8"
+      ],
+      "cross_checked": false,
+      "notes": "消費者庁の注意喚起に基づく"
     }
   ],
   "technical_specs": {
