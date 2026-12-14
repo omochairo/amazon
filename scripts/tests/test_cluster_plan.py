@@ -246,3 +246,48 @@ def test_real_plan_loads():
     for c in clusters:
         assert c.search and c.target_articles > 0, c.key
     assert len({c.key for c in clusters}) == len(clusters)
+
+
+def _per(per, asin, title, fetched="2026-11-20T00:00:00+00:00", status=None):
+    d = per / asin
+    d.mkdir(parents=True, exist_ok=True)
+    doc = {"asin": asin, "fetched_at": fetched, "item": {"asin": asin, "title": title}}
+    if status:
+        doc["status"] = status
+    (d / "amazon.json").write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+
+
+def test_open_clusters_drop_reached_and_expired(tmp_path):
+    # C4: 目標に届いた予定・期限切れの予定には出典の枠を使わない
+    clusters = cp.load(_plan(tmp_path))
+    arts = tmp_path / "articles"
+    arts.mkdir()
+    _article(arts, "B0A0000001", "室内 滑り台")
+    _article(arts, "B0A0000002", "子供 トランポリン")
+    assert [c.key for c in cp.open_clusters(clusters, TODAY, articles_dir=arts)] == ["water"]
+    assert [c.key for c in cp.open_clusters(clusters, TODAY, counts={"indoor": 1})] == ["indoor", "water"]
+
+
+def test_backlog_asins_order_and_filters(tmp_path):
+    # C4: 商品データのある未記事の商品から、予定に当たるものを急ぐ予定 → 新しい順で返す
+    clusters = cp.load(_plan(tmp_path))
+    per = tmp_path / "per"
+    _per(per, "B0A0000001", "ビニールプール 子供", fetched="2026-11-25T00:00:00+00:00")
+    _per(per, "B0A0000002", "室内 滑り台 折りたたみ", fetched="2026-11-01T00:00:00+00:00")
+    _per(per, "B0A0000003", "子供 トランポリン", fetched="2026-11-10T00:00:00+00:00")
+    _per(per, "B0A0000004", "シルバニアファミリー 滑り台")           # exclude で外れる
+    _per(per, "B0A0000005", "水鉄砲", status="gone")                  # 出品終了
+    _per(per, "B0A0000006", "")                                      # 題名なし
+    _per(per, "B0A0000007", "ブロック おもちゃ")                       # 当たらない
+    _per(per, "B0A0000008", "水鉄砲 子供")                             # 既存記事 (exclude)
+    (per / "B0A0000009").mkdir()                                     # 商品データなし
+    got = cp.backlog_asins(cp.active(clusters, TODAY), TODAY, per_dir=per, exclude={"B0A0000008"})
+    assert got == [("B0A0000003", "indoor"), ("B0A0000002", "indoor"), ("B0A0000001", "water")]
+    assert cp.backlog_asins([], TODAY, per_dir=per) == []
+    assert cp.backlog_asins(clusters, TODAY, per_dir=tmp_path / "missing") == []
+
+
+def test_real_plan_outdoor_matches_kick_scooter():
+    clusters = cp.load()
+    hit = cp.match_item({"title": "R1 ラングススクーター キックスクーター"}, clusters, TODAY)
+    assert hit is not None and hit.key == "outdoor-play"

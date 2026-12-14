@@ -761,6 +761,34 @@ class DailySpendCapTest(unittest.TestCase):
         self.assertEqual(len(attempts), 5)
 
 
+    def test_cluster_items_follow_waiting_items(self):
+        # navi-brain#218 C4: 待たせている商品 → まとめの予定の商品 (上限まで) → その他
+        order = []
+
+        def _ok(asin, api_key, base, max_sources=8, dry_run=False):
+            order.append(asin)
+            return {"asin": asin, "status": "ok", "sources": 2}
+
+        pool = ["B0A0000001", "B0A0000002", "B0A0000003", "B0A0000004", "B0A0000005"]
+        prio = {"B0A0000005": 0}
+        rows = [("B0A0000003", "indoor"), ("B0A0000004", "indoor"), ("B0A0000001", "water")]
+        argv = ["prog", "--pool", "--bands", "zero", "--base", str(self.base),
+                "--max-queries", "10", "--monthly-budget", "0", "--cluster-max", "2"]
+        with mock.patch.dict(os.environ, {"TAVILY_API_KEY": "k", "GITHUB_ACTIONS": ""}), \
+                mock.patch.object(F, "_pickable_pool", return_value=pool), \
+                mock.patch.dict(F._cluster_cache, {"rows": rows}), \
+                mock.patch.object(F, "_waiting_priority", return_value=prio), \
+                mock.patch.object(F._sc, "score_asin", lambda a, base: {"band": "zero"}), \
+                mock.patch.object(F, "fetch_for_asin", _ok), \
+                mock.patch.object(F, "_is_fresh", return_value=False), \
+                mock.patch.object(F.time, "sleep", lambda *_: None), \
+                mock.patch.object(sys, "argv", argv):
+            self.assertEqual(F._cli(), 0)
+        # 前に出るのは予定をまたいで交互に 2 件 (indoor の先頭 → water の先頭)
+        self.assertEqual(order[0], "B0A0000005")
+        self.assertEqual(set(order[1:3]), {"B0A0000003", "B0A0000001"})
+        self.assertEqual(sorted(order[3:]), ["B0A0000002", "B0A0000004"])
+
     def test_waiting_first_party_and_rewrite_are_collected_first(self):
         # #9199: 生成が第三者ソース待ちで止まっている first-party → 書き直し待ち →
         # unfetched → その他 の順。日次上限の外に落ちると待ったまま記事にならない。
@@ -827,6 +855,44 @@ class PickablePoolTest(unittest.TestCase):
                     {"asin": "B0DDDDDDD4", "old_slug": "2026-05-30-B0DDDDDDD4"})
         pathlib.Path("data/articles/2026-05-30-B0DDDDDDD4.json").write_text("{}")
         self.assertEqual(F._pickable_pool(), ["B0DDDDDDD4"])
+
+    def test_cluster_backlog_items_join_the_pool(self):
+        # navi-brain#218 C4: 予定表に当たる未記事の商品は、amazon.json の窓から落ちても候補に入る
+        d = pathlib.Path("data/raw/per_asin/B0FFFFFFF6")
+        d.mkdir(parents=True)
+        self._write(str(d / "amazon.json"),
+                    {"asin": "B0FFFFFFF6", "fetched_at": "2026-12-01T00:00:00+00:00",
+                     "item": {"asin": "B0FFFFFFF6", "title": "ジャングルジム 室内 子供",
+                              "seller": "Amazon.co.jp", "availability": "在庫あり。"}})
+        h = pathlib.Path("data/raw/per_asin/B0HHHHHHH8")
+        h.mkdir(parents=True)
+        self._write(str(h / "amazon.json"),  # 転売の兆候のある出品は入れない
+                    {"asin": "B0HHHHHHH8", "fetched_at": "2026-12-01T00:00:00+00:00",
+                     "item": {"asin": "B0HHHHHHH8", "title": "室内 滑り台", "seller": "Amazon.co.jp",
+                              "availability": "残り1点 ご注文はお早めに"}})
+        e = pathlib.Path("data/raw/per_asin/B0GGGGGGG7")
+        e.mkdir(parents=True)
+        self._write(str(e / "amazon.json"),
+                    {"asin": "B0GGGGGGG7", "item": {"asin": "B0GGGGGGG7", "title": "ブロック"}})
+        self.assertEqual(F._pickable_pool(), ["B0FFFFFFF6"])
+        self.assertEqual([a for a, _ in F._cluster_cache["rows"]], ["B0FFFFFFF6"])
+
+    def test_cluster_promoted_caps_in_plan_order(self):
+        rows = [("B0A0000003", "indoor"), ("B0A0000009", "indoor"),
+                ("B0A0000001", "water"), ("B0A0000002", "water")]
+        targets = ["B0A0000001", "B0A0000002", "B0A0000003"]
+        # 予定をまたいで交互に (indoor → water)
+        self.assertEqual(F.cluster_promoted(targets, rows, 2), {"B0A0000003", "B0A0000001"})
+        self.assertEqual(F.cluster_promoted(targets, rows, 0), set())
+        # 同じ予定の中は rank (ブランドの格) が先
+        rows2 = [("B0A0000004", "indoor"), ("B0A0000005", "indoor"), ("B0A0000006", "indoor")]
+        rank = {"B0A0000004": 4, "B0A0000005": 4, "B0A0000006": 1}.get
+        self.assertEqual(F.cluster_promoted(["B0A0000004", "B0A0000005", "B0A0000006"], rows2, 2, rank=rank),
+                         {"B0A0000006", "B0A0000004"})
+        # 集めたばかり・すでに前にいる商品は枠を使わない (使うと毎回同じ商品が枠を取る)
+        self.assertEqual(F.cluster_promoted(["B0A0000004", "B0A0000005", "B0A0000006"], rows2, 2, rank=rank,
+                                            skip={"B0A0000006"}.__contains__),
+                         {"B0A0000004", "B0A0000005"})
 
     def test_waiting_priority_puts_first_party_before_rewrite(self):
         pathlib.Path("data/rewrite_queue").mkdir(parents=True)
