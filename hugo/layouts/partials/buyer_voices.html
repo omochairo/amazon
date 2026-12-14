@@ -35,7 +35,9 @@
   </div>
   {{- end }}
   {{- end }}
+  {{- $total := 0 -}}
+  {{- range $groups }}{{ range (index $v .key) }}{{ $total = add $total .count }}{{ end }}{{ end -}}
   {{- $collected := time.AsTime $v.collected_on }}
-  <p class="buyer-voices__note">{{ $collected.Year }} 年 {{ int $collected.Month }} 月 {{ $collected.Day }} 日に、{{ $v.scope }}から集めた声を要点にまとめています。件数は見つかった範囲の数です。{{ with $v.excluded_promotions }}宣伝の投稿（{{ . }} 件）は数えていません。{{ end }}</p>
+  <p class="buyer-voices__note">{{ $collected.Year }} 年 {{ int $collected.Month }} 月 {{ $collected.Day }} 日に、{{ $v.scope }}から集めた声を要点にまとめています。件数は見つかった範囲の数です。{{ if lt $total 3 }}まだ声が少ないので、参考程度にご覧ください。{{ end }}{{ with $v.excluded_promotions }}宣伝の投稿（{{ . }} 件）は数えていません。{{ end }}</p>
 </section>
 {{- end -}}
