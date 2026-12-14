@@ -204,3 +204,37 @@ def test_candidates_prefer_comes_first(tmp_path):
     put(per, "B0AAAAAAA3", TWO, fetched="2026-09-01T00:00:00+00:00")
     got = sb.candidates(set(), 2, per_dir=str(per), checked={"B0AAAAAAA2"}, prefer={"B0AAAAAAA2"})
     assert got == ["B0AAAAAAA2", "B0AAAAAAA1"]
+
+
+def test_candidates_prefer_rank_orders_clusters(tmp_path):
+    # 急ぐ予定 (順位 0) の古い商品が、急がない予定 (順位 1) の新しい商品より前。見たことのある商品は後
+    per = tmp_path / "per"
+    put(per, "B0AAAAAAA1", TWO, fetched="2026-11-30T00:00:00+00:00")
+    put(per, "B0AAAAAAA2", TWO, fetched="2026-07-01T00:00:00+00:00")
+    put(per, "B0AAAAAAA3", TWO, fetched="2026-12-01T00:00:00+00:00")
+    put(per, "B0AAAAAAA4", TWO, fetched="2026-12-02T00:00:00+00:00")
+    got = sb.candidates(set(), 4, per_dir=str(per), checked={"B0AAAAAAA4"},
+                        prefer={"B0AAAAAAA1": 1, "B0AAAAAAA2": 0, "B0AAAAAAA4": 0})
+    assert got == ["B0AAAAAAA2", "B0AAAAAAA1", "B0AAAAAAA4", "B0AAAAAAA3"]
+
+
+def test_backlog_cluster_order_and_origin(lane, monkeypatch):
+    # 予定表の急ぐ順で選び、出自に予定の key を残す
+    import cluster_plan
+    _backlog_setup(lane, monkeypatch)
+    seen = {}
+
+    def fake_candidates(ex, cap, **kw):
+        seen.update(kw["prefer"])
+        return ["B0AAAAAAA2", "B0AAAAAAA3"]
+    monkeypatch.setattr(sb, "candidates", fake_candidates)
+    monkeypatch.setattr(cluster_plan, "load", lambda *a, **k: [])
+    monkeypatch.setattr(cluster_plan, "open_clusters", lambda *a, **k: [])
+    monkeypatch.setattr(cluster_plan, "backlog_asins", lambda *a, **k: [
+        ("B0AAAAAAA2", "urgent"), ("B0AAAAAAA4", "later"), ("B0AAAAAAA5", "urgent")])
+    got = []
+    orig = wl.backlog_origins
+    monkeypatch.setattr(wl, "backlog_origins", lambda *a, **k: got.extend(orig(*a, **k)) or [])
+    lane.run(Writer([wresult(article("B0AAAAAAA1"))]), "--max-articles", "1")
+    assert seen == {"B0AAAAAAA2": 0, "B0AAAAAAA4": 1, "B0AAAAAAA5": 0}
+    assert [o.get("cluster") for o in got] == ["urgent", None]

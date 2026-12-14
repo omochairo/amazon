@@ -378,15 +378,20 @@ def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=N
     try:  # navi-brain#218 C4: まとめの予定表に当たる商品 (目標の記事数に届いていない予定) を先に
         import cluster_plan
         today = env.now().astimezone(dt.timezone(dt.timedelta(hours=9))).date()
-        prefer = {a for a, _ in cluster_plan.backlog_asins(
-            cluster_plan.open_clusters(cluster_plan.load(), today), today, exclude=ex)}
+        cluster_of = dict(cluster_plan.backlog_asins(
+            cluster_plan.open_clusters(cluster_plan.load(), today), today, exclude=ex))
     except Exception:  # noqa: BLE001 — 予定表が読めなくても今までどおり
-        prefer = set()
+        cluster_of = {}
+    # 予定の急ぐ順 (backlog_asins の並び)。集合で渡すと、出典の揃った商品の多い急がない予定が枠を取る
+    order = {k: i for i, k in enumerate(dict.fromkeys(cluster_of.values()))}
+    prefer = {a: order[k] for a, k in cluster_of.items()}
     asins = sourced_backlog.candidates(
         ex, cap, blocked=article_pick.load_blocklist() | article_pick.load_quarantine(),
         genre_flagged=genre_flagged, scorer=scorer, same_product=same_product,
         checked=set(status or ()) | {r["asin"] for r in rows if r.get("asin")}, prefer=prefer)
-    return [{"asin": a, "pool": sourced_backlog.POOL, "source_keyword": None} for a in asins]
+    # cluster: どの予定から出た記事かを出自台帳に残す (pool は sourced-backlog のまま)
+    return [{"asin": a, "pool": sourced_backlog.POOL, "source_keyword": None,
+             **({"cluster": cluster_of[a]} if a in cluster_of else {})} for a in asins]
 
 
 # ---------------------------------------------------------------- 出典の事前確認 (A4)
