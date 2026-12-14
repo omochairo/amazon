@@ -98,6 +98,7 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
     """候補の ASIN を最大 cap 件、商品データの新しい順で返す。
 
     prefer: 先に回す ASIN (まとめの予定表に当たる商品。navi-brain#218 C4)。まだ見ていない商品より前。
+        dict (ASIN -> 順位) なら順位の小さいほうが先 (まだ見ていない商品が先、の次に効く)。
 
     exclude: 外す ASIN (既存記事・open PR・ロック・出典の状態が待ち・直近の不合格・今回の候補)。
     blocked: blocklist / quarantine。genre_flagged: ASIN -> ジャンル不一致か。
@@ -116,7 +117,7 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
     exclude = set(exclude)
     blocked = set(blocked)
     checked = set(checked)
-    prefer = set(prefer)
+    prefer = dict(prefer) if isinstance(prefer, dict) else dict.fromkeys(prefer, 0)
     found = []
     for asin in names:
         if asin in exclude or asin in blocked:
@@ -129,10 +130,10 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
             continue
         if ts is None:
             continue
-        found.append((asin in prefer, asin not in checked, ts, asin))
+        found.append((asin in prefer, asin not in checked, -prefer.get(asin, 0), ts, asin))
     found.sort(reverse=True)
     out = []
-    for _, _, _, asin in found:
+    for *_, asin in found:
         if len(out) >= cap:
             break
         try:
