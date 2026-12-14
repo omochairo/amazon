@@ -58,7 +58,7 @@ def test_material_used_when_no_page_voices(repo):
 
 @pytest.mark.parametrize("bad", [
     {"show_until": "2026-12-09"},          # 期限切れ
-    {"good": []},                          # 良い声が無い (ページに出せない)
+    {"good": [], "concerns": [], "age": []},   # 声が 1 件も無い
     {"asin": "B0OTHER0001"},               # 別の商品
 ])
 def test_unusable_voices_are_ignored(repo, bad):
@@ -91,7 +91,14 @@ def test_note_says_no_concerns_found_only_with_searched_posts(repo):
     assert "20 件の投稿を確認して、不満の声は見つかっていない" in bjp._voices_note(ASIN, today=TODAY)
     put(repo, voices(concerns=[], searched_posts=None))
     note = bjp._voices_note(ASIN, today=TODAY)
-    assert "気になる点" not in note
+    assert "気になる点: まだ確かめられていない" in note
+    assert "見つかっていない" not in note
+
+
+def test_concerns_only_voices_reach_the_writer(repo):
+    put(repo, voices(good=[]))
+    note = bjp._voices_note(ASIN, today=TODAY)
+    assert "気になる点:" in note and "良い点" not in note
 
 
 def test_prompt_includes_note_and_not_raw_material(repo, monkeypatch):
