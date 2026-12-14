@@ -94,8 +94,10 @@ def _fetched_at(per_dir, asin):
 
 
 def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flagged=None,
-               scorer=None, checked=(), same_product=None):
+               scorer=None, checked=(), same_product=None, prefer=()):
     """候補の ASIN を最大 cap 件、商品データの新しい順で返す。
+
+    prefer: 先に回す ASIN (まとめの予定表に当たる商品。navi-brain#218 C4)。まだ見ていない商品より前。
 
     exclude: 外す ASIN (既存記事・open PR・ロック・出典の状態が待ち・直近の不合格・今回の候補)。
     blocked: blocklist / quarantine。genre_flagged: ASIN -> ジャンル不一致か。
@@ -114,6 +116,7 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
     exclude = set(exclude)
     blocked = set(blocked)
     checked = set(checked)
+    prefer = set(prefer)
     found = []
     for asin in names:
         if asin in exclude or asin in blocked:
@@ -126,10 +129,10 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
             continue
         if ts is None:
             continue
-        found.append((asin not in checked, ts, asin))
+        found.append((asin in prefer, asin not in checked, ts, asin))
     found.sort(reverse=True)
     out = []
-    for _, _, asin in found:
+    for _, _, _, asin in found:
         if len(out) >= cap:
             break
         try:

@@ -375,10 +375,17 @@ def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=N
             same_product.claim(o["asin"])
     except Exception:  # noqa: BLE001 — 判定できなければ外さない (article_pick と同じ)
         same_product = None
+    try:  # navi-brain#218 C4: まとめの予定表に当たる商品 (目標の記事数に届いていない予定) を先に
+        import cluster_plan
+        today = env.now().astimezone(dt.timezone(dt.timedelta(hours=9))).date()
+        prefer = {a for a, _ in cluster_plan.backlog_asins(
+            cluster_plan.open_clusters(cluster_plan.load(), today), today, exclude=ex)}
+    except Exception:  # noqa: BLE001 — 予定表が読めなくても今までどおり
+        prefer = set()
     asins = sourced_backlog.candidates(
         ex, cap, blocked=article_pick.load_blocklist() | article_pick.load_quarantine(),
         genre_flagged=genre_flagged, scorer=scorer, same_product=same_product,
-        checked=set(status or ()) | {r["asin"] for r in rows if r.get("asin")})
+        checked=set(status or ()) | {r["asin"] for r in rows if r.get("asin")}, prefer=prefer)
     return [{"asin": a, "pool": sourced_backlog.POOL, "source_keyword": None} for a in asins]
 
 
