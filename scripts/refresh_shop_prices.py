@@ -468,6 +468,21 @@ def default_limit(entries: dict, shop: str, targets) -> int:
 
 # --- 実行 --------------------------------------------------------------------------
 
+def next_start(shop: str, started: float, ended: float, interval: float) -> float:
+    """次の呼び出しを始めてよい時刻。
+
+    Yahoo の上限は 1 分あたりの回数なので、**開始から** 2.5 秒空ければ 24 回/分で収まる。
+    終わりから空けていた 2026-12-14 までは応答の約 0.6 秒が上乗せされて 1 件 3.1 秒になり、
+    465 件で 24 分 20 秒 (上限 25 分) かかっていた (#12305)。
+
+    楽天は 1 秒 1 回なので、応答の遅れのぶれで詰まらないよう終わりから空けたままにする。
+    429 で待ってやり直した呼び出しは、最後の要求が started よりずっと後なので、終わりから空ける。
+    """
+    if shop == "yahoo" and ended - started < RATE_LIMIT_WAIT:
+        return started + interval
+    return ended + interval
+
+
 def run(queues: dict, entries_by_shop: dict, keys: dict, *, deadline: float, dry_run: bool,
         now_iso: str, clock=time.monotonic, sleep=time.sleep, progress: dict | None = None,
         page_check=None) -> dict:
@@ -496,7 +511,7 @@ def run(queues: dict, entries_by_shop: dict, keys: dict, *, deadline: float, dry
         asin = queues[shop].pop(0)
         entry = entries_by_shop[shop][asin]
         fn = method_for(shop, entry)
-        next_at[shop] = clock() + interval[shop]
+        started = clock()
         try:
             outcome, item = fn(entry, keys)
         except RateLimited:
@@ -505,9 +520,7 @@ def run(queues: dict, entries_by_shop: dict, keys: dict, *, deadline: float, dry
             stats[shop]["rate_limited"] = 1
             continue
         finally:
-            # 429 のあと 65 秒待ってやり直した呼び出しは、開始が上の next_at より後になる。
-            # 終わった時刻からも間隔を空け、やり直しの直後に次を投げないようにする
-            next_at[shop] = max(next_at[shop], clock() + interval[shop])
+            next_at[shop] = next_start(shop, started, clock(), interval[shop])
         if dry_run:
             label = outcome
             price = item.get("price") if item else None

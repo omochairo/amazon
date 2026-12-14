@@ -382,6 +382,44 @@ class RunTest(unittest.TestCase):
                     clock=clock, sleep=sleep)
         self.assertGreaterEqual(starts[1] - (starts[0] + rsp.RATE_LIMIT_WAIT), rsp.RAKUTEN_INTERVAL - 1e-9)
 
+    def _starts(self, shop, durations):
+        """durations 秒かかる呼び出しを順に行い、開始時刻を返す。"""
+        t, clock, sleep = self._clock()
+        starts = []
+
+        def call(entry, keys):
+            starts.append(t["now"])
+            t["now"] += durations[len(starts) - 1]
+            return rsp.FOUND, {"price": 1}
+
+        ids = [f"A{i}" for i in range(len(durations))]
+        with patch.object(rsp, "method_for", side_effect=lambda s, e: call):
+            rsp.run({shop: list(ids)}, {shop: {i: {} for i in ids}}, KEYS, deadline=1e9,
+                    dry_run=False, now_iso="T", clock=clock, sleep=sleep)
+        return starts
+
+    def test_yahoo_interval_counts_from_start(self):
+        # 応答の 0.6 秒を間隔に上乗せしない (2026-12-14 は 1 件 3.14 秒・465 件で 24 分 20 秒)
+        s = self._starts("yahoo", [0.6] * 25)
+        for a, b in zip(s, s[1:]):
+            self.assertAlmostEqual(b - a, rsp.YAHOO_INTERVAL)
+        # どの 60 秒にも 30 回を超えて始めない
+        self.assertLessEqual(max(sum(1 for x in s if a <= x < a + 60) for a in s), 30)
+
+    def test_yahoo_slow_response_does_not_burst(self):
+        # 間隔より遅い応答のあと、遅れを取り戻そうと詰めて投げない
+        s = self._starts("yahoo", [10.0, 0.1, 0.1])
+        self.assertAlmostEqual(s[1] - s[0], 10.0)
+        self.assertAlmostEqual(s[2] - s[1], rsp.YAHOO_INTERVAL)
+
+    def test_yahoo_interval_counts_from_end_after_429_retry(self):
+        s = self._starts("yahoo", [rsp.RATE_LIMIT_WAIT + 0.5, 0.1])
+        self.assertGreaterEqual(s[1] - s[0], rsp.RATE_LIMIT_WAIT + 0.5 + rsp.YAHOO_INTERVAL - 1e-9)
+
+    def test_rakuten_interval_still_counts_from_end(self):
+        s = self._starts("rakuten", [0.4, 0.4])
+        self.assertAlmostEqual(s[1] - s[0], 0.4 + rsp.RAKUTEN_INTERVAL)
+
     def test_rate_limited_shop_stops_other_continues(self):
         t, clock, sleep = self._clock()
 
