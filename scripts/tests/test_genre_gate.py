@@ -176,3 +176,40 @@ class IsFlaggedSnapshotTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBoundaryPictureBook(unittest.TestCase):
+    """#3311 段階 2: 境界の知育絵本 (布の絵本) は商品名で通す。紙の絵本・作る材料は通さない。"""
+
+    BAG = {"id": "2131646051", "name": "ダンプポーチ・バッグ", "root": "ホビー"}
+    PAPER = {"id": "492378", "name": "絵本", "root": "本"}
+
+    def test_cloth_book_passes_by_title(self):
+        # 2026-12-14 の実データ (B0HRQFD71D): 実カテゴリがホビー側だけで root では落ちていた
+        title = "赤ちゃんのお世話ができるビジーボード布絵本 知育玩具 | ポリエステル素材"
+        self.assertEqual(classify_genre([TOY_STORE, self.BAG], "B0HRQFD71D", title)[0], "pass")
+
+    def test_without_title_unchanged(self):
+        self.assertEqual(classify_genre([TOY_STORE, self.BAG], "B0HRQFD71D")[0], "flag")
+
+    def test_paper_picture_book_still_flagged(self):
+        title = "絵本 仕掛け絵本 ふみきりかんかんかーん"
+        self.assertEqual(classify_genre([TOY_STORE, self.PAPER], None, title)[0], "flag")
+
+    def test_making_kit_still_flagged(self):
+        self.assertEqual(classify_genre([CRAFT_KIT], None, "布絵本 手作りキット 型紙付き")[0], "flag")
+
+    def test_finished_handmade_counts(self):
+        from genre_gate import is_boundary_book_title
+        self.assertTrue(is_boundary_book_title("ハンドメイド 名前入り フェルト布絵本 ビジーブック"))
+        self.assertTrue(is_boundary_book_title("布絵本 【無毒生地のタッチブック】"))
+        self.assertFalse(is_boundary_book_title(None))
+
+    def test_snapshot_uses_title(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "B0HRQ4V7M3"))
+            with open(os.path.join(d, "B0HRQ4V7M3", "amazon.json"), "w", encoding="utf-8") as f:
+                json.dump({"asin": "B0HRQ4V7M3", "item": {
+                    "title": "知育玩具 ビジーボード 布絵本 ピンク",
+                    "browse_nodes": [TOY_STORE, self.BAG]}}, f, ensure_ascii=False)
+            self.assertFalse(is_flagged_snapshot(d, "B0HRQ4V7M3"))

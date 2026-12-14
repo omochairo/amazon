@@ -184,7 +184,7 @@ def _genre_verdict_for_item(item: dict):
     if asin not in ALLOWED_ASINS and is_non_target_title(item.get("title")):
         return "flag", ["(商品名: 知育玩具でない種類)"]
     nodes = extract_browse_nodes(item)
-    verdict, cat_nodes = classify_genre(nodes, asin)
+    verdict, cat_nodes = classify_genre(nodes, asin, item.get("title"))
     roots = sorted({nd.get("root") for nd in cat_nodes if nd.get("root")})
     return verdict, roots
 

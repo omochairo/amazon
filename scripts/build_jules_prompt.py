@@ -1020,6 +1020,38 @@ def _age_note(asin, path=None):
     )
 
 
+PICTURE_BOOK_TYPE = "picture_book"
+
+
+def _picture_book_note(amazon_item):
+    """境界の知育絵本 (布絵本・しかけ・音の出る絵本。#3311 段階 2) の書き分けの注記。
+
+    種類の判定は toy_type.py (data/toy_types.yaml の picture_book)。新しい記事には
+    タグが無いので、カテゴリ名と Amazon の商品名で判定する。当たらなければ空文字。
+    """
+    try:
+        import toy_type
+        item = amazon_item if isinstance(amazon_item, dict) else {}
+        types, _ = toy_type.classify(toy_type.browse_node_names(item), [], str(item.get("title") or ""))
+    except Exception as e:  # best-effort: 注記が作れなくてもプロンプトは出す
+        print(f"warning: picture book note failed: {e}", file=sys.stderr)
+        return ""
+    if PICTURE_BOOK_TYPE not in types:
+        return ""
+    return (
+        "【絵本の形をしたおもちゃの書き分け (布絵本・しかけ絵本・音の出る絵本など)】\n"
+        "- この商品は本の形をした知育玩具。おもちゃとしての評価に加えて、次の点を書く。"
+        "**同梱の材料 (amazon.json の title / features・出典) にあることだけ**を書き、無いことは推測で埋めない (書かずに済ませる)。\n"
+        "- 読み聞かせ・遊び方: 対象の月齢・年齢で、大人がどう一緒に使うか (見せる・触らせる・めくる・指さして言葉をかける など)。"
+        "narrative の遊び方と FAQ に入れる\n"
+        "- 中身: ページ数、しかけの種類 (めくる・引っぱる・鏡・カシャカシャ・音など)\n"
+        "- 手入れ: 素材と洗えるか (手洗いか洗濯機か)。音の出るものは電池の種類と音量の調整\n"
+        "- 安全: 紐・ボタン・小さい部品の誤飲、口に入れる時期の扱い\n"
+        "- 物語の本として作者や文学的な価値を論じない (この記事はおもちゃの比較記事)。"
+        "紙の絵本の名作と比べる・勧めることもしない"
+    )
+
+
 def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
     """自己完結のプロンプトを返す。
 
@@ -1057,6 +1089,7 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
     score_note = _score_note(asin)
     series_note = _series_note(asin)
     age_note = _age_note(asin)
+    picture_book_note = _picture_book_note(amazon_item)
     if no_web:
         # Web 無しの書き手には出典の注記が要 (無ければ非販売の出典を選べない)。失敗は呼び出し側へ
         sources_note = _sources_note(asin, no_web=True, excerpts=excerpts, fetch=fetch)
@@ -1097,6 +1130,8 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
 {series_note}
 
 {age_note}
+
+{picture_book_note}
 
 {sources_note}
 

@@ -75,3 +75,32 @@ class BrowseNodeNamesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PictureBookAdditiveTests(unittest.TestCase):
+    """#3311 段階 2: 絵本・布絵本 (picture_book) は全段で見て足すだけ。"""
+
+    def test_yaml_marks_picture_book_additive(self):
+        rules = toy_type.load_rules()
+        self.assertIn("picture_book", rules.keys)
+        self.assertIn("picture_book", rules.additive)
+        self.assertEqual(toy_type.label("picture_book"), "絵本・布絵本")
+
+    def test_added_from_name_even_when_node_decides(self):
+        # 布絵本のカテゴリ名は「布のおもちゃ」で、段で止めると商品名まで届かない
+        types, src = toy_type.classify(["布のおもちゃ"], [], "SASSY かしゃかしゃ布絵本")
+        self.assertEqual((types, src), (["baby", "picture_book"], "node"))
+
+    def test_only_picture_book(self):
+        self.assertEqual(toy_type.classify([], [], "じゃばら絵本 ボードブック"), (["picture_book"], "name"))
+
+    def test_bare_ehon_word_is_not_enough(self):
+        # カテゴリ名「絵本・児童書」は BRIO やパズルにも付く。白紙のスケッチブックも「絵本」を名乗る
+        types, _ = toy_type.classify(["絵本・児童書", "木製レール"], [], "BRIO 木製レール")
+        self.assertNotIn("picture_book", types)
+        self.assertNotIn("picture_book", toy_type.classify([], [], "空白の絵本 スケッチブック")[0])
+
+    def test_other_types_unchanged(self):
+        # 足すだけ: 既存の種類と段は picture_book の有無で変わらない
+        self.assertEqual(toy_type.classify(["ジグソーパズル"], ["しかけ絵本"], ""),
+                         (["puzzle", "picture_book"], "node"))
