@@ -4198,9 +4198,18 @@ def _attach_market_prices(
             )
         )
         # 記事側に焼き込まれたリンクが別の ASIN の出品ページなら、外れ値と同じく捨てる
-        # (誤照合の URL を Jules が写したもの。#9244)
-        if existing and market_prices.other_asin_in_url(existing.get("url") or "", asin):
+        # (誤照合の URL を Jules が写したもの。#9244)。別の商品と確かめた出品も同じ
+        if existing and market_prices.is_other_product_link(existing.get("url") or "", asin):
             existing_extreme = True
+            hidden_shop = True
+        # 照合先が別の商品 (品番違いのレゴなど) で、記事のリンクもその同じ出品を写したものなら、同じく捨てる
+        if (
+            existing and matched
+            and market_prices.other_product_conflict(matched, amazon_title)
+            and market_prices.same_listing(existing.get("url") or "", matched.get("url") or "")
+        ):
+            existing_extreme = True
+            hidden_shop = True  # 捨てた価格が best_price に残らないようにする
 
         if existing and not existing_extreme and (existing.get("price") or existing.get("url")):
             # Jules-supplied data with no deterministic cross-check. Keep it

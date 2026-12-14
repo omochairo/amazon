@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import sys
 import unittest
+from unittest import mock
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS_DIR = os.path.dirname(THIS_DIR)
@@ -101,6 +102,23 @@ class FilterTextCandidatesTest(unittest.TestCase):
         self.assertEqual(fcs._DROP_STATS["rakuten:piece_mismatch"], 1)
         # JAN 段 (amazon_title="") では判定しない
         self.assertEqual(len(fcs._filter_text_candidates(items, "", "rakuten", "B0X")), 3)
+
+    def test_drops_other_lego_set(self):
+        items = self._items("レゴ デュプロ 10448 どうぶつ", "レゴ デュプロ 10478 スタント",
+                            "レゴ デュプロ どうぶつ")
+        kept = fcs._filter_text_candidates(
+            items, "レゴ(LEGO) デュプロ どうぶつプルトイ 10448", "rakuten", "B0X")
+        self.assertEqual([i["title"] for i in kept],
+                         ["レゴ デュプロ 10448 どうぶつ", "レゴ デュプロ どうぶつ"])
+        self.assertEqual(fcs._DROP_STATS["rakuten:lego_set_mismatch"], 1)
+
+    def test_drops_rejected_listing_even_for_jan(self):
+        items = [{"title": "しずえ", "url": "https://item.rakuten.co.jp/s/1/", "price": 100},
+                 {"title": "陸橋", "url": "https://item.rakuten.co.jp/s/2/", "price": 100}]
+        with mock.patch.object(fcs.market_prices, "load_listing_rejects",
+                               return_value=frozenset({("B0X", "item.rakuten.co.jp/s/1")})):
+            kept = fcs._filter_text_candidates(items, "", "rakuten", "B0X")
+        self.assertEqual([i["title"] for i in kept], ["陸橋"])
 
     def test_empty_title_skips_model_filter(self):
         # JAN 段は amazon_title="" で呼ぶ → used のみ落とし、型番判定はしない

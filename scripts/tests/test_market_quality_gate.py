@@ -8,9 +8,13 @@ dry-run (scripts/analyze_threshold_relaxation.py) の救済候補 25 件のう�
 
 from __future__ import annotations
 
+import json
 import os
+import pathlib
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS_DIR = os.path.dirname(THIS_DIR)
@@ -18,7 +22,10 @@ if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
 import build_post  # noqa: E402
+import fetch_cross_search  # noqa: E402
 import market_prices  # noqa: E402
+import refresh_shop_prices  # noqa: E402
+import xmas_page  # noqa: E402
 
 
 class MarketQualityGateConstantsTest(unittest.TestCase):
@@ -365,6 +372,230 @@ class OtherAsinPriceLinkTest(unittest.TestCase):
         y = data["product"]["prices"]["yahoo"]
         self.assertEqual(y["url"], url)
         self.assertFalse(y["verified"])
+
+
+class LegoSetNumberTest(unittest.TestCase):
+    """品番の違うレゴの出品を、確認済みの価格として出さない (2026-12-15)。"""
+
+    ASIN = "B0DWDGP8DM"
+    AMAZON = "レゴ(LEGO) デュプロ デュプロのまち 3in1 どうぶつプルトイ 10448 おもちゃ"
+    WRONG = "レゴ(LEGO) デュプロ デュプロのまち 3in1 スタントチャレンジ 10478 おもちゃ"
+    PAGE = "https%3A%2F%2Fbooks.rakuten.co.jp%2Frb%2F18609312%2F"
+
+    def _attach(self, shop_title, article_url):
+        data = {"product": {"asin": self.ASIN, "name": self.AMAZON, "prices": {
+            "amazon": {"price": 4345, "url": "https://www.amazon.co.jp/dp/B0DWDGP8DM/"},
+            "rakuten": {"price": 5000, "url": article_url},
+        }}}
+        matched = {"matched_asin": self.ASIN, "title": shop_title, "price": 5000,
+                   "search_keyword": "レゴ デュプロ デュプロのまち 3in1",
+                   "url": f"https://hb.afl.rakuten.co.jp/hgc/aaa/?pc={self.PAGE}"}
+        build_post._attach_market_prices(data, {self.ASIN: matched}, {})
+        return data["product"]["prices"]["rakuten"]
+
+    def test_conflict(self):
+        f = market_prices.lego_set_conflict
+        self.assertTrue(f(self.AMAZON, self.WRONG))
+        self.assertTrue(f("LEGO 60482", "レゴ　６０４８１ ポリストラック"))
+        self.assertTrue(f("レゴ 11025", "レゴ 11023おもちゃ"))  # 品番の直後に語が続く
+        self.assertFalse(f(self.AMAZON, "レゴジャパン LEGO 10448 デュプロ"))
+        self.assertFalse(f(self.AMAZON, "レゴ 10448 10478 2点セット"))
+        # 片方に品番が無い・レゴでない・品番でない数字は判定しない
+        self.assertFalse(f(self.AMAZON, "レゴ デュプロ どうぶつプルトイ"))
+        self.assertFalse(f("BRIO 33773", "BRIO 33512"))
+        self.assertFalse(f(self.AMAZON, "レゴ デュプロ 12800円 5702017583310"))
+        self.assertFalse(f(self.AMAZON, "レゴ デュプロ ¥12800 11500ピース abc-12345"))
+        self.assertFalse(f(self.AMAZON, "LEGO ¥ 12800 11695 pcs 12800(税込)"))
+        for same in ("LEGO No.10448", "レゴ 10448-1", "レゴ 10448 本体", "レゴ 10448 12800円"):
+            self.assertEqual(market_prices._lego_set_numbers(same), {"10448"}, same)
+
+    def test_same_listing_ignores_affiliate_wrapper(self):
+        page = "https://store.shopping.yahoo.co.jp/y-kojima/5702017812540.html"
+        wrapped = ("https://ck.jp.ap.valuecommerce.com/servlet/referral?sid=1&pid=2&vc_url="
+                   "https%3A%2F%2Fstore.shopping.yahoo.co.jp%2Fy-kojima%2F5702017812540.html")
+        self.assertTrue(market_prices.same_listing(page, wrapped))
+        self.assertFalse(market_prices.same_listing(page, page.replace("540", "541")))
+        self.assertFalse(market_prices.same_listing("", ""))
+
+    def test_feature_page_price_is_dropped(self):
+        matched = {"title": self.WRONG, "price": 5000, "search_keyword": "レゴ デュプロ"}
+        self.assertEqual(
+            market_prices.resolve_price(5000, matched, 4345, self.AMAZON), 0)
+        matched["title"] = self.AMAZON
+        self.assertEqual(
+            market_prices.resolve_price(4900, matched, 4345, self.AMAZON), 5000)
+
+    def test_dropped_price_does_not_stay_as_best_price(self):
+        url = f"https://hb.afl.rakuten.co.jp/hgc/bbb/?pc={self.PAGE}"
+        data = {"product": {"asin": self.ASIN, "name": self.AMAZON, "best_price": 5000,
+                            "best_platform": "楽天市場", "prices": {
+            "amazon": {"price": 0, "url": ""}, "rakuten": {"price": 5000, "url": url}}}}
+        matched = {"matched_asin": self.ASIN, "title": self.WRONG, "price": 5000,
+                   "search_keyword": "レゴ デュプロ", "url": url}
+        build_post._attach_market_prices(data, {self.ASIN: matched}, {})
+        self.assertEqual(data["product"]["best_price"], 0)
+
+    def test_wrong_set_falls_back_to_search(self):
+        # 記事にも同じ出品が写っている (アフィリエイトの ID だけ違う) → 検索リンクにする
+        entry = self._attach(
+            self.WRONG, f"https://hb.afl.rakuten.co.jp/hgc/bbb/?pc={self.PAGE}&m=x")
+        self.assertTrue(entry["is_search"])
+        self.assertNotIn("18609312", entry["url"])
+
+    def test_article_link_to_other_listing_is_kept_unverified(self):
+        url = "https://item.rakuten.co.jp/shop/10448/"
+        entry = self._attach(self.WRONG, url)
+        self.assertEqual(entry["url"], url)
+        self.assertFalse(entry["verified"])
+
+    def test_same_set_is_verified(self):
+        entry = self._attach(self.AMAZON, "")
+        self.assertTrue(entry["verified"])
+        self.assertEqual(entry["price"], 5000)
+
+
+class UrlJanConflictTest(unittest.TestCase):
+    """商品名での照合で、出品の URL の JAN が違う別商品を確認済みにしない (2026-12-15)。"""
+
+    AMAZON = "タカラトミー ポケモン30周年記念 モンコレ ピカチュウセレクション つづくピカチュウ"
+    SHOP = "ポケモン30周年記念 モンコレ ピカチュウセレクション えらぶピカチュウ"
+    JAN = "4904810074847"
+    OTHER = "4904810074830"
+
+    def _matched(self, code, title=None, **over):
+        page = f"https%3A%2F%2Fstore.shopping.yahoo.co.jp%2Fshop%2F{code}.html"
+        return {"matched_asin": "B0HPF23NHB", "title": title or self.SHOP, "price": 715,
+                "search_keyword": "ポケモン30周年記念 モンコレ ピカチュウセレクション",
+                "jan_code": self.JAN, "_match_method": "text",
+                "url": f"https://ck.jp.ap.valuecommerce.com/servlet/referral?sid=1&vc_url={page}",
+                **over}
+
+    def _conflict(self, *args, amazon=None, **over):
+        return market_prices.url_jan_conflict(self._matched(*args, **over), amazon or self.AMAZON)
+
+    def test_other_jan_fails_the_gate(self):
+        f = market_prices.matched_passes_quality
+        self.assertFalse(f(self._matched(self.OTHER), 715, amazon_title=self.AMAZON))
+        self.assertTrue(f(self._matched(self.JAN), 715, amazon_title=self.AMAZON))
+        self.assertTrue(f(self._matched("abc-001"), 715, amazon_title=self.AMAZON))
+
+    def test_not_judged(self):
+        self.assertFalse(self._conflict(self.OTHER, _match_method="jan"))  # 旧 JAN の URL が多い
+        self.assertFalse(self._conflict(self.OTHER, jan_code=""))
+        self.assertFalse(self._conflict("4904810074831"))  # チェックディジットが合わない
+        self.assertFalse(self._conflict("9784344792180"))  # 本の ISBN
+        self.assertFalse(self._conflict("261439675263"))   # 12 桁の商品番号
+        self.assertFalse(self._conflict("0848850121496", jan_code="848850121496"))  # UPC-A
+
+    def test_shared_product_code_is_same_product(self):
+        self.assertFalse(self._conflict(
+            "8854740051059", "ダンシングアリゲーター 5105 プラントイ",
+            amazon="プラントイPLANTOYS 5105 ダンシングアリゲーター", jan_code="3070900095076"))
+        # 西暦は品番ではない
+        self.assertTrue(self._conflict(
+            "4905330105950", "三英貿易 2027年干支 ひつじもっち",
+            amazon="三英貿易 2027年干支 めりまる", jan_code="4905330105936"))
+
+    def test_quantity_is_not_a_product_code(self):
+        for unit in ("1000ピース", "1000 ピース", "1000問", "1000円"):
+            self.assertTrue(self._conflict(
+                self.OTHER, f"ジグソーパズル {unit} えらぶピカチュウ",
+                amazon=f"ジグソーパズル {unit} つづくピカチュウ"), unit)
+
+    def test_bad_input_is_not_judged(self):
+        self.assertFalse(self._conflict(self.OTHER, jan_code="4904810-07484"))
+        self.assertFalse(self._conflict(self.OTHER, jan_code=None))
+        self.assertFalse(market_prices.url_jan_conflict(self._matched(self.OTHER), ""))
+        self.assertFalse(market_prices.url_jan_conflict({}, self.AMAZON))
+
+    def test_copied_price_is_dropped_too(self):
+        matched = self._matched(self.OTHER)
+        self.assertEqual(market_prices.resolve_price(715, matched, 715, self.AMAZON), 0)
+        data = {"product": {"asin": "B0HPF23NHB", "name": self.AMAZON, "prices": {
+            "amazon": {"price": 715, "url": "https://www.amazon.co.jp/dp/B0HPF23NHB/"},
+            "yahoo": {"price": 715, "url": matched["url"]}}}}
+        build_post._attach_market_prices(data, {}, {"B0HPF23NHB": matched})
+        entry = data["product"]["prices"]["yahoo"]
+        self.assertTrue(entry["is_search"])
+        self.assertNotIn(self.OTHER, entry["url"])
+
+
+class ListingRejectsTest(unittest.TestCase):
+    """別の商品と確かめた出品は、JAN の照合でも確認済みにしない (2026-12-15)。"""
+
+    ASIN = "B0TESTREJ1"
+    PAGE = "https://item.rakuten.co.jp/shop/amiibo/"
+    WRAPPED = "https://hb.afl.rakuten.co.jp/hgc/aaa/?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fshop%2Famiibo%2F&m=x"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = pathlib.Path(tmp.name) / "listing_rejects.json"
+        self.path.write_text(json.dumps({"rejected": [
+            {"asin": self.ASIN, "url": "item.rakuten.co.jp/shop/amiibo"}, {"asin": "B0X"}, "x"]}),
+            encoding="utf-8")
+        patcher = mock.patch.object(market_prices, "LISTING_REJECTS_PATH", self.path)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _matched(self, **over):
+        return {"matched_asin": self.ASIN, "title": "amiibo しずえ", "price": 2480,
+                "search_keyword": "BRIO 陸橋", "_match_method": "jan_ichiba", "url": self.WRAPPED, **over}
+
+    def test_rejected_pair_only(self):
+        f = market_prices.matched_passes_quality
+        self.assertFalse(f(self._matched(), 1873, amazon_title="BRIO 陸橋"))
+        self.assertTrue(f(self._matched(url=self.PAGE + "2/"), 1873, amazon_title="BRIO 陸橋"))
+        self.assertTrue(f(self._matched(matched_asin="B0TESTREJ2"), 1873, amazon_title="BRIO 陸橋"))
+        self.assertEqual(market_prices.resolve_price(2480, self._matched(), 1873, "BRIO 陸橋"), 0)
+
+    def test_copied_link_becomes_search(self):
+        data = {"product": {"asin": self.ASIN, "name": "BRIO 陸橋", "prices": {
+            "amazon": {"price": 1873, "url": "https://www.amazon.co.jp/dp/B0TESTREJ1/"},
+            "rakuten": {"price": 2480, "url": self.PAGE}}}}
+        build_post._attach_market_prices(data, {self.ASIN: self._matched()}, {})
+        entry = data["product"]["prices"]["rakuten"]
+        self.assertTrue(entry["is_search"])
+        self.assertNotIn("amiibo", entry["url"])
+
+    def test_copied_link_is_dropped_without_the_match(self):
+        # 照合が別の出品に替わった・無くなったあとも、記事に写されたリンクと最安値を残さない
+        for index in ({}, {self.ASIN: self._matched(url=self.PAGE + "2/", price=99999)}):
+            data = {"product": {"asin": self.ASIN, "name": "BRIO 陸橋", "best_price": 1500,
+                                "best_platform": "楽天市場", "prices": {
+                "amazon": {"price": 1873, "url": "https://www.amazon.co.jp/dp/B0TESTREJ1/"},
+                "rakuten": {"price": 1500, "url": self.WRAPPED}}}}
+            build_post._attach_market_prices(data, index, {})
+            self.assertTrue(data["product"]["prices"]["rakuten"]["is_search"])
+            self.assertEqual(data["product"]["best_price"], 1873)
+
+    def test_other_readers(self):
+        self.assertTrue(market_prices.is_other_product_link(self.WRAPPED, self.ASIN))
+        self.assertFalse(market_prices.is_other_product_link(self.PAGE + "2/", self.ASIN))
+        self.assertFalse(fetch_cross_search._has_live_match({self.ASIN: self._matched()}, self.ASIN))
+        self.assertIsNone(refresh_shop_prices.method_for("rakuten", self._matched(itemCode="shop:1")))
+        rec = mock.Mock(asin=self.ASIN, price_amazon=1873, name_full="BRIO 陸橋",
+                        price_rakuten=2480, price_yahoo=0)
+        raw = {"product": {"prices": {"rakuten": {"url": self.WRAPPED}}}}
+        self.assertEqual(xmas_page.shop_urls(rec, raw, {}), {})
+
+    def test_missing_or_broken_file_is_empty(self):
+        self.assertEqual(market_prices.load_listing_rejects(self.path.parent / "none.json"), frozenset())
+        broken = self.path.parent / "broken.json"
+        broken.write_text("[", encoding="utf-8")
+        self.assertEqual(market_prices.load_listing_rejects(broken), frozenset())
+        for i, rows in enumerate((123, [{"asin": "B0X", "url": 1}], None)):
+            odd = self.path.parent / f"odd{i}.json"
+            odd.write_text(json.dumps({"rejected": rows}), encoding="utf-8")
+            self.assertEqual(market_prices.load_listing_rejects(odd), frozenset())
+
+    def test_shipped_list_is_well_formed(self):
+        path = pathlib.Path(market_prices.__file__).resolve().parent.parent / "data" / "listing_rejects.json"
+        rows = json.loads(path.read_text(encoding="utf-8"))["rejected"]
+        for row in rows:
+            self.assertRegex(row["asin"], r"^[A-Z0-9]{10}$")
+            self.assertEqual(market_prices._listing_url(row["url"]), row["url"], row["asin"])
+        self.assertEqual(len(market_prices.load_listing_rejects(path)), len(rows))
 
 
 class JanMatchSkipsTitleChecksTest(unittest.TestCase):

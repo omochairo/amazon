@@ -376,6 +376,11 @@ def _filter_text_candidates(items, amazon_title, source, asin):
             _DROP_STATS[f"{source}:other_asin_url"] += 1
             logger.info(f"  ✕ drop [other_asin] {source} {asin}: {ctitle[:50]}")
             continue
+        if market_prices.is_rejected_listing(asin, it.get("url", "") or ""):
+            # 別の商品と確かめた出品 (data/listing_rejects.json)。JAN 直引きでも外す
+            _DROP_STATS[f"{source}:rejected_listing"] += 1
+            logger.info(f"  ✕ drop [rejected] {source} {asin}: {ctitle[:50]}")
+            continue
         if _is_used_listing(ctitle):
             _DROP_STATS[f"{source}:used_listing"] += 1
             logger.info(f"  ✕ drop [used] {source} {asin}: {ctitle[:50]}")
@@ -389,6 +394,11 @@ def _filter_text_candidates(items, amazon_title, source, asin):
             # 中央値選択の前に除いて同じ出品を拾い直さないようにする (#9244)
             _DROP_STATS[f"{source}:piece_mismatch"] += 1
             logger.info(f"  ✕ drop [pieces] {source} {asin}: {ctitle[:50]}")
+            continue
+        if market_prices.lego_set_conflict(amazon_title, ctitle):
+            # 品番違いの別のレゴ。正しい品番の出品が候補に残っていればそちらを選ぶ
+            _DROP_STATS[f"{source}:lego_set_mismatch"] += 1
+            logger.info(f"  ✕ drop [lego_set] {source} {asin}: {ctitle[:50]}")
             continue
         kept.append(it)
     return kept
@@ -1200,13 +1210,14 @@ def _oos_replacement_ok(old: dict, new: dict) -> bool:
 
 
 def _has_live_match(index: dict, asin: str) -> bool:
-    """マッチがあり、商品ページが消えた印 (_gone_at) が付いておらず、中古等の出品でないか。
+    """マッチがあり、消えた印 (_gone_at) が付いておらず、中古等・別の商品の出品でないか。
 
     中古等の出品は表示で外す (market_prices.is_unusable) ので、マッチ無しと同じに
     探し直す。refresh_shop_prices.py は同じ出品を確かめ直すだけで入れ替えないため。
     """
     entry = index.get(asin)
-    return bool(entry) and not market_prices.is_unusable(entry)
+    return (bool(entry) and not market_prices.is_unusable(entry)
+            and not market_prices.is_rejected_listing(asin, entry.get("url") or ""))
 
 
 def _consumes_re_search_slot(

@@ -317,7 +317,7 @@ def shop_urls(rec, raw: dict[str, Any],
         else:
             block = prices.get(shop) if isinstance(prices.get(shop), dict) else {}
             url = block.get("url")
-            if isinstance(url, str) and market_prices.other_asin_in_url(url, rec.asin):
+            if isinstance(url, str) and market_prices.is_other_product_link(url, rec.asin):
                 url = None
         if isinstance(url, str) and url.startswith("https://"):
             out[shop] = url
