@@ -489,6 +489,18 @@ class UrlJanConflictTest(unittest.TestCase):
             "4905330105950", "三英貿易 2027年干支 ひつじもっち",
             amazon="三英貿易 2027年干支 めりまる", jan_code="4905330105936"))
 
+    def test_quantity_is_not_a_product_code(self):
+        for unit in ("1000ピース", "1000 ピース", "1000問", "1000円"):
+            self.assertTrue(self._conflict(
+                self.OTHER, f"ジグソーパズル {unit} えらぶピカチュウ",
+                amazon=f"ジグソーパズル {unit} つづくピカチュウ"), unit)
+
+    def test_bad_input_is_not_judged(self):
+        self.assertFalse(self._conflict(self.OTHER, jan_code="4904810-07484"))
+        self.assertFalse(self._conflict(self.OTHER, jan_code=None))
+        self.assertFalse(market_prices.url_jan_conflict(self._matched(self.OTHER), ""))
+        self.assertFalse(market_prices.url_jan_conflict({}, self.AMAZON))
+
     def test_copied_price_is_dropped_too(self):
         matched = self._matched(self.OTHER)
         self.assertEqual(market_prices.resolve_price(715, matched, 715, self.AMAZON), 0)

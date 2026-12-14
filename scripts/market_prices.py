@@ -309,7 +309,7 @@ def lego_set_conflict(amazon_title: str, matched_title: str) -> bool:
     return bool(a and b and not (a & b))
 
 
-_URL_JAN_RE = re.compile(r"(?<!\d)\d{13}(?!\d)")
+_URL_JAN_RE = re.compile(r"(?<![0-9])[0-9]{13}(?![0-9])")
 
 
 def _url_jans(url: str) -> set[str]:
@@ -327,9 +327,11 @@ def _url_jans(url: str) -> set[str]:
 
 
 def _plain_number_codes(title: str) -> set[str]:
-    """題名にある数字だけの品番 (プラントイの 5105 など)。西暦に見える数字は拾わない。"""
+    """題名にある数字だけの品番 (プラントイの 5105 など)。西暦・金額・数量は拾わない。"""
     s = unicodedata.normalize("NFKC", html.unescape(title or ""))
-    return set(re.findall(r"(?<![\dA-Za-z.,¥])(?!(?:19|20)\d\d(?!\d))\d{4,6}(?![\dA-Za-z.,円年])", s))
+    return set(re.findall(
+        r"(?<![\dA-Za-z.,¥])(?!(?:19|20)\d\d(?!\d))\d{4,6}"
+        r"(?![\dA-Za-z.,]|\s*(?:円|年|税込|\(税込|ピース|pcs|pieces|[個点枚本粒問語曲種回]))", s, re.IGNORECASE))
 
 
 def url_jan_conflict(matched: dict[str, Any], amazon_title: str) -> bool:
@@ -339,10 +341,10 @@ def url_jan_conflict(matched: dict[str, Any], amazon_title: str) -> bool:
     2 つあることがあるので、両方の題名に同じ品番があれば別商品とはみなさない。JAN で引いた
     照合は、旧 JAN のままの URL がほとんどなので判定しない。
     """
-    if matched.get("_match_method") in JAN_MATCH_METHODS:
+    if not amazon_title or matched.get("_match_method") in JAN_MATCH_METHODS:
         return False
     jan = jan_utils.to_ean13(str(matched.get("jan_code") or ""))
-    if len(jan) != 13:
+    if not re.fullmatch(r"[0-9]{13}", jan):
         return False
     found = _url_jans(matched.get("url") or "")
     if not found or jan in found:
