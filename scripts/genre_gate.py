@@ -60,12 +60,29 @@ ALLOWED_ASINS = {
 NON_TARGET_TITLE_RE = re.compile(r"マスコット\s*ホルダー")
 
 
+# 境界の知育絵本 (#3311 段階 2)。布の絵本はおもちゃとして作られ、売られている
+# (実カテゴリが「ダンプポーチ・バッグ」などホビー側だけのことがあり、root では落ちる。
+# 2026-12-14 の全スナップショットで 2 件)。紙の絵本 (root「本」) は段階 3 なので、
+# 布・ソフト素材とはっきり分かる名前だけにする。布絵本を「作る」材料・キットは
+# 大人の手芸なので外す。
+BOUNDARY_BOOK_TITLE_RE = re.compile(
+    r"布絵本|布えほん|ぬのえほん|布のえほん|布の絵本|ソフト絵本|ビジーブック|クワイエットブック")
+# 「ハンドメイド」「無毒生地」は完成品の布絵本にも付く (2026-12-14 の全件で 3 件) ので入れない
+BOUNDARY_BOOK_EXCLUDE_RE = re.compile(r"キット|材料|型紙|作り方|手芸用")
+
+
+def is_boundary_book_title(title) -> bool:
+    """商品名が境界の知育絵本 (布の絵本) を指すか。作る側の材料・キットは False。"""
+    return (isinstance(title, str) and bool(BOUNDARY_BOOK_TITLE_RE.search(title))
+            and not BOUNDARY_BOOK_EXCLUDE_RE.search(title))
+
+
 def is_non_target_title(title) -> bool:
     """商品名が知育玩具でない種類 (NON_TARGET_TITLE_RE) を指すか。"""
     return isinstance(title, str) and bool(NON_TARGET_TITLE_RE.search(title))
 
 
-def classify_genre(browse_nodes, asin=None):
+def classify_genre(browse_nodes, asin=None, title=None):
     """browse_nodes からジャンル判定を返す。
 
     Returns:
@@ -79,7 +96,8 @@ def classify_genre(browse_nodes, asin=None):
     - STORE_NODE_IDS は実カテゴリではないので除外
     - 残った実カテゴリノードが 0 件 → "indeterminate" (fail-open で通す)
     - ALLOWED_ROOTS の root か ALLOWED_NODE_IDS のノードが 1 つでもあれば → "pass"
-    - どちらも無ければ → "flag"
+    - どちらも無ければ → "flag"。ただし title が境界の知育絵本 (is_boundary_book_title)
+      なら "pass" (#3311 段階 2。title を渡さない呼び出しは従来どおり)
     """
     rooted = [nd for nd in (browse_nodes or []) if isinstance(nd, dict) and nd.get("root")]
     cat = [nd for nd in rooted if nd.get("id") not in STORE_NODE_IDS]
@@ -90,6 +108,8 @@ def classify_genre(browse_nodes, asin=None):
     if {nd["root"] for nd in cat} & ALLOWED_ROOTS:
         return "pass", cat
     if {nd.get("id") for nd in cat} & set(ALLOWED_NODE_IDS):
+        return "pass", cat
+    if is_boundary_book_title(title):
         return "pass", cat
     return "flag", cat
 
@@ -112,7 +132,7 @@ def is_flagged_snapshot(per_asin_root, asin) -> bool:
             return False
         if asin not in ALLOWED_ASINS and is_non_target_title(item.get("title")):
             return True
-        verdict, _ = classify_genre(item.get("browse_nodes"), asin=asin)
+        verdict, _ = classify_genre(item.get("browse_nodes"), asin=asin, title=item.get("title"))
     except Exception:
         return False
     return verdict == "flag"

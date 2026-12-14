@@ -10,6 +10,11 @@ Hugo の 📚 関連) で、種類が違う商品を出さないための判定�
   3. 商品名
 1 つの商品に複数の種類が付いてよい。どこでも見つからなければ空 (= 種類不明)。
 種類不明は「違う」とはみなさない (呼び出し側で 2 段目の候補として扱う)。
+
+YAML で ``additive: true`` の種類 (絵本・布絵本。#3311 段階 2) は、上の「最初の段で
+決める」に加わらない。3 段すべてで見て、見つかれば足すだけ。「本の形をしている」ことは
+Amazon のカテゴリ名に出ない (布絵本のカテゴリ名は「布のおもちゃ」) ので、段で止めると
+商品名まで届かない。足すだけなので、ほかの種類の判定は変わらない。
 """
 from __future__ import annotations
 
@@ -37,6 +42,7 @@ class ToyTypeRules:
     keywords: dict[str, tuple[str, ...]]
     ignore_node_substrings: tuple[str, ...]
     ignore_node_names: frozenset[str]
+    additive: frozenset[str] = frozenset()
 
 
 @lru_cache(maxsize=None)
@@ -45,9 +51,12 @@ def load_rules(path: str | None = None) -> ToyTypeRules:
     keys: list[str] = []
     labels: dict[str, str] = {}
     keywords: dict[str, tuple[str, ...]] = {}
+    additive: set[str] = set()
     for t in raw.get("types") or []:
         key = str(t["key"])
         keys.append(key)
+        if t.get("additive"):
+            additive.add(key)
         labels[key] = str(t.get("label") or key)
         keywords[key] = tuple(str(k).lower() for k in (t.get("keywords") or []) if str(k).strip())
     return ToyTypeRules(
@@ -56,6 +65,7 @@ def load_rules(path: str | None = None) -> ToyTypeRules:
         keywords=keywords,
         ignore_node_substrings=tuple(str(s).lower() for s in raw.get("ignore_node_substrings") or []),
         ignore_node_names=frozenset(str(s) for s in raw.get("ignore_node_names") or []),
+        additive=frozenset(additive),
     )
 
 
@@ -86,11 +96,12 @@ def browse_node_names(amazon_item: dict[str, Any] | None, rules: ToyTypeRules | 
     return out
 
 
-def _hit(texts: Iterable[str], rules: ToyTypeRules) -> set[str]:
+def _hit(texts: Iterable[str], rules: ToyTypeRules, keys: Iterable[str] | None = None) -> set[str]:
     found: set[str] = set()
+    keys = tuple(rules.keys if keys is None else keys)
     for text in texts:
         low = str(text).lower()
-        for key in rules.keys:
+        for key in keys:
             if key not in found and any(kw in low for kw in rules.keywords[key]):
                 found.add(key)
     return found
@@ -104,15 +115,28 @@ def classify(
 ) -> tuple[list[str], str]:
     """(種類のキーの一覧 (YAML の順), 決めた段 "node" / "tag" / "name" / "none") を返す。"""
     rules = rules or load_rules()
-    for source, texts in (
+    stages = (
         ("node", list(node_names)),
         ("tag", [t for t in tags if isinstance(t, str)]),
         ("name", [name] if name else []),
-    ):
-        found = _hit(texts, rules)
+    )
+    staged = [k for k in rules.keys if k not in rules.additive]
+    found: set[str] = set()
+    source = "none"
+    for src, texts in stages:
+        found = _hit(texts, rules, staged)
         if found:
-            return [k for k in rules.keys if k in found], source
-    return [], "none"
+            source = src
+            break
+    if rules.additive:
+        extra: set[str] = set()
+        for src, texts in stages:
+            hit = _hit(texts, rules, rules.additive)
+            if hit and source == "none" and not extra:
+                source = src
+            extra |= hit
+        found |= extra
+    return [k for k in rules.keys if k in found], source
 
 
 def classify_article(data: dict[str, Any], amazon_item: dict[str, Any] | None) -> list[str]:

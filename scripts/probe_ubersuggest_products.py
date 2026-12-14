@@ -441,7 +441,7 @@ def probe_keyword(api, query: str, raw_query: str, volume: float, sites: list[st
 
     items = extract_items(res)
     hits = len(items)
-    passing = [it for it in items if classify_genre(it["browse_nodes"], it["asin"])[0] == "pass"]
+    passing = [it for it in items if classify_genre(it["browse_nodes"], it["asin"], it.get("title"))[0] == "pass"]
     genre_pass_hits = len(passing)
     coverage = compute_title_overlap(raw_query, [it["title"] for it in passing])
     verdict, reason = judge_verdict(hits, genre_pass_hits, coverage)

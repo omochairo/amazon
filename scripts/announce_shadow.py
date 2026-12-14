@@ -315,7 +315,7 @@ def search_one(api, name: str, catalog: set[str], articles: set[str]) -> dict[st
             "score": round(match_score(name, n.get("title") or ""), 2),
             "price": n.get("price"),
             "trusted_seller": fetch_amazon.is_trusted_seller(n.get("seller") or ""),
-            "genre": genre_gate.classify_genre(n.get("browse_nodes") or [], asin)[0],
+            "genre": genre_gate.classify_genre(n.get("browse_nodes") or [], asin, n.get("title"))[0],
             "in_catalog": asin in catalog,
             "has_article": asin in articles,
             "need_sites": source_rules.required_non_sales_sites(asin),

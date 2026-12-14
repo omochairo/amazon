@@ -1649,7 +1649,7 @@ def main():
             return False
         if it.get("used_price"):
             return False  # 新品の出品が無い (中古だけ) 商品は記事にしない
-        if classify_genre(it.get("browse_nodes") or [], asin)[0] == "flag":
+        if classify_genre(it.get("browse_nodes") or [], asin, it.get("title"))[0] == "flag":
             return False
         return True
 
@@ -1772,7 +1772,7 @@ def main():
             logger.info(f"  used-only-drop {asin}: condition={it.get('condition')!r}")
             reseller_dropped += 1
             continue
-        verdict, cat_nodes = classify_genre(it.get("browse_nodes") or [], asin)
+        verdict, cat_nodes = classify_genre(it.get("browse_nodes") or [], asin, it.get("title"))
         if verdict == "flag":
             cats = ", ".join(f"{nd.get('name')}({nd.get('root')})" for nd in cat_nodes[:4])
             logger.info(f"  genre-drop {asin}: 非対象カテゴリ [{cats}]")

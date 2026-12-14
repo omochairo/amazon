@@ -180,11 +180,14 @@ def _genre_verdict_for_item(item: dict):
     """
     item = item or {}
     asin = (item.get("asin") or "").strip()
+    # searchItems の生の item は商品名を itemInfo.title.displayValue に持つ (トップレベルの
+    # title は無い。#3311 のレビューで判明し、下のマスコットホルダーの判定も効いていなかった)
+    title = item.get("title") or _safe_get(item, "itemInfo", "title", "displayValue", default="") or ""
     # navi-brain#166 F14: browse_nodes は「おもちゃ」でも知育玩具でない種類 (マスコットホルダー)
-    if asin not in ALLOWED_ASINS and is_non_target_title(item.get("title")):
+    if asin not in ALLOWED_ASINS and is_non_target_title(title):
         return "flag", ["(商品名: 知育玩具でない種類)"]
     nodes = extract_browse_nodes(item)
-    verdict, cat_nodes = classify_genre(nodes, asin)
+    verdict, cat_nodes = classify_genre(nodes, asin, title)
     roots = sorted({nd.get("root") for nd in cat_nodes if nd.get("root")})
     return verdict, roots
 
