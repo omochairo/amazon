@@ -138,3 +138,12 @@ def test_retired_page_is_not_competing():
     rows.append(_combo("q", "https://x/products/b0oth00001/", 7))
     result = detect(_gsc(rows), retired=frozenset({"B0SRC00001"}))
     assert [d["competing_page_count"] for d in result["detected"]] == [2]
+
+
+def test_page_missing_from_sitemap_is_not_competing():
+    # noindex のタグは sitemap に無い。商品ページと「奪い合い」に挙がっていた (navi-brain#276 ことば おもちゃ)
+    rows = [_combo("q", "https://x/kotoba-toys/", 10), _combo("q", "https://x/tags/kotobazukan/", 8)]
+    listed = frozenset({"/kotoba-toys/"})
+    assert (detect(_gsc(rows), listed=listed)["detected"]) == []
+    assert len(detect(_gsc(rows), listed=None)["detected"]) == 1
+    assert len(detect(_gsc(rows), listed=listed | {"/tags/kotobazukan/"})["detected"]) == 1

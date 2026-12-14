@@ -362,3 +362,12 @@ def test_retired_page_is_skipped():
                               "ctr": 0.0, "position": 5.0}])
     assert len(detect(gsc)["detected"]) == 1
     assert detect(gsc, retired=frozenset({"B0SRC00001"}))["detected"] == []
+
+
+def test_page_missing_from_sitemap_is_skipped():
+    # noindex のタグ・転送ページは sitemap に無い。Google の表示が残っているだけなので挙げない (navi-brain#276)
+    gsc = _make_gsc(by_page=[{"page": "https://x/tags/old/", "clicks": 0, "impressions": 200,
+                              "ctr": 0.0, "position": 5.0}])
+    assert detect(gsc, listed=frozenset({"/products/a/"}))["detected"] == []
+    assert len(detect(gsc, listed=frozenset({"/tags/old/"}))["detected"]) == 1
+    assert len(detect(gsc, listed=None)["detected"]) == 1   # sitemap が読めなければ外さない
