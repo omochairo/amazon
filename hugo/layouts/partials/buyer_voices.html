@@ -5,10 +5,13 @@
        - show_until を過ぎたら出さない (古くなった声の取り下げ)。ビルドは毎日なので翌日には消える
        - 価格・日付・対象年齢などの値はここに書かない (値は記事本文の工程で公式と照らす)
        - 不満の声が 1 件も見つからなかったときは、探した投稿の数 (searched_posts) があるときに限り
-         「見つかっていません (N 件の投稿を確認)」と出す (navi-brain#185 D6)。探していないのに「無い」とは書かない */ -}}
+         「見つかっていません (N 件の投稿を確認)」と出す (navi-brain#185 D6)。探していないのに「無い」とは書かない
+       - 良い声・不満のどちらかがまだ無いときは、まだ紹介できる声が無いと書く (片方だけの声を全体の評価に見せない)
+       - 声の要点だけで決められない人のために、くわしいレビューのページへの道を最後に置く。Amazon は
+         レビューの中身を載せずにリンクだけ (.amazonReviews = 本文に Amazon のレビューへのリンクがある商品だけ) */ -}}
 {{- $asin := .asin -}}
 {{- $v := index (site.Data.voices | default dict) $asin -}}
-{{- if and $v (ge $v.show_until (now.Format "2006-01-02")) (or $v.good $v.concerns) -}}
+{{- if and $v (ge $v.show_until (now.Format "2006-01-02")) (or $v.good $v.concerns $v.age) -}}
 {{- $groups := slice (dict "key" "good" "label" "良かったという声" "mod" "good") (dict "key" "concerns" "label" "気になったという声" "mod" "concern") (dict "key" "age" "label" "年齢の実感" "mod" "age") -}}
 <section class="buyer-voices" aria-labelledby="buyer-voices-h">
   <h2 id="buyer-voices-h" class="buyer-voices__title">💬 購入者の声<span class="buyer-voices__title-sub">（SNS・レビューから）</span></h2>
@@ -33,10 +36,27 @@
       <li>いまのところ見つかっていません<span class="buyer-voices__src">（{{ $v.searched_posts }} 件の投稿を確認）</span></li>
     </ul>
   </div>
+  {{- else if ne .key "age" }}
+  <div class="buyer-voices__group buyer-voices__group--{{ .mod }}">
+    <h3 class="buyer-voices__h3">{{ .label }}</h3>
+    <ul class="buyer-voices__list">
+      <li>{{ if eq .key "concerns" }}まだ紹介できる声がありません（不満が無いという意味ではありません）{{ else }}まだ紹介できる声がありません{{ end }}</li>
+    </ul>
+  </div>
   {{- end }}
   {{- end }}
-  {{- $total := 0 -}}
-  {{- range $groups }}{{ range (index $v .key) }}{{ $total = add $total .count }}{{ end }}{{ end -}}
+  {{- $total := $v.people | default 0 -}}
+  {{- if not $total }}{{ range $groups }}{{ range (index $v .key) }}{{ $total = add $total .count }}{{ end }}{{ end }}{{ end -}}
+  {{- if or .amazonReviews $v.links }}
+  <p class="buyer-voices__more">くわしいレビューを読む：
+    {{- range $v.links }}
+    <a href="{{ .url }}" target="_blank" rel="nofollow noopener" data-cta-slot="voices-review">{{ .label }}のレビュー →</a>
+    {{- end }}
+    {{- if .amazonReviews }}
+    <a href="{{ partial "amazon_affiliate_url.html" (printf "https://www.amazon.co.jp/dp/%s/#customerReviews" $asin) }}" target="_blank" rel="sponsored nofollow noopener" data-cta-slot="voices-review">Amazon のレビュー →</a>
+    {{- end }}
+  </p>
+  {{- end }}
   {{- $collected := time.AsTime $v.collected_on }}
   <p class="buyer-voices__note">{{ $collected.Year }} 年 {{ int $collected.Month }} 月 {{ $collected.Day }} 日に、{{ $v.scope }}から集めた声を要点にまとめています。件数は見つかった範囲の数です。{{ if lt $total 3 }}まだ声が少ないので、参考程度にご覧ください。{{ end }}{{ with $v.excluded_promotions }}宣伝の投稿（{{ . }} 件）は数えていません。{{ end }}</p>
 </section>

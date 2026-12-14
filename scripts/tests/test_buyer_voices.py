@@ -11,16 +11,20 @@
       "scope": "Instagram・Threads・X の投稿と、…",   # どこから集めたか（出典の種類）
       "excluded_promotions": 2,        # 数えなかった宣伝の投稿の数
       "good": [{"text": "...", "count": 4, "where": "Instagram の実演動画"}],
-      "concerns": [...],               # 不満も載せる。1 件も見つからなかったときは空にして searched_posts を書く
-      "searched_posts": 17,            # 任意。探した投稿の数。不満が空のときは必須（5 以上）で、
-                                       # ページには「見つかっていません（17 件の投稿を確認）」と出る（navi-brain#185 D6）
-      "age": [...]                     # 年齢の実感（任意）
+      "concerns": [...],               # 不満も載せる。good・concerns・age のどれか 1 つに声があればよい
+      "searched_posts": 17,            # 任意（5 以上）。不満も探したときの投稿の数。不満が空なら、ページに
+                                       # 「見つかっていません（17 件の投稿を確認）」と出る（navi-brain#185 D6）。
+                                       # 無ければ「まだ紹介できる声がありません」と出る
+      "age": [...],                    # 年齢の実感（任意）
+      "people": 2,                     # 任意。声を寄せた人の数。3 人未満なら「まだ声が少ない」と出る
+      "links": [{"label": "楽天市場", "url": "https://review.rakuten.co.jp/..."}]   # 任意。くわしいレビューの送り先
     }
 """
 import datetime as dt
 import json
 import pathlib
 import re
+import urllib.parse
 
 import pytest
 
@@ -33,6 +37,10 @@ MATERIALS = sorted((REPO / "data" / "raw" / "per_asin").glob("*/muse_voices.json
 # 読む人が引っかかる言い方（navi-brain#164 R2）と、個別の値引きの断定（#6285）
 BANNED = ("未確認", "要確認", "未検証", "真偽", "噂", "値引き", "割引", "% OFF", "%OFF")
 GROUPS = ("good", "concerns", "age")
+# くわしいレビューの送り先にしてよい店（amazon-home-ops の muse_voices.REVIEW_HOSTS と同じ）
+REVIEW_HOSTS = {"review.rakuten.co.jp": "楽天市場", "www.yodobashi.com": "ヨドバシ", "kakaku.com": "価格.com",
+                "review.kakaku.com": "価格.com", "shopping.yahoo.co.jp": "Yahoo!ショッピング",
+                "www.biccamera.com": "ビックカメラ", "www.monotaro.com": "モノタロウ"}
 MIN_SEARCHED_POSTS = 5   # 「不満は見つかっていません」と書くのに要る、探した投稿の数
 
 
@@ -71,12 +79,16 @@ def _check_rules(d):
     assert re.fullmatch(r"MUSE-\d{3,}", d["origin"]) or d["origin"] == "manual"
     assert d["scope"].strip()
     assert isinstance(d["excluded_promotions"], int) and d["excluded_promotions"] >= 0
-    assert d.get("good"), "良い声が無いページは載せない"
+    assert any(d.get(g) for g in GROUPS), "声が 1 件も無い"
     searched = d.get("searched_posts")
     if searched is not None:
         assert isinstance(searched, int) and not isinstance(searched, bool) and searched >= MIN_SEARCHED_POSTS
-    # 不満が 1 件も無いページは、探した投稿の数があるときだけ載せる（探していないのに「無い」と書かない）
-    assert d.get("concerns") or searched is not None, "不満の声が無いときは searched_posts（探した投稿の数）が要る"
+    if "people" in d:
+        assert type(d["people"]) is int and d["people"] >= 1
+    for x in d.get("links", []):
+        assert set(x) == {"label", "url"}
+        u = urllib.parse.urlsplit(x["url"])
+        assert u.scheme == "https" and REVIEW_HOSTS.get(u.hostname) == x["label"], f"送り先に使えない URL: {x['url']}"
     for g in GROUPS:
         for row in d.get(g, []):
             assert set(row) == {"text", "count", "where"}
@@ -101,3 +113,13 @@ def test_partial_hides_expired_voices():
     assert "searched_posts" in src and "見つかっていません" in src
     single = (REPO / "hugo" / "layouts" / "posts" / "single.html").read_text(encoding="utf-8")
     assert 'partial "buyer_voices.html"' in single
+
+
+def test_partial_sends_readers_to_full_reviews():
+    """声の要点だけで決められない人の行き先と、片方の声が無いときの書き方が部品にある。"""
+    t = (REPO / "hugo" / "layouts" / "partials" / "buyer_voices.html").read_text(encoding="utf-8")
+    assert "(or $v.good $v.concerns $v.age)" in t
+    assert "不満が無いという意味ではありません" in t
+    assert "range $v.links" in t and "#customerReviews" in t
+    single = (REPO / "hugo" / "layouts" / "posts" / "single.html").read_text(encoding="utf-8")
+    assert '"amazonReviews" (strings.Contains (string .Content) "#customerReviews")' in single

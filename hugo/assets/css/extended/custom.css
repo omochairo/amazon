@@ -7693,6 +7693,15 @@ body:has(#compare-floating-bar) .favorites-wrapper {
   line-height: 1.6;
   color: var(--secondary, #6b7280);
 }
+.buyer-voices__more {
+  margin: 12px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.8;
+}
+.buyer-voices__more a {
+  display: inline-block;
+  margin-right: 12px;
+}
 [data-theme="dark"] .buyer-voices {
   border-color: #3a3a3a;
   background: #1f1f1f;

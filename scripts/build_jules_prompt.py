@@ -203,7 +203,7 @@ def voices_material(asin, today=None, hugo_dir="hugo/data/voices", per_dir="data
     """書き手に渡せる購入者の声 (dict) か None。
 
     ページに出ている声 (hugo/data/voices) を先に見て、無ければ記事前の置き場 (per_asin) を見る。
-    良い声が無い・show_until を過ぎた・読めないものは渡さない (ページに出せない声を材料にしない)。
+    声が 1 件も無い・show_until を過ぎた・読めないものは渡さない (ページに出せない声を材料にしない)。
     """
     today = today or datetime.now(JST).strftime("%Y-%m-%d")
     for path in (os.path.join(hugo_dir, f"{asin}.json"), os.path.join(per_dir, asin, VOICES_MATERIAL)):
@@ -216,7 +216,7 @@ def voices_material(asin, today=None, hugo_dir="hugo/data/voices", per_dir="data
             continue
         if not isinstance(d, dict) or d.get("asin") != asin:
             continue
-        if not isinstance(d.get("good"), list) or not d["good"]:
+        if not any(isinstance(d.get(k), list) and d[k] for k, _ in _VOICE_GROUPS):
             continue
         if str(d.get("show_until") or "") < today:
             continue
@@ -254,6 +254,8 @@ def _voices_note(asin, today=None):
             lines += rows
         elif key == "concerns" and d.get("searched_posts"):
             lines.append(f"{label}: {d['searched_posts']} 件の投稿を確認して、不満の声は見つかっていない")
+        elif key == "concerns":
+            lines.append(f"{label}: まだ確かめられていない (不満が無いという意味ではない)")
     lines.append(f"(集めた範囲: {str(d.get('scope') or '').strip()}・{d.get('collected_on', '')})")
     return "\n".join(lines)
 
