@@ -376,6 +376,11 @@ def _filter_text_candidates(items, amazon_title, source, asin):
             _DROP_STATS[f"{source}:other_asin_url"] += 1
             logger.info(f"  ✕ drop [other_asin] {source} {asin}: {ctitle[:50]}")
             continue
+        if market_prices.is_rejected_listing(asin, it.get("url", "") or ""):
+            # 別の商品と確かめた出品 (data/listing_rejects.json)。JAN 直引きでも外す
+            _DROP_STATS[f"{source}:rejected_listing"] += 1
+            logger.info(f"  ✕ drop [rejected] {source} {asin}: {ctitle[:50]}")
+            continue
         if _is_used_listing(ctitle):
             _DROP_STATS[f"{source}:used_listing"] += 1
             logger.info(f"  ✕ drop [used] {source} {asin}: {ctitle[:50]}")

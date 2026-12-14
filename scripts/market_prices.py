@@ -22,6 +22,7 @@ Pure aggregation only — 外部 API 呼び出しなし・CLI なし。
 
 from __future__ import annotations
 
+import functools
 import html
 import json
 import pathlib
@@ -354,9 +355,37 @@ def url_jan_conflict(matched: dict[str, Any], amazon_title: str) -> bool:
                 or _plain_number_codes(amazon_title) & _plain_number_codes(title))
 
 
+LISTING_REJECTS_PATH = pathlib.Path(__file__).resolve().parent.parent / "data" / "listing_rejects.json"
+
+
+@functools.lru_cache(maxsize=None)
+def load_listing_rejects(path: pathlib.Path) -> frozenset[tuple[str, str]]:
+    """data/listing_rejects.json を (ASIN, 出品ページ) の集合にする。無い・壊れているときは空。"""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return frozenset()
+    rows = doc.get("rejected") if isinstance(doc, dict) else None
+    return frozenset(
+        (row["asin"], _listing_url(row["url"])) for row in rows or []
+        if isinstance(row, dict) and row.get("asin") and row.get("url")
+    )
+
+
+def is_rejected_listing(asin: str, url: str) -> bool:
+    """題名を見比べて別の商品と確かめた組か (2026-12-15)。
+
+    商品名だけの照合は、検索語の一部が合えば通る。記事のある確認済み 664 件を見たところ、
+    約 3 割が別の商品だった (しろたんの福袋におせちなど)。題名の近さ・検索語の一致率では
+    正しい照合と分けられなかったので、確かめた組を一覧で止める。
+    """
+    return bool(asin and url) and (asin, _listing_url(url)) in load_listing_rejects(LISTING_REJECTS_PATH)
+
+
 def other_product_conflict(matched: dict[str, Any], amazon_title: str) -> bool:
-    """照合先が別の商品だと、品番か JAN から言い切れるか。"""
-    return (lego_set_conflict(amazon_title, matched.get("title") or "")
+    """照合先が別の商品だと、確かめた一覧・品番・JAN のどれかから言い切れるか。"""
+    return (is_rejected_listing(matched.get("matched_asin") or "", matched.get("url") or "")
+            or lego_set_conflict(amazon_title, matched.get("title") or "")
             or url_jan_conflict(matched, amazon_title))
 
 

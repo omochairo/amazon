@@ -8,9 +8,13 @@ dry-run (scripts/analyze_threshold_relaxation.py) の救済候補 25 件のう�
 
 from __future__ import annotations
 
+import json
 import os
+import pathlib
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS_DIR = os.path.dirname(THIS_DIR)
@@ -511,6 +515,59 @@ class UrlJanConflictTest(unittest.TestCase):
         entry = data["product"]["prices"]["yahoo"]
         self.assertTrue(entry["is_search"])
         self.assertNotIn(self.OTHER, entry["url"])
+
+
+class ListingRejectsTest(unittest.TestCase):
+    """別の商品と確かめた出品は、JAN の照合でも確認済みにしない (2026-12-15)。"""
+
+    ASIN = "B0TESTREJ1"
+    PAGE = "https://item.rakuten.co.jp/shop/amiibo/"
+    WRAPPED = "https://hb.afl.rakuten.co.jp/hgc/aaa/?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fshop%2Famiibo%2F&m=x"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = pathlib.Path(tmp.name) / "listing_rejects.json"
+        self.path.write_text(json.dumps({"rejected": [
+            {"asin": self.ASIN, "url": "item.rakuten.co.jp/shop/amiibo"}, {"asin": "B0X"}, "x"]}),
+            encoding="utf-8")
+        patcher = mock.patch.object(market_prices, "LISTING_REJECTS_PATH", self.path)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _matched(self, **over):
+        return {"matched_asin": self.ASIN, "title": "amiibo しずえ", "price": 2480,
+                "search_keyword": "BRIO 陸橋", "_match_method": "jan_ichiba", "url": self.WRAPPED, **over}
+
+    def test_rejected_pair_only(self):
+        f = market_prices.matched_passes_quality
+        self.assertFalse(f(self._matched(), 1873, amazon_title="BRIO 陸橋"))
+        self.assertTrue(f(self._matched(url=self.PAGE + "2/"), 1873, amazon_title="BRIO 陸橋"))
+        self.assertTrue(f(self._matched(matched_asin="B0TESTREJ2"), 1873, amazon_title="BRIO 陸橋"))
+        self.assertEqual(market_prices.resolve_price(2480, self._matched(), 1873, "BRIO 陸橋"), 0)
+
+    def test_copied_link_becomes_search(self):
+        data = {"product": {"asin": self.ASIN, "name": "BRIO 陸橋", "prices": {
+            "amazon": {"price": 1873, "url": "https://www.amazon.co.jp/dp/B0TESTREJ1/"},
+            "rakuten": {"price": 2480, "url": self.PAGE}}}}
+        build_post._attach_market_prices(data, {self.ASIN: self._matched()}, {})
+        entry = data["product"]["prices"]["rakuten"]
+        self.assertTrue(entry["is_search"])
+        self.assertNotIn("amiibo", entry["url"])
+
+    def test_missing_or_broken_file_is_empty(self):
+        self.assertEqual(market_prices.load_listing_rejects(self.path.parent / "none.json"), frozenset())
+        broken = self.path.parent / "broken.json"
+        broken.write_text("[", encoding="utf-8")
+        self.assertEqual(market_prices.load_listing_rejects(broken), frozenset())
+
+    def test_shipped_list_is_well_formed(self):
+        path = pathlib.Path(market_prices.__file__).resolve().parent.parent / "data" / "listing_rejects.json"
+        rows = json.loads(path.read_text(encoding="utf-8"))["rejected"]
+        for row in rows:
+            self.assertRegex(row["asin"], r"^[A-Z0-9]{10}$")
+            self.assertEqual(market_prices._listing_url(row["url"]), row["url"], row["asin"])
+        self.assertEqual(len(market_prices.load_listing_rejects(path)), len(rows))
 
 
 class JanMatchSkipsTitleChecksTest(unittest.TestCase):
