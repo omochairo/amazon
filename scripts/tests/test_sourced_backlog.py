@@ -194,3 +194,13 @@ def test_manual_asin_skips_backlog(lane, monkeypatch):
 def test_origin_pool_accepted():
     import record_asin_origin
     assert sb.POOL in record_asin_origin.POOLS
+
+
+def test_candidates_prefer_comes_first(tmp_path):
+    # navi-brain#218 C4: まとめの予定表に当たる商品は、まだ見ていない新しい商品より前
+    per = tmp_path / "per"
+    put(per, "B0AAAAAAA1", TWO, fetched="2026-11-30T00:00:00+00:00")
+    put(per, "B0AAAAAAA2", TWO, fetched="2026-07-01T00:00:00+00:00")
+    put(per, "B0AAAAAAA3", TWO, fetched="2026-09-01T00:00:00+00:00")
+    got = sb.candidates(set(), 2, per_dir=str(per), checked={"B0AAAAAAA2"}, prefer={"B0AAAAAAA2"})
+    assert got == ["B0AAAAAAA2", "B0AAAAAAA1"]

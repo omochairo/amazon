@@ -24,6 +24,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import os
 import pathlib
 import re
 import unicodedata
@@ -188,6 +189,61 @@ def count_articles(clusters, articles_dir="data/articles") -> dict[str, int]:
             if asin not in seen[c.key] and c.matches_text(text):
                 seen[c.key].add(asin)
     return {k: len(v) for k, v in seen.items()}
+
+
+def open_clusters(clusters, today: dt.date, counts: dict[str, int] | None = None,
+                  articles_dir="data/articles") -> list[Cluster]:
+    """期限内で、当たる記事がまだ目標に届いていない予定 (C4: 出典を先に集める対象)。
+
+    target_articles が 0 の予定は数で区切れないので入れない。
+    """
+    act = active(clusters, today)
+    if counts is None:
+        counts = count_articles(act, articles_dir)
+    return [c for c in act if c.target_articles > 0 and counts.get(c.key, 0) < c.target_articles]
+
+
+def backlog_asins(clusters, today: dt.date, per_dir="data/raw/per_asin",
+                  exclude=()) -> list[tuple[str, str]]:
+    """商品データ (per_asin/<ASIN>/amazon.json) のある商品のうち、予定に当たるもの (C4)。
+
+    返すのは (ASIN, 予定の key) の並び。急ぐ予定が先、同じ予定の中は商品データの新しい順。
+    clusters には open_clusters の戻り値を渡す (目標に届いた予定の商品に枠を使わない)。
+    exclude (既存記事など) と出品終了 (status gone)・題名の無い商品は入れない。
+    01 の検索で入った商品は翌日には候補の窓 (amazon.json) から落ちるが、per_asin には残る。
+    2026-12-14 の実測で、予定に当たる未記事 約 940 件のうち 約 880 件は出典を一度も集めていなかった。
+    """
+    if not clusters:
+        return []
+    exclude = set(exclude)
+    rows = []
+    try:
+        entries = list(os.scandir(per_dir))
+    except OSError:
+        return []
+    for entry in entries:
+        asin = entry.name
+        if asin in exclude:
+            continue
+        try:
+            data = json.loads(pathlib.Path(entry.path, "amazon.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or data.get("status") == "gone":
+            continue
+        item = data.get("item") if isinstance(data.get("item"), dict) else {}
+        if not item.get("title"):
+            continue
+        hit = match_item(item, clusters, today)
+        if hit is None:
+            continue
+        fetched = str(data.get("fetched_at") or item.get("fetched_at") or "")
+        rows.append((_urgency_key(hit, today), fetched, asin, hit.key))
+    # 急ぐ予定 → 公開日が近い予定、の中で取得日時の新しい順 (古い価格の商品を後に)
+    # (安定ソートを 2 回: 先に取得日時の降順、次に予定の急ぎ順)
+    rows.sort(key=lambda r: (r[1], r[2]), reverse=True)
+    rows.sort(key=lambda r: r[0])
+    return [(asin, key) for _, _, asin, key in rows]
 
 
 def search_keywords(clusters, slots: int, today: dt.date, counts: dict[str, int] | None = None,

@@ -717,7 +717,64 @@ def _pickable_pool() -> list[str]:
     short = _article_short_asins()
     cand |= short
     existing -= short
+    # navi-brain#218 C4: まとめの予定表に当たる未記事の商品。01 の検索で入っても翌日には窓から落ちる
+    cand |= {a for a, _ in _cluster_backlog(existing)}
     return sorted(cand - existing)
+
+
+_cluster_cache: dict = {}
+
+
+def _cluster_backlog(existing: set[str]) -> list[tuple[str, str]]:
+    """まとめの予定表 (navi-brain#218) に当たり、記事の無い商品 (ASIN, 予定の key)。急ぐ予定が先。
+
+    目標の記事数に届いた予定は入れない。予定表が読めなければ空 (本流は止めない)。
+    結果は _cluster_cache["rows"] にも置き、--pool の並び (cluster_promoted) が同じ並びを使う。
+    """
+    try:
+        import cluster_plan
+        today = _dt.datetime.now(_dt.timezone(_dt.timedelta(hours=9))).date()
+        plan = cluster_plan.open_clusters(cluster_plan.load(), today)
+        rows = cluster_plan.backlog_asins(plan, today, per_dir=str(PER_ASIN_DIR), exclude=existing)
+        # 記事にできない商品データ (信頼できない出品者・「残り N 点」の転売の兆候) は外す。
+        # 判定は出典の揃った未記事を選ぶ側 (sourced_backlog) と同じ
+        import sourced_backlog
+        rows = [(a, k) for a, k in rows if sourced_backlog._fetched_at(str(PER_ASIN_DIR), a) is not None]
+    except Exception as e:  # noqa: BLE001 — 予定表が壊れていても本流は止めない
+        logger.warning("まとめの予定表を読めない — 予定の商品は足さない: %s", e)
+        rows = []
+    _cluster_cache["rows"] = rows
+    return rows
+
+
+def cluster_promoted(targets: list[str], rows: list[tuple[str, str]], cap: int,
+                     rank=None, skip=None) -> set[str]:
+    """targets のうち、予定表の商品を cap 件まで (navi-brain#218 C4)。
+
+    全部を前に出すと、予定の商品 (約 1,000 件) が新規候補の日割りの枠を何日も使い切るので、1 回の数を区切る。
+    予定をまたいで 1 件ずつ交互に取る (rows の予定の順 = 急ぐ順)。同じ予定の中は rank (小さいほど先。
+    ブランドの格) → rows の順 (新しい順)。rank が無いと、ノーブランドのボールプールのような出典の
+    見つからない商品で枠が埋まる (2026-12-14 の空運転で 8 件全部がそうだった)。
+    skip(asin) が真の商品 (集めたばかりで今回は取らない・すでに待たせている商品として前にいる) は
+    数えない。数えると、同じ格の高い商品が毎回枠を取り、2 回目から予定の商品が進まない。
+    """
+    if cap <= 0:
+        return set()
+    tset = set(targets)
+    groups: dict[str, list[str]] = {}
+    for asin, key in rows:
+        if asin in tset and not (skip and skip(asin)):
+            groups.setdefault(key, []).append(asin)
+    if rank is not None:
+        for key in groups:
+            groups[key].sort(key=rank)  # 安定ソートなので同じ格の中は rows の順のまま
+    out: list[str] = []
+    queues = list(groups.values())
+    while len(out) < cap and any(queues):
+        for q in queues:
+            if q and len(out) < cap:
+                out.append(q.pop(0))
+    return set(out)
 
 
 def _waiting_priority() -> dict[str, int]:
@@ -851,6 +908,9 @@ def _cli() -> int:
                     help="月の残り枠を残りの日数で割った値のうち、このレーンの取り分 (0 なら日割りしない)")
     ap.add_argument("--force", action="store_true", help="freshness を無視して再取得")
     ap.add_argument("--dry-run", action="store_true", help="API を叩かず計画のみ表示")
+    ap.add_argument("--cluster-max", type=int, default=8,
+                    help="--pool のとき、まとめの予定表 (data/cluster_plan.yaml) の商品を前に出す 1 回の上限 "
+                         "(navi-brain#218 C4)。0 なら前に出さない (候補には入る)")
     ap.add_argument("--base", default=str(PER_ASIN_DIR))
     args = ap.parse_args()
     base = pathlib.Path(args.base)
@@ -907,8 +967,17 @@ def _cli() -> int:
         skipped = {a for a in targets if _status_skip(a, today)}
         targets = [a for a in targets if a not in excluded and a not in skipped]
         prio = _waiting_priority()
-        # 並び: 待たせている商品 → 商品データ未取得 → ブランドの格 (S〜B が書ける見込みが高い)
+        # navi-brain#218 C4: まとめの予定表の商品を、待たせている商品の次に cap 件まで
+        promoted = cluster_promoted(
+            targets, _cluster_cache.get("rows") or [], args.cluster_max,
+            rank=lambda a: _tier_rank(a, base),
+            skip=lambda a: a in prio or (not args.force and not args.dry_run and _is_fresh(
+                base / a / OUT_NAME, args.max_age_days, args.empty_max_age_days)))
+        for a in promoted:
+            prio.setdefault(a, 1.5)
+        # 並び: 待たせている商品 → まとめの予定の商品 → 商品データ未取得 → ブランドの格 (S〜B が書ける見込みが高い)
         targets.sort(key=lambda a: (prio.get(a, 2), bands[a] != "unfetched", _tier_rank(a, base)))
+        logger.info("まとめの予定の商品を前へ: %d 件 (上限 %d)", len(promoted), args.cluster_max)
         logger.info("pool 対象 (band in %s): %d 件 (生成側の除外 %d・出典の状態で見送り %d)",
                     sorted(want), len(targets), len(excluded), len(skipped))
     else:
