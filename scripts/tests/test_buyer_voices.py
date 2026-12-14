@@ -89,6 +89,8 @@ def _check_rules(d):
     blob = json.dumps(d, ensure_ascii=False)
     for w in BANNED:
         assert w not in blob, f"使わない言い方: {w}"
+    sources = [d["scope"]] + [row["where"] for g in GROUPS for row in d.get(g, [])]
+    assert not any(re.search("amazon|アマゾン", x, re.I) for x in sources), "Amazon のレビューは声の出典に使わない"
     assert not re.search(r"[0-9０-９,]+\s*円", blob), "価格を書かない（値は記事本文の工程で公式と照らす）"
 
 
