@@ -73,8 +73,6 @@ class BrowseNodeNamesTests(unittest.TestCase):
         self.assertEqual(toy_type.classify_article(data, None), ["puzzle"])
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class PictureBookAdditiveTests(unittest.TestCase):
@@ -104,3 +102,7 @@ class PictureBookAdditiveTests(unittest.TestCase):
         # 足すだけ: 既存の種類と段は picture_book の有無で変わらない
         self.assertEqual(toy_type.classify(["ジグソーパズル"], ["しかけ絵本"], ""),
                          (["puzzle", "picture_book"], "node"))
+
+
+if __name__ == "__main__":
+    unittest.main()

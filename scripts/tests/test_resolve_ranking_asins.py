@@ -87,6 +87,18 @@ class NonTargetTitleSkipTest(unittest.TestCase):
         verdict, _ = rr._genre_verdict_for_item(item)
         self.assertEqual(verdict, "flag")
 
+    def test_raw_search_item_title_is_read_from_item_info(self):
+        # searchItems の生の item にはトップレベルの title が無い (#3311 のレビュー)
+        toy = [{"id": "2189388051", "name": "ブロック", "root": "おもちゃ"}]
+        raw = {"asin": "B0HMK582NJ", "browse_nodes": toy,
+               "itemInfo": {"title": {"displayValue": "サンリオ(SANRIO) マスコットホルダー Y2K"}}}
+        self.assertEqual(rr._genre_verdict_for_item(raw)[0], "flag")
+        bag = {"browseNodes": [{"id": "2131646051", "displayName": "ダンプポーチ・バッグ",
+                                "ancestor": {"displayName": "ホビー"}}]}
+        cloth = {"asin": "B0HRQFD71D", "browseNodeInfo": bag,
+                 "itemInfo": {"title": {"displayValue": "赤ちゃんのお世話ができるビジーボード布絵本"}}}
+        self.assertEqual(rr._genre_verdict_for_item(cloth)[0], "pass")
+
 
 class CollectUnmatchedJansItemNumberTest(unittest.TestCase):
     def test_prefers_item_number_over_caption(self):

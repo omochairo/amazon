@@ -174,8 +174,6 @@ class IsFlaggedSnapshotTest(unittest.TestCase):
         self.assertEqual(classify_genre([home], "B00ZF3P72S")[0], "flag")  # IKEA 収納家具は削除側
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class TestBoundaryPictureBook(unittest.TestCase):
@@ -213,3 +211,7 @@ class TestBoundaryPictureBook(unittest.TestCase):
                     "title": "知育玩具 ビジーボード 布絵本 ピンク",
                     "browse_nodes": [TOY_STORE, self.BAG]}}, f, ensure_ascii=False)
             self.assertFalse(is_flagged_snapshot(d, "B0HRQ4V7M3"))
+
+
+if __name__ == "__main__":
+    unittest.main()
