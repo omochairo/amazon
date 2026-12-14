@@ -367,8 +367,9 @@ def load_listing_rejects(path: pathlib.Path) -> frozenset[tuple[str, str]]:
         return frozenset()
     rows = doc.get("rejected") if isinstance(doc, dict) else None
     return frozenset(
-        (row["asin"], _listing_url(row["url"])) for row in rows or []
-        if isinstance(row, dict) and row.get("asin") and row.get("url")
+        (row["asin"], _listing_url(row["url"])) for row in (rows if isinstance(rows, list) else [])
+        if isinstance(row, dict) and isinstance(row.get("asin"), str) and isinstance(row.get("url"), str)
+        and row["asin"] and row["url"]
     )
 
 
@@ -380,6 +381,11 @@ def is_rejected_listing(asin: str, url: str) -> bool:
     正しい照合と分けられなかったので、確かめた組を一覧で止める。
     """
     return bool(asin and url) and (asin, _listing_url(url)) in load_listing_rejects(LISTING_REJECTS_PATH)
+
+
+def is_other_product_link(url: str, asin: str) -> bool:
+    """記事に写された楽天・Yahoo のリンクが、別の商品の出品ページだと分かっているか。"""
+    return other_asin_in_url(url, asin) or is_rejected_listing(asin, url)
 
 
 def other_product_conflict(matched: dict[str, Any], amazon_title: str) -> bool:

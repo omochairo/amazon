@@ -1210,13 +1210,14 @@ def _oos_replacement_ok(old: dict, new: dict) -> bool:
 
 
 def _has_live_match(index: dict, asin: str) -> bool:
-    """マッチがあり、商品ページが消えた印 (_gone_at) が付いておらず、中古等の出品でないか。
+    """マッチがあり、消えた印 (_gone_at) が付いておらず、中古等・別の商品の出品でないか。
 
     中古等の出品は表示で外す (market_prices.is_unusable) ので、マッチ無しと同じに
     探し直す。refresh_shop_prices.py は同じ出品を確かめ直すだけで入れ替えないため。
     """
     entry = index.get(asin)
-    return bool(entry) and not market_prices.is_unusable(entry)
+    return (bool(entry) and not market_prices.is_unusable(entry)
+            and not market_prices.is_rejected_listing(asin, entry.get("url") or ""))
 
 
 def _consumes_re_search_slot(

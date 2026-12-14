@@ -271,7 +271,7 @@ def load_articles(
         dropped = False
         for platform in ("rakuten", "yahoo"):
             block = prices.get(platform)
-            if isinstance(block, dict) and market_prices.other_asin_in_url(
+            if isinstance(block, dict) and market_prices.is_other_product_link(
                     block.get("url") or "", str(asin)):
                 setattr(rec, f"price_{platform}", None)
                 dropped = True

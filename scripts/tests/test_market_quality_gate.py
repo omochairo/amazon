@@ -22,7 +22,10 @@ if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
 import build_post  # noqa: E402
+import fetch_cross_search  # noqa: E402
 import market_prices  # noqa: E402
+import refresh_shop_prices  # noqa: E402
+import xmas_page  # noqa: E402
 
 
 class MarketQualityGateConstantsTest(unittest.TestCase):
@@ -555,11 +558,36 @@ class ListingRejectsTest(unittest.TestCase):
         self.assertTrue(entry["is_search"])
         self.assertNotIn("amiibo", entry["url"])
 
+    def test_copied_link_is_dropped_without_the_match(self):
+        # 照合が別の出品に替わった・無くなったあとも、記事に写されたリンクと最安値を残さない
+        for index in ({}, {self.ASIN: self._matched(url=self.PAGE + "2/", price=99999)}):
+            data = {"product": {"asin": self.ASIN, "name": "BRIO 陸橋", "best_price": 1500,
+                                "best_platform": "楽天市場", "prices": {
+                "amazon": {"price": 1873, "url": "https://www.amazon.co.jp/dp/B0TESTREJ1/"},
+                "rakuten": {"price": 1500, "url": self.WRAPPED}}}}
+            build_post._attach_market_prices(data, index, {})
+            self.assertTrue(data["product"]["prices"]["rakuten"]["is_search"])
+            self.assertEqual(data["product"]["best_price"], 1873)
+
+    def test_other_readers(self):
+        self.assertTrue(market_prices.is_other_product_link(self.WRAPPED, self.ASIN))
+        self.assertFalse(market_prices.is_other_product_link(self.PAGE + "2/", self.ASIN))
+        self.assertFalse(fetch_cross_search._has_live_match({self.ASIN: self._matched()}, self.ASIN))
+        self.assertIsNone(refresh_shop_prices.method_for("rakuten", self._matched(itemCode="shop:1")))
+        rec = mock.Mock(asin=self.ASIN, price_amazon=1873, name_full="BRIO 陸橋",
+                        price_rakuten=2480, price_yahoo=0)
+        raw = {"product": {"prices": {"rakuten": {"url": self.WRAPPED}}}}
+        self.assertEqual(xmas_page.shop_urls(rec, raw, {}), {})
+
     def test_missing_or_broken_file_is_empty(self):
         self.assertEqual(market_prices.load_listing_rejects(self.path.parent / "none.json"), frozenset())
         broken = self.path.parent / "broken.json"
         broken.write_text("[", encoding="utf-8")
         self.assertEqual(market_prices.load_listing_rejects(broken), frozenset())
+        for i, rows in enumerate((123, [{"asin": "B0X", "url": 1}], None)):
+            odd = self.path.parent / f"odd{i}.json"
+            odd.write_text(json.dumps({"rejected": rows}), encoding="utf-8")
+            self.assertEqual(market_prices.load_listing_rejects(odd), frozenset())
 
     def test_shipped_list_is_well_formed(self):
         path = pathlib.Path(market_prices.__file__).resolve().parent.parent / "data" / "listing_rejects.json"

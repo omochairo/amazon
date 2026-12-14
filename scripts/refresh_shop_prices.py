@@ -48,6 +48,7 @@ import requests
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import _api_health  # noqa: E402
 import fetch_cross_search as fcs  # noqa: E402
+import market_prices  # noqa: E402
 
 logger = logging.getLogger("refresh_shop_prices")
 
@@ -356,6 +357,8 @@ def method_for(shop: str, entry: dict):
     """この entry を確かめる関数。手がかりが無ければ None。"""
     if entry.get("_gone_at"):
         return None  # 消えたものは fetch_cross_search の再検索に任せる
+    if market_prices.is_rejected_listing(entry.get("matched_asin") or "", entry.get("url") or ""):
+        return None  # 別の商品と確かめた出品も同じ
     if shop == "rakuten":
         if entry.get("itemCode"):
             return check_rakuten_ichiba
