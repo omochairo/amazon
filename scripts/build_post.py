@@ -4201,6 +4201,14 @@ def _attach_market_prices(
         # (誤照合の URL を Jules が写したもの。#9244)
         if existing and market_prices.other_asin_in_url(existing.get("url") or "", asin):
             existing_extreme = True
+        # 照合先が品番違いのレゴで、記事のリンクもその同じ出品を写したものなら、同じく捨てる
+        if (
+            existing and matched
+            and market_prices.lego_set_conflict(amazon_title, matched.get("title") or "")
+            and market_prices.same_listing(existing.get("url") or "", matched.get("url") or "")
+        ):
+            existing_extreme = True
+            hidden_shop = True  # 捨てた価格が best_price に残らないようにする
 
         if existing and not existing_extreme and (existing.get("price") or existing.get("url")):
             # Jules-supplied data with no deterministic cross-check. Keep it

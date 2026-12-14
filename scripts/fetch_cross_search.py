@@ -390,6 +390,11 @@ def _filter_text_candidates(items, amazon_title, source, asin):
             _DROP_STATS[f"{source}:piece_mismatch"] += 1
             logger.info(f"  ✕ drop [pieces] {source} {asin}: {ctitle[:50]}")
             continue
+        if market_prices.lego_set_conflict(amazon_title, ctitle):
+            # 品番違いの別のレゴ。正しい品番の出品が候補に残っていればそちらを選ぶ
+            _DROP_STATS[f"{source}:lego_set_mismatch"] += 1
+            logger.info(f"  ✕ drop [lego_set] {source} {asin}: {ctitle[:50]}")
+            continue
         kept.append(it)
     return kept
 

@@ -367,6 +367,86 @@ class OtherAsinPriceLinkTest(unittest.TestCase):
         self.assertFalse(y["verified"])
 
 
+class LegoSetNumberTest(unittest.TestCase):
+    """品番の違うレゴの出品を、確認済みの価格として出さない (2026-12-15)。"""
+
+    ASIN = "B0DWDGP8DM"
+    AMAZON = "レゴ(LEGO) デュプロ デュプロのまち 3in1 どうぶつプルトイ 10448 おもちゃ"
+    WRONG = "レゴ(LEGO) デュプロ デュプロのまち 3in1 スタントチャレンジ 10478 おもちゃ"
+    PAGE = "https%3A%2F%2Fbooks.rakuten.co.jp%2Frb%2F18609312%2F"
+
+    def _attach(self, shop_title, article_url):
+        data = {"product": {"asin": self.ASIN, "name": self.AMAZON, "prices": {
+            "amazon": {"price": 4345, "url": "https://www.amazon.co.jp/dp/B0DWDGP8DM/"},
+            "rakuten": {"price": 5000, "url": article_url},
+        }}}
+        matched = {"matched_asin": self.ASIN, "title": shop_title, "price": 5000,
+                   "search_keyword": "レゴ デュプロ デュプロのまち 3in1",
+                   "url": f"https://hb.afl.rakuten.co.jp/hgc/aaa/?pc={self.PAGE}"}
+        build_post._attach_market_prices(data, {self.ASIN: matched}, {})
+        return data["product"]["prices"]["rakuten"]
+
+    def test_conflict(self):
+        f = market_prices.lego_set_conflict
+        self.assertTrue(f(self.AMAZON, self.WRONG))
+        self.assertTrue(f("LEGO 60482", "レゴ　６０４８１ ポリストラック"))
+        self.assertTrue(f("レゴ 11025", "レゴ 11023おもちゃ"))  # 品番の直後に語が続く
+        self.assertFalse(f(self.AMAZON, "レゴジャパン LEGO 10448 デュプロ"))
+        self.assertFalse(f(self.AMAZON, "レゴ 10448 10478 2点セット"))
+        # 片方に品番が無い・レゴでない・品番でない数字は判定しない
+        self.assertFalse(f(self.AMAZON, "レゴ デュプロ どうぶつプルトイ"))
+        self.assertFalse(f("BRIO 33773", "BRIO 33512"))
+        self.assertFalse(f(self.AMAZON, "レゴ デュプロ 12800円 5702017583310"))
+        self.assertFalse(f(self.AMAZON, "レゴ デュプロ ¥12800 11500ピース abc-12345"))
+        self.assertFalse(f(self.AMAZON, "LEGO ¥ 12800 11695 pcs 12800(税込)"))
+        for same in ("LEGO No.10448", "レゴ 10448-1", "レゴ 10448 本体", "レゴ 10448 12800円"):
+            self.assertEqual(market_prices._lego_set_numbers(same), {"10448"}, same)
+
+    def test_same_listing_ignores_affiliate_wrapper(self):
+        page = "https://store.shopping.yahoo.co.jp/y-kojima/5702017812540.html"
+        wrapped = ("https://ck.jp.ap.valuecommerce.com/servlet/referral?sid=1&pid=2&vc_url="
+                   "https%3A%2F%2Fstore.shopping.yahoo.co.jp%2Fy-kojima%2F5702017812540.html")
+        self.assertTrue(market_prices.same_listing(page, wrapped))
+        self.assertFalse(market_prices.same_listing(page, page.replace("540", "541")))
+        self.assertFalse(market_prices.same_listing("", ""))
+
+    def test_feature_page_price_is_dropped(self):
+        matched = {"title": self.WRONG, "price": 5000, "search_keyword": "レゴ デュプロ"}
+        self.assertEqual(
+            market_prices.resolve_price(5000, matched, 4345, self.AMAZON), 0)
+        matched["title"] = self.AMAZON
+        self.assertEqual(
+            market_prices.resolve_price(4900, matched, 4345, self.AMAZON), 5000)
+
+    def test_dropped_price_does_not_stay_as_best_price(self):
+        url = f"https://hb.afl.rakuten.co.jp/hgc/bbb/?pc={self.PAGE}"
+        data = {"product": {"asin": self.ASIN, "name": self.AMAZON, "best_price": 5000,
+                            "best_platform": "楽天市場", "prices": {
+            "amazon": {"price": 0, "url": ""}, "rakuten": {"price": 5000, "url": url}}}}
+        matched = {"matched_asin": self.ASIN, "title": self.WRONG, "price": 5000,
+                   "search_keyword": "レゴ デュプロ", "url": url}
+        build_post._attach_market_prices(data, {self.ASIN: matched}, {})
+        self.assertEqual(data["product"]["best_price"], 0)
+
+    def test_wrong_set_falls_back_to_search(self):
+        # 記事にも同じ出品が写っている (アフィリエイトの ID だけ違う) → 検索リンクにする
+        entry = self._attach(
+            self.WRONG, f"https://hb.afl.rakuten.co.jp/hgc/bbb/?pc={self.PAGE}&m=x")
+        self.assertTrue(entry["is_search"])
+        self.assertNotIn("18609312", entry["url"])
+
+    def test_article_link_to_other_listing_is_kept_unverified(self):
+        url = "https://item.rakuten.co.jp/shop/10448/"
+        entry = self._attach(self.WRONG, url)
+        self.assertEqual(entry["url"], url)
+        self.assertFalse(entry["verified"])
+
+    def test_same_set_is_verified(self):
+        entry = self._attach(self.AMAZON, "")
+        self.assertTrue(entry["verified"])
+        self.assertEqual(entry["price"], 5000)
+
+
 class JanMatchSkipsTitleChecksTest(unittest.TestCase):
     """JAN で引いた照合には型番・題名の語の判定をかけない (#12305)。"""
 

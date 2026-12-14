@@ -71,6 +71,20 @@ def other_asin_in_url(url: str, asin: str) -> bool:
     low = urllib.parse.unquote(url or "").lower()
     return any(a != asin.lower() for a in _ASIN_IN_URL.findall(low))
 
+
+def _listing_url(url: str) -> str:
+    """アフィリエイト URL の中の商品ページの URL (クエリと末尾の / は落とす)。"""
+    query = urllib.parse.parse_qs(urllib.parse.urlsplit(url or "").query)
+    target = (query.get("pc") or query.get("vc_url") or [url or ""])[0]
+    parts = urllib.parse.urlsplit(target)
+    return f"{parts.netloc}{parts.path}".rstrip("/").lower()
+
+
+def same_listing(url_a: str, url_b: str) -> bool:
+    """2 つの URL が同じ出品のページか。アフィリエイトの ID の違いは見ない。"""
+    a, b = _listing_url(url_a), _listing_url(url_b)
+    return bool(a) and a == b
+
 # 楽天/Yahoo cross-search 結果を本文の価格グリッドに流し込むときに、
 # 検索ヒットしただけで実商品とかけ離れた item (ふるさと納税の高額品など) を
 # 弾くためのガード閾値。Amazon 価格を anchor にする。
@@ -267,6 +281,33 @@ def load_matched_index(path: pathlib.Path) -> dict[str, dict[str, Any]]:
 
 
 # まとめ売り・互換品・付属品の語 (#12305)。JAN の照合で題名の判定を外すかどうかにだけ使う
+_LEGO_RE = re.compile(r"レゴ|(?<![a-z])lego(?![a-z])", re.IGNORECASE)
+# レゴの品番は 5 桁の数字。金額・ピース数・長い番号 (JAN など) の一部は拾わない
+_LEGO_SET_NUMBER_RE = re.compile(
+    r"(?<![\dA-Za-z,¥\\-])(?<!\d\.)(?<!¥ )(\d{5})"
+    r"(?![\dA-Za-z]|-\d{2}|[.,]\d|\s*(?:円|税込|\(税込|ピース|pcs|pieces|[個点枚本](?![ぁ-んァ-ヶ一-龠])))",
+    re.IGNORECASE,
+)
+
+
+def _lego_set_numbers(title: str) -> set[str]:
+    """題名に書かれたレゴの品番の集合。レゴと書かれていない題名は空集合。"""
+    s = unicodedata.normalize("NFKC", html.unescape(title or ""))
+    return set(_LEGO_SET_NUMBER_RE.findall(s)) if _LEGO_RE.search(s) else set()
+
+
+def lego_set_conflict(amazon_title: str, matched_title: str) -> bool:
+    """両方の題名にレゴの品番があって 1 つも一致しない (= 別のセット) か。
+
+    ショップの型番は出品者の管理コードのことがあるので一般には比べないが (#9244)、
+    レゴの 5 桁はメーカーの品番で、ショップもほぼそのまま題名に書く。2026-12-15 の main で、
+    両方に品番がある楽天・Yahoo の照合 514 件のうち食い違いは 14 件。すべて商品名での
+    照合で、別の品番だった (デュプロ 10448 に 10478 の価格など。JAN の照合では 0 件)。
+    """
+    a, b = _lego_set_numbers(amazon_title), _lego_set_numbers(matched_title)
+    return bool(a and b and not (a & b))
+
+
 _BUNDLE_OR_ACCESSORY_RE = re.compile(
     r"(\d+\s*(?:個|点|本|枚|台|箱)?\s*(?:セット|組|入り?)|まとめ(?:売り|買い)?|互換|専用|交換用|替え|"
     r"ケース|カバー|フィルム|保護|部品|パーツ|付属品|アクセサリ)"
@@ -345,6 +386,10 @@ def matched_passes_quality(
     # ピース数ガード (#9244): 型番・色も試したが、型番は出品者の管理コード、色は
     # 「赤ちゃん」の「赤」や「黒 / ブラック」の表記揺れで誤検出の方が多かったので入れない
     if pieces_conflict(amazon_title, title):
+        return False
+
+    # レゴの品番が食い違うものは別のセット (題名の語はほとんど同じなので下の判定を通ってしまう)
+    if lego_set_conflict(amazon_title, title):
         return False
 
     # JAN (EAN) で引いた照合は同じ商品なので、下の型番・題名の語の判定はかけない (#12305)。
@@ -517,6 +562,10 @@ def resolve_price(
     """
     # 消えた商品・中古等の出品は、記事に写された古い価格 (たいてい同じ出品) も使わない (#12305)
     if is_unusable(matched):
+        return 0
+    # 照合先が品番違いのレゴのときは、記事に写された価格もたいてい同じ出品のもの。ここでは
+    # 記事のリンクを見られないので、最安の候補から外す (build_post は出品の URL で見分ける)
+    if matched and lego_set_conflict(amazon_title, matched.get("title") or ""):
         return 0
     if matched and matched_passes_quality(matched, amazon_price, amazon_title=amazon_title):
         if is_stale(matched, cutoff):

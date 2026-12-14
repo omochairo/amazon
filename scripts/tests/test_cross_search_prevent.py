@@ -102,6 +102,15 @@ class FilterTextCandidatesTest(unittest.TestCase):
         # JAN 段 (amazon_title="") では判定しない
         self.assertEqual(len(fcs._filter_text_candidates(items, "", "rakuten", "B0X")), 3)
 
+    def test_drops_other_lego_set(self):
+        items = self._items("レゴ デュプロ 10448 どうぶつ", "レゴ デュプロ 10478 スタント",
+                            "レゴ デュプロ どうぶつ")
+        kept = fcs._filter_text_candidates(
+            items, "レゴ(LEGO) デュプロ どうぶつプルトイ 10448", "rakuten", "B0X")
+        self.assertEqual([i["title"] for i in kept],
+                         ["レゴ デュプロ 10448 どうぶつ", "レゴ デュプロ どうぶつ"])
+        self.assertEqual(fcs._DROP_STATS["rakuten:lego_set_mismatch"], 1)
+
     def test_empty_title_skips_model_filter(self):
         # JAN 段は amazon_title="" で呼ぶ → used のみ落とし、型番判定はしない
         items = self._items("Hape E3209", "【中古】Hape E3209")
