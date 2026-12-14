@@ -413,8 +413,8 @@ class RunTest(unittest.TestCase):
         self.assertAlmostEqual(s[2] - s[1], rsp.YAHOO_INTERVAL)
 
     def test_yahoo_interval_counts_from_end_after_429_retry(self):
-        s = self._starts("yahoo", [rsp.RATE_LIMIT_WAIT + 0.5, 0.1])
-        self.assertGreaterEqual(s[1] - s[0], rsp.RATE_LIMIT_WAIT + 0.5 + rsp.YAHOO_INTERVAL - 1e-9)
+        s = self._starts("yahoo", [rsp.RATE_LIMIT_WAIT - 0.01, 0.1])
+        self.assertGreaterEqual(s[1] - s[0], rsp.RATE_LIMIT_WAIT - 0.01 + rsp.YAHOO_INTERVAL - 1e-9)
 
     def test_rakuten_interval_still_counts_from_end(self):
         s = self._starts("rakuten", [0.4, 0.4])

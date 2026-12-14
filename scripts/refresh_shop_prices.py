@@ -478,7 +478,8 @@ def next_start(shop: str, started: float, ended: float, interval: float) -> floa
     楽天は 1 秒 1 回なので、応答の遅れのぶれで詰まらないよう終わりから空けたままにする。
     429 で待ってやり直した呼び出しは、最後の要求が started よりずっと後なので、終わりから空ける。
     """
-    if shop == "yahoo" and ended - started < RATE_LIMIT_WAIT:
+    # 1 回の呼び出しは長くても 15 秒台 (timeout=15)。65 秒ちょうどで比べず、半分で見分ける
+    if shop == "yahoo" and ended - started < RATE_LIMIT_WAIT / 2:
         return started + interval
     return ended + interval
 
