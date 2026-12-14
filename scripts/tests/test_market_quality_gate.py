@@ -447,6 +447,60 @@ class LegoSetNumberTest(unittest.TestCase):
         self.assertEqual(entry["price"], 5000)
 
 
+class UrlJanConflictTest(unittest.TestCase):
+    """商品名での照合で、出品の URL の JAN が違う別商品を確認済みにしない (2026-12-15)。"""
+
+    AMAZON = "タカラトミー ポケモン30周年記念 モンコレ ピカチュウセレクション つづくピカチュウ"
+    SHOP = "ポケモン30周年記念 モンコレ ピカチュウセレクション えらぶピカチュウ"
+    JAN = "4904810074847"
+    OTHER = "4904810074830"
+
+    def _matched(self, code, title=None, **over):
+        page = f"https%3A%2F%2Fstore.shopping.yahoo.co.jp%2Fshop%2F{code}.html"
+        return {"matched_asin": "B0HPF23NHB", "title": title or self.SHOP, "price": 715,
+                "search_keyword": "ポケモン30周年記念 モンコレ ピカチュウセレクション",
+                "jan_code": self.JAN, "_match_method": "text",
+                "url": f"https://ck.jp.ap.valuecommerce.com/servlet/referral?sid=1&vc_url={page}",
+                **over}
+
+    def _conflict(self, *args, amazon=None, **over):
+        return market_prices.url_jan_conflict(self._matched(*args, **over), amazon or self.AMAZON)
+
+    def test_other_jan_fails_the_gate(self):
+        f = market_prices.matched_passes_quality
+        self.assertFalse(f(self._matched(self.OTHER), 715, amazon_title=self.AMAZON))
+        self.assertTrue(f(self._matched(self.JAN), 715, amazon_title=self.AMAZON))
+        self.assertTrue(f(self._matched("abc-001"), 715, amazon_title=self.AMAZON))
+
+    def test_not_judged(self):
+        self.assertFalse(self._conflict(self.OTHER, _match_method="jan"))  # 旧 JAN の URL が多い
+        self.assertFalse(self._conflict(self.OTHER, jan_code=""))
+        self.assertFalse(self._conflict("4904810074831"))  # チェックディジットが合わない
+        self.assertFalse(self._conflict("9784344792180"))  # 本の ISBN
+        self.assertFalse(self._conflict("261439675263"))   # 12 桁の商品番号
+        self.assertFalse(self._conflict("0848850121496", jan_code="848850121496"))  # UPC-A
+
+    def test_shared_product_code_is_same_product(self):
+        self.assertFalse(self._conflict(
+            "8854740051059", "ダンシングアリゲーター 5105 プラントイ",
+            amazon="プラントイPLANTOYS 5105 ダンシングアリゲーター", jan_code="3070900095076"))
+        # 西暦は品番ではない
+        self.assertTrue(self._conflict(
+            "4905330105950", "三英貿易 2027年干支 ひつじもっち",
+            amazon="三英貿易 2027年干支 めりまる", jan_code="4905330105936"))
+
+    def test_copied_price_is_dropped_too(self):
+        matched = self._matched(self.OTHER)
+        self.assertEqual(market_prices.resolve_price(715, matched, 715, self.AMAZON), 0)
+        data = {"product": {"asin": "B0HPF23NHB", "name": self.AMAZON, "prices": {
+            "amazon": {"price": 715, "url": "https://www.amazon.co.jp/dp/B0HPF23NHB/"},
+            "yahoo": {"price": 715, "url": matched["url"]}}}}
+        build_post._attach_market_prices(data, {}, {"B0HPF23NHB": matched})
+        entry = data["product"]["prices"]["yahoo"]
+        self.assertTrue(entry["is_search"])
+        self.assertNotIn(self.OTHER, entry["url"])
+
+
 class JanMatchSkipsTitleChecksTest(unittest.TestCase):
     """JAN で引いた照合には型番・題名の語の判定をかけない (#12305)。"""
 

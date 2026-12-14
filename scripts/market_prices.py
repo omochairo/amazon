@@ -31,6 +31,8 @@ import urllib.parse
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import jan_utils
+
 # 前後が英数字でない 10 桁だけ (アフィリエイトのハッシュ等の途中に当てない)
 _ASIN_IN_URL = re.compile(r"(?<![a-z0-9])b0[a-z0-9]{8}(?![a-z0-9])")
 
@@ -280,7 +282,6 @@ def load_matched_index(path: pathlib.Path) -> dict[str, dict[str, Any]]:
     return index
 
 
-# まとめ売り・互換品・付属品の語 (#12305)。JAN の照合で題名の判定を外すかどうかにだけ使う
 _LEGO_RE = re.compile(r"レゴ|(?<![a-z])lego(?![a-z])", re.IGNORECASE)
 # レゴの品番は 5 桁の数字。金額・ピース数・長い番号 (JAN など) の一部は拾わない
 _LEGO_SET_NUMBER_RE = re.compile(
@@ -308,6 +309,56 @@ def lego_set_conflict(amazon_title: str, matched_title: str) -> bool:
     return bool(a and b and not (a & b))
 
 
+_URL_JAN_RE = re.compile(r"(?<!\d)\d{13}(?!\d)")
+
+
+def _url_jans(url: str) -> set[str]:
+    """商品ページの URL に書かれた JAN (13 桁・チェックディジットの合うもの) の集合。
+
+    978 / 979 (本の ISBN) と 2 始まり (店の中だけの番号) は、JAN と別に付く番号なので拾わない。
+    12 桁はショップの商品番号と見分けられないので拾わない。
+    """
+    found = set()
+    for code in _URL_JAN_RE.findall(_listing_url(url).partition("/")[2]):
+        total = sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(code[:12]))
+        if (10 - total % 10) % 10 == int(code[12]) and not code.startswith(("2", "978", "979")):
+            found.add(code)
+    return found
+
+
+def _plain_number_codes(title: str) -> set[str]:
+    """題名にある数字だけの品番 (プラントイの 5105 など)。西暦に見える数字は拾わない。"""
+    s = unicodedata.normalize("NFKC", html.unescape(title or ""))
+    return set(re.findall(r"(?<![\dA-Za-z.,¥])(?!(?:19|20)\d\d(?!\d))\d{4,6}(?![\dA-Za-z.,円年])", s))
+
+
+def url_jan_conflict(matched: dict[str, Any], amazon_title: str) -> bool:
+    """商品名での照合で、出品の URL の JAN が Amazon の JAN と違い、共通の品番も無いか。
+
+    ショップは商品ページの URL に JAN をよく使う。同じ商品でも改版・輸入元の違いで JAN が
+    2 つあることがあるので、両方の題名に同じ品番があれば別商品とはみなさない。JAN で引いた
+    照合は、旧 JAN のままの URL がほとんどなので判定しない。
+    """
+    if matched.get("_match_method") in JAN_MATCH_METHODS:
+        return False
+    jan = jan_utils.to_ean13(str(matched.get("jan_code") or ""))
+    if len(jan) != 13:
+        return False
+    found = _url_jans(matched.get("url") or "")
+    if not found or jan in found:
+        return False
+    title = matched.get("title") or ""
+    return not (_shares_product_code(amazon_title, title)
+                or _plain_number_codes(amazon_title) & _plain_number_codes(title))
+
+
+def other_product_conflict(matched: dict[str, Any], amazon_title: str) -> bool:
+    """照合先が別の商品だと、品番か JAN から言い切れるか。"""
+    return (lego_set_conflict(amazon_title, matched.get("title") or "")
+            or url_jan_conflict(matched, amazon_title))
+
+
+# まとめ売り・互換品・付属品の語 (#12305)。JAN の照合で題名の判定を外すかどうかにだけ使う
 _BUNDLE_OR_ACCESSORY_RE = re.compile(
     r"(\d+\s*(?:個|点|本|枚|台|箱)?\s*(?:セット|組|入り?)|まとめ(?:売り|買い)?|互換|専用|交換用|替え|"
     r"ケース|カバー|フィルム|保護|部品|パーツ|付属品|アクセサリ)"
@@ -388,8 +439,8 @@ def matched_passes_quality(
     if pieces_conflict(amazon_title, title):
         return False
 
-    # レゴの品番が食い違うものは別のセット (題名の語はほとんど同じなので下の判定を通ってしまう)
-    if lego_set_conflict(amazon_title, title):
+    # レゴの品番や URL の JAN が食い違うものは別の商品 (題名の語はほとんど同じなので下の判定を通ってしまう)
+    if other_product_conflict(matched, amazon_title):
         return False
 
     # JAN (EAN) で引いた照合は同じ商品なので、下の型番・題名の語の判定はかけない (#12305)。
@@ -563,9 +614,9 @@ def resolve_price(
     # 消えた商品・中古等の出品は、記事に写された古い価格 (たいてい同じ出品) も使わない (#12305)
     if is_unusable(matched):
         return 0
-    # 照合先が品番違いのレゴのときは、記事に写された価格もたいてい同じ出品のもの。ここでは
+    # 照合先が別の商品のときは、記事に写された価格もたいてい同じ出品のもの。ここでは
     # 記事のリンクを見られないので、最安の候補から外す (build_post は出品の URL で見分ける)
-    if matched and lego_set_conflict(amazon_title, matched.get("title") or ""):
+    if matched and other_product_conflict(matched, amazon_title):
         return 0
     if matched and matched_passes_quality(matched, amazon_price, amazon_title=amazon_title):
         if is_stale(matched, cutoff):
