@@ -1,5 +1,5 @@
 {
- "_doc": "楽天・Yahoo の照合で、人か Claude が題名を見比べて『別の商品』と確かめた ASIN x 出品ページ。ここにある組は確認済みの価格にせず、照合の候補からも外す (scripts/market_prices.py の is_rejected_listing)。url は market_prices._listing_url の形 (アフィリエイトの包みとクエリを外した host/path)。判断できない組・色や特典の違いか分からない組は載せない。初期値は 2026-12-15 の目視。2026-12-16 に、記事に写されて「※確度低」で出ていた組 (中古の出品 2 組を含む) を足した。",
+ "_doc": "楽天・Yahoo の照合で、人か Claude が題名を見比べて『別の商品』と確かめた ASIN x 出品ページ。ここにある組は確認済みの価格にせず、照合の候補からも外す (scripts/market_prices.py の is_rejected_listing)。url は market_prices._listing_url の形 (アフィリエイトの包みとクエリを外した host/path)。判断できない組・色や特典の違いか分からない組は載せない。初期値は 2026-12-15 の目視。2026-12-16 に、記事に写されて「※確度低」で出ていた組 (中古の出品 2 組を含む) と、見比べの台帳で same になっていた別の商品 4 組を足した。",
  "rejected": [
   {
    "asin": "B00000DMD2",
@@ -48,6 +48,12 @@
    "url": "item.rakuten.co.jp/mg-mail/263-52389",
    "amazon_title": "マザーガーデン おままごと セット 木製 野いちご スウィート カフェ リボン ティーセット ままごとキッチン 食材 4",
    "listing_title": "【20時～10%OFF CP】おままごとセット 木製 おもちゃ モーニングトースター 野いちご マザーガーデン トースタ"
+  },
+  {
+   "asin": "B001HLDVZW",
+   "url": "item.rakuten.co.jp/mg-mail/441-19059",
+   "amazon_title": "マザーガーデン おままごと セット 木製 野いちご スウィート カフェ リボン ティーセット ままご",
+   "listing_title": "＜1.5歳からのおままごと＞ ままごとセット ファースト スウィートカフェリボン マザーガーデン 1歳半 18ヶ月 2歳 女の子 男の子 出産祝い 誕生祝い ク"
   },
   {
    "asin": "B006REBTU8",
@@ -1425,6 +1431,12 @@
   },
   {
    "asin": "B0GL23NWVN",
+   "url": "item.rakuten.co.jp/mamimamihome/pqt255001-1p",
+   "amazon_title": "Mamimami Home キューブ 布 おもちゃ PSC認証済み 五感刺激 モンテソッリー 布製 ",
+   "listing_title": "【送料無料】MamimamiHome 布絵本 柔らかい 0〜1歳 赤ちゃん用 布のおもちゃ 洗える カシャカシャ音が出る 指遊び 鏡付き 知育玩具 ベビー 幼児"
+  },
+  {
+   "asin": "B0GL23NWVN",
    "url": "store.shopping.yahoo.co.jp/sinsia-matuya/20230409214826-00309.html",
    "amazon_title": "Mamimami Home キューブ 布 おもちゃ PSC認証済み 五感刺激 モンテソッリー 布製 ",
    "listing_title": "Mamimami Home 天然木製 クリップ 3.5x5.5cm 20個 三穴 円形 ブナの木 DIY ホルダー 手芸用品 ハンドメイド"
@@ -1503,9 +1515,21 @@
   },
   {
    "asin": "B0GQGRPD7K",
+   "url": "item.rakuten.co.jp/luminous81023/rum4526d8f9a7",
+   "amazon_title": "MISITU ジグソーパズル 1000ピース パズル 風景 クロード・モネ 昼食 プレゼント 贈り物",
+   "listing_title": "MISITU ジグソーパズル マイクロピース 1000ピース パズル クロード・モネ「昼食」 風景 アート 絵画 名画 花園 プレゼント 誕生日"
+  },
+  {
+   "asin": "B0GQGRPD7K",
    "url": "store.shopping.yahoo.co.jp/a-ru2/arutsu11e7cfacd1.html",
    "amazon_title": "MISITU ジグソーパズル 1000ピース パズル 風景 クロード・モネ 昼食 プレゼント 贈り物 誕生日 記念日 祝",
    "listing_title": "MISITU ジグソーパズル マイクロピース 1000ピース パズル クロード・モネ「アルジャントゥイユのひなげし」 風"
+  },
+  {
+   "asin": "B0GQGRPD7K",
+   "url": "store.shopping.yahoo.co.jp/a-ru2/arutsua6db695f12.html",
+   "amazon_title": "MISITU ジグソーパズル 1000ピース パズル 風景 クロード・モネ 昼食 プレゼント 贈り物",
+   "listing_title": "MISITU ジグソーパズル マイクロピース 1000ピース パズル クロード・モネ「昼食」 風景 アート 絵画 名画 花園 プレゼント 誕生日"
   },
   {
    "asin": "B0GQGRPD7K",
