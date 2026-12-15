@@ -87,6 +87,8 @@ class FakeWorld:
             if a[:2] == ["pr", "close"]:
                 return proc(0)
             if a[:2] == ["workflow", "run"]:
+                if isinstance(self.dispatch_rc, Exception):
+                    raise self.dispatch_rc
                 return proc(self.dispatch_rc, "", "HTTP 403" if self.dispatch_rc else "")
             raise AssertionError("unexpected gh %s" % a)
         raise AssertionError("unexpected command %s" % argv)
@@ -441,12 +443,14 @@ def test_trend_is_not_requested_when_present_or_dry_run(lane):
     assert lane.world.cmds("gh", "workflow", "run") == []
 
 
-def test_failed_trend_request_is_recorded_and_daily_still_runs(lane):
+@pytest.mark.parametrize("failure, detail", [(1, "HTTP 403"), (subprocess.TimeoutExpired("gh", 600), "TimeoutExpired")])
+def test_failed_trend_request_is_recorded_and_daily_still_runs(lane, failure, detail):
     del lane.world.files["data/engagement_trends/%s.json" % TODAY]
-    lane.world.dispatch_rc = 1
+    lane.world.dispatch_rc = failure
     w = Writer([wresult([dp("vent", i) for i in range(1, 7)])])
     assert lane.run(w) == 0
     assert events(lane, "trend_request")[0]["ok"] is False
+    assert events(lane, "trend_request")[0]["detail"] == detail
     assert events(lane, "decision")[0]["reason"].endswith("trend request failed")
     assert events(lane, "decision")[1]["channels"] == ["x"] and len(w.calls) >= 1
 
@@ -582,6 +586,10 @@ def test_quota_stops_run_and_next_run_is_gated(lane):
     w2 = Writer([])
     assert lane.run(w2, "--only", "daily", "--run-id", "next") == 0
     assert w2.calls == [] and "quota wait" in [r for r in events(lane, "gate")][-1]["reason"]
+    # 枠待ちの回でも、今日のトレンドが無ければ取得は頼んでおく
+    del lane.world.files["data/engagement_trends/%s.json" % TODAY]
+    assert lane.run(Writer([]), "--only", "news", "--run-id", "gated") == 0
+    assert len(lane.world.cmds("gh", "workflow", "run")) == 1
 
 
 def test_daily_caps_calls_and_tokens(lane):

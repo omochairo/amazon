@@ -32,6 +32,7 @@ import datetime as dt
 import json
 import os
 import re
+import subprocess
 import sys
 import traceback
 from pathlib import Path
@@ -545,9 +546,12 @@ def request_trend(env, ledger, ledger_rows, today):
     asked = sum(1 for r in ledger_rows if r.get("event") == "trend_request" and r.get("jst_date") == today)
     if asked >= TREND_REQUESTS_PER_DAY:
         return "trend requests exhausted"
-    r = env.gh(["workflow", "run", TREND_WORKFLOW, "-R", env.repo_slug, "--ref", "main"])
-    ok = r.returncode == 0
-    ledger.add("trend_request", ok=ok, detail="" if ok else (r.stderr or "").strip()[:300])
+    try:
+        r = env.gh(["workflow", "run", TREND_WORKFLOW, "-R", env.repo_slug, "--ref", "main"])
+        ok, detail = r.returncode == 0, (r.stderr or "").strip()[:300]
+    except (OSError, subprocess.SubprocessError) as e:  # gh が無い・返事が無い
+        ok, detail = False, type(e).__name__
+    ledger.add("trend_request", ok=ok, detail="" if ok else detail)
     return "trend requested" if ok else "trend request failed"
 
 
@@ -850,7 +854,7 @@ def cmd_run(args, env):
                 continue
             if kind == "news":
                 chans, why = plan_news(ctx, trend is not None, rows, today, args.dry_run)
-                if trend is None and live and not gate:
+                if trend is None and live:  # 書き手の枠待ちの回でも頼む (枠が戻った回で書ける)
                     why += "; " + request_trend(env, ledger, rows, today)
             else:
                 chans, why = plan_daily(ctx, rows, today, args.dry_run)
