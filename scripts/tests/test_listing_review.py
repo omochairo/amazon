@@ -85,6 +85,37 @@ def test_copied_price_does_not_leak(checks, url, searched):
     assert mp.resolve_price(1900, matched(), 2000, TITLE) == 2100
 
 
+@pytest.mark.parametrize("over,amazon_price", [
+    ({"title": "クッキー 詰め合わせ"}, 2000),  # 題名の語が合わない
+    ({"price": 99999}, 2000),  # 価格帯の外
+    ({"title": "クッキー 詰め合わせ"}, 0),  # Amazon の価格が無い
+])
+def test_copied_price_does_not_leak_when_other_checks_fail(checks, over, amazon_price):
+    """照合がほかの検査で落ちても、確かめていない出品なら記事に写された価格を「※確度低」で出さない。"""
+    def shown(m, url=PAGE):
+        data = {"product": {"asin": A, "name": TITLE, "best_price": 1900, "best_platform": "楽天市場", "prices": {
+            "amazon": {"price": amazon_price, "url": f"https://www.amazon.co.jp/dp/{A}/"},
+            "rakuten": {"price": 1900, "url": url}}}}
+        build_post._attach_market_prices(data, {A: m}, {})
+        return data["product"]["prices"]["rakuten"], data["product"]["best_price"]
+
+    m = matched(**over)
+    entry, best = shown(m)
+    assert entry["is_search"] and entry["price"] == 0 and best == amazon_price
+    assert mp.resolve_price(1900, m, amazon_price, TITLE) == 0
+    # 別の出品のリンク・JAN で引いた照合・同じ商品と確かめた出品は、今までどおり「※確度低」で残す
+    assert shown(m, "https://item.rakuten.co.jp/shop/real/")[0]["price"] == 1900
+    checks("same")
+    entry, best = shown(m)
+    assert (entry["price"], entry["verified"], best) == (1900, False, 1900)
+    assert mp.resolve_price(1900, m, amazon_price, TITLE) == 1900
+
+
+def test_jan_match_that_fails_other_checks_keeps_the_copied_price(checks):
+    assert not mp.is_held_for_review(matched(_match_method="jan", price=99999))
+    assert not mp.is_held_for_review(None)
+
+
 def make_repo(root, items, articles=(A,)):
     (root / "data/articles").mkdir(parents=True)
     (root / "data/raw").mkdir(parents=True)

@@ -417,13 +417,15 @@ def is_unreviewed_text_match(matched: dict[str, Any]) -> bool:
     return load_listing_checks(LISTING_CHECKS_PATH).get((asin, _listing_url(url))) != "same"
 
 
-def is_held_for_review(matched: dict[str, Any] | None, amazon_price: int, amazon_title: str = "") -> bool:
-    """ほかの検査は通るのに、見比べが済んでいない (または決められなかった) ので価格を出さない組か。
+def is_held_for_review(matched: dict[str, Any] | None) -> bool:
+    """商品名だけの照合で、同じ商品と確かめていない (見比べ待ち・決められない) ので価格を出さない組か。
 
     記事に写された価格はたいてい同じ出品のものなので、これが True なら記事の側の価格も使わない。
+    ほかの検査 (価格帯・題名の語など) に落ちた組も同じ。2026-12-16 に見たところ、検査に落ちた
+    商品名だけの照合が記事に写されて「※確度低」で出ていた 93 組のうち、50 組以上が別の商品だった
+    (乗用玩具に焼き菓子、ぬいぐるみに絵本など)。
     """
-    return (bool(matched) and is_unreviewed_text_match(matched)
-            and matched_passes_quality(matched, amazon_price, amazon_title=amazon_title, require_review=False))
+    return bool(matched) and is_unreviewed_text_match(matched)
 
 
 def awaits_listing_review(matched: dict[str, Any]) -> bool:
@@ -711,7 +713,7 @@ def resolve_price(
     # 記事のリンクを見られないので、最安の候補から外す (build_post は出品の URL で見分ける)
     if matched and other_product_conflict(matched, amazon_title):
         return 0
-    if is_held_for_review(matched, amazon_price, amazon_title):
+    if is_held_for_review(matched):
         return 0
     if matched and matched_passes_quality(matched, amazon_price, amazon_title=amazon_title):
         if is_stale(matched, cutoff):

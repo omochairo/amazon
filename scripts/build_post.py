@@ -4206,8 +4206,8 @@ def _attach_market_prices(
         if (
             existing and matched
             and (market_prices.other_product_conflict(matched, amazon_title)
-                 # 商品名だけの照合で、題名の見比べがまだの出品 (listing_review.py) も同じ
-                 or market_prices.is_held_for_review(matched, amazon_price, amazon_title))
+                 # 商品名だけの照合で、同じ商品と確かめていない出品 (listing_review.py) も同じ
+                 or market_prices.is_held_for_review(matched))
             and market_prices.same_listing(existing.get("url") or "", matched.get("url") or "")
         ):
             existing_extreme = True
