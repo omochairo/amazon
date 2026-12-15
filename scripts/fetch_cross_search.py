@@ -1399,7 +1399,8 @@ def main():
         # ピース数ガード (#9244) にも Amazon の題名を渡す。build_post / quality_gate と
         # 同じ判定にしないと、表示で外れた行を「低信頼ではない」と見て再検索しない
         check_fn = (
-            functools.partial(quality_check_fn, amazon_title=title)
+            # 見比べ待ち (listing_review.py) は低信頼ではないので、探し直しの対象にしない
+            functools.partial(quality_check_fn, amazon_title=title, require_review=False)
             if quality_check_fn else None
         )
         # 既に matched があり、かつ amazon.json 由来でない (force_refresh=False) ASIN

@@ -380,7 +380,57 @@ def is_rejected_listing(asin: str, url: str) -> bool:
     約 3 割が別の商品だった (しろたんの福袋におせちなど)。題名の近さ・検索語の一致率では
     正しい照合と分けられなかったので、確かめた組を一覧で止める。
     """
-    return bool(asin and url) and (asin, _listing_url(url)) in load_listing_rejects(LISTING_REJECTS_PATH)
+    if not (asin and url):
+        return False
+    key = (asin, _listing_url(url))
+    return (key in load_listing_rejects(LISTING_REJECTS_PATH)
+            or load_listing_checks(LISTING_CHECKS_PATH).get(key) == "other")
+
+
+# 商品名だけの照合を AI が見比べた結果の台帳。書くのは scripts/listing_review.py
+LISTING_CHECKS_PATH = LISTING_REJECTS_PATH.with_name("listing_checks.json")
+
+
+@functools.lru_cache(maxsize=None)
+def load_listing_checks(path: pathlib.Path) -> dict[tuple[str, str], str]:
+    """data/listing_checks.json を {(ASIN, 出品ページ): 判定} にする。無い・壊れているときは空。"""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    rows = doc.get("checked") if isinstance(doc, dict) else None
+    return {
+        (row["asin"], _listing_url(row["url"])): row.get("verdict")
+        for row in (rows if isinstance(rows, list) else [])
+        if isinstance(row, dict) and isinstance(row.get("asin"), str) and isinstance(row.get("url"), str)
+    }
+
+
+def is_unreviewed_text_match(matched: dict[str, Any]) -> bool:
+    """商品名だけの照合で、「同じ商品」と確かめた台帳にまだ無いか (2026-12-15)。
+
+    JAN で引いた照合は対象にしない。どの商品か・どの出品か分からないものは判定しない。
+    """
+    asin, url = matched.get("matched_asin") or "", matched.get("url") or ""
+    if not asin or not url or matched.get("_match_method") in JAN_MATCH_METHODS:
+        return False
+    return load_listing_checks(LISTING_CHECKS_PATH).get((asin, _listing_url(url))) != "same"
+
+
+def is_held_for_review(matched: dict[str, Any] | None, amazon_price: int, amazon_title: str = "") -> bool:
+    """ほかの検査は通るのに、見比べが済んでいない (または決められなかった) ので価格を出さない組か。
+
+    記事に写された価格はたいてい同じ出品のものなので、これが True なら記事の側の価格も使わない。
+    """
+    return (bool(matched) and is_unreviewed_text_match(matched)
+            and matched_passes_quality(matched, amazon_price, amazon_title=amazon_title, require_review=False))
+
+
+def awaits_listing_review(matched: dict[str, Any]) -> bool:
+    """これから見比べる組か (台帳に same / other / unsure のどれも無い)。"""
+    return (is_unreviewed_text_match(matched)
+            and (matched["matched_asin"], _listing_url(matched["url"]))
+            not in load_listing_checks(LISTING_CHECKS_PATH))
 
 
 def is_other_product_link(url: str, asin: str) -> bool:
@@ -432,6 +482,7 @@ def matched_passes_quality(
     coverage_ratio: float = COVERAGE_RATIO,
     hits_threshold_multi: int = 2,
     amazon_title: str = "",
+    require_review: bool = True,
 ) -> bool:
     """Phase 2 quality gate: 価格帯と検索語タイトル overlap で誤マッチを弾く。
 
@@ -448,7 +499,12 @@ def matched_passes_quality(
     ``_gone_at`` (refresh_shop_prices.py が「商品ページが 2 回続けて見つからない」と
     付けた印) があるものは不合格にする (#12305)。価格・最安値・購入ボタンから外れる。
     中古・ジャンク等の出品 (``is_used_listing``) も不合格にする。
+
+    商品名だけの照合は、題名を見比べて同じ商品と確かめたもの (``is_unreviewed_text_match``) だけを通す。
+    ``require_review=False`` はその条件を外す (見比べる相手を選ぶとき・低信頼の探し直しを選ぶとき)。
     """
+    if require_review and is_unreviewed_text_match(matched):
+        return False
     if matched.get("_gone_at") or is_used_match(matched):
         return False
     title = matched.get("title") or ""
@@ -654,6 +710,8 @@ def resolve_price(
     # 照合先が別の商品のときは、記事に写された価格もたいてい同じ出品のもの。ここでは
     # 記事のリンクを見られないので、最安の候補から外す (build_post は出品の URL で見分ける)
     if matched and other_product_conflict(matched, amazon_title):
+        return 0
+    if is_held_for_review(matched, amazon_price, amazon_title):
         return 0
     if matched and matched_passes_quality(matched, amazon_price, amazon_title=amazon_title):
         if is_stale(matched, cutoff):
