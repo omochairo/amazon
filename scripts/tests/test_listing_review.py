@@ -9,6 +9,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import article_writer  # noqa: E402
+import build_feature_lists  # noqa: E402
 import build_post  # noqa: E402
 import fetch_cross_search  # noqa: E402
 import listing_review as lr  # noqa: E402
@@ -103,12 +104,30 @@ def test_copied_price_does_not_leak_when_other_checks_fail(checks, over, amazon_
     entry, best = shown(m)
     assert entry["is_search"] and entry["price"] == 0 and best == amazon_price
     assert mp.resolve_price(1900, m, amazon_price, TITLE) == 0
+    assert mp.resolve_price(1900, m, amazon_price, TITLE, existing_url=PAGE) == 0
     # 別の出品のリンク・JAN で引いた照合・同じ商品と確かめた出品は、今までどおり「※確度低」で残す
-    assert shown(m, "https://item.rakuten.co.jp/shop/real/")[0]["price"] == 1900
+    real = "https://item.rakuten.co.jp/shop/real/"
+    assert shown(m, real)[0]["price"] == 1900
+    assert mp.resolve_price(1900, m, amazon_price, TITLE, existing_url=real) == 1900
     checks("same")
     entry, best = shown(m)
     assert (entry["price"], entry["verified"], best) == (1900, False, 1900)
     assert mp.resolve_price(1900, m, amazon_price, TITLE) == 1900
+
+
+@pytest.mark.parametrize("url,price", [(PAGE, 0), ("https://item.rakuten.co.jp/shop/real/", 1900)])
+def test_feature_lists_follow_the_article_page(checks, tmp_path, url, price):
+    """特集ページも、記事ページと同じ出品だけを外す (リンクを見て分ける)。"""
+    root = tmp_path / "r"
+    make_repo(root, [matched(price=99999)])
+    f = root / f"data/articles/2026-01-01-{A}.json"
+    doc = json.loads(f.read_text(encoding="utf-8"))
+    doc["product"].update(name=TITLE, best_price=1900, best_platform="楽天市場")
+    doc["product"]["prices"]["rakuten"] = {"price": 1900, "url": url}
+    f.write_text(json.dumps(doc), encoding="utf-8")
+    recs = build_feature_lists.load_articles(root / "data/articles")
+    build_feature_lists.overlay_current_prices(recs, root / "data/raw/per_asin", watch_index={}, raw_root=root / "data/raw")
+    assert [(r.price_rakuten, r.best_price) for r in recs] == [(price, price or 2000)]
 
 
 def test_jan_match_that_fails_other_checks_keeps_the_copied_price(checks):

@@ -690,6 +690,7 @@ def resolve_price(
     amazon_title: str = "",
     *,
     cutoff: datetime | None = None,
+    existing_url: str = "",
 ) -> int:
     """楽天/Yahoo の「価格数値」を優先順位に沿って 1 つ解決する (#4007 follow-up 1)。
 
@@ -705,6 +706,9 @@ def resolve_price(
          → ``existing_price`` をそのまま維持。
       3. それ以外 (matched が gate 落ち かつ existing が extreme、または
          existing が無い) → 0 (= 最安候補から外れる)。
+
+    ``existing_url`` は記事に写されたリンク。渡すと、確かめていない照合 (``is_held_for_review``)
+    とは別の出品のものなら、build_post と同じく ``existing_price`` を残す。
     """
     # 消えた商品・中古等の出品は、記事に写された古い価格 (たいてい同じ出品) も使わない (#12305)
     if is_unusable(matched):
@@ -713,7 +717,9 @@ def resolve_price(
     # 記事のリンクを見られないので、最安の候補から外す (build_post は出品の URL で見分ける)
     if matched and other_product_conflict(matched, amazon_title):
         return 0
-    if is_held_for_review(matched):
+    if is_held_for_review(matched) and (
+        not existing_url or same_listing(existing_url, matched.get("url") or "")
+    ):
         return 0
     if matched and matched_passes_quality(matched, amazon_price, amazon_title=amazon_title):
         if is_stale(matched, cutoff):
