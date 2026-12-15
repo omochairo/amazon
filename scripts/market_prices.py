@@ -707,17 +707,15 @@ def resolve_price(
       3. それ以外 (matched が gate 落ち かつ existing が extreme、または
          existing が無い) → 0 (= 最安候補から外れる)。
 
-    ``existing_url`` は記事に写されたリンク。渡すと、確かめていない照合 (``is_held_for_review``)
-    とは別の出品のものなら、build_post と同じく ``existing_price`` を残す。
+    ``existing_url`` は記事に写されたリンク。渡すと、別の商品・確かめていない照合とは
+    別の出品のものなら、build_post と同じく ``existing_price`` を残す。
     """
     # 消えた商品・中古等の出品は、記事に写された古い価格 (たいてい同じ出品) も使わない (#12305)
     if is_unusable(matched):
         return 0
-    # 照合先が別の商品のときは、記事に写された価格もたいてい同じ出品のもの。ここでは
-    # 記事のリンクを見られないので、最安の候補から外す (build_post は出品の URL で見分ける)
-    if matched and other_product_conflict(matched, amazon_title):
-        return 0
-    if is_held_for_review(matched) and (
+    # 照合先が別の商品・確かめていない商品名だけの照合のときは、記事に写された価格もたいてい
+    # 同じ出品のものなので外す。記事のリンクが分かるときは、build_post と同じく出品の URL で見分ける
+    if matched and (other_product_conflict(matched, amazon_title) or is_held_for_review(matched)) and (
         not existing_url or same_listing(existing_url, matched.get("url") or "")
     ):
         return 0

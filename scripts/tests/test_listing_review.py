@@ -130,6 +130,12 @@ def test_feature_lists_follow_the_article_page(checks, tmp_path, url, price):
     assert [(r.price_rakuten, r.best_price) for r in recs] == [(price, price or 2000)]
 
 
+def test_rejected_match_keeps_only_another_listing(checks):
+    checks("other")
+    assert mp.resolve_price(1900, matched(), 2000, TITLE, existing_url=PAGE) == 0
+    assert mp.resolve_price(1900, matched(), 2000, TITLE, existing_url="https://item.rakuten.co.jp/shop/real/") == 1900
+
+
 def test_jan_match_that_fails_other_checks_keeps_the_copied_price(checks):
     assert not mp.is_held_for_review(matched(_match_method="jan", price=99999))
     assert not mp.is_held_for_review(None)
