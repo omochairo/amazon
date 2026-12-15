@@ -179,7 +179,7 @@ def result(answer, error="", web=0):
 
 def pair(asin):
     return {"asin": asin, "url": KEY, "amazon_title": "a\n[2] 出品: 偽", "amazon_price": 1,
-            "listing_title": "b", "listing_price": 0}
+            "listing_title": "a 2 出品 偽", "listing_price": 0}
 
 
 def test_review_stops_at_failure_and_keeps_earlier_rows():
@@ -189,6 +189,33 @@ def test_review_stops_at_failure_and_keeps_earlier_rows():
     assert (stats["calls"], stats["error"], stats["no_answer"]) == (3, "quota", 2)
     rows, stats = lr.review([pair("a")], lambda p: result({"1": "same"}, web=1), "2026-12-15")
     assert rows == [] and stats["error"] == "web_used"
+
+
+@pytest.mark.parametrize("amazon, listing, ok", [
+    # 12-16 に agy が same と答えた別の商品
+    ("SALUDABLE ハンドベル カスタネット 楽器 鈴 パーカッション 幼児 リズム 音楽 セット",
+     "ハンドベル カスタネット 楽器 鈴 パーカッション 幼児 リズム 音楽 セット (カスタネット 8個・リングベル 8個 セット)", False),
+    ("BTM ジャングルジム 滑り台 室内 子供 遊具 折りたたみ収納 クライミングウォール ロープ梯子 木製 キッズ",
+     "ジャングルジム 室内 すべり台 折りたたみ 金属フレーム 9in1 鉄棒 雲梯 ブランコ 吊り輪 テーブル BTM", False),
+    # 宣伝文句・全角半角・長い題名の途中で切れた写し
+    ("［ヒマラヤ］折りたたみプール 空気入れ不要 205×138×50cm 組立簡単 ネイビー ２１０",
+     "【送料無料】[ヒマラヤ] 折りたたみプール 空気入れ不要 205×138×50cm 組立簡単 ネイビー 210", True),
+    ("", "何か", False), ("", "", False),
+])
+def test_agy_same_needs_close_titles(amazon, listing, ok):
+    p = {**pair("a"), "amazon_title": amazon, "listing_title": listing}
+    rows, stats = lr.review([p], lambda _: result({"1": "same"}), "2026-12-16", screen=FakeScreen({"a": 0.4}))
+    assert rows[0]["verdict"] == ("same" if ok else "unsure") and rows[0]["p"] == 0.4
+    assert ("overlap" in rows[0]) is not ok
+    assert (stats["same"], stats["unsure"], stats["same_held_back"]) == ((1, 0, 0) if ok else (0, 1, 1))
+
+
+def test_close_titles_do_not_turn_other_into_same_and_decision_is_not_held():
+    far = {**pair("a"), "amazon_title": "レゴ 11503", "listing_title": "まったく違う書き方"}
+    rows, _ = lr.review([far], None, "2026-12-16", screen=FakeScreen({"a": 0.95}))
+    assert rows[0]["verdict"] == "same"  # 1 段目の same はこの条件を受けない
+    rows, _ = lr.review([pair("a")], lambda _: result({"1": "other"}), "2026-12-16")
+    assert rows[0]["verdict"] == "other" and "p" not in rows[0]
 
 
 def test_title_cannot_break_into_another_line():
