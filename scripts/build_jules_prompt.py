@@ -948,11 +948,15 @@ def _matched(path, asin):
 
     中古等・消えた出品 (market_prices.is_unusable) は渡さない。表示側は使わないが、
     書き手に渡すと本文に「楽天は中古品で 7,480 円」のような価格が残る (#12578 の続き)。
+    別の商品と分かった出品と、商品名だけの照合で題名の見比べ (listing_review.py) がまだの出品も
+    同じ理由で渡さない。
     """
     import market_prices
     try:
         return [i for i in _jload(path).get("items", [])
-                if i.get("matched_asin") == asin and not market_prices.is_unusable(i)]
+                if i.get("matched_asin") == asin and not market_prices.is_unusable(i)
+                and not market_prices.is_rejected_listing(asin, i.get("url") or "")
+                and not market_prices.is_unreviewed_text_match(i)]
     except FileNotFoundError:
         return []
 

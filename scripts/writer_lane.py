@@ -59,6 +59,7 @@ LOCK_PREFIX = "jules-lock/"
 PR_TITLE = "[k8-writer] 記事生成: {asin}"
 FAILED_TITLE = "[k8-writer] 不合格: {asin}"
 STATUS_BRANCH_PREFIX = "data/source-status-k8w-"
+LISTING_BRANCH_PREFIX = "data/listing-checks-k8w-"
 # 記事はあるが出典が足りない商品 (source_status の article_short) を 1 回で見直す上限 (候補供給 P1b)
 ARTICLE_RECHECKS = 10
 DEFAULT_MODEL = "gemini-4-hydrogen-high"
@@ -757,6 +758,73 @@ def series_rewrite_picks(status, articles_dir="data/articles", queue_dir=None,
     return picks
 
 
+def close_old_prs(env, prefix, branch, why):
+    """同じファイルを触る前の回の PR が開いたままなら閉じる (2 本並ぶと衝突して止まる)。"""
+    old = env.gh_json(["pr", "list", "-R", env.repo_slug, "--state", "open", "--search",
+                       f"head:{prefix}", "--json", "number,headRefName"]) or []
+    for pr in old:
+        head = str(pr.get("headRefName") or "")
+        if head.startswith(prefix) and head != branch:
+            env.gh(["pr", "close", str(pr["number"]), "-R", env.repo_slug, "--delete-branch",
+                    "--comment", f"{branch} に置き換え ({why})"])
+
+
+def review_listings(env, ledger, args, run_id, state_dir):
+    """商品名だけで照合した楽天・Yahoo の出品を AI に見比べさせ、台帳を足す PR を出す。
+
+    台帳に「同じ商品」と入るまで価格は出ない (scripts/listing_review.py)。新しい組は 1 日 20 ほどで、
+    呼び出しは 1〜2 回。記事で枠を使い切る前に済ませるため、記事より先に回す。
+    """
+    import listing_review
+    import market_prices
+    branch = LISTING_BRANCH_PREFIX + run_id
+    try:
+        fresh_branch(env, branch)
+        market_prices.load_listing_checks.cache_clear()
+        market_prices.load_listing_rejects.cache_clear()
+        pairs = listing_review.pending()
+        if not pairs:
+            ledger.add("listing_review", pending=0)
+            return "", {}
+        usage = []
+
+        def write(prompt):
+            wr = env.write(prompt, workdir=str(Path(state_dir) / "ws"), backend=args.backend, model=args.model,
+                           timeout_s=600, instruction=listing_review.INSTRUCTION)
+            usage.append(tokens_of(wr.usage))
+            return wr
+
+        rows, res = listing_review.review(pairs[:args.max_listings], write, jst_day(env.now()), by=args.model)
+        reset_s = res.pop("reset_s", None)
+        if res["error"] == "quota":
+            mark_quota(state_dir, env.now(), reset_s)
+            ledger.add("quota", reset_s=reset_s, stage="listing_review")
+        doc = listing_review.load_ledger()
+        added = listing_review.add_rows(doc, rows)
+        url = ""
+        if added:
+            listing_review.save_ledger(doc)
+            title = f"data(prices): 楽天・Yahoo の出品の見比べ {added} 組 (k8w-{run_id})"
+            for a in (("add", "--", listing_review.LEDGER_PATH), ("commit", "-m", title),
+                      ("push", "-u", "origin", branch)):
+                r = git(env, *a)
+                if r.returncode != 0:
+                    raise RuntimeError(f"git {a[0]} failed: {(r.stderr or '').strip()[:300]}")
+            close_old_prs(env, LISTING_BRANCH_PREFIX, branch, "入らなかった組は見比べ直した")
+            r = env.gh(["pr", "create", "-R", env.repo_slug, "--base", "main", "--head", branch, "--title", title,
+                        "--body", "商品名だけで照合した出品を、題名を見比べて同じ商品か確かめた結果 "
+                        "(scripts/listing_review.py)。「同じ商品」の組だけが確認済みの価格になる。\n\n"
+                        f"同じ {res['same']}・別の商品 {res['other']}・決められない {res['unsure']}"])
+            if r.returncode != 0:
+                raise RuntimeError(f"gh pr create failed: {(r.stderr or '').strip()[:300]}")
+            url = (r.stdout or "").strip().splitlines()[-1]
+            env.gh(["pr", "merge", "--auto", "--squash", "--delete-branch", url, "-R", env.repo_slug])
+        ledger.add("listing_review", pending=len(pairs), left=len(pairs) - added, tokens=sum(usage), url=url, **res)
+        return url, res
+    finally:
+        back_to_main(env, branch, (listing_review.LEDGER_PATH,))
+
+
 def publish_status(env, run_id, state_dir, status):
     """出典の状態を data/source_status.json に入れる PR を出す (候補供給 P1b, §4.1)。
 
@@ -810,13 +878,7 @@ def publish_status(env, run_id, state_dir, status):
             r = git(env, *a)
             if r.returncode != 0:
                 raise RuntimeError(f"git {a[0]} failed")
-        old = env.gh_json(["pr", "list", "-R", env.repo_slug, "--state", "open", "--search",
-                           f"head:{STATUS_BRANCH_PREFIX}", "--json", "number,headRefName"]) or []
-        for pr in old:
-            head = str(pr.get("headRefName") or "")
-            if head.startswith(STATUS_BRANCH_PREFIX) and head != branch:
-                env.gh(["pr", "close", str(pr["number"]), "-R", env.repo_slug, "--delete-branch",
-                        "--comment", f"{branch} に置き換え (状態は累積)"])
+        close_old_prs(env, STATUS_BRANCH_PREFIX, branch, "状態は累積")
         r = env.gh(["pr", "create", "-R", env.repo_slug, "--base", "main", "--head", branch,
                     "--title", title, "--body",
                     "K8 の記事レーンの出典の状態 (候補供給 P1b)。記事はあるが出典が足りなかった商品で、"
@@ -1144,6 +1206,14 @@ def cmd_run(args, env):
     status_path = state / source_status.FILE_NAME
     status = None
     try:
+        if (args.max_listings > 0 and not args.dry_run and not args.asin and args.backend == "agy"
+                and not quota_gate(state, args.model, now)):
+            try:
+                _, res = review_listings(env, ledger, args, run_id, state)
+                # 枠切れなら記事も書かない (quota_until.json が下の関門で止める)。終了コードも枠切れにする
+                stats["quota_stop"] = res.get("error") == "quota"
+            except Exception as e:  # noqa: BLE001 — 見比べが落ちても記事は書く (価格は出ないまま)
+                ledger.add("error", stage="listing_review", error=type(e).__name__, detail=str(e)[:500])
         rows = read_ledger(state)
         # 出典の状態 (候補供給 P1b)。K8 の写しが正。無ければリポジトリの写しから始める
         status = source_status.merge(source_status.load(source_status.REPO_PATH),
@@ -1386,6 +1456,12 @@ def build_report(rows, pr_states, now, days=7, other_quota_days=()):
     ]
     if gate:
         lines.append(f"- 書かずに終えた理由: {gate}")
+    seen = next((r for r in reversed(rows) if r.get("event") == "listing_review" and r.get("pending")), None)
+    if seen:
+        lines.append(f"- 楽天・Yahoo の出品の見比べ（{seen.get('jst_date')}）: 同じ {seen.get('same', 0)}・"
+                     f"別の商品 {seen.get('other', 0)}・決められない {seen.get('unsure', 0)}・"
+                     f"残り {seen.get('left', 0)}"
+                     + (f"・途中で止まった ({seen['error']})" if seen.get("error") else ""))
     if reason_count:
         lines.append("- 不合格の理由: " + "、".join(f"{k} {v}" for k, v in sorted(reason_count.items(), key=lambda x: -x[1])))
     problems = [r for r in last_rows if r.get("event") in ("failed", "error")][:10]
@@ -1474,6 +1550,8 @@ def main(argv=None):
                    help="体験談素材が無い商品を 1 回だけ見送って待つ日数 (#4841 B。0 で待たない)")
     r.add_argument("--material-wait-max", type=int, default=MATERIAL_WAIT_MAX,
                    help="1 回の実行で見送る上限 (#4841 B)")
+    r.add_argument("--max-listings", type=int, default=100,
+                   help="商品名だけで照合した楽天・Yahoo の出品を 1 回で見比べる組の上限。0 なら見比べない")
     r.add_argument("--backend", choices=["agy", "ollama"], default="agy")
     r.add_argument("--model", default=DEFAULT_MODEL)
     r.add_argument("--timeout", type=int, default=900)
