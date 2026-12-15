@@ -17,6 +17,8 @@ GSC weekly JSON の query×page (`by_combo`) から「クエリ・カニバリ�
   (1 ページが圧倒的なら実質カニバってない → 除外)
 - 外して転送した商品ページ (data/asin_redirects.json) は数えない
   (Google の表示がしばらく旧 URL に残るだけで、もう 1 本にまとめてある)
+- 本番の sitemap に載っていない URL (noindex のタグ・転送・canonical で寄せたページ) も数えない
+  (sitemap_pages.py。読めなかったときは外さない)
 - competing ページのどれかの順位が NAVIGATIONAL_MAX_POSITION を超える
   (全ページが 1 位 = サイト名の指名検索でサイトリンクが並んでいるだけ → 除外)
 
@@ -38,6 +40,7 @@ from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import asin_redirects  # noqa: E402
+import sitemap_pages  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("detect_cannibalization")
@@ -83,12 +86,15 @@ def detect(gsc: dict[str, Any], *,
            max_results: int = DEFAULT_MAX_RESULTS,
            navigational_max_position: float = DEFAULT_NAVIGATIONAL_MAX_POSITION,
            retired: frozenset[str] = frozenset(),
+           listed: frozenset[str] | None = None,
            ) -> dict[str, Any]:
     by_query: dict[str, list[dict]] = defaultdict(list)
     for row in gsc.get("by_combo", []):
         query = row.get("query")
         page = row.get("page")
         if not query or not page or asin_redirects.is_retired_page(page, retired):
+            continue
+        if sitemap_pages.is_unlisted(page, listed):   # noindex・転送・別ページへ寄せた URL
             continue
         by_query[query].append({
             "page": page,
@@ -157,6 +163,8 @@ def main() -> int:
     p.add_argument("--max-results", type=int, default=DEFAULT_MAX_RESULTS)
     p.add_argument("--navigational-max-position", type=float,
                    default=DEFAULT_NAVIGATIONAL_MAX_POSITION)
+    p.add_argument("--no-sitemap", action="store_true",
+                   help="本番の sitemap を読まない（載っていない noindex・転送のページも挙げる）")
     args = p.parse_args()
 
     in_path = pathlib.Path(args.input)
@@ -168,6 +176,7 @@ def main() -> int:
     result = detect(
         gsc,
         retired=asin_redirects.retired_asins(asin_redirects.load()),
+        listed=None if args.no_sitemap else sitemap_pages.load(),
         min_page_impressions=args.min_page_impressions,
         min_query_impressions=args.min_query_impressions,
         competing_pages=args.competing_pages,

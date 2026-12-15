@@ -58,6 +58,7 @@ from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import asin_redirects  # noqa: E402
+import sitemap_pages  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("detect_low_ctr_pages")
@@ -214,7 +215,8 @@ def detect(gsc: dict[str, Any], *,
            min_known_query_imp: int = DEFAULT_MIN_KNOWN_QUERY_IMP,
            band_ctr: dict[str, dict[str, Any]] | None = None,
            alpha: float = DEFAULT_ALPHA,
-           retired: frozenset[str] = frozenset()) -> dict[str, Any]:
+           retired: frozenset[str] = frozenset(),
+           listed: frozenset[str] | None = None) -> dict[str, Any]:
     """GSC weekly JSON から低 CTR ページを抽出する。
 
     `band_ctr` (load_band_ctr の戻り値) を渡すと、履歴が足りる順位帯では
@@ -253,6 +255,8 @@ def detect(gsc: dict[str, Any], *,
             continue
         if asin_redirects.is_retired_page(page, retired):
             continue  # もう転送してあるページ。直す対象が無い
+        if sitemap_pages.is_unlisted(page, listed):
+            continue  # noindex・転送・別ページへ寄せた URL（sitemap に無い）。直す対象が無い
         eligible += 1
         if position <= 0 or position > max_position:
             continue
@@ -332,6 +336,8 @@ def main() -> int:
                    help="順位帯の期待 CTR を集める週次スナップショットの置き場。"
                         "空文字で従来の site 全体 × ratio 判定に戻す")
     p.add_argument("--alpha", type=float, default=DEFAULT_ALPHA)
+    p.add_argument("--no-sitemap", action="store_true",
+                   help="本番の sitemap を読まない（載っていない noindex・転送のページも挙げる）")
     args = p.parse_args()
 
     in_path = pathlib.Path(args.input)
@@ -349,6 +355,7 @@ def main() -> int:
     result = detect(
         gsc,
         retired=asin_redirects.retired_asins(asin_redirects.load()),
+        listed=None if args.no_sitemap else sitemap_pages.load(),
         min_impressions=args.min_impressions,
         max_position=args.max_position,
         ratio=args.ratio,
