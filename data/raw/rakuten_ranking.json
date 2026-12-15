@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-12-15T06:19:41.196083+00:00",
+    "generated_at": "2026-12-15T14:32:19.840665+00:00",
     "source": "Rakuten Ichiba Ranking API",
     "genre_id": "566382",
     "items": [
@@ -195,7 +195,7 @@
             "reviewCount": 1,
             "shopName": "楽天24 ベビー館",
             "matched_asin": "B0HNJ8CKR7",
-            "match_stage": "stage3_yahoo_jan",
+            "match_stage": "stage1",
             "has_article": true
         },
         {
@@ -269,9 +269,9 @@
             "itemNumber": "",
             "reviewCount": 8,
             "shopName": "Joshin web 家電とPCの大型専門店",
-            "matched_asin": null,
-            "match_stage": null,
-            "has_article": false
+            "matched_asin": "B0D498ZBDN",
+            "match_stage": "stage3_yahoo_jan",
+            "has_article": true
         },
         {
             "rank": 12,
@@ -453,5 +453,6 @@
             "match_stage": null,
             "has_article": false
         }
-    ]
+    ],
+    "rematched_at": "2026-12-15T14:34:34.242772+00:00"
 }
