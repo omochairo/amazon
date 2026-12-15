@@ -41,8 +41,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     import market_prices
+    import price_overlay
 except ModuleNotFoundError:  # package 形式
-    from scripts import market_prices
+    from scripts import market_prices, price_overlay
 
 LEDGER_PATH = "data/listing_checks.json"
 SHOPS = ("rakuten", "yahoo")
@@ -170,6 +171,20 @@ def _amazon_side(asin, product, per_asin_dir) -> tuple[str, int]:
     return str(title), _price(amazon.get("price") if isinstance(amazon, dict) else 0) or _price(item.get("price"))
 
 
+def _current_price(asin, fallback, watch_index, per_asin_dir) -> int:
+    """記事ページが照合の検査に使う「今の Amazon 価格」(build_post._apply_price_overlay と同じ観測)。
+
+    記事に写された執筆時の価格で検査すると、その後に値上がりした・新品が無くなった商品は、記事ページの
+    検査には通るのに見比べの一覧に入らず、価格がずっと出ない (2026-12-16 の main で 137 組中 16 組)。
+    """
+    obs = price_overlay.resolve(asin, watch_index=watch_index, per_asin_root=per_asin_dir)
+    if obs is None:
+        return fallback
+    if obs.price:
+        return obs.price
+    return 0 if obs.used_price is not None else fallback
+
+
 def pending(root=".") -> list[dict]:
     """まだ見ていない組。ほかの検査は通り、見比べさえ済めば確認済みになるものだけ。
 
@@ -177,13 +192,16 @@ def pending(root=".") -> list[dict]:
     """
     root = Path(root)
     articles = _article_products(root / "data/articles")
+    per_asin = root / "data/raw/per_asin"
+    watch = price_overlay.load_watch_index(root / "data/price_watch/latest.json", include_out_of_stock=True)
     out: dict[tuple[str, str], dict] = {}
     for shop in SHOPS:
         index = market_prices.load_matched_index(root / f"data/raw/{shop}_matched.json")
         for asin, m in index.items():
             if not market_prices.awaits_listing_review(m):
                 continue
-            title, price = _amazon_side(asin, articles.get(asin), root / "data/raw/per_asin")
+            title, price = _amazon_side(asin, articles.get(asin), per_asin)
+            price = _current_price(asin, price, watch, per_asin)
             if not title or not market_prices.matched_passes_quality(
                     m, price, amazon_title=title, require_review=False):
                 continue

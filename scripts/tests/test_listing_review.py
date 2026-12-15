@@ -1,4 +1,5 @@
 """商品名だけの照合は、題名を見比べて同じ商品と確かめるまで価格を出さない (listing_review.py)。"""
+import datetime as dt
 import json
 import pathlib
 import subprocess
@@ -105,6 +106,22 @@ def test_pending_puts_articles_first_and_skips_settled(checks, tmp_path):
     assert [p["asin"] for p in lr.pending(root)] == [A, B]
     checks("unsure")
     assert [p["asin"] for p in lr.pending(root)] == [B]
+
+
+@pytest.mark.parametrize("watch,listed", [
+    ({"p": 5000}, True),  # 値上がりして、今の価格なら検査に通る
+    ({"used_p": 900, "cond": "used"}, True),  # 新品が無く、価格帯では見ない
+    (None, False),  # 観測が無ければ記事の価格 (2,000 円) で見る
+])
+def test_pending_checks_with_the_price_the_page_uses(checks, tmp_path, watch, listed):
+    root = tmp_path / "r"
+    make_repo(root, [matched(price=10000)])
+    if watch:
+        (root / "data/price_watch").mkdir(parents=True)
+        now = dt.datetime.now(dt.timezone.utc).isoformat()
+        (root / "data/price_watch/latest.json").write_text(
+            json.dumps({"items": {A: {"ts": now, **watch}}}), encoding="utf-8")
+    assert bool(lr.pending(root)) is listed
 
 
 def test_parse_verdicts_takes_only_a_complete_answer():
