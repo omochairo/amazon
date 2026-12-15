@@ -20,10 +20,10 @@
         {{- if lt (int .r) $best }}{{ $best = int .r }}{{ end -}}
       {{- end -}}
 <section class="ranking-history-chart" aria-labelledby="ranking-history-heading">
-  <h2 id="ranking-history-heading">楽天ランキング順位の推移 (直近{{ len $points }}日)</h2>
+  <h2 id="ranking-history-heading">楽天ランキング順位の推移 ({{ replace (strings.TrimLeft "0" (index $points 0).d) "-0" "/" | replaceRE "-" "/" }}〜{{ replace (strings.TrimLeft "0" $current.d) "-0" "/" | replaceRE "-" "/" }})</h2>
   <p class="ranking-history-meta">
     現在 <strong>{{ $current.r }}位</strong> / 期間内ベスト <strong>{{ $best }}位</strong>
-    <span class="ranking-history-updated">更新: {{ $data.updated_at | default "—" }}</span>
+    <span class="ranking-history-updated">更新: {{ with $data.updated_at }}{{ dateFormat "2006年1月2日" . }}{{ else }}—{{ end }}</span>
   </p>
   <div class="ranking-history-canvas-wrap">
     <canvas
