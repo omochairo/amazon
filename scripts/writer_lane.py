@@ -63,6 +63,9 @@ LISTING_BRANCH_PREFIX = "data/listing-checks-k8w-"
 # 記事はあるが出典が足りない商品 (source_status の article_short) を 1 回で見直す上限 (候補供給 P1b)
 ARTICLE_RECHECKS = 10
 DEFAULT_MODEL = "gemini-4-hydrogen-high"
+# 出品の見比べのモデルの既定 (listing_review.LISTING_MODEL と同じ。枠の関門で見るためにここにも置く。
+# 一致はテストが確かめる)
+LISTING_MODEL_FALLBACK = "gemini-4-hydrogen-low"
 # 出典不足で外した ASIN を選び直さない日数。素材 (34 / 57 の事前収集) は日次で増えるので短めにする
 SKIP_SOURCES_DAYS = 3
 # 枠切れの待ちの上限 (Resets in が長くても、小さな依頼は通ることがある: agy MCP の 2026-10-16 実測)
@@ -79,8 +82,9 @@ class Env:
     """gh / git / python のサブプロセス・Web 取得・書き手・時計をまとめる。テストは偽物を渡す。"""
 
     def __init__(self, repo_slug="omochairo/amazon", runner=None, fetch=None, writer=None,
-                 clock=None, python=None):
+                 clock=None, python=None, listing_screen=None):
         self.repo_slug = repo_slug
+        self._listing_screen = listing_screen
         self._runner = runner or subprocess.run
         self.fetch = fetch  # None なら source_pages.fetch_page (build_jules_prompt の既定)
         self._writer = writer
@@ -105,6 +109,13 @@ class Env:
             return json.loads(r.stdout or "null")
         except ValueError:
             return None
+
+    def listing_screen(self):
+        """出品の見比べの 1 段目 (Gemini Decision)。鍵が無ければ None。"""
+        if self._listing_screen is not None:
+            return self._listing_screen()
+        import listing_review
+        return listing_review.screen_from_env()
 
     def write(self, prompt, **kw):
         if self._writer:
@@ -787,14 +798,18 @@ def review_listings(env, ledger, args, run_id, state_dir):
             ledger.add("listing_review", pending=0)
             return "", {}
         usage = []
+        # 見比べは記事の書き手より軽いモデルで足りる (#13111)。1 段目の Decision は鍵があるときだけ
+        listing_model = getattr(args, "listing_model", None) or listing_review.LISTING_MODEL
+        screen = env.listing_screen()
 
         def write(prompt):
-            wr = env.write(prompt, workdir=str(Path(state_dir) / "ws"), backend=args.backend, model=args.model,
+            wr = env.write(prompt, workdir=str(Path(state_dir) / "ws"), backend=args.backend, model=listing_model,
                            timeout_s=600, instruction=listing_review.INSTRUCTION)
             usage.append(tokens_of(wr.usage))
             return wr
 
-        rows, res = listing_review.review(pairs[:args.max_listings], write, jst_day(env.now()), by=args.model)
+        rows, res = listing_review.review(pairs, write, jst_day(env.now()), by=listing_model,
+                                          screen=screen, max_llm=args.max_listings)
         reset_s = res.pop("reset_s", None)
         if res["error"] == "quota":
             mark_quota(state_dir, env.now(), reset_s)
@@ -814,7 +829,8 @@ def review_listings(env, ledger, args, run_id, state_dir):
             r = env.gh(["pr", "create", "-R", env.repo_slug, "--base", "main", "--head", branch, "--title", title,
                         "--body", "商品名だけで照合した出品を、題名を見比べて同じ商品か確かめた結果 "
                         "(scripts/listing_review.py)。「同じ商品」の組だけが確認済みの価格になる。\n\n"
-                        f"同じ {res['same']}・別の商品 {res['other']}・決められない {res['unsure']}"])
+                        f"同じ {res['same']}・別の商品 {res['other']}・決められない {res['unsure']}"
+                        f" (うち Gemini Decision で決めた組 {res['decided_by_decision']}・agy {listing_model} に聞いた組 {res['asked']})"])
             if r.returncode != 0:
                 raise RuntimeError(f"gh pr create failed: {(r.stderr or '').strip()[:300]}")
             url = (r.stdout or "").strip().splitlines()[-1]
@@ -1207,7 +1223,8 @@ def cmd_run(args, env):
     status = None
     try:
         if (args.max_listings > 0 and not args.dry_run and not args.asin and args.backend == "agy"
-                and not quota_gate(state, args.model, now)):
+                and not quota_gate(state, args.model, now)
+                and not quota_gate(state, args.listing_model or LISTING_MODEL_FALLBACK, now)):
             try:
                 _, res = review_listings(env, ledger, args, run_id, state)
                 # 枠切れなら記事も書かない (quota_until.json が下の関門で止める)。終了コードも枠切れにする
@@ -1461,7 +1478,10 @@ def build_report(rows, pr_states, now, days=7, other_quota_days=()):
         lines.append(f"- 楽天・Yahoo の出品の見比べ（{seen.get('jst_date')}）: 同じ {seen.get('same', 0)}・"
                      f"別の商品 {seen.get('other', 0)}・決められない {seen.get('unsure', 0)}・"
                      f"残り {seen.get('left', 0)}"
-                     + (f"・途中で止まった ({seen['error']})" if seen.get("error") else ""))
+                     f"（Decision で決めた {seen.get('decided_by_decision', 0)}・agy に聞いた {seen.get('asked', 0)}・"
+                     f"トークン {round((seen.get('tokens') or 0) / 10000, 1)} 万）"
+                     + (f"・途中で止まった ({seen['error']})" if seen.get("error") else "")
+                     + (f"・Decision 停止 ({seen['decision_error']})" if seen.get("decision_error") else ""))
     if reason_count:
         lines.append("- 不合格の理由: " + "、".join(f"{k} {v}" for k, v in sorted(reason_count.items(), key=lambda x: -x[1])))
     problems = [r for r in last_rows if r.get("event") in ("failed", "error")][:10]
@@ -1552,6 +1572,8 @@ def main(argv=None):
                    help="1 回の実行で見送る上限 (#4841 B)")
     r.add_argument("--max-listings", type=int, default=100,
                    help="商品名だけで照合した楽天・Yahoo の出品を 1 回で見比べる組の上限。0 なら見比べない")
+    r.add_argument("--listing-model", default=None,
+                   help="出品の見比べに使う agy のモデル (既定は listing_review.LISTING_MODEL。記事の --model とは別)")
     r.add_argument("--backend", choices=["agy", "ollama"], default="agy")
     r.add_argument("--model", default=DEFAULT_MODEL)
     r.add_argument("--timeout", type=int, default=900)

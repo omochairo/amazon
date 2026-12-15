@@ -218,11 +218,11 @@ class DecisionDecider:
         return False
 
 
-def decider_from_env(env: Mapping[str, str] | None = None) -> DecisionDecider | None:
-    """環境変数から ``DecisionDecider`` を作る。鍵が無ければ None (今までどおりの判定)。
+def decision_key_from_env(env: Mapping[str, str] | None = None) -> str:
+    """Gemini Decision の鍵。無ければ ""。
 
     SAME_PRODUCT_DECISION_KEY_FILE: GEMINI_API_KEY=... の行を持つ env ファイル (K8 の secrets)。
-    GEMINI_API_KEY: 直接の鍵 (ファイルより後)。SAME_PRODUCT_DECISION_CACHE: 答えを覚えるファイル。
+    GEMINI_API_KEY: 直接の鍵 (ファイルより後)。
     """
     env = os.environ if env is None else env
     key = ""
@@ -237,7 +237,16 @@ def decider_from_env(env: Mapping[str, str] | None = None) -> DecisionDecider | 
                         break
         except OSError:
             key = ""
-    key = key or (env.get("GEMINI_API_KEY") or "").strip()
+    return key or (env.get("GEMINI_API_KEY") or "").strip()
+
+
+def decider_from_env(env: Mapping[str, str] | None = None) -> DecisionDecider | None:
+    """環境変数から ``DecisionDecider`` を作る。鍵が無ければ None (今までどおりの判定)。
+
+    鍵は ``decision_key_from_env``。SAME_PRODUCT_DECISION_CACHE: 答えを覚えるファイル。
+    """
+    env = os.environ if env is None else env
+    key = decision_key_from_env(env)
     if not key:
         return None
     return DecisionDecider(key, (env.get("SAME_PRODUCT_DECISION_CACHE") or "").strip() or None)

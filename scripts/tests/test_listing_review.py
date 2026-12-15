@@ -209,3 +209,98 @@ def test_writer_prompt_gets_only_settled_listings(checks, tmp_path):
     assert [i["url"] for i in build_jules_prompt._matched(str(path), A)] == [PAGE + "jan/"]
     checks("same")
     assert len(build_jules_prompt._matched(str(path), A)) == 2
+
+
+# ---------------------------------------------------------------- 2 段の聞き方 (#13111)
+
+class FakeScreen:
+    def __init__(self, probs):
+        self.probs, self.calls, self.error = probs, 0, ""
+
+    def probability(self, p):
+        self.calls += 1
+        return self.probs.get(p["asin"])
+
+
+def test_decision_decides_confident_pairs_and_agy_gets_the_rest():
+    prompts = []
+
+    def write(prompt):
+        prompts.append(prompt)
+        return result({"1": "unsure", "2": "same"})
+    screen = FakeScreen({"a": 0.95, "b": 0.01, "c": 0.5, "d": None, "e": lr.DECISION_SAME, "f": lr.DECISION_OTHER})
+    rows, stats = lr.review([pair(x) for x in "abcdef"], write, "2026-12-15", by="m", screen=screen, max_llm=2)
+    got = {r["asin"]: (r["verdict"], r["by"]) for r in rows}
+    assert got == {"a": ("same", lr.DECISION_BY), "b": ("other", lr.DECISION_BY), "e": ("same", lr.DECISION_BY),
+                   "c": ("unsure", "m"), "d": ("same", "m")}  # f (境目) は 3 組目で上限 2 組に入らない
+    assert next(r for r in rows if r["asin"] == "a")["p"] == 0.95
+    assert len(prompts) == 1 and "[3]" not in prompts[0]
+    assert (stats["decided_by_decision"], stats["decision_calls"], stats["asked"]) == (3, 6, 2)
+    assert (stats["same"], stats["other"], stats["unsure"]) == (3, 1, 1)
+
+
+def test_without_screen_agy_gets_up_to_max_llm():
+    rows, stats = lr.review([pair(x) for x in "abc"], lambda p: result({"1": "same", "2": "other"}), "2026-12-15",
+                            max_llm=2)
+    assert [r["asin"] for r in rows] == ["a", "b"] and stats["decided_by_decision"] == 0
+
+
+class Resp:
+    def __init__(self, status, body=None):
+        self.status_code, self._body = status, body
+
+    def json(self):
+        return self._body
+
+
+def test_decision_screen_asks_with_its_own_question_and_stops_on_failure():
+    sent, slept = [], []
+    answers = [Resp(200, {"answers": {"same_listing": {"noul": 0.97}}}), Resp(429), Resp(200, {})]
+
+    def post(url, json=None, headers=None, timeout=None):
+        sent.append(json)
+        return answers.pop(0)
+    s = lr.DecisionScreen("k", post=post, sleep=slept.append)
+    assert s.probability(pair("a")) == 0.97
+    body = sent[0]
+    assert set(body["questions"]) == {"same_listing"}
+    assert "\n" not in body["input"] and "amazon_title" in body["input"]
+    assert s.probability(pair("b")) is None and "429" in s.error
+    assert s.probability(pair("c")) is None and len(sent) == 2  # 落ちたらこの回はもう聞かない
+    assert slept == [lr.DECISION_INTERVAL_S]
+    capped = lr.DecisionScreen("k", post=lambda *a, **k: Resp(200, {"answers": {"same_listing": {"noul": 2}}}))
+    assert capped.probability(pair("a")) is None and capped.error  # 範囲外の確率は使わない
+    s = lr.DecisionScreen("k", post=lambda *a, **k: Resp(200, {"answers": {"same_listing": {"noul": 0.5}}}),
+                          sleep=lambda s: None, max_calls=1)
+    assert s.probability(pair("a")) == 0.5 and s.probability(pair("b")) is None
+
+
+def test_screen_needs_a_key(tmp_path):
+    assert lr.screen_from_env({}) is None
+    f = tmp_path / "k.env"
+    f.write_text("OTHER=1\nGEMINI_API_KEY=abc\n", encoding="utf-8")
+    assert lr.screen_from_env({"SAME_PRODUCT_DECISION_KEY_FILE": str(f)}).key == "abc"
+
+
+def test_lane_uses_the_listing_model_and_the_screen(checks, tmp_path, monkeypatch):
+    assert wl.LISTING_MODEL_FALLBACK == lr.LISTING_MODEL
+    repo = tmp_path / "repo"
+    make_repo(repo, [matched()])
+    monkeypatch.chdir(repo)
+    models = []
+
+    def run(argv, input=None, **kw):
+        out = "https://github.com/omochairo/amazon/pull/1\n" if argv[:3] == ["gh", "pr", "create"] else "[]"
+        return subprocess.CompletedProcess(argv, 0, out, "")
+
+    def writer(prompt, **kw):
+        models.append(kw["model"])
+        return result({"1": "other"})
+    for screen, by in ((None, lr.LISTING_MODEL), (FakeScreen({A: 0.99}), lr.DECISION_BY)):
+        lr.save_ledger({"checked": []})
+        mp.load_listing_checks.cache_clear()
+        env = wl.Env(runner=run, writer=writer, listing_screen=lambda s=screen: s)
+        url, res = wl.review_listings(env, wl.Ledger(tmp_path, "r1", env),
+                                      NS(backend="agy", model="writer-model", max_listings=100), "r1", tmp_path)
+        assert lr.load_ledger()["checked"][0]["by"] == by
+    assert models == [lr.LISTING_MODEL]  # 記事の --model ではない。Decision で決まった回は agy を呼ばない
