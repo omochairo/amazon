@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import glob
+import html
 import json
 import re
 import sys
@@ -215,7 +216,7 @@ def title_overlap(a, b) -> float:
     """2 つの題名に共通する 2 文字の並びの割合 (短い題名を基準に 0〜1)。記号・空白・全角半角は無視。"""
     grams = []
     for t in (a, b):
-        t = re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", _one_line(t)).lower())
+        t = re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", html.unescape(_one_line(t))).lower())
         grams.append({t[i:i + 2] for i in range(len(t) - 1)})
     small = min(map(len, grams))
     return len(grams[0] & grams[1]) / small if small else 0.0
