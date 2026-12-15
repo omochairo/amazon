@@ -20,3 +20,11 @@ def _no_listing_review(request, monkeypatch):
         return
     import market_prices
     monkeypatch.setattr(market_prices, "is_unreviewed_text_match", lambda matched: False)
+
+
+@pytest.fixture(autouse=True)
+def _no_decision_key(monkeypatch):
+    """手元に Gemini Decision の鍵があっても、テストから本物の API を呼ばない
+    (same_product_guard と listing_review の 1 段目は、鍵が無いと聞かずに進む)。"""
+    for name in ("GEMINI_API_KEY", "SAME_PRODUCT_DECISION_KEY_FILE"):
+        monkeypatch.delenv(name, raising=False)
