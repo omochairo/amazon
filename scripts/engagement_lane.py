@@ -4,7 +4,8 @@
 下書きを作っていた 29-jules-engagement-refill.yml / 33-jules-engagement-news.yml は Jules の終了で
 止まり、navi-brain#139 で削除した (29b の補充見張りも)。このスクリプトは K8 の定時タスク (\\k8\\navi_engagement) から 1 時間おきに呼ばれる。
 
-    news : 今日 (JST) のトレンドが origin/main にあり、今日作成の news 行が 2 本未満のチャネルだけ生成
+    news : 今日 (JST) のトレンドが origin/main にあり、今日作成の news 行が 2 本未満のチャネルだけ生成。
+           トレンドが無ければ取得 (32) を起動して次の回に回す
     daily: 未投稿の daily が 6 本未満のチャネルだけ 10 本生成
      → 検査 (31 は形しか見ない。禁止事項・文字数・重複・出典はここで見る)
      → 落ちた行は理由を付けて 1 回だけ書き直し → それでも落ちた行は捨てる
@@ -31,6 +32,7 @@ import datetime as dt
 import json
 import os
 import re
+import subprocess
 import sys
 import traceback
 from pathlib import Path
@@ -76,6 +78,8 @@ PROMPT_FILES = {
     ("daily", "threads"): "PROMPT_ENGAGEMENT_THREADS_IROPAPA_DAILY.md",
 }
 TREND_REL = "data/engagement_trends/{date}.json"
+TREND_WORKFLOW = "32-engagement-trend-fetch.yml"
+TREND_REQUESTS_PER_DAY = 2
 
 # 書き手に渡す「ファイルを読ませる文」の続き (article_writer.write の instruction)
 WRITER_INSTRUCTION = (
@@ -533,6 +537,24 @@ def plan_news(ctx, trend_ok, ledger_rows, today, dry_run):
     return chans, "; ".join(reasons)
 
 
+def request_trend(env, ledger, ledger_rows, today):
+    """今日のトレンドが main に無いとき、取得 (32) を起動する。書くのは次の回 (1 時間後)。
+
+    32 の schedule は 05:00 JST のはずが半日以上遅れることがあり、このレーンの最後の回 (17 時) より後に
+    main へ入ると news が 1 本も作れない (2026-12-10〜15 の 6 日続いた)。起動に失敗しても daily は続ける。
+    """
+    asked = sum(1 for r in ledger_rows if r.get("event") == "trend_request" and r.get("jst_date") == today)
+    if asked >= TREND_REQUESTS_PER_DAY:
+        return "trend requests exhausted"
+    try:
+        r = env.gh(["workflow", "run", TREND_WORKFLOW, "-R", env.repo_slug, "--ref", "main"])
+        ok, detail = r.returncode == 0, (r.stderr or "").strip()[:300]
+    except (OSError, subprocess.SubprocessError) as e:  # gh が無い・返事が無い
+        ok, detail = False, type(e).__name__
+    ledger.add("trend_request", ok=ok, detail="" if ok else detail)
+    return "trend requested" if ok else "trend request failed"
+
+
 def plan_daily(ctx, ledger_rows, today, dry_run):
     chans, reasons = [], []
     for ch in CHANNELS:
@@ -832,6 +854,8 @@ def cmd_run(args, env):
                 continue
             if kind == "news":
                 chans, why = plan_news(ctx, trend is not None, rows, today, args.dry_run)
+                if trend is None and live:  # 書き手の枠待ちの回でも頼む (枠が戻った回で書ける)
+                    why += "; " + request_trend(env, ledger, rows, today)
             else:
                 chans, why = plan_daily(ctx, rows, today, args.dry_run)
             ledger.add("decision", kind=kind, action="generate" if chans else "skip", channels=chans, reason=why)
