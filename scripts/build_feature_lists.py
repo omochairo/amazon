@@ -83,6 +83,9 @@ class ArticleRecord:
     price_amazon: int | None = None
     price_rakuten: int | None = None
     price_yahoo: int | None = None
+    # 記事に写された楽天/Yahoo のリンク。上の価格が照合と同じ出品のものかを見分ける
+    url_rakuten: str | None = None
+    url_yahoo: str | None = None
     # 4 軸 0-5 (#589 — feature-item.html がカード上で簡易バーを描く)。
     ivs_axes: dict[str, float] | None = None
     # 対象年齢の最小月数 (#3563 カード情報統一 / cospa・deals・テーマ hub 全ての
@@ -265,6 +268,8 @@ def load_articles(
             price_amazon=_safe_int(amazon_block.get("price")),
             price_rakuten=_safe_int((prices.get("rakuten") or {}).get("price")),
             price_yahoo=_safe_int((prices.get("yahoo") or {}).get("price")),
+            url_rakuten=(prices.get("rakuten") or {}).get("url"),
+            url_yahoo=(prices.get("yahoo") or {}).get("url"),
         )
         # 記事側の楽天/Yahoo リンクが別の ASIN の出品ページなら、その価格は別商品のもの。
         # build_post._attach_market_prices が記事ページで捨てるのと揃える (#9244)
@@ -353,7 +358,8 @@ def _apply_market_price(
     matched = index.get(rec.asin)
     amazon_title = rec.name_full or rec.name or ""
     new_price = market_prices.resolve_price(existing_price, matched, amazon_price, amazon_title,
-                                            cutoff=cutoff)
+                                            cutoff=cutoff,
+                                            existing_url=getattr(rec, f"url_{platform}") or "")
 
     if matched and market_prices.matched_passes_quality(
         matched, amazon_price, amazon_title=amazon_title

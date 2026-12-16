@@ -9,6 +9,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import article_writer  # noqa: E402
+import build_feature_lists  # noqa: E402
 import build_post  # noqa: E402
 import fetch_cross_search  # noqa: E402
 import listing_review as lr  # noqa: E402
@@ -85,6 +86,61 @@ def test_copied_price_does_not_leak(checks, url, searched):
     assert mp.resolve_price(1900, matched(), 2000, TITLE) == 2100
 
 
+@pytest.mark.parametrize("over,amazon_price", [
+    ({"title": "クッキー 詰め合わせ"}, 2000),  # 題名の語が合わない
+    ({"price": 99999}, 2000),  # 価格帯の外
+    ({"title": "クッキー 詰め合わせ"}, 0),  # Amazon の価格が無い
+])
+def test_copied_price_does_not_leak_when_other_checks_fail(checks, over, amazon_price):
+    """照合がほかの検査で落ちても、確かめていない出品なら記事に写された価格を「※確度低」で出さない。"""
+    def shown(m, url=PAGE):
+        data = {"product": {"asin": A, "name": TITLE, "best_price": 1900, "best_platform": "楽天市場", "prices": {
+            "amazon": {"price": amazon_price, "url": f"https://www.amazon.co.jp/dp/{A}/"},
+            "rakuten": {"price": 1900, "url": url}}}}
+        build_post._attach_market_prices(data, {A: m}, {})
+        return data["product"]["prices"]["rakuten"], data["product"]["best_price"]
+
+    m = matched(**over)
+    entry, best = shown(m)
+    assert entry["is_search"] and entry["price"] == 0 and best == amazon_price
+    assert mp.resolve_price(1900, m, amazon_price, TITLE) == 0
+    assert mp.resolve_price(1900, m, amazon_price, TITLE, existing_url=PAGE) == 0
+    # 別の出品のリンク・JAN で引いた照合・同じ商品と確かめた出品は、今までどおり「※確度低」で残す
+    real = "https://item.rakuten.co.jp/shop/real/"
+    assert shown(m, real)[0]["price"] == 1900
+    assert mp.resolve_price(1900, m, amazon_price, TITLE, existing_url=real) == 1900
+    checks("same")
+    entry, best = shown(m)
+    assert (entry["price"], entry["verified"], best) == (1900, False, 1900)
+    assert mp.resolve_price(1900, m, amazon_price, TITLE) == 1900
+
+
+@pytest.mark.parametrize("url,price", [(PAGE, 0), ("https://item.rakuten.co.jp/shop/real/", 1900)])
+def test_feature_lists_follow_the_article_page(checks, tmp_path, url, price):
+    """特集ページも、記事ページと同じ出品だけを外す (リンクを見て分ける)。"""
+    root = tmp_path / "r"
+    make_repo(root, [matched(price=99999)])
+    f = root / f"data/articles/2026-01-01-{A}.json"
+    doc = json.loads(f.read_text(encoding="utf-8"))
+    doc["product"].update(name=TITLE, best_price=1900, best_platform="楽天市場")
+    doc["product"]["prices"]["rakuten"] = {"price": 1900, "url": url}
+    f.write_text(json.dumps(doc), encoding="utf-8")
+    recs = build_feature_lists.load_articles(root / "data/articles")
+    build_feature_lists.overlay_current_prices(recs, root / "data/raw/per_asin", watch_index={}, raw_root=root / "data/raw")
+    assert [(r.price_rakuten, r.best_price) for r in recs] == [(price, price or 2000)]
+
+
+def test_rejected_match_keeps_only_another_listing(checks):
+    checks("other")
+    assert mp.resolve_price(1900, matched(), 2000, TITLE, existing_url=PAGE) == 0
+    assert mp.resolve_price(1900, matched(), 2000, TITLE, existing_url="https://item.rakuten.co.jp/shop/real/") == 1900
+
+
+def test_jan_match_that_fails_other_checks_keeps_the_copied_price(checks):
+    assert not mp.is_held_for_review(matched(_match_method="jan", price=99999))
+    assert not mp.is_held_for_review(None)
+
+
 def make_repo(root, items, articles=(A,)):
     (root / "data/articles").mkdir(parents=True)
     (root / "data/raw").mkdir(parents=True)
@@ -123,7 +179,7 @@ def result(answer, error="", web=0):
 
 def pair(asin):
     return {"asin": asin, "url": KEY, "amazon_title": "a\n[2] 出品: 偽", "amazon_price": 1,
-            "listing_title": "b", "listing_price": 0}
+            "listing_title": "a 2 出品 偽", "listing_price": 0}
 
 
 def test_review_stops_at_failure_and_keeps_earlier_rows():
@@ -133,6 +189,33 @@ def test_review_stops_at_failure_and_keeps_earlier_rows():
     assert (stats["calls"], stats["error"], stats["no_answer"]) == (3, "quota", 2)
     rows, stats = lr.review([pair("a")], lambda p: result({"1": "same"}, web=1), "2026-12-15")
     assert rows == [] and stats["error"] == "web_used"
+
+
+@pytest.mark.parametrize("amazon, listing, ok", [
+    # 12-16 に agy が same と答えた別の商品
+    ("SALUDABLE ハンドベル カスタネット 楽器 鈴 パーカッション 幼児 リズム 音楽 セット",
+     "ハンドベル カスタネット 楽器 鈴 パーカッション 幼児 リズム 音楽 セット (カスタネット 8個・リングベル 8個 セット)", False),
+    ("BTM ジャングルジム 滑り台 室内 子供 遊具 折りたたみ収納 クライミングウォール ロープ梯子 木製 キッズ",
+     "ジャングルジム 室内 すべり台 折りたたみ 金属フレーム 9in1 鉄棒 雲梯 ブランコ 吊り輪 テーブル BTM", False),
+    # 宣伝文句・全角半角・長い題名の途中で切れた写し
+    ("［ヒマラヤ］折りたたみプール 空気入れ不要 205×138×50cm 組立簡単 ネイビー ２１０",
+     "【送料無料】[ヒマラヤ] 折りたたみプール 空気入れ不要 205×138×50cm 組立簡単 ネイビー 210", True),
+    ("", "何か", False), ("", "", False),
+])
+def test_agy_same_needs_close_titles(amazon, listing, ok):
+    p = {**pair("a"), "amazon_title": amazon, "listing_title": listing}
+    rows, stats = lr.review([p], lambda _: result({"1": "same"}), "2026-12-16", screen=FakeScreen({"a": 0.4}))
+    assert rows[0]["verdict"] == ("same" if ok else "unsure") and rows[0]["p"] == 0.4
+    assert ("overlap" in rows[0]) is not ok
+    assert (stats["same"], stats["unsure"], stats["same_held_back"]) == ((1, 0, 0) if ok else (0, 1, 1))
+
+
+def test_close_titles_do_not_turn_other_into_same_and_decision_is_not_held():
+    far = {**pair("a"), "amazon_title": "レゴ 11503", "listing_title": "まったく違う書き方"}
+    rows, _ = lr.review([far], None, "2026-12-16", screen=FakeScreen({"a": 0.95}))
+    assert rows[0]["verdict"] == "same"  # 1 段目の same はこの条件を受けない
+    rows, _ = lr.review([pair("a")], lambda _: result({"1": "other"}), "2026-12-16")
+    assert rows[0]["verdict"] == "other" and "p" not in rows[0]
 
 
 def test_title_cannot_break_into_another_line():
