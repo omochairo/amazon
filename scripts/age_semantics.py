@@ -17,6 +17,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 AGE_OVERRIDES_PATH = Path(__file__).resolve().parent.parent / "data" / "age_overrides.json"
 
@@ -118,6 +119,28 @@ def override_age_label(raw: dict[str, Any], path: Path | None = None) -> str | N
     """
     months = override_age_months(raw, path)
     return months_label(months) if months is not None else None
+
+
+# 出典がお店の販売ページのとき。メーカーの公式で見つからず、販売ページの年齢を採った例外がある
+_SHOP_HOSTS = ("amazon.co.jp", "rakuten.co.jp", "shopping.yahoo.co.jp")
+
+
+def age_source_label(source: Any) -> str:
+    """確認済み年齢の出典の URL から、年齢に添える出どころを返す。"""
+    host = (urlparse(str(source or "")).hostname or "").lower()
+    if any(host == h or host.endswith("." + h) for h in _SHOP_HOSTS):
+        return "販売ページの表示"
+    return "メーカー公表"
+
+
+def override_age_source(raw: dict[str, Any], path: Path | None = None) -> str | None:
+    """確認済み年齢の出どころ (「メーカー公表」か「販売ページの表示」)。無ければ None。"""
+    if override_age_months(raw, path) is None:
+        return None
+    data = json.loads(Path(path or AGE_OVERRIDES_PATH).read_text(encoding="utf-8"))
+    asin = str(raw["product"]["asin"]).upper()
+    entry = next(v for k, v in data["overrides"].items() if str(k).upper() == asin)
+    return age_source_label(entry.get("source"))
 
 
 def _product_age_text(raw: dict[str, Any]) -> str:

@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from age_semantics import (age_is_estimate, article_age_text, has_age_text, is_seasonal_decoration,
-                           months_label, override_age_months, seasonal_names)
+                           months_label, override_age_months, override_age_source, seasonal_names)
 from brand_normalizer import NormalizedBrand
 from buy_offer_rules import cheapest_purchasable, priced_site_keys
 from filter_raw_per_asin import exclude_title_only
@@ -628,7 +628,8 @@ def calculate(
     if ov_months is not None:
         lo = max(1, math.ceil(ov_months / 12))
         ag, age_range = 10, (lo, lo + 5)
-        ar = f"メーカー公表の対象年齢は{months_label(ov_months)}で、安全に遊び始められる年齢が明確です。"
+        src = override_age_source(article, repo_root / "data" / "age_overrides.json")
+        ar = f"{src.removesuffix('の表示')}の対象年齢は{months_label(ov_months)}で、安全に遊び始められる年齢が明確です。"
     # #9217: FAQ が「公式の対象年齢の記載は無い」と答えている記事の年齢は、生成時の
     # 目安でしかない。明記 (10) の扱いをやめ、数字の無い表記と同じ 6 にする。
     # age_range (コスパの年数) は目安として使い続ける。

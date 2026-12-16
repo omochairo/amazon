@@ -64,6 +64,7 @@ class FakeWorld:
         self.pr_count = 0
         self.fail_pr_create = False
         self.push_rc = 0
+        self.dispatch_rc = 0
 
     def __call__(self, argv, input=None, **kw):
         self.calls.append((list(argv), kw.get("cwd")))
@@ -85,6 +86,10 @@ class FakeWorld:
                 return proc(0, "https://github.com/omochairo/amazon/pull/%d\n" % (9000 + self.pr_count))
             if a[:2] == ["pr", "close"]:
                 return proc(0)
+            if a[:2] == ["workflow", "run"]:
+                if isinstance(self.dispatch_rc, Exception):
+                    raise self.dispatch_rc
+                return proc(self.dispatch_rc, "", "HTTP 403" if self.dispatch_rc else "")
             raise AssertionError("unexpected gh %s" % a)
         raise AssertionError("unexpected command %s" % argv)
 
@@ -417,6 +422,39 @@ def test_news_yesterday_rows_do_not_count_and_without_trend_nothing_runs(lane):
     assert dec["channels"] == ["x", "threads"]
 
 
+def test_missing_trend_asks_for_the_fetch_at_most_twice_a_day(lane):
+    del lane.world.files["data/engagement_trends/%s.json" % TODAY]
+    for i in range(3):
+        assert lane.run(Writer([]), "--only", "news", "--run-id", "r%d" % i) == 0
+    asked = lane.world.cmds("gh", "workflow", "run")
+    assert len(asked) == 2 and "32-engagement-trend-fetch.yml" in asked[0]
+    assert [r["reason"].split("; ")[-1] for r in events(lane, "decision")] == [
+        "trend requested", "trend requested", "trend requests exhausted"]
+    # 翌日はまた頼める
+    lane.run(Writer([]), "--only", "news", "--run-id", "next", clock=NOW + dt.timedelta(days=1))
+    assert len(lane.world.cmds("gh", "workflow", "run")) == 3
+
+
+def test_trend_is_not_requested_when_present_or_dry_run(lane):
+    lane.run(Writer([wresult([np("x", "話A", 1, LINK_A), np("threads", "話B", 2, LINK_B)])]), "--only", "news")
+    assert lane.world.cmds("gh", "workflow", "run") == []
+    (lane.repo / ("data/engagement_trends/%s.json" % TODAY)).unlink()
+    lane.run(Writer([]), "--only", "news", "--dry-run", "--run-id", "dry")
+    assert lane.world.cmds("gh", "workflow", "run") == []
+
+
+@pytest.mark.parametrize("failure, detail", [(1, "HTTP 403"), (subprocess.TimeoutExpired("gh", 600), "TimeoutExpired")])
+def test_failed_trend_request_is_recorded_and_daily_still_runs(lane, failure, detail):
+    del lane.world.files["data/engagement_trends/%s.json" % TODAY]
+    lane.world.dispatch_rc = failure
+    w = Writer([wresult([dp("vent", i) for i in range(1, 7)])])
+    assert lane.run(w) == 0
+    assert events(lane, "trend_request")[0]["ok"] is False
+    assert events(lane, "trend_request")[0]["detail"] == detail
+    assert events(lane, "decision")[0]["reason"].endswith("trend request failed")
+    assert events(lane, "decision")[1]["channels"] == ["x"] and len(w.calls) >= 1
+
+
 def test_news_open_pr_blocks_the_kind(lane):
     lane.world.prs = [{"number": 7, "url": "u", "headRefName": "k8-engagement/news-" + TODAY,
                        "mergeable": "MERGEABLE", "createdAt": "2026-11-19T00:30:00Z"}]
@@ -548,6 +586,10 @@ def test_quota_stops_run_and_next_run_is_gated(lane):
     w2 = Writer([])
     assert lane.run(w2, "--only", "daily", "--run-id", "next") == 0
     assert w2.calls == [] and "quota wait" in [r for r in events(lane, "gate")][-1]["reason"]
+    # 枠待ちの回でも、今日のトレンドが無ければ取得は頼んでおく
+    del lane.world.files["data/engagement_trends/%s.json" % TODAY]
+    assert lane.run(Writer([]), "--only", "news", "--run-id", "gated") == 0
+    assert len(lane.world.cmds("gh", "workflow", "run")) == 1
 
 
 def test_daily_caps_calls_and_tokens(lane):
