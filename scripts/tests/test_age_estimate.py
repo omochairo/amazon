@@ -123,11 +123,11 @@ class AgeFitScoreEstimateTest(unittest.TestCase):
 class OverrideReachesHeaderAndScoreTest(unittest.TestCase):
     """#9217: override は年齢で絞る機能だけでなく、表示・点数・FAQ にも効く。"""
 
-    def _ov(self, td, asin="B000TEST01", months=72):
+    def _ov(self, td, asin="B000TEST01", months=72, source="https://example.com/"):
         p = pathlib.Path(td) / "data" / "age_overrides.json"
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps({"overrides": {asin: {
-            "age_min_months": months, "source": "https://example.com/", "quote": "対象年齢 6歳以上"}}}),
+            "age_min_months": months, "source": source, "quote": "対象年齢 6歳以上"}}}),
             encoding="utf-8")
         return p
 
@@ -149,6 +149,27 @@ class OverrideReachesHeaderAndScoreTest(unittest.TestCase):
             r = score_calculator.calculate(art, brand, repo_root=pathlib.Path(td))
             self.assertEqual(r.breakdown["age_fit"], 10)
             self.assertTrue(any("メーカー公表の対象年齢は6歳以上" in x for x in r.rationale))
+
+    def test_shop_page_source_is_not_called_official(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = self._ov(td, source="https://www.amazon.co.jp/dp/B000TEST01")
+            self.assertEqual(age_semantics.override_age_source(_article("x"), p), "販売ページの表示")
+            art = _article(NO_AGE_ANSWERS[0], target_age="")
+            brand = NormalizedBrand(canonical="", tier="D", region="unknown")
+            r = score_calculator.calculate(art, brand, repo_root=pathlib.Path(td))
+            self.assertTrue(any("販売ページの対象年齢は6歳以上" in x for x in r.rationale))
+            self.assertFalse(any("メーカー公表" in x for x in r.rationale))
+
+    def test_source_label(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = self._ov(td)
+            self.assertEqual(age_semantics.override_age_source(_article("x"), p), "メーカー公表")
+            self.assertIsNone(age_semantics.override_age_source(_article("x", "B000OTHER1"), p))
+        for url, label in (("https://item.rakuten.co.jp/a/b/", "販売ページの表示"),
+                           ("https://store.shopping.yahoo.co.jp/a/b.html", "販売ページの表示"),
+                           ("https://www.lego.com/ja-jp/", "メーカー公表"),
+                           ("https://notamazon.co.jp/", "メーカー公表")):
+            self.assertEqual(age_semantics.age_source_label(url), label)
 
 
 if __name__ == "__main__":

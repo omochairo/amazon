@@ -16,7 +16,8 @@ AI やレーンが止まっても、出る価格が減るだけで、別の商�
 聞き方は 2 段 (#13111):
   1. Gemini Decision 1 (判定専用 API・無料枠。鍵は K8 だけ) に組ごとに確率を聞き、
      DECISION_SAME 以上は same・DECISION_OTHER 未満は other と決める
-  2. 残り (確率が中ほど・Decision が使えない回) を agy の LISTING_MODEL に 20 組ずつ聞く
+  2. 残り (確率が中ほど・Decision が使えない回) を agy の LISTING_MODEL に 20 組ずつ聞く。
+     same でも題名の重なりが LLM_SAME_MIN_OVERLAP より小さければ unsure にする
   12-15 の正解つき 678 組 (同じ 483・別 195) で、記事の書き手と同じ gemini-4-hydrogen-high だけの
   ときと別の商品を same にした数は変わらず (1 組)、agy に聞く組は 4 割弱・1 回のトークンは約 4 割に
   なった。Decision が落ちても 2 に回るだけ (聞くトークンが増えるだけ)。
@@ -32,17 +33,20 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import glob
+import html
 import json
 import re
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     import market_prices
+    import price_overlay
 except ModuleNotFoundError:  # package 形式
-    from scripts import market_prices
+    from scripts import market_prices, price_overlay
 
 LEDGER_PATH = "data/listing_checks.json"
 SHOPS = ("rakuten", "yahoo")
@@ -55,6 +59,11 @@ ARTICLE_EXCLUDE_SUFFIXES = (".enrichment.json", ".quality.json", ".seo.json")
 # 12-15 の 678 組で high と同じ当たり具合 (別の商品を same 1/195・同じ商品を隠す 25%)、
 # トークンは 20 組 約 1 万 (high は約 2.5 万)、所要は約 20 秒 (high は 1〜2 分) (#13111)
 LISTING_MODEL = "gemini-4-hydrogen-low"
+# agy が same と答えても、題名の重なりがこれより小さい組は unsure にする。12-16 の最初の 2 回で、
+# agy の same 69 組のうち 8 組が別の商品だった (木製と金属のジャングルジム・16 個と 8 個のセットなど)。
+# 8 組とも重なりは 0.76 以下で、0.8 以上の 38 組に誤りは無かった。重なりが大きくても別の商品の
+# ことは多いので (色違い・個数違い)、same の条件に足すだけで、これだけで same にはしない
+LLM_SAME_MIN_OVERLAP = 0.8
 
 # ---- 1 段目: Gemini Decision 1 (#13111)
 # 12-15 の 678 組で、別の商品 195 組の確率の最高は 0.75 (セット売りと単品・延長版)。0.9 以上の
@@ -170,6 +179,20 @@ def _amazon_side(asin, product, per_asin_dir) -> tuple[str, int]:
     return str(title), _price(amazon.get("price") if isinstance(amazon, dict) else 0) or _price(item.get("price"))
 
 
+def _current_price(asin, fallback, watch_index, per_asin_dir) -> int:
+    """記事ページが照合の検査に使う「今の Amazon 価格」(build_post._apply_price_overlay と同じ観測)。
+
+    記事に写された執筆時の価格で検査すると、その後に値上がりした・新品が無くなった商品は、記事ページの
+    検査には通るのに見比べの一覧に入らず、価格がずっと出ない (2026-12-16 の main で 137 組中 16 組)。
+    """
+    obs = price_overlay.resolve(asin, watch_index=watch_index, per_asin_root=per_asin_dir)
+    if obs is None:
+        return fallback
+    if obs.price:
+        return obs.price
+    return 0 if obs.used_price is not None else fallback
+
+
 def pending(root=".") -> list[dict]:
     """まだ見ていない組。ほかの検査は通り、見比べさえ済めば確認済みになるものだけ。
 
@@ -177,13 +200,16 @@ def pending(root=".") -> list[dict]:
     """
     root = Path(root)
     articles = _article_products(root / "data/articles")
+    per_asin = root / "data/raw/per_asin"
+    watch = price_overlay.load_watch_index(root / "data/price_watch/latest.json", include_out_of_stock=True)
     out: dict[tuple[str, str], dict] = {}
     for shop in SHOPS:
         index = market_prices.load_matched_index(root / f"data/raw/{shop}_matched.json")
         for asin, m in index.items():
             if not market_prices.awaits_listing_review(m):
                 continue
-            title, price = _amazon_side(asin, articles.get(asin), root / "data/raw/per_asin")
+            title, price = _amazon_side(asin, articles.get(asin), per_asin)
+            price = _current_price(asin, price, watch, per_asin)
             if not title or not market_prices.matched_passes_quality(
                     m, price, amazon_title=title, require_review=False):
                 continue
@@ -202,6 +228,16 @@ def pending(root=".") -> list[dict]:
 
 def _one_line(title) -> str:
     return re.sub(r"\s+", " ", str(title or "")).strip()[:TITLE_MAX]
+
+
+def title_overlap(a, b) -> float:
+    """2 つの題名に共通する 2 文字の並びの割合 (短い題名を基準に 0〜1)。記号・空白・全角半角は無視。"""
+    grams = []
+    for t in (a, b):
+        t = re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", html.unescape(_one_line(t))).lower())
+        grams.append({t[i:i + 2] for i in range(len(t) - 1)})
+    small = min(map(len, grams))
+    return len(grams[0] & grams[1]) / small if small else 0.0
 
 
 def build_prompt(pairs) -> str:
@@ -298,7 +334,9 @@ def review(pairs, write, today, by="agy", batch=BATCH, screen=None, max_llm=None
     """
     rows = []
     stats = {"asked": 0, "same": 0, "other": 0, "unsure": 0, "no_answer": 0, "calls": 0, "error": "",
-             "decided_by_decision": 0, "decision_calls": 0}
+             "decided_by_decision": 0, "decision_calls": 0,
+             "same_held_back": 0}
+    probs = {}
     if screen is not None:
         rest = []
         for p in pairs:
@@ -307,6 +345,8 @@ def review(pairs, write, today, by="agy", batch=BATCH, screen=None, max_llm=None
                 "same" if prob >= DECISION_SAME else "other" if prob < DECISION_OTHER else None)
             if verdict is None:
                 rest.append(p)
+                if prob is not None:
+                    probs[p["asin"], p["url"]] = round(prob, 3)
                 continue
             stats[verdict] += 1
             stats["decided_by_decision"] += 1
@@ -329,8 +369,18 @@ def review(pairs, write, today, by="agy", batch=BATCH, screen=None, max_llm=None
         stats["asked"] += len(chunk)
         stats["no_answer"] += len(chunk) - len(verdicts)
         for i, verdict in sorted(verdicts.items()):
+            p = chunk[i - 1]
+            extra = {}
+            if (p["asin"], p["url"]) in probs:
+                extra["p"] = probs[p["asin"], p["url"]]
+            if verdict == "same":
+                overlap = title_overlap(p["amazon_title"], p["listing_title"])
+                if overlap < LLM_SAME_MIN_OVERLAP:
+                    verdict = "unsure"
+                    extra["overlap"] = round(overlap, 2)
+                    stats["same_held_back"] += 1
             stats[verdict] += 1
-            rows.append(_row(chunk[i - 1], verdict, today, by))
+            rows.append(_row(p, verdict, today, by, **extra))
     return rows, stats
 
 

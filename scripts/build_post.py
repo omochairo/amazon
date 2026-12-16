@@ -76,6 +76,7 @@ from age_semantics import (
     override_age_label,
     months_label,
     override_age_months,
+    override_age_source,
     seasonal_names,
 )
 import series_siblings
@@ -2534,6 +2535,26 @@ def _append_omcha_utm(url: str, asin: str | None) -> str:
     return f"{url}{sep}{suffix}"
 
 
+# 磁石のおもちゃの記事の安全の欄に、誤飲の注意を 1 文出す (2026-12-16)。記事ごとの safety_note は
+# 「誤飲」とだけ書いて磁石に触れないものが多い。商品名に磁石の語がある商品だけが対象
+# (特徴や本文の語で拾うと、連結に磁石を使う電車・扉に磁石が付いたままごとキッチンまで入る)。
+_MAGNET_TOY_RE = re.compile(
+    r"マグネット(?:ブロック|タイル|ボール|キューブ|おもちゃ|積み木|パズル)"
+    r"|磁石(?:ブロック|おもちゃ|パズル|付き|遊び|ボール)"
+    r"|磁気おもちゃ|マグフォーマー|MAGFORMERS|マグビルド|Magna", re.I)
+
+
+def _is_magnet_toy(data: dict[str, Any]) -> bool:
+    """商品名 (正式名と短い名前) から、磁石で遊ぶおもちゃかどうかを見る。"""
+    product = data.get("product")
+    if not isinstance(product, dict):
+        return False
+    name = str(product.get("name") or "")
+    if "ピタゴラス" in name and "ピタゴラスイッチ" not in name:
+        return True  # ピープルの磁石ブロック。正式名のほうは、検索用に書き足しただけの商品があるので見ない
+    return bool(_MAGNET_TOY_RE.search(f"{product.get('name_full') or ''}\n{name}"))
+
+
 def _attach_omcha_related(data: dict[str, Any], per_asin_root: pathlib.Path) -> None:
     """``data["omcha_related"]`` を per-ASIN キャッシュから埋める (read-only)。
 
@@ -4206,8 +4227,8 @@ def _attach_market_prices(
         if (
             existing and matched
             and (market_prices.other_product_conflict(matched, amazon_title)
-                 # 商品名だけの照合で、題名の見比べがまだの出品 (listing_review.py) も同じ
-                 or market_prices.is_held_for_review(matched, amazon_price, amazon_title))
+                 # 商品名だけの照合で、同じ商品と確かめていない出品 (listing_review.py) も同じ
+                 or market_prices.is_held_for_review(matched))
             and market_prices.same_listing(existing.get("url") or "", matched.get("url") or "")
         ):
             existing_extreme = True
@@ -5390,6 +5411,7 @@ def main() -> None:
             # 価格を触る処理 (badges / market / discontinued / history) が
             # 出揃った後に、テンプレートが読む price キーの欠損を埋める。
             _normalize_price_entries(data)
+            data["magnet_toy"] = _is_magnet_toy(data)
 
             # 統計データの集計
             _po = data.get("product")
@@ -5646,6 +5668,7 @@ def main() -> None:
             data["age_is_estimate"] = age_is_estimate(data)
             # メーカー公表の年齢 (data/age_overrides.json) があれば、冒頭はそれを出す
             data["age_override_label"] = override_age_label(data)
+            data["age_override_source"] = override_age_source(data)
             # 確認済みの年齢が無いときの冒頭の年齢。商品カードと同じ下限にそろえる
             data["persona_age_text"] = _persona_age_text(data)
             # #165 T16: 書き直しで消えた旧 slug の転送 (rewrite_ledger の old_slug すべてと台帳の slug)
