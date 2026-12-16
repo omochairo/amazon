@@ -1013,12 +1013,14 @@ def _age_note(asin, path=None):
         if not isinstance(months, int) or not entry.get("source"):
             return ""
         label = age_semantics.months_label(months)
+        checked = ("メーカー公式で確認済み" if age_semantics.age_source_label(entry["source"]) == "メーカー公表"
+                   else "販売ページの表示で確認。メーカー公表とは書かない")
     except Exception as e:  # best-effort: 注記が作れなくてもプロンプトは出す
         print(f"warning: age note failed: {e}", file=sys.stderr)
         return ""
     quote = entry.get("quote") or ""
     return (
-        "【対象年齢 (メーカー公式で確認済み・最優先)】\n"
+        f"【対象年齢 ({checked}・最優先)】\n"
         f"- この商品の対象年齢は **{label}** (出典: {entry['source']} 「{quote}」)。\n"
         f"- product.target_age は「{label}」にする。本文・FAQ・おすすめの年齢もこれより低く書かない"
         " (低く書くと誤飲の危険がある物を小さい子向けに勧めてしまう)。"

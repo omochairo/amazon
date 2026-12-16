@@ -76,6 +76,7 @@ from age_semantics import (
     override_age_label,
     months_label,
     override_age_months,
+    override_age_source,
     seasonal_names,
 )
 import series_siblings
@@ -5646,6 +5647,7 @@ def main() -> None:
             data["age_is_estimate"] = age_is_estimate(data)
             # メーカー公表の年齢 (data/age_overrides.json) があれば、冒頭はそれを出す
             data["age_override_label"] = override_age_label(data)
+            data["age_override_source"] = override_age_source(data)
             # 確認済みの年齢が無いときの冒頭の年齢。商品カードと同じ下限にそろえる
             data["persona_age_text"] = _persona_age_text(data)
             # #165 T16: 書き直しで消えた旧 slug の転送 (rewrite_ledger の old_slug すべてと台帳の slug)
