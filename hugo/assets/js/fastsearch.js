@@ -87,26 +87,65 @@ function reset() {
   if (q) sInput.value = q;
 })();
 
-sInput.onkeyup = function () {
+// keyup だと、貼り付け・音声入力・変換候補のタップのようにキーを離さない入力で
+// 検索が動かない。値が変わるたびに必ず来る input で受ける
+sInput.addEventListener('input', function () {
   runSearch(this.value);
-};
+});
+
+// 半角カナ・全角英数・全角スペースをそろえる (「ﾚｺﾞ」→「レゴ」)
+function normalizeQuery(raw) {
+  return raw.normalize('NFKC').replace(/\s+/g, ' ').trim();
+}
+
+// 「4歳 パズル」のような複数の語は、語ごとに探して全部に当たる記事だけを残す。
+// Fuse は空白を含む 1 つの文字列として探すので、そのまま渡すとほぼ 0 件になる。
+// 重なりが無いときだけ、従来どおり全体を 1 つの文字列として探す
+function searchAll(q) {
+  const terms = [...new Set(q.split(' '))];
+  if (terms.length > 1) {
+    // 1 文字の語 (「駅」など) は minMatchCharLength に届かず必ず 0 件になる。
+    // Fuse には渡さず、題名か本文に含む記事があるときだけ絞り込みに使う
+    const usable = terms.filter(t => t.length > 1);
+    if (usable.length) {
+      const lists = usable.map(t => fuse.search(t));
+      const rest = lists.slice(1).map(l => new Map(l.map((r, i) => [r.refIndex, i])));
+      const hits = lists[0]
+        .map((r, i) => ({ r, pos: rest.map(m => m.get(r.refIndex)).concat(i) }))
+        .filter(h => h.pos.every(p => p !== undefined))
+        // どの語でも上位に来る記事を先に出す
+        .sort((x, y) => Math.max(...x.pos) - Math.max(...y.pos))
+        .map(h => h.r);
+      const singles = terms.filter(t => t.length === 1);
+      const narrowed = hits.filter(h => singles.every(t => `${h.item.title}${h.item.content}`.includes(t)));
+      if (narrowed.length) return narrowed;
+      if (hits.length) return hits;
+    }
+  }
+  return fuse.search(q);
+}
 
 function runSearch(raw) {
   if (!fuse) return;
-  const q = raw.trim();
+  const q = normalizeQuery(raw);
   if (!q) {
     resList.innerHTML = '';
     if (summary) summary.textContent = '';
     return;
   }
   const limit = (params.fuseOpts && params.fuseOpts.limit) || 24;
-  const results = fuse.search(q, { limit });
+  const all = searchAll(q);
+  const results = all.slice(0, limit);
   if (!results.length) {
     resList.innerHTML = '';
     if (summary) summary.textContent = `「${q}」に一致する記事は見つかりませんでした`;
     return;
   }
-  if (summary) summary.textContent = `「${q}」の検索結果: ${results.length} 件`;
+  if (summary) {
+    summary.textContent = all.length > results.length
+      ? `「${q}」の検索結果: ${all.length} 件 (近い順に ${results.length} 件を表示)`
+      : `「${q}」の検索結果: ${all.length} 件`;
+  }
   resList.innerHTML = '';
   const frag = document.createDocumentFragment();
   results.forEach(r => {
