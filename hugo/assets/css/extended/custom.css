@@ -839,8 +839,8 @@ header .logo a {
   text-decoration: line-through;
 }
 .post-content .price-card .price-card-cta--muted {
-  background: #94a3b8 !important;
-  opacity: 0.85;
+  background: #64748b !important;
+  color: #fff !important;  /* Amazon の CTA は黒文字なので、濃い灰色の上では白へ替える */
 }
 
 [data-theme="dark"] .post-content .amazon-effective-price { color: #86efac; }
@@ -1802,7 +1802,7 @@ main.main:has(.card-grid) {
 }
 .brand-card-score {
   font-weight: 700;
-  color: #c98700;
+  color: #92600a;
 }
 
 /* タグハブの大きいチップエリア */
@@ -3060,6 +3060,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   font-weight: bold;
   color: var(--text-color, #4b5563);
 }
+[data-theme="dark"] .sort-label { color: #cbd5e1; }
 .sort-btn {
   padding: 6px 12px;
   border: 1px solid var(--border-color, #d1d5db);
@@ -3074,9 +3075,9 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   background: var(--bg-hover, #f3f4f6);
 }
 .sort-btn.active {
-  background: #0ea5e9;
+  background: #0369a1;
   color: #fff;
-  border-color: #0ea5e9;
+  border-color: #0369a1;
 }
 
 /* Dark mode support for sort-btn */
@@ -3115,7 +3116,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   gap: 0.2rem;
   padding: 0.35rem 0.65rem;
   border-radius: 6px;
-  background: #0284c7;  /* Sky 600 - 鮮やかなブルー */
+  background: #0369a1;  /* Sky 700 - 白文字が 4.5:1 以上になる濃さ */
   color: #ffffff;
   font-size: 0.8rem;
   font-weight: 700;
@@ -3501,7 +3502,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   color: #94a3b8;
 }
 [data-theme="dark"] .ranking-disclaimer {
-  color: #64748b;
+  color: #94a3b8;
 }
 [data-theme="dark"] .ranking-title a:hover {
   color: #38bdf8;
@@ -4629,10 +4630,10 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 }
 .cospa-band-tab-count {
   font-size: 0.75rem;
-  color: #9ca3af;
+  color: #6b7280;
 }
 .cospa-band-tab.is-active .cospa-band-tab-count {
-  color: #d97706;
+  color: #b45309;
 }
 .cospa-band-pane {
   margin: 0;
@@ -4674,7 +4675,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   border-bottom-color: rgba(217, 119, 6, 0.25);
 }
 [data-theme="dark"] .cospa-band-tab-count {
-  color: #64748b;
+  color: #94a3b8;
 }
 [data-theme="dark"] .cospa-band-tab.is-active .cospa-band-tab-count {
   color: #fcd34d;
@@ -4913,11 +4914,11 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 }
 .post-content .price-card .price-card-amount .price-card-tbd {
   font-size: 0.95rem;
-  color: #999;
+  color: #64748b;
   font-weight: 400;
 }
 .post-content .price-card .price-card-nolink {
-  color: #aaa;
+  color: #64748b;
   font-size: 0.85rem;
 }
 .post-content .price-card .price-card-cta {
@@ -4950,8 +4951,8 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 }
 [data-theme="dark"] .post-content .price-card .price-card-label { color: #94a3b8; }
 [data-theme="dark"] .post-content .price-card .price-card-amount { color: #f9fafb; }
-[data-theme="dark"] .post-content .price-card .price-card-amount .price-card-tbd { color: #64748b; }
-[data-theme="dark"] .post-content .price-card .price-card-nolink { color: #64748b; }
+[data-theme="dark"] .post-content .price-card .price-card-amount .price-card-tbd { color: #94a3b8; }
+[data-theme="dark"] .post-content .price-card .price-card-nolink { color: #94a3b8; }
 [data-theme="dark"] .post-content .price-card .amazon-badge.badge-asuraku {
   background: #2d1b56;
   color: #c4b5fd;
@@ -5407,12 +5408,12 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 .post-content .sources-list .source-tier--high { background: #dcedc8; }
 .post-content .sources-list .source-tier--medium { background: #fff9c4; }
 .post-content .sources-list .source-tier--low { background: #ffe0b2; }
-.post-content .sources-list .source-author { color: #888; }
-.post-content .sources-list .source-notes { color: #999; }
+.post-content .sources-list .source-author { color: #64748b; }
+.post-content .sources-list .source-notes { color: #64748b; }
 
 [data-theme="dark"] .post-content .sources-list .source-tier { color: #1f2937; }
 [data-theme="dark"] .post-content .sources-list .source-author { color: #94a3b8; }
-[data-theme="dark"] .post-content .sources-list .source-notes { color: #64748b; }
+[data-theme="dark"] .post-content .sources-list .source-notes { color: #94a3b8; }
 
 /* ---------- claims details ---------- */
 .post-content .claims-details {
@@ -5424,13 +5425,13 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 .post-content .claims-details ul { margin-top: 10px; }
 .post-content .claims-details .claim-meta { color: #666; }
 .post-content .claims-details .claim-meta .claim-cross-check { color: #2e7d32; }
-.post-content .claims-details .claim-notes { color: #888; }
+.post-content .claims-details .claim-notes { color: #64748b; }
 
 [data-theme="dark"] .post-content .claims-details { color: #e5e7eb; }
 [data-theme="dark"] .post-content .claims-details summary { color: #e5e7eb; }
 [data-theme="dark"] .post-content .claims-details .claim-meta { color: #94a3b8; }
 [data-theme="dark"] .post-content .claims-details .claim-meta .claim-cross-check { color: #86efac; }
-[data-theme="dark"] .post-content .claims-details .claim-notes { color: #64748b; }
+[data-theme="dark"] .post-content .claims-details .claim-notes { color: #94a3b8; }
 
 /* ---------- 同価格帯リンク (#586 / #1089 carousel 化) ----------
    .same-price-grid は .carousel-track 上に同居しているので flex 配置は track 側に任せ、
@@ -5773,6 +5774,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   text-align: center;
   color: #6b7280;
 }
+[data-theme="dark"] :is(.compare-empty, .compare-loading) { color: #94a3b8; }
 .compare-error { color: #b91c1c; }
 .compare-table-wrap {
   overflow-x: auto;
@@ -5824,7 +5826,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   width: 22px;
   height: 22px;
   line-height: 1;
-  color: #9ca3af;
+  color: #6b7280;
   cursor: pointer;
 }
 .compare-remove:hover { color: #b91c1c; border-color: #fca5a5; }

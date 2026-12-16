@@ -46,9 +46,9 @@
     font-weight: 700; font-size: 0.8rem;
     background: #6b7280; color: #fff;
   }
-  .brand-hub-tier-s { background: #f59e0b; }
-  .brand-hub-tier-a { background: #10b981; }
-  .brand-hub-tier-b { background: #0ea5e9; }
+  .brand-hub-tier-s { background: #b45309; }
+  .brand-hub-tier-a { background: #047857; }
+  .brand-hub-tier-b { background: #0369a1; }
   .brand-hub-tier-c { background: #6366f1; }
   .brand-hub-tier-d { background: #6b7280; }
   .brand-hub-hero-series {
@@ -114,7 +114,8 @@
   }
   .brand-wikidata-facts dt { font-weight: 700; color: var(--secondary, #6b7280); white-space: nowrap; }
   .brand-wikidata-facts dd { margin: 0; color: var(--primary, #1f2937); word-break: break-word; }
-  .brand-wikidata-facts dd a { color: #0ea5e9; }
+  .brand-wikidata-facts dd a { color: #0369a1; }
+  [data-theme="dark"] .brand-wikidata-facts dd a { color: #38bdf8; }
   .brand-wikidata-source {
     margin: 12px 0 0; font-size: 0.78rem; color: var(--secondary, #9ca3af);
   }
