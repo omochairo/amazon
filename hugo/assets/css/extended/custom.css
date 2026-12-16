@@ -9,6 +9,8 @@
 /* ---------- CSS Variables ---------- */
 :root {
   --brand-primary: #FF6B35;
+  /* 文字に使うオレンジ。#FF6B35 は白地で 2.84:1 しかなく読みにくい (暗い表示は元の色で足りる) */
+  --brand-primary-text: #C2410C;
   --brand-secondary: #F7C948;
   --brand-accent: #2EC4B6;
   --brand-pink: #FF8FAB;
@@ -25,6 +27,7 @@
 
 [data-theme="dark"] {
   --brand-bg-warm: #1a1a2e;
+  --brand-primary-text: #FF6B35;
 }
 
 /* ---------- Base Typography ---------- */
@@ -93,7 +96,7 @@ header .logo a {
 }
 
 .post-entry:hover .entry-header h2 {
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
 }
 
 /* ---------- Tag Badges ---------- */
@@ -189,7 +192,7 @@ header .logo a {
 .post-content h3 {
   font-family: 'M PLUS Rounded 1c', sans-serif !important;
   font-weight: 700;
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
   border-left: 4px solid var(--brand-secondary);
   padding-left: 12px;
   margin-top: 2em;
@@ -310,7 +313,7 @@ header .logo a {
   text-align: left;
   vertical-align: top;
   font-weight: 700;
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
   background: var(--brand-gradient-subtle);
   padding: 12px 16px;
   border-bottom: 1px solid rgba(0,0,0,0.06);
@@ -510,7 +513,7 @@ header .logo a {
 
 /* ---------- Price Tag ---------- */
 .post-content strong:has(+ strong) {
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
 }
 
 /* ---------- HR (区切り線) ---------- */
@@ -536,12 +539,12 @@ header .logo a {
 
 .social-icons a:hover {
   transform: translateY(-3px) scale(1.1);
-  color: var(--brand-primary) !important;
+  color: var(--brand-primary-text) !important;
 }
 
 /* ---------- Breadcrumbs ---------- */
 .breadcrumbs a {
-  color: var(--brand-primary) !important;
+  color: var(--brand-primary-text) !important;
   font-weight: 500;
 }
 
@@ -572,7 +575,7 @@ header .logo a {
   font-family: 'M PLUS Rounded 1c', sans-serif !important;
   font-weight: 700;
   font-size: 1.1rem;
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -589,7 +592,7 @@ header .logo a {
   content: "＋";
   font-size: 0.9rem;
   font-weight: 700;
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
   transition: transform 0.2s ease;
 }
 
@@ -632,7 +635,7 @@ header .logo a {
 }
 
 .toc a:hover {
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
   text-decoration: underline;
 }
 
@@ -832,12 +835,12 @@ header .logo a {
 
 /* 在庫切れカード: amount をグレーアウト + CTA を muted */
 .post-content .price-card.is-outofstock .price-card-amount {
-  color: #94a3b8;
+  color: #64748b;
   text-decoration: line-through;
 }
 .post-content .price-card .price-card-cta--muted {
-  background: #94a3b8 !important;
-  opacity: 0.85;
+  background: #64748b !important;
+  color: #fff !important;  /* Amazon の CTA は黒文字なので、濃い灰色の上では白へ替える */
 }
 
 [data-theme="dark"] .post-content .amazon-effective-price { color: #86efac; }
@@ -845,7 +848,7 @@ header .logo a {
 [data-theme="dark"] .post-content .amazon-used-price { color: #fcd34d; }
 [data-theme="dark"] .post-content .amazon-used-price-label { background: #451a03; color: #fcd34d; }
 [data-theme="dark"] .post-content .amazon-used-price-note { color: #a8a29e; }
-[data-theme="dark"] .post-content .price-card.is-outofstock .price-card-amount { color: #64748b; }
+[data-theme="dark"] .post-content .price-card.is-outofstock .price-card-amount { color: #94a3b8; }
 /* 「新品の出品なし」は在庫切れの取り消し線を付けない (中古の価格が下に続く)。
    is-outofstock より後に置いて上書きする */
 .post-content .price-card.has-used .price-card-amount,
@@ -1133,7 +1136,7 @@ main.main:has(.card-grid) {
   color: var(--secondary, #555);
   line-height: 1.7;
 }
-.home-hero-lead a { color: var(--brand-primary); font-weight: 700; }
+.home-hero-lead a { color: var(--brand-primary-text); font-weight: 700; }
 .home-hero-cta {
   display: flex;
   flex-wrap: wrap;
@@ -1154,7 +1157,7 @@ main.main:has(.card-grid) {
 }
 .home-hero-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.14); }
 .home-hero-btn.primary { background: var(--brand-primary); color: #1e1e1e; }
-.home-hero-btn.outline { background: transparent; border: 1.5px solid var(--brand-primary); color: var(--brand-primary); }
+.home-hero-btn.outline { background: transparent; border: 1.5px solid var(--brand-primary); color: var(--brand-primary-text); }
 [data-theme="dark"] .home-hero-btn { background: #2a2a3a; color: #eee; }
 [data-theme="dark"] .home-hero-btn.primary { background: var(--brand-primary); color: #1e1e1e; }
 
@@ -1268,7 +1271,7 @@ main.main:has(.card-grid) {
 }
 .home-section-more {
   font-size: 0.92rem;
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
   text-decoration: none;
   font-weight: 700;
 }
@@ -1377,7 +1380,7 @@ main.main:has(.card-grid) {
 .product-card-brand {
   font-size: 0.78rem;
   font-weight: 700;
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -1409,7 +1412,7 @@ main.main:has(.card-grid) {
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
   background: var(--brand-gradient-subtle);
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
   font-weight: 600;
   font-size: 0.72rem;
 }
@@ -1439,7 +1442,7 @@ main.main:has(.card-grid) {
 .tag-chip-count {
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
   background: var(--brand-gradient-subtle);
   padding: 0.05rem 0.4rem;
   border-radius: 999px;
@@ -1456,7 +1459,7 @@ main.main:has(.card-grid) {
   color: var(--secondary, #555);
   text-align: center;
 }
-.home-credit a { color: var(--brand-primary); font-weight: 700; }
+.home-credit a { color: var(--brand-primary-text); font-weight: 700; }
 [data-theme="dark"] .home-credit { color: #ccc; }
 
 /* --- ホーム時は PaperMod の first-entry / post-entry を抑止 (homeInfoParams を消したので念のため) --- */
@@ -1685,7 +1688,7 @@ main.main:has(.card-grid) {
   font-weight: 700;
 }
 .term-header-link {
-  color: var(--brand-primary) !important;
+  color: var(--brand-primary-text) !important;
   font-weight: 700;
   text-decoration: none !important;
 }
@@ -1795,11 +1798,11 @@ main.main:has(.card-grid) {
 }
 .brand-card-count {
   font-weight: 700;
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
 }
 .brand-card-score {
   font-weight: 700;
-  color: #c98700;
+  color: #92600a;
 }
 
 /* タグハブの大きいチップエリア */
@@ -3057,6 +3060,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   font-weight: bold;
   color: var(--text-color, #4b5563);
 }
+[data-theme="dark"] .sort-label { color: #cbd5e1; }
 .sort-btn {
   padding: 6px 12px;
   border: 1px solid var(--border-color, #d1d5db);
@@ -3071,9 +3075,9 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   background: var(--bg-hover, #f3f4f6);
 }
 .sort-btn.active {
-  background: #0ea5e9;
+  background: #0369a1;
   color: #fff;
-  border-color: #0ea5e9;
+  border-color: #0369a1;
 }
 
 /* Dark mode support for sort-btn */
@@ -3112,7 +3116,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   gap: 0.2rem;
   padding: 0.35rem 0.65rem;
   border-radius: 6px;
-  background: #0284c7;  /* Sky 600 - 鮮やかなブルー */
+  background: #0369a1;  /* Sky 700 - 白文字が 4.5:1 以上になる濃さ */
   color: #ffffff;
   font-size: 0.8rem;
   font-weight: 700;
@@ -3181,7 +3185,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 }
 .ranking-disclaimer {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: #64748b;
   margin-top: 1.5rem;
   line-height: 1.5;
 }
@@ -3498,7 +3502,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   color: #94a3b8;
 }
 [data-theme="dark"] .ranking-disclaimer {
-  color: #64748b;
+  color: #94a3b8;
 }
 [data-theme="dark"] .ranking-title a:hover {
   color: #38bdf8;
@@ -4295,7 +4299,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 }
 
 .carousel-card:hover .carousel-card-title {
-  color: var(--tertiary) !important;
+  color: var(--brand-primary-text) !important;
 }
 
 /* 差分バッジ (Issue #725 / #586 part) - 「なぜ関連?」の根拠を可視化 */
@@ -4626,10 +4630,10 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 }
 .cospa-band-tab-count {
   font-size: 0.75rem;
-  color: #9ca3af;
+  color: #6b7280;
 }
 .cospa-band-tab.is-active .cospa-band-tab-count {
-  color: #d97706;
+  color: #b45309;
 }
 .cospa-band-pane {
   margin: 0;
@@ -4671,7 +4675,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   border-bottom-color: rgba(217, 119, 6, 0.25);
 }
 [data-theme="dark"] .cospa-band-tab-count {
-  color: #64748b;
+  color: #94a3b8;
 }
 [data-theme="dark"] .cospa-band-tab.is-active .cospa-band-tab-count {
   color: #fcd34d;
@@ -4910,11 +4914,11 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 }
 .post-content .price-card .price-card-amount .price-card-tbd {
   font-size: 0.95rem;
-  color: #999;
+  color: #64748b;
   font-weight: 400;
 }
 .post-content .price-card .price-card-nolink {
-  color: #aaa;
+  color: #64748b;
   font-size: 0.85rem;
 }
 .post-content .price-card .price-card-cta {
@@ -4947,8 +4951,8 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 }
 [data-theme="dark"] .post-content .price-card .price-card-label { color: #94a3b8; }
 [data-theme="dark"] .post-content .price-card .price-card-amount { color: #f9fafb; }
-[data-theme="dark"] .post-content .price-card .price-card-amount .price-card-tbd { color: #64748b; }
-[data-theme="dark"] .post-content .price-card .price-card-nolink { color: #64748b; }
+[data-theme="dark"] .post-content .price-card .price-card-amount .price-card-tbd { color: #94a3b8; }
+[data-theme="dark"] .post-content .price-card .price-card-nolink { color: #94a3b8; }
 [data-theme="dark"] .post-content .price-card .amazon-badge.badge-asuraku {
   background: #2d1b56;
   color: #c4b5fd;
@@ -5293,7 +5297,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   text-decoration: none;
   font-size: 0.85rem;
 }
-.post-content .competitor-card .competitor-cta--internal { background: #0ea5e9; }
+.post-content .competitor-card .competitor-cta--internal { background: #0369a1; }
 .post-content .competitor-card .competitor-cta--amazon { background: #ff9900; color: #1e1e1e; }
 
 [data-theme="dark"] .post-content .competitor-grid { color: #e5e7eb; }
@@ -5404,12 +5408,12 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 .post-content .sources-list .source-tier--high { background: #dcedc8; }
 .post-content .sources-list .source-tier--medium { background: #fff9c4; }
 .post-content .sources-list .source-tier--low { background: #ffe0b2; }
-.post-content .sources-list .source-author { color: #888; }
-.post-content .sources-list .source-notes { color: #999; }
+.post-content .sources-list .source-author { color: #64748b; }
+.post-content .sources-list .source-notes { color: #64748b; }
 
 [data-theme="dark"] .post-content .sources-list .source-tier { color: #1f2937; }
 [data-theme="dark"] .post-content .sources-list .source-author { color: #94a3b8; }
-[data-theme="dark"] .post-content .sources-list .source-notes { color: #64748b; }
+[data-theme="dark"] .post-content .sources-list .source-notes { color: #94a3b8; }
 
 /* ---------- claims details ---------- */
 .post-content .claims-details {
@@ -5421,13 +5425,13 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 .post-content .claims-details ul { margin-top: 10px; }
 .post-content .claims-details .claim-meta { color: #666; }
 .post-content .claims-details .claim-meta .claim-cross-check { color: #2e7d32; }
-.post-content .claims-details .claim-notes { color: #888; }
+.post-content .claims-details .claim-notes { color: #64748b; }
 
 [data-theme="dark"] .post-content .claims-details { color: #e5e7eb; }
 [data-theme="dark"] .post-content .claims-details summary { color: #e5e7eb; }
 [data-theme="dark"] .post-content .claims-details .claim-meta { color: #94a3b8; }
 [data-theme="dark"] .post-content .claims-details .claim-meta .claim-cross-check { color: #86efac; }
-[data-theme="dark"] .post-content .claims-details .claim-notes { color: #64748b; }
+[data-theme="dark"] .post-content .claims-details .claim-notes { color: #94a3b8; }
 
 /* ---------- 同価格帯リンク (#586 / #1089 carousel 化) ----------
    .same-price-grid は .carousel-track 上に同居しているので flex 配置は track 側に任せ、
@@ -5770,6 +5774,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   text-align: center;
   color: #6b7280;
 }
+[data-theme="dark"] :is(.compare-empty, .compare-loading) { color: #94a3b8; }
 .compare-error { color: #b91c1c; }
 .compare-table-wrap {
   overflow-x: auto;
@@ -5821,7 +5826,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   width: 22px;
   height: 22px;
   line-height: 1;
-  color: #9ca3af;
+  color: #6b7280;
   cursor: pointer;
 }
 .compare-remove:hover { color: #b91c1c; border-color: #fca5a5; }
@@ -6025,7 +6030,7 @@ details.development-stage-accordion[open] > summary::before {
 }
 .ranking-history-updated {
   font-size: 0.78rem;
-  color: var(--tertiary, var(--secondary));
+  color: var(--secondary);
 }
 .ranking-history-canvas-wrap {
   position: relative;
@@ -6191,7 +6196,7 @@ details.development-stage-accordion[open] > summary::before {
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
   background: #fff;
   padding: 2px 9px;
   border-radius: 999px;
@@ -6402,7 +6407,7 @@ details.development-stage-accordion[open] > summary::before {
 
 .spotlight-card-arrow {
   font-size: 1.4rem;
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
   font-weight: 700;
   transition: transform 0.25s ease;
 }
@@ -6744,7 +6749,7 @@ body:has(#compare-floating-bar) .favorites-wrapper {
 }
 
 .favorites-card-score {
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
   font-weight: 700;
 }
 .favorites-card-price {
@@ -6982,7 +6987,7 @@ body:has(#compare-floating-bar) .favorites-wrapper {
   font-size: 0.72rem;
 }
 
-.recently-viewed-score { color: var(--brand-primary); font-weight: 700; }
+.recently-viewed-score { color: var(--brand-primary-text); font-weight: 700; }
 .recently-viewed-price { color: var(--secondary); font-weight: 600; }
 
 /* 個別削除 (×) — カード右上に重ねる。hover/focus で表示、touch 端末は常時表示。 */
@@ -7291,7 +7296,7 @@ body:has(#compare-floating-bar) .favorites-wrapper {
   font-size: 0.72em;
   font-weight: 600;
   color: #fff;
-  background: #94a3b8;
+  background: #64748b;
   border-radius: 999px;
   padding: 1px 9px;
 }
@@ -7975,7 +7980,7 @@ body:has(#compare-floating-bar) .favorites-wrapper {
 }
 .header-nav #menu li a:hover {
   background: var(--brand-gradient-subtle);
-  color: var(--brand-primary);
+  color: var(--brand-primary-text);
 }
 /* 現在地のラベルは親の文字色を継ぐ。--brand-primary の文字は淡い背景の上で 2.8 しか
    出ないので、色ではなく太字と枠線で現在地を示す。 */
