@@ -86,8 +86,10 @@
   shop: rakuten
   url: https://event.rakuten.co.jp/campaign/thanks/
   typical_start: "12-19"
-  remind_days_before: 3
-  note: 例年 12/19 ごろ 20 時開始。PR TIMES には出ず、ページに期間が出るのは 2〜3 日前
+  # ページに期間が出るのは開始の 2 日前の 10 時 (2023〜2025 年とも 12/17)。62 がその日に自動登録するので、
+  # 目安のリマインドはその後 (1 日前) にする (#13187)
+  remind_days_before: 1
+  note: 例年 12/19 20 時開始 (2023〜2025 年)。PR TIMES には出ず、ページに期間が出るのは 2 日前
 - id: rakuten-hatsuuri
   name: 楽天市場 初売り
   announce_names:

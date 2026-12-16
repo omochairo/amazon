@@ -28,7 +28,7 @@ from scripts import shop_sale_watch as w  # noqa: E402
 
 JST = w.JST
 CALENDAR = scr.load_yaml(scr.CALENDAR)
-MARATHON, SUPERSALE = w.RAKUTEN_PAGES
+MARATHON, SUPERSALE, KANSHASAI = w.RAKUTEN_PAGES
 
 
 def at(s: str) -> dt.datetime:
@@ -104,6 +104,35 @@ def test_supersale_same_format():
     assert span(ev) == [("2026-12-04 20:00:00", "2026-12-11 01:59:59")]
 
 
+# 2025-12-18 のページの文面 (#13187)。期間の前に、エントリー期間と「お買い物期間」がある
+KANSHASAI_ON = rakuten_html("大感謝祭", (
+    "<p>もうすぐスタート！※対象となるお買い物期間は、12月19日(金)20:00～12月26日(金)01:59です</p>"
+    "<dt>エントリー期間</dt><dd>2025年12月17日(水)10:00～2025年12月26日(金)01:59</dd>"
+    "<dt>ポイントアップ期間</dt><dd>2025年12月19日(金)20:00～2025年12月26日(金)01:59</dd>"))
+KANSHASAI_OFF = rakuten_html("大感謝祭", "<p>お買い物ありがとうございました</p>")
+
+
+def test_kanshasai_same_format():
+    ev = w.parse_rakuten(KANSHASAI_ON, KANSHASAI, at("2025-12-17 13:17"))
+    assert [e["id"] for e in ev] == ["rakuten-kanshasai-2025-12-19"]
+    assert span(ev) == [("2025-12-19 20:00:00", "2025-12-26 01:59:59")]
+    misreads = []
+    assert w.parse_rakuten(KANSHASAI_OFF, KANSHASAI, at("2026-12-16 08:00"), misreads) == []
+    assert misreads == []
+
+
+def test_kanshasai_auto_registration_stops_the_reminder(tmp_path):
+    """自動登録の id は開始日入り (rakuten-kanshasai-2025-12-19) でも、目安のリマインドは止まる。"""
+    day = dt.date(2025, 12, 18)
+    ids = [r["event_id"] for r in scr.due_reminders(CALENDAR, [], day)]
+    assert "rakuten-kanshasai-2025" in ids
+    path = tmp_path / "sale_events.yaml"
+    path.write_text("", encoding="utf-8")
+    w.append_events(path, w.parse_rakuten(KANSHASAI_ON, KANSHASAI, at("2025-12-17 13:17")), day)
+    ids = [r["event_id"] for r in scr.due_reminders(CALENDAR, scr.load_yaml(path), day)]
+    assert "rakuten-kanshasai-2025" not in ids
+
+
 # --- Yahoo --------------------------------------------------------------------
 
 def test_news_list_exact_name_and_recent_only():
@@ -150,6 +179,7 @@ def test_paypay_crosses_new_year():
 PAGES = {
     MARATHON["url"]: MARATHON_ON,
     SUPERSALE["url"]: rakuten_html("楽天スーパーSALE", "<p>近日公開</p>"),
+    KANSHASAI["url"]: KANSHASAI_OFF,
     w.LYCORP_NEWS: news_html([("020600", "2026-10-20",
                                "Yahoo!ショッピングの「超PayPay祭」を本日から開催")]),
     "https://www.lycorp.co.jp/ja/news/release/020600/":
