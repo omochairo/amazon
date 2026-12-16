@@ -546,10 +546,14 @@
 </details>
 {% endif %}
 
-{% if narrative.safety_note %}
+{% if narrative.safety_note or magnet_toy %}
 ## <small>{{ product.name }}の</small>🛡️ 安全性で気になること
 
-{{ narrative_section(narrative.safety_note) }}
+{% if narrative.safety_note %}{{ narrative_section(narrative.safety_note) }}{% endif %}
+{%- if magnet_toy %}
+
+🧲 磁石が入っています。割れたら使うのをやめ、飲み込んだかもしれないときはすぐ受診してください（参考：[国民生活センター「強力な磁石のマグネットボールで誤飲事故が発生」](https://www.kokusen.go.jp/news/data/n-20180419_1.html)）。
+{% endif %}
 {% endif %}
 
 {% if narrative.gift_appeal %}
