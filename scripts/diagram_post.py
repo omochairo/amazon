@@ -7,7 +7,7 @@ workflow 69 が毎日 1 回回す。候補は omcha.jp の WordPress の公開 A
   2. 記事を slug で引き、公開中で、本文にその画像の URL が入っているものだけを候補にする
      (公開保留の図解・差し替え前の古い図解を流さない)
   3. data/diagram_posts.json の posted に無い記事のうち、いちばん新しい図解を 1 本選ぶ。
-     季節もの (SEASONS) で時期の外のものは後回しにする (navi-brain#273)
+     季節もの (SEASONS) で時期の外のものは後回し、時期内の行事のものは先に出す (navi-brain#273)
 
 本文は画像の alt から作る (AI は使わない)。リンクには SNS ごとに UTM を付ける。
 Pinterest は Buffer 経由で、記事のカテゴリからボードを選ぶ (PIN_BOARDS)。リンクはピンのリンク先に付ける。
@@ -176,14 +176,35 @@ def off_season(media: dict, day) -> str | None:
     return "・".join(name for name, _, _ in hits)
 
 
+def _days_left(day, end: tuple[int, int]) -> int:
+    """day から時期の終わり (月-日) までの日数。年またぎは翌年の日付で数える。"""
+    from datetime import date
+    m, d = end
+    if (m, d) == (2, 29):
+        m, d = (2, 28)   # 平年に無い日。1 日の差は順番にしか効かない
+    last = date(day.year, m, d)
+    if last < day:
+        last = date(day.year + 1, m, d)
+    return (last - day).days
+
+
+def timely_event(media: dict, day) -> tuple[str, int] | None:
+    """時期内の行事 (クリスマス・お正月など。夏・冬は除く) の図解なら (行事名, 終わりまでの日数) を返す。"""
+    text = f"{media.get('slug') or ''} {media.get('alt_text') or ''}"
+    live = [(name, _days_left(day, e)) for name, s, e, pat in SEASONS
+            if name not in GENERAL_SEASONS and pat.search(text) and _in_window(day, s, e)]
+    return min(live, key=lambda x: x[1]) if live else None
+
+
 def pick(state: dict, get=_get_json, today=None) -> tuple[dict, dict] | None:
-    """新しい図解から順に、まだ出していない 1 本を選ぶ。季節外れの図解は後回しにする
-    (時期内の候補が尽きたときだけ出す)。"""
+    """まだ出していない図解を 1 本選ぶ。順番は (1) 時期内の行事の図解 (時期の終わりが近い順)、
+    (2) 新しい順、(3) 季節外れの図解 (後回し)。"""
     posted = state["posted"]
     today = today or datetime.now(JST).date()
     seen: set[str] = set()
     deferred: list[dict] = []
     fresh: list[dict] = []
+    timely: list[tuple[int, dict]] = []
     for m in list_diagram_media(get):
         slug = SLUG_RE.match(m["slug"]).group("slug")
         if slug in seen:
@@ -195,9 +216,15 @@ def pick(state: dict, get=_get_json, today=None) -> tuple[dict, dict] | None:
         if season:
             print(f"[pick] 後回し {slug}: 季節外れ ({season})")
             deferred.append(m)
+            continue
+        event = timely_event(m, today)
+        if event:
+            print(f"[pick] 先に出す {slug}: 時期内 ({event[0]}・あと {event[1]} 日)")
+            timely.append((event[1], m))
         else:
             fresh.append(m)
-    for group in (fresh, deferred):   # 記事を引く上限は組ごと (時期内の読み飛ばしで後回しの組が見られなくならないように)
+    timely_first = [m for _, m in sorted(timely, key=lambda x: x[0])]   # 同じ日数なら新しい順のまま
+    for group in (timely_first, fresh, deferred):   # 記事を引く上限は組ごと (時期内の読み飛ばしで後回しの組が見られなくならないように)
         lookups = 0
         for m in group:
             if lookups >= MAX_ARTICLE_LOOKUPS:
