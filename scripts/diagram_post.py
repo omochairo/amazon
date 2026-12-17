@@ -6,7 +6,8 @@ workflow 69 が毎日 1 回回す。候補は omcha.jp の WordPress の公開 A
   1. メディアを "zukai" で探す (slug が `<記事の slug>-zukai` の JPEG。新しい順)
   2. 記事を slug で引き、公開中で、本文にその画像の URL が入っているものだけを候補にする
      (公開保留の図解・差し替え前の古い図解を流さない)
-  3. data/diagram_posts.json の posted に無い記事のうち、いちばん新しい図解を 1 本選ぶ
+  3. data/diagram_posts.json の posted に無い記事のうち、いちばん新しい図解を 1 本選ぶ。
+     季節もの (SEASONS) で時期の外のものは後回しにする (navi-brain#273)
 
 本文は画像の alt から作る (AI は使わない)。リンクには SNS ごとに UTM を付ける。
 Pinterest は Buffer 経由で、記事のカテゴリからボードを選ぶ (PIN_BOARDS)。リンクはピンのリンク先に付ける。
@@ -137,10 +138,52 @@ def find_article(media: dict, get=_get_json) -> dict | None:
     return p
 
 
-def pick(state: dict, get=_get_json) -> tuple[dict, dict] | None:
+# 季節もの (navi-brain#273)。図解の slug と alt に語があれば、その時期の外では後回しにする。
+# 時期は (開始 月-日, 終了 月-日)。Pinterest は前もって探されるので、開始を 1〜2 か月早めにとる。
+# 行事 (ハロウィン以下) に当たる記事は行事の時期だけで決める (「冬のクリスマス」が 12-25 以降も冬で通らないように)。
+# 夏・冬の両方に当たる記事 (例: 「冬も水遊び」) は、どちらかが時期内なら出す。
+GENERAL_SEASONS = {"夏", "冬"}
+SEASONS: tuple[tuple[str, tuple[int, int], tuple[int, int], re.Pattern], ...] = (
+    ("夏", (4, 1), (8, 31), re.compile(
+        r"夏|浮き輪|ラッシュガード|水着|(?<!ボール)プール|水遊び|噴水|氷のう|涼し|熱中症|日焼け|虫よけ|花火|かき氷|扇風機"
+        r"|ukiwa|rashguard|hyounou|funsui")),
+    ("冬", (10, 15), (2, 29), re.compile(r"冬|雪遊び|雪だるま|(?<![ァ-ヴー])スキー|こたつ")),
+    ("ハロウィン", (9, 1), (10, 31), re.compile(r"ハロウィン|halloween", re.I)),
+    ("クリスマス", (10, 1), (12, 24), re.compile(r"クリスマス|アドベント|サンタ|christmas|advent(?!ure)", re.I)),
+    ("お正月", (12, 1), (1, 15), re.compile(r"お正月|お年玉|福袋|初売り|otoshidama|fukubukuro")),
+    ("節分", (1, 5), (2, 3), re.compile(r"節分|豆まき|setsubun")),
+    ("ひな祭り", (1, 15), (3, 3), re.compile(r"ひな祭り|ひなまつり|雛|hinamatsuri")),
+    ("こどもの日", (3, 15), (5, 5), re.compile(r"こどもの日|五月人形|鯉のぼり|こいのぼり")),
+    ("入園・入学", (1, 1), (4, 15), re.compile(r"入園(?:準備|グッズ|式|祝い)|入学")),
+)
+
+
+def _in_window(day, start: tuple[int, int], end: tuple[int, int]) -> bool:
+    md = (day.month, day.day)
+    if start <= end:
+        return start <= md <= end
+    return md >= start or md <= end   # 年をまたぐ時期 (12-01〜01-15 など)
+
+
+def off_season(media: dict, day) -> str | None:
+    """季節ものの図解で、どの時期にも当たらなければその季節名 (例 "夏") を返す。季節ものでなければ None。"""
+    text = f"{media.get('slug') or ''} {media.get('alt_text') or ''}"
+    hits = [(name, s, e) for name, s, e, pat in SEASONS if pat.search(text)]
+    events = [h for h in hits if h[0] not in GENERAL_SEASONS]
+    hits = events or hits
+    if not hits or any(_in_window(day, s, e) for _, s, e in hits):
+        return None
+    return "・".join(name for name, _, _ in hits)
+
+
+def pick(state: dict, get=_get_json, today=None) -> tuple[dict, dict] | None:
+    """新しい図解から順に、まだ出していない 1 本を選ぶ。季節外れの図解は後回しにする
+    (時期内の候補が尽きたときだけ出す)。"""
     posted = state["posted"]
-    lookups = 0
+    today = today or datetime.now(JST).date()
     seen: set[str] = set()
+    deferred: list[dict] = []
+    fresh: list[dict] = []
     for m in list_diagram_media(get):
         slug = SLUG_RE.match(m["slug"]).group("slug")
         if slug in seen:
@@ -148,13 +191,22 @@ def pick(state: dict, get=_get_json) -> tuple[dict, dict] | None:
         seen.add(slug)
         if any(rec.get("slug") == slug for rec in posted.values()):
             continue
-        if lookups >= MAX_ARTICLE_LOOKUPS:
-            break
-        lookups += 1
-        art = find_article(m, get)
-        if art and str(art["id"]) not in posted:
-            return m, art
-        print(f"[pick] skip {slug}: 公開中の記事の本文に図解が無い")
+        season = off_season(m, today)
+        if season:
+            print(f"[pick] 後回し {slug}: 季節外れ ({season})")
+            deferred.append(m)
+        else:
+            fresh.append(m)
+    for group in (fresh, deferred):   # 記事を引く上限は組ごと (時期内の読み飛ばしで後回しの組が見られなくならないように)
+        lookups = 0
+        for m in group:
+            if lookups >= MAX_ARTICLE_LOOKUPS:
+                break
+            lookups += 1
+            art = find_article(m, get)
+            if art and str(art["id"]) not in posted:
+                return m, art
+            print(f"[pick] skip {SLUG_RE.match(m['slug']).group('slug')}: 公開中の記事の本文に図解が無い")
     return None
 
 

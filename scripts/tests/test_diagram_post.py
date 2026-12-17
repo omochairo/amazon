@@ -279,3 +279,73 @@ def test_metrics_reads_diagram_rows(tmp_path):
                    "category": "diagram", "subcategory": "d", "text": "t", "variant": None, "trial": False}]
     assert fem.load_diagram_rows(p, "threads") == []
     assert fem.load_diagram_rows(tmp_path / "none.json", "x") == []
+
+
+# ---------------------------------------------------------------- 季節外れの後回し (navi-brain#273)
+
+def _smedia(slug, mid, alt):
+    m = _media(slug, mid)
+    m["alt_text"] = alt
+    return m
+
+
+def test_off_season_summer_in_december():
+    import datetime as dt
+    dec = dt.date(2026, 12, 17)
+    jun = dt.date(2027, 6, 1)
+    ukiwa = _smedia("kids-ukiwa-osusume-ranking-zukai", 1, "安全に楽しむ！子ども浮き輪の選び方の図解")
+    assert dp.off_season(ukiwa, dec) == "夏"
+    assert dp.off_season(ukiwa, jun) is None
+    plain = _smedia("domino-zukai", 2, ALT)
+    assert dp.off_season(plain, dec) is None
+
+
+def test_off_season_event_beats_general_and_year_wrap():
+    import datetime as dt
+    xmas = _smedia("christmas-present-elementary-ranking-zukai", 1, "冬に贈る小学生のクリスマスの図解")
+    assert dp.off_season(xmas, dt.date(2026, 12, 24)) is None
+    assert dp.off_season(xmas, dt.date(2026, 12, 26)) == "クリスマス"   # 「冬」があっても行事の時期で決める
+    pool = _smedia("risonare-pool-zukai", 2, "冬も水遊び！プールの図解")
+    assert dp.off_season(pool, dt.date(2026, 12, 17)) is None             # 夏・冬のどちらかが時期内
+    newyear = _smedia("otoshidama-zukai", 3, "お年玉の図解")
+    assert dp.off_season(newyear, dt.date(2027, 1, 10)) is None           # 12-01〜01-15 の年またぎ
+    assert dp.off_season(newyear, dt.date(2027, 1, 20)) == "お正月"
+
+
+def test_pick_defers_off_season_then_falls_back():
+    import datetime as dt
+    dec = dt.date(2026, 12, 17)
+    media = [_smedia("ukiwa-zukai", 1, "子ども浮き輪の選び方の図解"), _smedia("domino-zukai", 2, ALT)]
+    posts = {"ukiwa": _post(10, "ukiwa"), "domino": _post(20, "domino")}
+    m, art = dp.pick({"posted": {}}, get=_fake_get(media, posts), today=dec)
+    assert art["id"] == 20                         # 新しい浮き輪より、時期内のドミノが先
+    m, art = dp.pick({"posted": {"20": {"slug": "domino"}}}, get=_fake_get(media, posts), today=dec)
+    assert art["id"] == 10                         # 時期内が尽きたら季節外れも出す
+
+
+def test_off_season_ignores_lookalike_words():
+    import datetime as dt
+    jun = dt.date(2027, 6, 1)
+    dec = dt.date(2026, 12, 17)
+    for slug, alt in [("ring-fit-adventure-zukai", "冒険の図解"),
+                      ("frozen-elsa-zukai", "アナと雪の女王のおもちゃの図解"),
+                      ("zoo-zukai", "入園料と回り方の図解"),
+                      ("husky-zukai", "ハスキーのぬいぐるみの図解")]:
+        assert dp.off_season(_smedia(slug, 1, alt), jun) is None, slug
+    assert dp.off_season(_smedia("ballpool-zukai", 1, "ボールプールの図解"), dec) is None
+
+
+def test_off_season_winter_leap_day():
+    import datetime as dt
+    kotatsu = _smedia("kotatsu-zukai", 1, "こたつで遊ぶ図解")
+    assert dp.off_season(kotatsu, dt.date(2028, 2, 29)) is None
+    assert dp.off_season(kotatsu, dt.date(2028, 3, 1)) == "冬"
+
+
+def test_pick_deferred_has_own_lookup_budget(monkeypatch):
+    import datetime as dt
+    monkeypatch.setattr(dp, "MAX_ARTICLE_LOOKUPS", 2)
+    media = [_smedia(f"gone{i}-zukai", i, ALT) for i in range(3)] + [_smedia("ukiwa-zukai", 9, "浮き輪の図解")]
+    posts = {"ukiwa": _post(90, "ukiwa")}          # 時期内の 3 本は記事が無い
+    m, art = dp.pick({"posted": {}}, get=_fake_get(media, posts), today=dt.date(2026, 12, 17))
+    assert art["id"] == 90
