@@ -243,6 +243,36 @@
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
 
+  /* bot-mark:start
+     スマホを名乗る自動アクセス (画面 375x812 で、ブラウザの言語に日本語が 1 つも無い) の
+     イベントに traffic_type = bot の目印を付ける。GA4 のデータフィルタ (内部トラフィック) で
+     この値を除外する。config より前に set するので、自動の page_view にも載る。
+     omcha.jp にも同じ判定がある (omcha-ops の docs/snippets/ga4-bot-mark.php)。判定を変えるときは両方を変える。
+     テストは tests/js/bot_mark.test.mjs。 */
+  window.omchaBotMark = 0;
+  try {
+    (function () {
+      var n = window.navigator || {};
+      var s = window.screen || {};
+      var list = [].concat(n.languages || [], n.language || []);
+      var any = false;
+      for (var i = 0; i < list.length; i++) {
+        var l = String(list[i] || '').toLowerCase().replace(/^\s+|\s+$/g, '').replace('_', '-');
+        if (!l) continue;
+        any = true;
+        if (l === 'ja' || l.indexOf('ja-') === 0) return;
+      }
+      if (!any) return;
+      var w = s.width, h = s.height;
+      if (!((w === 375 && h === 812) || (w === 812 && h === 375))) return;
+      gtag('set', { traffic_type: 'bot' });
+      window.omchaBotMark = 1;
+    })();
+  } catch (e) {
+    window.omchaBotMark = 0;
+  }
+  /* bot-mark:end */
+
   gtag('config', 'G-D8ZQX1BT20');
 </script>
 
