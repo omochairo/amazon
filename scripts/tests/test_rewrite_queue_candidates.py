@@ -32,6 +32,8 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import rewrite_queue as rq  # type: ignore[import-not-found]
 
+FIXTURES = THIS_DIR / "fixtures" / "rewrite_gate"
+
 
 class PendingRewriteCandidatesTests(unittest.TestCase):
     def setUp(self):
@@ -80,6 +82,52 @@ class PendingRewriteCandidatesTests(unittest.TestCase):
         # FIFO。shuffle しないのは「毎回同じ 12 件を選び直して何も進まない」形に
         # 戻さないため。
         self.assertEqual(self._call(), ["B00000AAA2", "B00000AAA3", "B00000AAA1"])
+
+    def test_gate_failing_articles_come_first(self):
+        # #4828: 今の sources_v5 で不合格の記事を先に。その中・残りの中は FIFO のまま
+        for asin, ts in (("B00000AAA1", "2026-08-01T00:00:00Z"),
+                         ("B00000AAA2", "2026-08-02T00:00:00Z"),
+                         ("B00000AAA3", "2026-12-16T00:00:00Z"),
+                         ("B00000AAA4", "2026-12-15T00:00:00Z")):
+            self._marker(asin, f"2026-05-01-{asin}", ts)
+            self._body(f"2026-05-01-{asin}")
+            self._source(asin)
+        orig = rq.gate_fails
+        rq.gate_fails = lambda slug, d="": slug.endswith(("AAA3", "AAA4"))  # type: ignore[assignment]
+        self.addCleanup(setattr, rq, "gate_fails", orig)
+        self.assertEqual(self._call(), ["B00000AAA4", "B00000AAA3", "B00000AAA1", "B00000AAA2"])
+
+    def test_gate_fails_reads_the_old_article(self):
+        # 読めない・空・判定できない記事は優先しない
+        self.assertFalse(rq.gate_fails("", str(self.articles)))
+        self.assertFalse(rq.gate_fails("2026-05-01-B00000AAA9", str(self.articles)))
+        self._body("2026-05-01-B00000AAA1")
+        self.assertFalse(rq.gate_fails("2026-05-01-B00000AAA1", str(self.articles)))
+        (self.articles / "2026-05-02-B00000AAA2.json").write_text("{broken", encoding="utf-8")
+        self.assertFalse(rq.gate_fails("2026-05-02-B00000AAA2", str(self.articles)))
+        (self.articles / "2026-05-03-B00000AAA3.json").write_text("[]", encoding="utf-8")
+        self.assertFalse(rq.gate_fails("2026-05-03-B00000AAA3", str(self.articles)))
+        # 実際の記事の写し: 自己引用で不合格の記事 (2026-06-07-B0F1STNMN9) / 合格の記事 (2026-12-14-B0FCWVBQQY)
+        self.assertTrue(rq.gate_fails(self._fixture("gate_fail_article", "2026-06-07-B00000FAIL"), str(self.articles)))
+        self.assertFalse(rq.gate_fails(self._fixture("gate_pass_article", "2026-12-14-B00000PASS"), str(self.articles)))
+        # v5 より前の日付の記事は sources_v5 の対象外なので、同じ中身でも優先しない
+        data = json.loads((FIXTURES / "gate_fail_article.json").read_text(encoding="utf-8"))
+        data["date"] = "2026-05-01"
+        (self.articles / "2026-05-01-B00000LGCY.json").write_text(json.dumps(data), encoding="utf-8")
+        self.assertFalse(rq.gate_fails("2026-05-01-B00000LGCY", str(self.articles)))
+
+    def _fixture(self, name: str, slug: str) -> str:
+        (self.articles / f"{slug}.json").write_bytes((FIXTURES / f"{name}.json").read_bytes())
+        return slug
+
+    def test_gate_failing_first_without_mock(self):
+        # 判定を差し替えずに、待ち行列から先頭に出ることまで見る
+        self._marker("B00000PASS", self._fixture("gate_pass_article", "2026-12-14-B00000PASS"), "2026-08-01T00:00:00Z")
+        self._marker("B00000FAIL", self._fixture("gate_fail_article", "2026-06-07-B00000FAIL"), "2026-12-16T00:00:00Z")
+        for asin in ("B00000PASS", "B00000FAIL"):
+            self._source(asin)
+        self.assertEqual(self._call(), ["B00000FAIL", "B00000PASS"])
+        self.assertEqual(self._call(limit=1), ["B00000FAIL"])
 
     def test_drops_asin_whose_replacement_landed(self):
         self._marker("B00000AAA1", "2026-05-01-B00000AAA1", "2026-08-01T00:00:00Z")

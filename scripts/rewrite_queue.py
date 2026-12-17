@@ -31,6 +31,7 @@ import glob
 import json
 import os
 import re
+import sys
 from datetime import datetime, timedelta, timezone
 
 QUEUE_DIR = "data/rewrite_queue"
@@ -369,6 +370,31 @@ def has_prompt_source(asin: str, per_asin_root: str = PER_ASIN_ROOT) -> bool:
     return os.path.exists(os.path.join(per_asin_root, asin, "amazon.json"))
 
 
+def gate_fails(old_slug: str, articles_dir: str = "data/articles") -> bool:
+    """書き直す前の記事が、今の quality_gate の sources_v5 で不合格か (#4828)。
+
+    読めない・v5 より前の記事 (sources_v5 の対象外)・判定の失敗は False (優先しないだけ)。
+    """
+    if not old_slug:
+        return False
+    try:
+        with open(os.path.join(articles_dir, f"{old_slug}.json"), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return False
+    try:
+        try:
+            from quality_gate import _is_legacy_article, check_sources_v5
+        except ImportError:
+            from scripts.quality_gate import _is_legacy_article, check_sources_v5
+        if not isinstance(data, dict) or _is_legacy_article(data):
+            return False
+        return not check_sources_v5(data).passed
+    except Exception as e:  # noqa: BLE001 — 並べ替えの材料なので、失敗で候補を止めない
+        print(f"::warning::rewrite_queue.gate_fails({old_slug}) skipped: {e}", file=sys.stderr)
+        return False
+
+
 def pending_rewrite_candidates(
     articles_dir: str = "data/articles",
     queue_dir: str = QUEUE_DIR,
@@ -395,8 +421,13 @@ def pending_rewrite_candidates(
 
     並びは ``requested_at`` の昇順 (FIFO)。shuffle しないのは、消化順を決定的に
     して「毎回同じ 12 件を選び直して何も進まない」形に戻さないため。
+
+    ただし **今の記事が sources_v5 で不合格のものを先に置く** (#4828・2026-12-17)。
+    #12805 は選定 (どれを待ち行列に入れるか) で不合格の記事を先頭にしたが、消化が
+    FIFO なので、後から入った不合格の記事は先に入った分 (約 20 件・1 日 1〜2 件の
+    消化) の後ろで 1〜2 週間待っていた。不合格の中・合格の中はそれぞれ FIFO のまま。
     """
-    ready: list[tuple[str, str]] = []
+    ready: list[tuple[int, str, str]] = []
     for asin, marker in load_markers(queue_dir).items():
         old_slug = marker.get("old_slug", "") if isinstance(marker, dict) else ""
         if has_newer_body(asin, old_slug, articles_dir):
@@ -406,9 +437,9 @@ def pending_rewrite_candidates(
         if not is_generatable(asin):
             continue  # 生成側が defer する (素材ゼロ・非販売ソース待ち)。待ちは 34 が集める
         requested_at = marker.get("requested_at", "") if isinstance(marker, dict) else ""
-        ready.append((requested_at, asin))
+        ready.append((0 if gate_fails(old_slug, articles_dir) else 1, requested_at, asin))
     ready.sort()
-    out = [asin for _, asin in ready]
+    out = [asin for _, _, asin in ready]
     return out[:limit] if limit is not None and limit >= 0 else out
 
 
