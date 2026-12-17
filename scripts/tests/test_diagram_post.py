@@ -349,3 +349,26 @@ def test_pick_deferred_has_own_lookup_budget(monkeypatch):
     posts = {"ukiwa": _post(90, "ukiwa")}          # 時期内の 3 本は記事が無い
     m, art = dp.pick({"posted": {}}, get=_fake_get(media, posts), today=dt.date(2026, 12, 17))
     assert art["id"] == 90
+
+
+def test_pick_puts_timely_event_first_by_deadline():
+    import datetime as dt
+    day = dt.date(2026, 12, 18)
+    media = [_smedia("domino-zukai", 1, ALT),
+             _smedia("otoshidama-zukai", 2, "お年玉の図解"),
+             _smedia("christmas-present-2years-ranking-zukai", 3, "2歳のクリスマスの図解")]
+    posts = {"domino": _post(10, "domino"), "otoshidama": _post(20, "otoshidama"),
+             "christmas-present-2years-ranking": _post(30, "christmas-present-2years-ranking")}
+    m, art = dp.pick({"posted": {}}, get=_fake_get(media, posts), today=day)
+    assert art["id"] == 30                         # 12-24 で終わるクリスマスが、お正月や新しい図解より先
+    m, art = dp.pick({"posted": {"30": {"slug": "christmas-present-2years-ranking"}}},
+                     get=_fake_get(media, posts), today=day)
+    assert art["id"] == 20
+    m, art = dp.pick({"posted": {}}, get=_fake_get(media, posts), today=dt.date(2026, 12, 26))
+    assert art["id"] == 20                         # クリスマスは後回し、お正月は時期内
+
+
+def test_timely_event_ignores_general_seasons():
+    import datetime as dt
+    assert dp.timely_event(_smedia("kotatsu-zukai", 1, "こたつの図解"), dt.date(2026, 12, 17)) is None
+    assert dp.timely_event(_smedia("otoshidama-zukai", 1, "お年玉の図解"), dt.date(2026, 12, 17)) == ("お正月", 29)
