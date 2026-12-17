@@ -827,10 +827,15 @@ def test_mcp_quota_days(tmp_path):
         json.dumps({"ts": "2026-11-23T10:00:00", "ok": False, "error": "agy の枠切れ (RESOURCE_EXHAUSTED)"}),
         json.dumps({"ts": "2026-11-24T10:00:00", "ok": True, "error": None, "fell_back_from": "argon"}),
         json.dumps({"ts": "2026-11-25T10:00:00", "ok": False, "error": "timeout"}),
+        json.dumps({"ts": "2026-11-26T10:00:00", "ok": False, "error": "quota", "model": "claude-sonnet-5-5-medium",
+                    "engine": "claude"}),
+        json.dumps({"ts": "2026-11-27T10:00:00", "ok": False, "error": "quota", "model": "gemini-4-hydrogen-high",
+                    "engine": "agy"}),
         "not json", "[1, 2]", "42"]), encoding="utf-8")
     with open(p, "ab") as f:
         f.write(b"\n\xff\xfe broken utf-8\n")
-    assert wl.mcp_quota_days(p) == {"2026-11-23"}
+    # 26 日は agy の中の Claude の枠切れ（書き手の Gemini の枠ではない）なので数えない
+    assert wl.mcp_quota_days(p) == {"2026-11-23", "2026-11-27"}
     assert wl.mcp_quota_days(tmp_path / "missing.jsonl") == set()
 
 
