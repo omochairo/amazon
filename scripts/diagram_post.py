@@ -145,16 +145,16 @@ def find_article(media: dict, get=_get_json) -> dict | None:
 GENERAL_SEASONS = {"夏", "冬"}
 SEASONS: tuple[tuple[str, tuple[int, int], tuple[int, int], re.Pattern], ...] = (
     ("夏", (4, 1), (8, 31), re.compile(
-        r"夏|浮き輪|ラッシュガード|水着|プール|水遊び|噴水|氷のう|涼し|熱中症|日焼け|虫よけ|花火|かき氷|扇風機"
+        r"夏|浮き輪|ラッシュガード|水着|(?<!ボール)プール|水遊び|噴水|氷のう|涼し|熱中症|日焼け|虫よけ|花火|かき氷|扇風機"
         r"|ukiwa|rashguard|hyounou|funsui")),
-    ("冬", (10, 15), (2, 28), re.compile(r"冬|雪|スキー|こたつ")),
+    ("冬", (10, 15), (2, 29), re.compile(r"冬|雪遊び|雪だるま|(?<![ァ-ヴー])スキー|こたつ")),
     ("ハロウィン", (9, 1), (10, 31), re.compile(r"ハロウィン|halloween", re.I)),
-    ("クリスマス", (10, 1), (12, 24), re.compile(r"クリスマス|アドベント|サンタ|christmas|advent", re.I)),
+    ("クリスマス", (10, 1), (12, 24), re.compile(r"クリスマス|アドベント|サンタ|christmas|advent(?!ure)", re.I)),
     ("お正月", (12, 1), (1, 15), re.compile(r"お正月|お年玉|福袋|初売り|otoshidama|fukubukuro")),
     ("節分", (1, 5), (2, 3), re.compile(r"節分|豆まき|setsubun")),
     ("ひな祭り", (1, 15), (3, 3), re.compile(r"ひな祭り|ひなまつり|雛|hinamatsuri")),
     ("こどもの日", (3, 15), (5, 5), re.compile(r"こどもの日|五月人形|鯉のぼり|こいのぼり")),
-    ("入園・入学", (1, 1), (4, 15), re.compile(r"入園|入学")),
+    ("入園・入学", (1, 1), (4, 15), re.compile(r"入園(?:準備|グッズ|式|祝い)|入学")),
 )
 
 
@@ -181,7 +181,6 @@ def pick(state: dict, get=_get_json, today=None) -> tuple[dict, dict] | None:
     (時期内の候補が尽きたときだけ出す)。"""
     posted = state["posted"]
     today = today or datetime.now(JST).date()
-    lookups = 0
     seen: set[str] = set()
     deferred: list[dict] = []
     fresh: list[dict] = []
@@ -198,14 +197,16 @@ def pick(state: dict, get=_get_json, today=None) -> tuple[dict, dict] | None:
             deferred.append(m)
         else:
             fresh.append(m)
-    for m in fresh + deferred:
-        if lookups >= MAX_ARTICLE_LOOKUPS:
-            break
-        lookups += 1
-        art = find_article(m, get)
-        if art and str(art["id"]) not in posted:
-            return m, art
-        print(f"[pick] skip {SLUG_RE.match(m['slug']).group('slug')}: 公開中の記事の本文に図解が無い")
+    for group in (fresh, deferred):   # 記事を引く上限は組ごと (時期内の読み飛ばしで後回しの組が見られなくならないように)
+        lookups = 0
+        for m in group:
+            if lookups >= MAX_ARTICLE_LOOKUPS:
+                break
+            lookups += 1
+            art = find_article(m, get)
+            if art and str(art["id"]) not in posted:
+                return m, art
+            print(f"[pick] skip {SLUG_RE.match(m['slug']).group('slug')}: 公開中の記事の本文に図解が無い")
     return None
 
 
