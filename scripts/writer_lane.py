@@ -1371,7 +1371,7 @@ RULE_CAP_DAYS = 3     # 枠切れ 0 かつ 上限に届いた日が週にこれ�
 
 
 def mcp_quota_days(path=None):
-    """agy MCP (Claude 側の依頼) が枠切れで失敗した日 (JST の日付) の集合。読めなければ空。"""
+    """agy MCP (Claude 側の依頼) が Gemini の枠切れで失敗した日 (JST の日付) の集合。読めなければ空。"""
     if path is None:
         path = Path(os.environ.get("LOCALAPPDATA", "")) / "agy" / "usage.jsonl"
     out = set()
@@ -1385,6 +1385,11 @@ def mcp_quota_days(path=None):
                 if not isinstance(r, dict):
                     continue
                 err = str(r.get("error") or "").lower()
+                # 記事の書き手と同じ Gemini の枠だけを数える。agy の中の Claude・Codex・opencode の枠切れは
+                # 書き手の枠を使わないので数えない (2026-12-13 に agy の Claude の枠切れが 5 件あった)
+                model = str(r.get("model") or "")
+                if model and not model.startswith("gemini"):
+                    continue
                 # 重いモデルの枠切れで軽いモデルにやり直して通ったものは数えない (ok が真)
                 if not r.get("ok") and ("quota" in err or "resource_exhausted" in err or "429" in err):
                     out.add(str(r.get("ts") or "")[:10])  # ts は K8 の現地時刻 (JST)
