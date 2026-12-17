@@ -130,3 +130,16 @@
       headline: "Yahoo!ショッピング 超PayPay祭"
       start: "2026-12-18T00:00:00+09:00"
       end: "2026-12-21T01:59:59+09:00"
+- id: rakuten-kanshasai-2026
+  shop: rakuten
+  url: "https://event.rakuten.co.jp/campaign/thanks/"
+  name: "楽天市場 大感謝祭"
+  # ポイントアップ期間は「2026年12月19日(土)20:00～2026年12月24日(木)01:59」。
+  # 12-17 10:00 からのエントリー・クーポンの事前配布はセール期間ではないので段階にしない
+  source: "https://event.rakuten.co.jp/campaign/thanks/ (ポイントアップ期間)"
+  verified_on: 2026-12-17
+  phases:
+    - label: "楽天市場 大感謝祭"
+      headline: "楽天市場 大感謝祭"
+      start: "2026-12-19T20:00:00+09:00"
+      end: "2026-12-24T01:59:59+09:00"
