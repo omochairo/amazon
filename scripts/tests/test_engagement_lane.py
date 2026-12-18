@@ -61,6 +61,7 @@ class FakeWorld:
         self.calls = []
         self.files = {}          # git show origin/main:<rel> が返す中身
         self.prs = []            # gh pr list --state open の結果
+        self.metrics_comments = []  # #140 のコメント (gh api)
         self.pr_count = 0
         self.fail_pr_create = False
         self.push_rc = 0
@@ -79,6 +80,9 @@ class FakeWorld:
             a = argv[1:]
             if a[:2] == ["pr", "list"]:
                 return proc(0, json.dumps(self.prs))
+            if a[0] == "api" and "/issues/140/comments" in a[1]:
+                # navi-brain#279 R4: 反応の記録。1 ページ目に貼り、2 ページ目は空
+                return proc(0, json.dumps(self.metrics_comments if a[1].endswith("page=1") else []))
             if a[:2] == ["pr", "create"]:
                 if self.fail_pr_create:
                     return proc(1, "", "gh failed")
@@ -788,3 +792,21 @@ def test_cli_model_default_follows_backend():
     a = parse(["run", "--brain-dir", "b", "--state-dir", "s", "--backend", "ollama", "--model", "gemma4:26b-a4b-it-qat",
                "--num-ctx", "16384", "--only", "news", "--dry-run", "--repo-dir", "r"])
     assert a.backend == "ollama" and a.num_ctx == 16384 and a.only == "news" and a.dry_run and a.repo_dir == "r"
+
+
+def test_live_daily_prompt_gets_feedback_from_metrics_log(lane):
+    # navi-brain#279 R4: 生成する回だけ #140 を読み、反応の手がかりをプロンプトに貼る
+    recs = []
+    for i, sub in enumerate(["observation", "vent", "anecdote", "worry", "light_question"] * 8):
+        recs.append({"channel": "Bluesky", "id": "b%d" % i, "category": "daily", "subcategory": sub,
+                     "text": "反応本文%d" % i, "metrics": {"表示": 100, "いいね": 2 if sub == "worry" else 0}})
+    lane.world.metrics_comments = [{"body": "<!-- engagement-metrics-json\n" + json.dumps(
+        {"target_date": "2026-11-15", "days_ago": 3, "records": recs}, ensure_ascii=False) + "\n-->"}]
+    # レーンの x (X のキューは Bluesky に流している) は Bluesky の行で見る
+    w = Writer([wresult([dp("vent", i) for i in range(20, 30)])])
+    lane.run(w, "--only", "daily")
+    p = w.prompts[0]
+    assert "x の直近 6 週の反応" in p and "本数の目安" in p and "反応本文" in p
+    assert p.index("x の直近 6 週の反応") < p.index("# 元のプロンプト")
+    assert lane.world.cmds("gh", "api")
+
