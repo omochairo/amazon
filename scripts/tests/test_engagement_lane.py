@@ -679,12 +679,13 @@ def test_dry_run_does_not_count_against_live_rounds(lane):
     assert events(lane, "pr")[0]["run_id"] == "live"
 
 
-def test_conflicting_pr_is_rebuilt_with_same_branch_and_no_new_pr(lane):
-    branch = "k8-engagement/news-" + TODAY
+@pytest.mark.parametrize("name", ["news-" + TODAY, "news-" + TODAY + "-0900"])   # 旧名と時刻付きの名前 (#13470)
+def test_conflicting_pr_is_rebuilt_with_same_branch_and_no_new_pr(lane, name):
+    branch = "k8-engagement/" + name
     rows = {"x": [qrow("news-x-2026-11-19-001", "x", "news", "a", uniq(1), "2026-11-19T09:00:00+09:00", url=LINK_A)],
             "threads": []}
     (lane.state / "pending").mkdir(parents=True)
-    (lane.state / "pending" / ("news-%s.json" % TODAY)).write_text(
+    (lane.state / "pending" / (name + ".json")).write_text(
         json.dumps({"kind": "news", "date": TODAY, "branch": branch, "rows": rows}, ensure_ascii=False),
         encoding="utf-8")
     lane.world.prs = [{"number": 7, "url": "https://github.com/omochairo/amazon/pull/7", "headRefName": branch,
