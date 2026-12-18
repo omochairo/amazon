@@ -252,6 +252,28 @@ class MarkCliTest(unittest.TestCase):
                 self.state_file.write_text(
                     json.dumps({"published": ["B0OLD00001"], "updated": None}), encoding="utf-8")
 
+    def test_threads_and_bluesky_post_files_are_recorded(self):
+        # navi-brain#279 R2: 記事投稿の Threads・Bluesky の投稿 ID も残す
+        th = {"post_id": "t1", "published_at": "2026-12-18T02:00:00+00:00", "text": "フック"}
+        bs = {"post_id": "at://did:plc:a/app.bsky.feed.post/1", "published_at": "2026-12-18T02:00:01+00:00",
+              "text": "カード"}
+        p_th = pathlib.Path(self._tmp.name) / "th.json"
+        p_th.write_text(json.dumps(th), encoding="utf-8")
+        p_bs = pathlib.Path(self._tmp.name) / "bs.json"
+        p_bs.write_text(json.dumps(bs), encoding="utf-8")
+        rc = self._run("--mark", "B0NEW00001", "--channel", "threads=success", "--channel", "bluesky=success",
+                       "--post-file", f"threads={p_th}", "--post-file", f"bluesky={p_bs}")
+        self.assertEqual(rc, 0)
+        state = self._state()
+        self.assertEqual(state["threads_posts"], {"B0NEW00001": th})
+        self.assertEqual(state["bluesky_posts"], {"B0NEW00001": bs})
+
+    def test_bad_post_file_arg_is_rejected_before_mark(self):
+        before = self.state_file.read_text(encoding="utf-8")
+        rc = self._run("--mark", "B0NEW00001", "--channel", "threads=success", "--post-file", "x=/tmp/a.json")
+        self.assertEqual(rc, 2)
+        self.assertEqual(self.state_file.read_text(encoding="utf-8"), before)
+
     def test_limit_trim_also_trims_x_posts(self):
         self.state_file.write_text(json.dumps({
             "published": ["A1", "A2"],

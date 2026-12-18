@@ -235,7 +235,9 @@ jobs:
             echo "DRY RUN — Threads preview のみ"
             python scripts/notify_threads.py "$ASIN" --dry-run
           else
-            python scripts/notify_threads.py "$ASIN"
+            # navi-brain#279: 反応を測るために 1 投目の ID を書き出し、mark で記録する。
+            rm -f /tmp/threads_post.json
+            python scripts/notify_threads.py "$ASIN" --record-post /tmp/threads_post.json
           fi
         # Threads が失敗しても X は既に投稿済みなので、bookkeeping は進める。
         # #4783: 失敗は channel_results に残る。全チャネル失敗のときだけ mark を
@@ -258,7 +260,8 @@ jobs:
           else
             # secret 未設定なら notify_bluesky.py が exit 2 (inert no-op)。
             # X/Threads は既に投稿済みなので bookkeeping を止めない。
-            python scripts/notify_bluesky.py "$ASIN"
+            rm -f /tmp/bluesky_post.json
+            python scripts/notify_bluesky.py "$ASIN" --record-post /tmp/bluesky_post.json
           fi
         # Issue #1598: Bluesky は 3 つ目の補助チャネル。失敗 (secret 未設定の
         # inert 含む) でも X/Threads の配信と mark を止めない。
@@ -284,7 +287,9 @@ jobs:
             --channel "x=${{ steps.post-x.outcome }}" \
             --channel "threads=${{ steps.post-threads.outcome }}" \
             --channel "bluesky=${{ steps.post-bluesky.outcome }}" \
-            --x-post-file /tmp/x_post.json || MARK_RC=$?
+            --x-post-file /tmp/x_post.json \
+            --post-file threads=/tmp/threads_post.json \
+            --post-file bluesky=/tmp/bluesky_post.json || MARK_RC=$?
           if [ "$MARK_RC" -ne 0 ] && [ "$MARK_RC" -ne 2 ]; then
             exit "$MARK_RC"
           fi

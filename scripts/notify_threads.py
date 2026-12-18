@@ -40,6 +40,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _post_record import write_post_record  # noqa: E402
+
 # Windows cp932 で emoji 含む preview を print する際の UnicodeEncodeError 対策。
 # CI (Linux UTF-8) では no-op。
 try:
@@ -193,6 +196,9 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("asin", help="Amazon ASIN")
     parser.add_argument("--dry-run", action="store_true", help="API は叩かず preview だけ")
+    parser.add_argument("--record-post", type=Path, metavar="PATH",
+                        help="1 投目を公開できたら投稿 ID を書き出す (navi-brain#279。"
+                             "pick_sns_target.py --post-file threads=PATH が取り込む)")
     args = parser.parse_args()
 
     token = os.environ.get("THREADS_ACCESS_TOKEN")
@@ -225,6 +231,12 @@ def main() -> int:
     pid1 = _report("post1.publish", p1)
     if not pid1:
         return 1
+    # 1 投目 (本文) が反応を測る対象。2 投目 (URL の返信) が失敗しても 1 投目は公開済みなので先に書く
+    if args.record_post:
+        try:
+            write_post_record(args.record_post, pid1, post1)
+        except OSError as e:
+            print(f"::warning::post id not recorded: {e}", file=sys.stderr)
 
     # 2 投目 container 作成 (reply_to_id=post1 の publish id) + publish
     c2 = create_container(user_id, token, post2, reply_to_id=pid1)

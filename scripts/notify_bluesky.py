@@ -45,6 +45,9 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _post_record import write_post_record  # noqa: E402
+
 # Windows cp932 で emoji 含む preview を print する際の UnicodeEncodeError 対策。
 # CI (Linux UTF-8) では no-op。
 try:
@@ -214,6 +217,9 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("asin", help="Amazon ASIN")
     parser.add_argument("--dry-run", action="store_true", help="API は叩かず preview だけ")
+    parser.add_argument("--record-post", type=Path, metavar="PATH",
+                        help="投稿できたら at:// の uri を書き出す (navi-brain#279。"
+                             "pick_sns_target.py --post-file bluesky=PATH が取り込む)")
     args = parser.parse_args()
 
     # AT Protocol の createSession フィールド名は identifier。secret 名も
@@ -269,6 +275,12 @@ def main() -> int:
         return 1
 
     print(f"posted: uri={res.get('uri')} cid={res.get('cid')}")
+    uri = res.get("uri")
+    if args.record_post and isinstance(uri, str) and uri:
+        try:
+            write_post_record(args.record_post, uri, payload["text"])
+        except OSError as e:
+            print(f"::warning::post uri not recorded: {e}", file=sys.stderr)
     return 0
 
 
