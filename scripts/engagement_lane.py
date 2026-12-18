@@ -765,6 +765,31 @@ def pr_kind(pr):
     return m.group(1) if m else ""
 
 
+def merge_state(env, ledger, pr):
+    """PR の衝突判定を MERGEABLE / CONFLICTING / UNKNOWN で返す。
+
+    一覧 (gh pr list = GraphQL) の mergeable は、判定が走らないまま何時間も UNKNOWN のことがある
+    (12-18 は衝突した daily の PR が 4 時間 UNKNOWN のままで、作り直しが動かなかった)。
+    そのときだけ REST で PR 1 本を取りに行く。REST の 1 本取得は判定を裏で始めさせ、出ていれば返す。
+    まだ出ていなければ UNKNOWN のまま、次の回 (1 時間後) にもう一度見る。
+    """
+    m = str(pr.get("mergeable") or "").upper()
+    if m in ("MERGEABLE", "CONFLICTING"):
+        return m
+    try:
+        d = env.gh_json(["api", "repos/%s/pulls/%s" % (env.repo_slug, pr["number"])])
+    except Exception:  # noqa: BLE001 — 時間切れ等で回全体を落とさない。次の回に見直す
+        d = None
+    got = "UNKNOWN"
+    if isinstance(d, dict) and d.get("state", "open") == "open":   # 一覧の後に閉じられた PR は作り直さない
+        if d.get("mergeable") is False or d.get("mergeable_state") == "dirty":
+            got = "CONFLICTING"
+        elif d.get("mergeable") is True:
+            got = "MERGEABLE"
+    ledger.add("mergeable_probe", number=pr["number"], listed=m or "", result=got)
+    return got
+
+
 def housekeeping(env, ledger, args, state, prs, stats):
     """24 時間以上マージされない PR を閉じ、衝突した PR を最新の main から作り直す。残った PR を返す。"""
     alive = []
@@ -779,7 +804,7 @@ def housekeeping(env, ledger, args, state, prs, stats):
             stats["closed"] += 1
             if r.returncode == 0:
                 continue
-        if str(pr.get("mergeable") or "").upper() == "CONFLICTING":
+        if merge_state(env, ledger, pr) == "CONFLICTING":
             pend = load_pending(state, branch.split("/", 1)[-1])
             if not isinstance(pend, dict) or not pend.get("rows"):
                 stats["errors"] += 1

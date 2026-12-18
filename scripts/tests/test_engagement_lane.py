@@ -62,6 +62,7 @@ class FakeWorld:
         self.files = {}          # git show origin/main:<rel> が返す中身
         self.prs = []            # gh pr list --state open の結果
         self.metrics_comments = []  # #140 のコメント (gh api)
+        self.pull_rest = {}      # gh api repos/.../pulls/<n> の結果 (一覧が UNKNOWN のとき)
         self.pr_count = 0
         self.fail_pr_create = False
         self.push_rc = 0
@@ -83,6 +84,12 @@ class FakeWorld:
             if a[0] == "api" and "/issues/140/comments" in a[1]:
                 # navi-brain#279 R4: 反応の記録。1 ページ目に貼り、2 ページ目は空
                 return proc(0, json.dumps(self.metrics_comments if a[1].endswith("page=1") else []))
+            if a[0] == "api" and "/pulls/" in a[1]:
+                n = int(a[1].rsplit("/", 1)[1])
+                got = self.pull_rest.get(n, {"mergeable": None, "mergeable_state": "unknown"})
+                if isinstance(got, Exception):
+                    raise got
+                return proc(1, "", "HTTP 502") if got is None else proc(0, json.dumps(got))
             if a[:2] == ["pr", "create"]:
                 if self.fail_pr_create:
                     return proc(1, "", "gh failed")
@@ -821,3 +828,64 @@ def test_branch_name_carries_run_time_so_second_round_does_not_collide(lane):
     assert ["git", "push", "-u", "origin", "k8-engagement/daily-" + TODAY + "-1100"] in git
     assert not any(c[:2] == ["git", "push"] and c[-1] == "k8-engagement/daily-" + TODAY for c in git)
     assert (lane.state / "pending" / ("daily-%s-1100.json" % TODAY)).exists()
+
+
+def _pending_news(lane, name):
+    rows = {"x": [qrow("news-x-2026-11-19-001", "x", "news", "a", uniq(1), "2026-11-19T09:00:00+09:00", url=LINK_A)],
+            "threads": []}
+    (lane.state / "pending").mkdir(parents=True, exist_ok=True)
+    (lane.state / "pending" / (name + ".json")).write_text(
+        json.dumps({"kind": "news", "date": TODAY, "branch": "k8-engagement/" + name, "rows": rows},
+                   ensure_ascii=False), encoding="utf-8")
+
+
+def test_unknown_mergeable_is_probed_by_rest_and_rebuilt_when_dirty(lane):
+    """一覧が UNKNOWN のままでも、REST で衝突と分かれば作り直す (12-18 の daily が 4 時間止まった件)"""
+    name = "news-" + TODAY + "-0900"
+    _pending_news(lane, name)
+    lane.world.prs = [{"number": 7, "url": "u", "headRefName": "k8-engagement/" + name, "mergeable": "UNKNOWN",
+                       "createdAt": "2026-11-19T00:30:00Z"}]
+    lane.world.pull_rest[7] = {"mergeable": False, "mergeable_state": "dirty"}
+    assert lane.run(Writer([]), "--only", "news") == 0
+    assert ["gh", "api", "repos/omochairo/amazon/pulls/7"] in lane.world.cmds("gh", "api")
+    assert any(c[:2] == ["git", "push"] and "--force-with-lease" in c for c in lane.world.cmds("git"))
+    assert events(lane, "mergeable_probe")[0]["result"] == "CONFLICTING"
+    assert len(events(lane, "rebuild")) == 1
+
+
+def test_unknown_mergeable_still_unknown_is_left_for_next_run(lane):
+    name = "news-" + TODAY + "-0900"
+    _pending_news(lane, name)
+    lane.world.prs = [{"number": 7, "url": "u", "headRefName": "k8-engagement/" + name, "mergeable": "UNKNOWN",
+                       "createdAt": "2026-11-19T00:30:00Z"}]
+    assert lane.run(Writer([]), "--only", "news") == 0
+    assert events(lane, "mergeable_probe")[0]["result"] == "UNKNOWN"
+    assert events(lane, "rebuild") == []
+    assert not any(c[:2] == ["git", "push"] for c in lane.world.cmds("git"))
+
+
+def test_known_mergeable_does_not_call_rest(lane):
+    branch = "k8-engagement/news-" + TODAY
+    lane.world.prs = [{"number": 7, "url": "u", "headRefName": branch, "mergeable": "MERGEABLE",
+                       "createdAt": "2026-11-19T00:30:00Z"}]
+    assert lane.run(Writer([]), "--only", "news") == 0
+    assert not any("/pulls/" in c[2] for c in lane.world.cmds("gh", "api"))
+    assert events(lane, "mergeable_probe") == []
+
+
+@pytest.mark.parametrize("rest,result", [
+    ({"state": "open", "mergeable": True, "mergeable_state": "clean"}, "MERGEABLE"),
+    ({"state": "closed", "mergeable": False, "mergeable_state": "dirty"}, "UNKNOWN"),   # 一覧の後に閉じられた
+    (None, "UNKNOWN"),                                                                  # API が失敗
+    (subprocess.TimeoutExpired(["gh"], 60), "UNKNOWN"),                                 # 時間切れでも回は落ちない
+])
+def test_unknown_mergeable_probe_does_not_rebuild_unless_open_and_dirty(lane, rest, result):
+    name = "news-" + TODAY + "-0900"
+    _pending_news(lane, name)
+    lane.world.prs = [{"number": 7, "url": "u", "headRefName": "k8-engagement/" + name, "mergeable": "UNKNOWN",
+                       "createdAt": "2026-11-19T00:30:00Z"}]
+    lane.world.pull_rest[7] = rest
+    assert lane.run(Writer([]), "--only", "news") == 0
+    assert events(lane, "mergeable_probe")[0]["result"] == result
+    assert events(lane, "rebuild") == []
+    assert not any(c[:2] == ["git", "push"] for c in lane.world.cmds("git"))
