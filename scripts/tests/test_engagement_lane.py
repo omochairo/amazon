@@ -86,7 +86,10 @@ class FakeWorld:
                 return proc(0, json.dumps(self.metrics_comments if a[1].endswith("page=1") else []))
             if a[0] == "api" and "/pulls/" in a[1]:
                 n = int(a[1].rsplit("/", 1)[1])
-                return proc(0, json.dumps(self.pull_rest.get(n, {"mergeable": None, "mergeable_state": "unknown"})))
+                got = self.pull_rest.get(n, {"mergeable": None, "mergeable_state": "unknown"})
+                if isinstance(got, Exception):
+                    raise got
+                return proc(1, "", "HTTP 502") if got is None else proc(0, json.dumps(got))
             if a[:2] == ["pr", "create"]:
                 if self.fail_pr_create:
                     return proc(1, "", "gh failed")
@@ -868,3 +871,21 @@ def test_known_mergeable_does_not_call_rest(lane):
     assert lane.run(Writer([]), "--only", "news") == 0
     assert not any("/pulls/" in c[2] for c in lane.world.cmds("gh", "api"))
     assert events(lane, "mergeable_probe") == []
+
+
+@pytest.mark.parametrize("rest,result", [
+    ({"state": "open", "mergeable": True, "mergeable_state": "clean"}, "MERGEABLE"),
+    ({"state": "closed", "mergeable": False, "mergeable_state": "dirty"}, "UNKNOWN"),   # 一覧の後に閉じられた
+    (None, "UNKNOWN"),                                                                  # API が失敗
+    (subprocess.TimeoutExpired(["gh"], 60), "UNKNOWN"),                                 # 時間切れでも回は落ちない
+])
+def test_unknown_mergeable_probe_does_not_rebuild_unless_open_and_dirty(lane, rest, result):
+    name = "news-" + TODAY + "-0900"
+    _pending_news(lane, name)
+    lane.world.prs = [{"number": 7, "url": "u", "headRefName": "k8-engagement/" + name, "mergeable": "UNKNOWN",
+                       "createdAt": "2026-11-19T00:30:00Z"}]
+    lane.world.pull_rest[7] = rest
+    assert lane.run(Writer([]), "--only", "news") == 0
+    assert events(lane, "mergeable_probe")[0]["result"] == result
+    assert events(lane, "rebuild") == []
+    assert not any(c[:2] == ["git", "push"] for c in lane.world.cmds("git"))

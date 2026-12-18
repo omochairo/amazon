@@ -776,9 +776,12 @@ def merge_state(env, ledger, pr):
     m = str(pr.get("mergeable") or "").upper()
     if m in ("MERGEABLE", "CONFLICTING"):
         return m
-    d = env.gh_json(["api", "repos/%s/pulls/%s" % (env.repo_slug, pr["number"])])
+    try:
+        d = env.gh_json(["api", "repos/%s/pulls/%s" % (env.repo_slug, pr["number"])])
+    except Exception:  # noqa: BLE001 — 時間切れ等で回全体を落とさない。次の回に見直す
+        d = None
     got = "UNKNOWN"
-    if isinstance(d, dict):
+    if isinstance(d, dict) and d.get("state", "open") == "open":   # 一覧の後に閉じられた PR は作り直さない
         if d.get("mergeable") is False or d.get("mergeable_state") == "dirty":
             got = "CONFLICTING"
         elif d.get("mergeable") is True:
