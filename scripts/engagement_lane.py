@@ -40,6 +40,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import writer_lane as wl  # noqa: E402
 import _engagement_recent_topics as ert  # noqa: E402
+import _engagement_feedback as efb  # noqa: E402
 from _x_text import weighted_len  # noqa: E402
 
 JST = wl.JST
@@ -505,6 +506,9 @@ def build_prompt(original, kind, channels, need, today, ctx):
         lines += ["", "### 直近 48 時間の news の話題 (recent_news_topics。同じ角度は禁止)"]
         lines.append(json.dumps(ctx["recent_topic_summary"], ensure_ascii=False) if ctx["recent_topic_summary"] else "(なし)")
         lines.append("")
+    # navi-brain#279 R4: 直近 4 週の反応 (#140) を手がかりとして貼る。無ければ何も足さない
+    for ch in channels:
+        lines += efb.prompt_lines(ctx.get("feedback"), kind, ch)
     for ch in channels:
         recent = ctx["recent_texts"].get(ch, [])[-RECENT_PROMPT_ROWS:]
         lines.append("### %s の直近 %d 行の本文 (モチーフ・言い回しを繰り返さない)" % (CHANNELS[ch]["label"], RECENT_PROMPT_ROWS))
@@ -868,6 +872,13 @@ def cmd_run(args, env):
             ledger.add("gate", reason=gate)
         elif plans:
             run_dir = state / "runs" / run_id
+            try:
+                ctx["feedback"] = efb.load(env, state, now, DAILY_BATCH, fetch=live)
+            except Exception as e:  # noqa: BLE001 — 手がかりが無くても書く
+                ctx["feedback"] = {}
+                ledger.add("feedback_error", error=type(e).__name__)
+            ledger.add("feedback", channels=sorted(ctx["feedback"]),
+                       quota=sorted(ch for ch, v in ctx["feedback"].items() if v.get("quota")))
             caps = {"calls": calls, "tokens": tokens}
             clock = {"n": 0}
             stop = False
