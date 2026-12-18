@@ -143,3 +143,16 @@
       headline: "楽天市場 大感謝祭"
       start: "2026-12-19T20:00:00+09:00"
       end: "2026-12-24T01:59:59+09:00"
+- id: christmas-sale-2026
+  shop: amazon
+  url: "https://www.amazon.co.jp/s?rh=n%3A13299531%2Cp_n_deal_type%3A10343614051"
+  name: "Amazon クリスマスSale"
+  # 開催期間は「12月17日（木）9:00〜12月23日（水）23:59の7日間」。About Amazon Japan と
+  # PR TIMES に発表が無く、62 / 59 の公式フィードでは拾えなかったので人が足した
+  source: "https://www.phileweb.com/news/hobby/202612/17/8819.html (PHILE WEB 2026-12-17。GAME Watch・OREFOLDER も同じ期間)"
+  verified_on: 2026-12-18
+  phases:
+    - label: "Amazon クリスマスSale"
+      headline: "Amazon クリスマスSale"
+      start: "2026-12-17T09:00:00+09:00"
+      end: "2026-12-23T23:59:59+09:00"
