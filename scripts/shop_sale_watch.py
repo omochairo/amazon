@@ -22,7 +22,7 @@ scripts/shop_sale_watch.py (2026-10-22) で、正本をこちらに寄せたと�
   - 楽天市場 お買い物マラソン   https://event.rakuten.co.jp/campaign/point-up/marathon/
   - 楽天スーパーSALE            https://event.rakuten.co.jp/campaign/supersale/
   - 楽天市場 大感謝祭           https://event.rakuten.co.jp/campaign/thanks/ (12 月。開始の 2 日前の 10 時に期間が出る)
-  - LINEヤフーのニュース一覧    https://www.lycorp.co.jp/ja/news/ (題名に「超PayPay祭」のリリースだけ本文を読む)
+  - LINEヤフーのプレスリリース一覧 https://www.lycorp.co.jp/ja/news/release/ (題名に「超PayPay祭」のリリースだけ本文を読む)
 楽天の robots.txt は /campaign/ を禁じていない。楽天の利用規約が禁じる自動化は
 「商品を購入すること (商品ページ上の情報取得等を含む)」で、キャンペーンのページは
 商品ページではない (omcha-ops で 2026-10-22 確認、2026-10-29 に robots.txt を再確認)。
@@ -96,7 +96,8 @@ RAKUTEN_PAGES = (
      "url": "https://event.rakuten.co.jp/campaign/thanks/",
      "title": "大感謝祭"},
 )
-LYCORP_NEWS = "https://www.lycorp.co.jp/ja/news/"
+# 2026-12-17 から /ja/news/ はお知らせだけの一覧になり、プレスリリースは /ja/news/release/ に分かれた
+LYCORP_NEWS = "https://www.lycorp.co.jp/ja/news/release/"
 PAYPAY_NAME = "超PayPay祭"
 
 
