@@ -69,6 +69,13 @@
   remind_days_before: 7
   pre_sale: true
   note: 例年 11 月下旬〜12 月上旬。先行セールが数日前から始まる。発表は 11 月中旬
+- id: christmas-sale
+  name: Amazon クリスマスSale
+  announce_names:
+    - Amazon クリスマスセール
+  typical_start: "12-15"
+  remind_days_before: 10
+  note: 2026 は 12/17 9:00〜12/23 23:59。About Amazon・PR TIMES に発表が無く報道 (PHILE WEB) だけで、取り逃した (amazon#13472)。目安は 2026 年の 1 回だけから
 - id: smile-sale
   name: Amazon スマイルSALE
   cycle: monthly
