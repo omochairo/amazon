@@ -168,6 +168,23 @@ class ChannelResultsAbsorbTests(unittest.TestCase):
             state = json.loads(target.read_text(encoding="utf-8"))
             self.assertEqual(state["x_posts"], {"A1": {"post_id": "p1"}, "A2": {"post_id": "p2"}})
 
+    def test_cli_absorbs_threads_and_bluesky_posts(self):
+        # navi-brain#279: Threads・Bluesky の記事投稿の ID も落とさない
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            target, source = d / "state.json", d / "src.json"
+            target.write_text(json.dumps({"published": ["A1"], "threads_posts": {"A1": {"post_id": "t1"}}}),
+                              encoding="utf-8")
+            source.write_text(json.dumps({
+                "published": ["A2"], "threads_posts": {"A2": {"post_id": "t2"}},
+                "bluesky_posts": {"A2": {"post_id": "b2"}},
+            }), encoding="utf-8")
+            sys.argv = ["absorb", "--target", str(target), "--source", str(source)]
+            self.assertEqual(main(), 0)
+            state = json.loads(target.read_text(encoding="utf-8"))
+            self.assertEqual(state["threads_posts"], {"A1": {"post_id": "t1"}, "A2": {"post_id": "t2"}})
+            self.assertEqual(state["bluesky_posts"], {"A2": {"post_id": "b2"}})
+
     def test_cli_without_x_posts_adds_no_key(self):
         with tempfile.TemporaryDirectory() as d:
             d = pathlib.Path(d)

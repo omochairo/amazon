@@ -29,8 +29,14 @@ amazon-navi-brain#139 の案 0'。X と Threads のどちらで何が効いて�
     python scripts/fetch_engagement_metrics.py --days-ago 3 --out /tmp/metrics.md
     python scripts/fetch_engagement_metrics.py --days-ago 10 --source article --out /tmp/metrics.md
 
-記事投稿 (20-sns-publish.yml のリンク付き X 投稿) は data/sns_published.json の x_posts
-から測る (navi-brain#139)。種別は article/<ASIN>。Threads の記事投稿は測らない。
+記事投稿 (20-sns-publish.yml のリンク付き投稿) は data/sns_published.json の x_posts
+(navi-brain#139)・threads_posts・bluesky_posts (#279) から測る。種別は article/<ASIN>。
+Bluesky のエンゲージ投稿は X のキューの bluesky_post_id から測る (#279)。
+
+フォロワー数 (navi-brain#279 R1):
+  --followers を付けると投稿ではなくアカウントのフォロワー数を取り、
+  `<!-- follower-counts-json -->` を付けて --out に書く (61 の定時 run で 1 日 1 回)。
+  Threads は threads_insights の followers_count、Bluesky は公開 AppView の getProfile。
 
 env:
     BUFFER_ACCESS_TOKEN                    X の取得に必要
@@ -46,6 +52,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -69,6 +76,7 @@ BUFFER_GRAPHQL_URL = "https://api.buffer.com/"
 THREADS_BASE = "https://graph.threads.net/v1.0"
 # Bluesky は公開の AppView から数を読む (キー不要。navi-brain#273)
 BLUESKY_GET_POSTS = "https://public.api.bsky.app/xrpc/app.bsky.feed.getPosts"
+BLUESKY_GET_PROFILE = "https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile"
 BLUESKY_COLUMNS = {"likeCount": "いいね", "repostCount": "リポスト", "replyCount": "返信", "quoteCount": "引用"}
 THREADS_METRICS = ("views", "likes", "replies", "reposts", "quotes", "shares")
 # 表の列。X と Threads で呼び名が違うものを同じ列に揃える (Buffer の正規化名 → 列名)。
@@ -229,6 +237,99 @@ def fetch_threads_insights(media_id: str, token: str) -> tuple[dict | None, str]
     return values, ""
 
 
+def fetch_threads_followers(token: str) -> tuple[int | None, str]:
+    """Threads のフォロワー数 (threads_insights の followers_count)。失敗は (None, 種別)。"""
+    q = urllib.parse.urlencode({"metric": "followers_count", "access_token": token})
+    status, payload = _http(urllib.request.Request(f"{THREADS_BASE}/me/threads_insights?{q}", method="GET"))
+    if status != 200 or not isinstance(payload, dict):
+        code = ""
+        if isinstance(payload, dict) and isinstance(payload.get("error"), dict):
+            code = f" code={payload['error'].get('code')}"
+        return None, f"http={status}{code}"
+    for m in payload.get("data") or []:
+        if not isinstance(m, dict) or m.get("name") != "followers_count":
+            continue
+        v = None
+        if isinstance(m.get("total_value"), dict):
+            v = m["total_value"].get("value")
+        elif m.get("values"):
+            v = (m["values"][-1] or {}).get("value")
+        if isinstance(v, int):
+            return v, ""
+    return None, "no_value"
+
+
+def fetch_bluesky_followers(actor: str) -> tuple[int | None, str]:
+    """Bluesky のフォロワー数 (公開 AppView の getProfile・キー不要)。"""
+    if not actor:
+        return None, "no_actor"
+    req = urllib.request.Request(
+        BLUESKY_GET_PROFILE + "?" + urllib.parse.urlencode({"actor": actor}),
+        headers={"Accept": "application/json"},
+    )
+    status, payload = _http(req)
+    if status != 200 or not isinstance(payload, dict):
+        return None, f"http={status}"
+    v = payload.get("followersCount")
+    return (v, "") if isinstance(v, int) else (None, "no_value")
+
+
+_DID_RE = re.compile(r"^at://(did:[a-z]+:[A-Za-z0-9._:%-]+)/")
+
+
+def find_bluesky_actor() -> str:
+    """自分の Bluesky の DID を、記録済みの投稿 URI (at://did:.../...) から拾う。
+
+    61 は Bluesky の鍵を持たない (反応は公開 AppView から読む) ので、ログインせずに済む
+    よう記録から取る。環境変数 BLUESKY_ACTOR があればそれを優先する。
+    """
+    env = (os.environ.get("BLUESKY_ACTOR") or "").strip()
+    if env:
+        return env
+    rows = load_bluesky_engagement_rows(QUEUE_X)
+    rows += load_diagram_rows(DIAGRAM_POSTS, "bluesky")
+    rows += load_article_rows(SNS_PUBLISHED, "bluesky_posts", "bluesky")
+    for r in rows:
+        m = _DID_RE.match(str(r.get("post_id") or ""))
+        if m:
+            return m.group(1)
+    return ""
+
+
+def collect_followers(threads_token: str) -> list[dict]:
+    """SNS ごとのフォロワー数。取れない SNS は value=None と理由を残す (#279 R1)。"""
+    out = []
+    v, note = fetch_threads_followers(threads_token)
+    out.append({"channel": "Threads", "followers": v, "note": note})
+    v, note = fetch_bluesky_followers(find_bluesky_actor())
+    out.append({"channel": "Bluesky", "followers": v, "note": note})
+    return out
+
+
+def build_followers_markdown(counts: list[dict], fetched_at: datetime) -> str:
+    day = fetched_at.astimezone(JST).date().isoformat()
+    lines = [
+        f"## フォロワー数（{day} JST）",
+        "",
+        "| SNS | フォロワー |",
+        "|---|---:|",
+    ]
+    for c in counts:
+        val = _fmt(c["followers"]) if c["followers"] is not None else f"取得失敗 ({c['note']})"
+        lines.append(f"| {c['channel']} | {val} |")
+    lines += [
+        "",
+        "X・Pinterest はまだ取っていない（navi-brain#279 R1）。",
+        "",
+        "<!-- follower-counts-json",
+        json.dumps({"date": day, "fetched_at": fetched_at.isoformat(timespec="seconds"), "counts": counts},
+                   ensure_ascii=False),
+        "-->",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def resolve_threads_username(token: str) -> tuple[str, str]:
     """(自分のユーザー名, 失敗の種別) を返す。会話の「自分の発言」を見分けるのに使う。"""
     q = urllib.parse.urlencode({"fields": "username", "access_token": token})
@@ -362,17 +463,19 @@ def build_markdown(
     return "\n".join(lines)
 
 
-def load_article_rows(path: Path) -> list[dict]:
-    """sns_published.json の x_posts を engagement の row と同じ形にして返す (navi-brain#139)。
+def load_article_rows(path: Path, key: str = "x_posts", channel: str = "x") -> list[dict]:
+    """sns_published.json の x_posts / threads_posts / bluesky_posts を engagement の row と
+    同じ形にして返す (navi-brain#139・#279)。
 
     記事投稿 (20-sns-publish.yml) は engagement のキューに載らないので、
-    pick_sns_target.py --x-post-file が記録した Buffer の投稿 ID から測る。
+    pick_sns_target.py --x-post-file / --post-file が記録した投稿 ID から測る。
+    Bluesky の post_id は at:// の URI。
     """
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    posts = state.get("x_posts") if isinstance(state, dict) else None
+    posts = state.get(key) if isinstance(state, dict) else None
     if not isinstance(posts, dict):
         return []
     rows = []
@@ -380,7 +483,7 @@ def load_article_rows(path: Path) -> list[dict]:
         if not isinstance(rec, dict):
             continue
         rows.append({
-            "id": f"article-x-{asin}",
+            "id": f"article-{channel}-{asin}",
             "post_id": rec.get("post_id"),
             "published_at": rec.get("published_at"),
             "category": "article",
@@ -429,6 +532,28 @@ def load_diagram_rows(path: Path, channel: str) -> list[dict]:
     return rows
 
 
+def load_bluesky_engagement_rows(path: Path) -> list[dict]:
+    """X のキューの row のうち Bluesky に出したもの (bluesky_post_id) を Bluesky の row にする (#279)。
+
+    30-sns-engagement.yml は X のキューを Bluesky だけに流す枠 (#10628) と、X と同じ本文を
+    Bluesky にも流す mirror を持つ。どちらも bluesky_post_id (at:// の URI) が残る。
+    """
+    rows = []
+    for r in load_rows(path):
+        uri = r.get("bluesky_post_id")
+        if not isinstance(uri, str) or not uri:
+            continue
+        rows.append({
+            "id": r.get("id"),
+            "post_id": uri,
+            "published_at": r.get("published_at"),
+            "category": r.get("category"),
+            "subcategory": r.get("subcategory"),
+            "text": r.get("text") or "",
+        })
+    return rows
+
+
 SOURCES = ("all", "engagement", "article", "diagram")
 CHANNEL_FILTERS = ("all", "X", "Threads", "Pinterest", "Bluesky")
 
@@ -446,8 +571,11 @@ def collect(target: date, x_token: str, threads_token: str, source: str = "all",
     if source in ("all", "engagement"):
         x_rows += load_rows(QUEUE_X)
         threads_rows += load_rows(QUEUE_THREADS)
+        bsky_rows += load_bluesky_engagement_rows(QUEUE_X)
     if source in ("all", "article"):
         x_rows += load_article_rows(SNS_PUBLISHED)
+        threads_rows += load_article_rows(SNS_PUBLISHED, "threads_posts", "threads")
+        bsky_rows += load_article_rows(SNS_PUBLISHED, "bluesky_posts", "bluesky")
     if source in ("all", "diagram"):
         x_rows += load_diagram_rows(DIAGRAM_POSTS, "x")
         threads_rows += load_diagram_rows(DIAGRAM_POSTS, "threads")
@@ -498,17 +626,34 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", required=True, type=Path, help="記録用 Markdown の書き出し先 (値はここにだけ書く)")
     ap.add_argument("--days-ago", type=int, default=3, help="JST で何日前に配信した分を測るか (既定 3)")
     ap.add_argument("--source", choices=SOURCES, default="all",
-                    help="測る投稿: all (既定) / engagement / article (記事投稿の X だけ)")
+                    help="測る投稿: all (既定) / engagement / article (記事投稿だけ)")
     ap.add_argument("--channel", choices=CHANNEL_FILTERS, default="all",
                     help="測る SNS を 1 つに絞る (Pinterest の 14・30 日後の再測定用)")
+    ap.add_argument("--followers", action="store_true",
+                    help="投稿ではなくフォロワー数を取って --out に書く (navi-brain#279 R1)")
     args = ap.parse_args(argv)
 
     x_token = (os.environ.get("BUFFER_ACCESS_TOKEN") or "").strip()
     threads_token = (os.environ.get("THREADS_ACCESS_TOKEN") or "").strip()
-    # 記事投稿は X だけなので、--source article のときは Threads の token を要求しない。
+
+    if args.followers:
+        if not threads_token:
+            print("::error::THREADS_ACCESS_TOKEN が未設定 — フォロワー数を取得できない")
+            return 2
+        now = datetime.now(timezone.utc)
+        counts = collect_followers(threads_token)
+        args.out.write_text(build_followers_markdown(counts, now), encoding="utf-8")
+        bad = [c for c in counts if c["followers"] is None]
+        # 値は出さない。どの SNS が取れなかったかだけ
+        print(f"followers: channels={len(counts)} failed={len(bad)}")
+        for c in bad:
+            print(f"::warning::[{c['channel']}] フォロワー数の取得失敗 ({c['note']})")
+        return 1 if bad else 0
+
+    # 記事投稿も Threads に出しているので (#279)、Threads を測るときは常に token が要る。
     # Bluesky は公開の AppView から読むのでキーは要らない
     needed = [("BUFFER_ACCESS_TOKEN", x_token)] if args.channel in ("all", "X", "Pinterest") else []
-    if args.source != "article" and args.channel in ("all", "Threads"):
+    if args.channel in ("all", "Threads"):
         needed.append(("THREADS_ACCESS_TOKEN", threads_token))
     missing = [n for n, v in needed if not v]
     if missing:

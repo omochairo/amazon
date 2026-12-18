@@ -168,9 +168,10 @@ def record_channel_results(state: dict, asin: str, channels: dict[str, str]) -> 
 
 
 def load_x_post_file(path: Path | None) -> dict | None:
-    """notify_buffer.py --record-x-post の書き出しを読む。無い・壊れているなら None。
+    """notify_buffer.py --record-x-post (Threads / Bluesky は --record-post) の書き出しを読む。
+    無い・壊れているなら None。
 
-    X が失敗した回はファイル自体が作られないので、無いのは正常。
+    投稿が失敗した回はファイル自体が作られないので、無いのは正常。
     """
     if path is None or not path.exists():
         return None
@@ -185,13 +186,17 @@ def load_x_post_file(path: Path | None) -> dict | None:
     return {k: data.get(k) for k in ("post_id", "published_at", "text")}
 
 
-def record_x_post(state: dict, asin: str, rec: dict | None) -> None:
-    """x_posts に記事投稿の Buffer 投稿 ID を書く (navi-brain#139)。
+# 記事投稿の投稿 ID を残すキー (navi-brain#139 は X、#279 で Threads・Bluesky)
+POST_KEYS = {"x": "x_posts", "threads": "threads_posts", "bluesky": "bluesky_posts"}
+
+
+def record_post(state: dict, key: str, asin: str, rec: dict | None) -> None:
+    """state[key] に記事投稿の投稿 ID を書く。
 
     fetch_engagement_metrics.py が反応を測るのに使う。channel_results と同じく
     published に残っていない ASIN は掃除する。
     """
-    posts = state.get("x_posts")
+    posts = state.get(key)
     if not isinstance(posts, dict):
         if rec is None:
             return
@@ -199,7 +204,24 @@ def record_x_post(state: dict, asin: str, rec: dict | None) -> None:
     if rec is not None:
         posts[asin] = rec
     alive = set(state.get("published") or [])
-    state["x_posts"] = {k: v for k, v in posts.items() if k in alive}
+    state[key] = {k: v for k, v in posts.items() if k in alive}
+
+
+def record_x_post(state: dict, asin: str, rec: dict | None) -> None:
+    """x_posts に記事投稿の Buffer 投稿 ID を書く (navi-brain#139)。"""
+    record_post(state, "x_posts", asin, rec)
+
+
+def parse_post_file_args(pairs: list[str]) -> dict[str, Path]:
+    """--post-file threads=PATH を {channel: Path} にする。知らない channel は ValueError。"""
+    out: dict[str, Path] = {}
+    for pair in pairs:
+        name, sep, path = pair.partition("=")
+        name = name.strip().lower()
+        if not sep or not path or name not in POST_KEYS or name == "x":
+            raise ValueError(f"--post-file expects threads=PATH or bluesky=PATH, got {pair!r}")
+        out[name] = Path(path)
+    return out
 
 
 def list_articles_desc() -> list[tuple[str, str]]:
@@ -332,6 +354,9 @@ def main() -> int:
     parser.add_argument("--x-post-file", type=Path, metavar="PATH",
                         help="--mark と併用。notify_buffer.py --record-x-post の書き出しを "
                              "x_posts に記録する (navi-brain#139)")
+    parser.add_argument("--post-file", action="append", default=[], metavar="CHANNEL=PATH",
+                        help="--mark と併用。notify_threads.py / notify_bluesky.py --record-post の"
+                             "書き出しを threads_posts / bluesky_posts に記録する (navi-brain#279)")
     args = parser.parse_args()
 
     state = load_state()
@@ -341,6 +366,7 @@ def main() -> int:
         asin = args.mark.strip().upper()
         try:
             channels = parse_channel_args(args.channel)
+            post_files = parse_post_file_args(args.post_file)
         except ValueError as e:
             print(f"[error] {e}", file=sys.stderr)
             return 2
@@ -363,6 +389,8 @@ def main() -> int:
             state["published"] = state["published"][-args.limit:]
         record_channel_results(state, asin, channels)
         record_x_post(state, asin, load_x_post_file(args.x_post_file))
+        for ch, path in post_files.items():
+            record_post(state, POST_KEYS[ch], asin, load_x_post_file(path))
         save_state(state)
         print(f"[mark] {asin} added (total={len(state['published'])})", file=sys.stderr)
         failed = sorted(k for k, v in channels.items() if v != DELIVERED_OUTCOME)

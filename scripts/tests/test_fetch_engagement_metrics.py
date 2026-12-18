@@ -190,12 +190,40 @@ class ArticleSourceTest(unittest.TestCase):
         self.sp.unlink()
         self.assertEqual(self._ids("article"), [])
 
-    def test_article_only_does_not_need_threads_token(self):
+    def test_article_x_only_does_not_need_threads_token(self):
+        # #279 で記事投稿の Threads も測るので、Threads の token が要らないのは X だけに絞ったとき
         out = pathlib.Path(self._tmp.name) / "out.md"
         with mock.patch.dict("os.environ", {"BUFFER_ACCESS_TOKEN": "x", "THREADS_ACCESS_TOKEN": ""}), \
                 redirect_stdout(io.StringIO()):
-            self.assertEqual(fem.main(["--out", str(out), "--source", "article"]), 0)
+            self.assertEqual(fem.main(["--out", str(out), "--source", "article", "--channel", "X"]), 0)
+            self.assertEqual(fem.main(["--out", str(out), "--source", "article"]), 2)
             self.assertEqual(fem.main(["--out", str(out), "--source", "all"]), 2)
+
+    def test_threads_and_bluesky_article_posts_are_measured(self):
+        # navi-brain#279 R2: 記事投稿の Threads・Bluesky も測る
+        at = datetime(2026, 10, 25, 20, 0, tzinfo=JST).astimezone(timezone.utc).isoformat()
+        state = json.loads(self.sp.read_text(encoding="utf-8"))
+        state["threads_posts"] = {"B0ART00001": {"post_id": "t9", "published_at": at, "text": "フック"}}
+        state["bluesky_posts"] = {"B0ART00001": {"post_id": "at://did:plc:abc/app.bsky.feed.post/1",
+                                                 "published_at": at, "text": "カード"}}
+        self.sp.write_text(json.dumps(state), encoding="utf-8")
+        with mock.patch.object(fem, "fetch_bluesky_metrics", return_value=({"いいね": 3}, "")):
+            recs = fem.collect(date(2026, 10, 25), "x", "t", "article")
+        self.assertEqual([(r["channel"], r["id"], r["post_id"]) for r in recs], [
+            ("X", "article-x-B0ART00001", "a1"),
+            ("Threads", "article-threads-B0ART00001", "t9"),
+            ("Bluesky", "article-bluesky-B0ART00001", "at://did:plc:abc/app.bsky.feed.post/1"),
+        ])
+
+    def test_bluesky_engagement_posts_come_from_x_queue(self):
+        # navi-brain#279 R2: X のキューを Bluesky に流した row (post_id null) は Bluesky として測る
+        row = _row("bsky-only", "2026-10-25T15:00:00", post_id=None)
+        row["bluesky_post_id"] = "at://did:plc:abc/app.bsky.feed.post/2"
+        with self.qx.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\n")
+        with mock.patch.object(fem, "fetch_bluesky_metrics", return_value=({"いいね": 0}, "")):
+            ids = [(r["channel"], r["id"]) for r in fem.collect(date(2026, 10, 25), "x", "t", "engagement")]
+        self.assertEqual(ids, [("X", "eng"), ("Threads", "th"), ("Bluesky", "bsky-only")])
 
     def test_heading_marks_article_only_runs(self):
         md = fem.build_markdown(date(2026, 10, 25), [], datetime(2026, 10, 28, tzinfo=timezone.utc), "article")
@@ -391,6 +419,57 @@ class DiagramLoopTest(unittest.TestCase):
         self.assertEqual(recs[0]["variant"], "title")
         self.assertFalse(recs[0]["trial"])
         self.assertEqual(none, [])
+
+
+class FollowersTest(unittest.TestCase):
+    """navi-brain#279 R1 — フォロワー数を 1 日 1 回、値はファイルにだけ書く。"""
+
+    def test_threads_followers_total_value(self):
+        payload = {"data": [{"name": "followers_count", "total_value": {"value": 151}}]}
+        with mock.patch.object(fem, "_http", return_value=(200, payload)):
+            self.assertEqual(fem.fetch_threads_followers("t"), (151, ""))
+        with mock.patch.object(fem, "_http", return_value=(400, {"error": {"code": 10}})):
+            self.assertEqual(fem.fetch_threads_followers("t"), (None, "http=400 code=10"))
+
+    def test_bluesky_followers(self):
+        with mock.patch.object(fem, "_http", return_value=(200, {"followersCount": 12})):
+            self.assertEqual(fem.fetch_bluesky_followers("did:plc:abc"), (12, ""))
+        self.assertEqual(fem.fetch_bluesky_followers(""), (None, "no_actor"))
+
+    def test_actor_from_recorded_uri(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            dp = d / "diagram.json"
+            dp.write_text(json.dumps({"posted": {"1": {"slug": "s", "bluesky": {
+                "uri": "at://did:plc:xyz123/app.bsky.feed.post/3", "published_at": "2026-12-01T00:00:00+00:00"}}}}),
+                encoding="utf-8")
+            with mock.patch.object(fem, "QUEUE_X", d / "none.jsonl"), \
+                    mock.patch.object(fem, "DIAGRAM_POSTS", dp), \
+                    mock.patch.object(fem, "SNS_PUBLISHED", d / "none.json"), \
+                    mock.patch.dict("os.environ", {"BLUESKY_ACTOR": ""}):
+                self.assertEqual(fem.find_bluesky_actor(), "did:plc:xyz123")
+
+    def test_main_writes_json_block_and_keeps_values_out_of_stdout(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d) / "f.md"
+            buf = io.StringIO()
+            with mock.patch.object(fem, "fetch_threads_followers", return_value=(98765, "")), \
+                    mock.patch.object(fem, "fetch_bluesky_followers", return_value=(None, "http=500")), \
+                    mock.patch.object(fem, "find_bluesky_actor", return_value="did:plc:x"), \
+                    mock.patch.dict("os.environ", {"THREADS_ACCESS_TOKEN": "t", "BUFFER_ACCESS_TOKEN": ""}), \
+                    redirect_stdout(buf):
+                rc = fem.main(["--followers", "--out", str(out)])
+            self.assertEqual(rc, 1)  # 取れない SNS があれば赤
+            self.assertNotIn("98765", buf.getvalue())
+            md = out.read_text(encoding="utf-8")
+            block = md.split("<!-- follower-counts-json", 1)[1].split("-->", 1)[0]
+            counts = {c["channel"]: c["followers"] for c in json.loads(block)["counts"]}
+            self.assertEqual(counts, {"Threads": 98765, "Bluesky": None})
+
+    def test_main_followers_needs_threads_token(self):
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.dict("os.environ", {"THREADS_ACCESS_TOKEN": ""}), redirect_stdout(io.StringIO()):
+            self.assertEqual(fem.main(["--followers", "--out", str(pathlib.Path(d) / "f.md")]), 2)
 
 
 if __name__ == "__main__":

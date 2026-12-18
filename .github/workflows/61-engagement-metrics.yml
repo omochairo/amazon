@@ -1,4 +1,4 @@
-name: SNS Engagement Metrics (X + Threads → private log)
+name: SNS Engagement Metrics (X + Threads + Bluesky + Pinterest → private log)
 
 # #10628 / amazon-navi-brain#139 案 0': 配信済み engagement 投稿の反応を毎日 1 回取得して、
 # private の amazon-navi-brain#140 にコメントで追記する。
@@ -25,7 +25,7 @@ on:
         type: number
         default: 3
       source:
-        description: '測る投稿（all / engagement / article = 記事投稿の X だけ / diagram = 図解投稿だけ。過去分の取り直し用）'
+        description: '測る投稿（all / engagement / article = 記事投稿だけ / diagram = 図解投稿だけ。過去分の取り直し用）'
         required: false
         type: choice
         options: [all, engagement, article, diagram]
@@ -101,6 +101,14 @@ jobs:
               # 対象の投稿が無い日はコメントしない (#140 に空の表を並べない)
               if grep -q "対象の投稿なし" "/tmp/engagement_metrics_${d}.md"; then rm -f "/tmp/engagement_metrics_${d}.md"; else DAYS_LIST="$DAYS_LIST $d"; fi
             done
+          fi
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            # navi-brain#279 R1: フォロワー数を 1 日 1 回 (定時 run だけ)
+            python scripts/fetch_engagement_metrics.py --followers --out /tmp/engagement_metrics_followers.md
+            code=$?
+            if [ "$code" = "2" ]; then exit 1; fi
+            if [ "$code" -gt "$worst" ]; then worst=$code; fi
+            DAYS_LIST="$DAYS_LIST followers"
           fi
           echo "code=$worst" >> "$GITHUB_OUTPUT"
           echo "days=$DAYS_LIST" >> "$GITHUB_OUTPUT"
