@@ -509,7 +509,7 @@ def test_daily_generates_below_six_pending_and_skips_enough(lane):
     assert ids == ["eng-th-2026-11-19-%03d" % i for i in range(1, 11)]
     title = [c for c in lane.world.cmds("gh", "pr", "create")][0]
     assert title[title.index("--title") + 1] == "[k8-engagement] daily (Threads) " + TODAY
-    assert title[title.index("--head") + 1] == "k8-engagement/daily-" + TODAY
+    assert title[title.index("--head") + 1] == "k8-engagement/daily-" + TODAY + "-1000"
 
 
 def test_daily_below_four_is_not_emitted_and_per_channel_round_cap(lane):
@@ -625,10 +625,10 @@ def test_live_run_creates_pr_with_append_only_change_and_no_bodies(lane, capsys)
     assert all(json.loads(x)["created_at"].endswith("+09:00") for x in after[1:])
     git = lane.world.cmds("git")
     assert ["git", "fetch", "origin", "main"] in git
-    assert any(c[:3] == ["git", "switch", "-C"] and c[3] == "k8-engagement/daily-" + TODAY and c[4] == "origin/main"
+    assert any(c[:3] == ["git", "switch", "-C"] and c[3] == "k8-engagement/daily-" + TODAY + "-1000" and c[4] == "origin/main"
                for c in git)
     assert ["git", "add", "--", "data/engagement_queue_x.jsonl"] in git     # 触るのは X の queue だけ
-    assert ["git", "push", "-u", "origin", "k8-engagement/daily-" + TODAY] in git
+    assert ["git", "push", "-u", "origin", "k8-engagement/daily-" + TODAY + "-1000"] in git
     assert not lane.world.cmds("gh", "pr", "merge")                          # merge は 31 に任せる
     assert all(cwd == str(lane.repo) for _, cwd in lane.world.calls)
     create = lane.world.cmds("gh", "pr", "create")[0]
@@ -641,7 +641,7 @@ def test_live_run_creates_pr_with_append_only_change_and_no_bodies(lane, capsys)
         assert leak not in out and leak not in led_text
     # 本文は state の下にだけある
     assert uniq(1) in (lane.state / "runs").rglob("rows-daily.json").__next__().read_text(encoding="utf-8")
-    assert (lane.state / "pending" / ("daily-%s.json" % TODAY)).exists()
+    assert (lane.state / "pending" / ("daily-%s-1000.json" % TODAY)).exists()
     assert not (lane.state / "engagement.lock").exists()                     # ロックは解放
 
 
@@ -730,7 +730,7 @@ def test_pr_create_failure_deletes_remote_branch_and_records_error(lane):
     w = Writer([wresult([dp("vent", i) for i in range(10)])])
     assert lane.run(w, "--only", "daily") == 0
     assert events(lane, "error")[0]["stage"] == "pr" and events(lane, "pr") == []
-    assert ["git", "push", "origin", "--delete", "k8-engagement/daily-" + TODAY] in lane.world.cmds("git")
+    assert ["git", "push", "origin", "--delete", "k8-engagement/daily-" + TODAY + "-1000"] in lane.world.cmds("git")
 
 
 def test_crash_is_recorded_and_lock_released(lane):
@@ -810,3 +810,13 @@ def test_live_daily_prompt_gets_feedback_from_metrics_log(lane):
     assert p.index("x の直近 6 週の反応") < p.index("# 元のプロンプト")
     assert lane.world.cmds("gh", "api")
 
+
+
+def test_branch_name_carries_run_time_so_second_round_does_not_collide(lane):
+    """同じ日の 2 回目は別の名前で push する。1 回目のブランチが消えずに残っていてもぶつからない (#13470)"""
+    w = Writer([wresult([dp("vent", i) for i in range(10)])])
+    assert lane.run(w, "--only", "daily", clock=NOW + dt.timedelta(hours=1)) == 0
+    git = lane.world.cmds("git")
+    assert ["git", "push", "-u", "origin", "k8-engagement/daily-" + TODAY + "-1100"] in git
+    assert not any(c[:2] == ["git", "push"] and c[-1] == "k8-engagement/daily-" + TODAY for c in git)
+    assert (lane.state / "pending" / ("daily-%s-1100.json" % TODAY)).exists()

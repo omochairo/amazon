@@ -729,11 +729,14 @@ def pr_body(kind, rows_by_channel):
     return "\n".join(lines) + "\n"
 
 
-def create_pr(env, state, repo_dir, kind, today, rows_by_channel):
-    branch = "%s%s-%s" % (BRANCH_PREFIX, kind, today)
+def create_pr(env, state, repo_dir, kind, today, rows_by_channel, stamp):
+    # 1 日に 2 回 (ROUNDS_PER_DAY) 作るので、名前に実行時刻 (JST の HHMM) を入れて回ごとに分ける。
+    # 日付だけだと、マージ後に消えずに残った 1 回目のブランチと 2 回目の push がぶつかる (#13470)
+    name = "%s-%s-%s" % (kind, today, stamp)
+    branch = BRANCH_PREFIX + name
     label = "+".join(CHANNELS[c]["label"] for c in CHANNELS if rows_by_channel.get(c))
     # 衝突時の作り直し用に、載せた行を台帳側に保存する (PR の本文には書かない)
-    pend = Path(state) / "pending" / ("%s-%s.json" % (kind, today))
+    pend = Path(state) / "pending" / (name + ".json")
     pend.parent.mkdir(parents=True, exist_ok=True)
     pend.write_text(json.dumps({"kind": kind, "date": today, "branch": branch, "rows": rows_by_channel},
                                ensure_ascii=False), encoding="utf-8")
@@ -935,7 +938,8 @@ def cmd_run(args, env):
                     ledger.add("pass", kind=kind, dry_run=True, counts={c: len(v) for c, v in rows_by_ch.items()}, ids=ids)
                     continue
                 try:
-                    url, branch = create_pr(env, state, args.repo_dir, kind, today, rows_by_ch)
+                    url, branch = create_pr(env, state, args.repo_dir, kind, today, rows_by_ch,
+                                            now.astimezone(JST).strftime("%H%M"))
                 except Exception as e:  # noqa: BLE001
                     stats["errors"] += 1
                     ledger.add("error", stage="pr", error="pr", kind=kind, detail=str(e)[:300])
