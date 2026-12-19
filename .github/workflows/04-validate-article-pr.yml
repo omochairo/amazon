@@ -42,6 +42,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          # 2026-12-19 (#13563): 履歴は全部要る (下の base...head) が、過去の版の中身は
+          # 要らない。全部引くと約 720MB・70 秒あり、通信が途中で切れて検査前に落ちた。
+          # 過去の中身を省くと約 105MB + 今のファイル分で済む。要る中身は git が後から取る。
+          filter: blob:none
 
       - uses: actions/setup-python@v7
         with:

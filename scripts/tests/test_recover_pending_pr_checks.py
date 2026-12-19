@@ -988,5 +988,92 @@ class RecoverMainRedIoTests(unittest.TestCase):
         self.assertEqual(counts["retriggered"], m.MAIN_RED_MAX_RETRIGGERS)
 
 
+class RecoverSetupFailuresTests(unittest.TestCase):
+    """#13563: checkout の通信エラーで検査前に落ちた required check を 1 回だけ再実行する。"""
+
+    NOW = _ts("2026-12-19T03:00:00Z")
+
+    def _check(self, name, conclusion, job=11, started="2026-12-18T20:00:50Z"):
+        return {"name": name, "conclusion": conclusion, "startedAt": started,
+                "detailsUrl": f"https://github.com/o/r/actions/runs/99/job/{job}"}
+
+    def _pr(self, *checks, number=7):
+        return {"number": number, "statusCheckRollup": list(checks)}
+
+    def _job(self, failed="Run actions/checkout@v7", attempt=1, conclusion="failure"):
+        steps = [{"name": "Set up job", "conclusion": "success"}]
+        if failed:
+            steps.append({"name": failed, "conclusion": "failure"})
+        steps.append({"name": "Run quality gate (strict, changed only)",
+                      "conclusion": "skipped"})
+        return {"name": "validate", "run_id": 99, "run_attempt": attempt,
+                "conclusion": conclusion, "steps": steps}
+
+    def _run(self, prs, job=None, dry_run=False, rerun_error=None, **kw):
+        import recover_pending_pr_checks as m
+        with mock.patch.object(m, "fetch_job", return_value=job or self._job()) as fetch, \
+                mock.patch.object(m, "rerun_failed_jobs", side_effect=rerun_error) as rerun, \
+                mock.patch.object(m, "emit_warning_annotation"):
+            counts = m.recover_setup_failures("o/r", prs, self.NOW, dry_run, **kw)
+        return counts, fetch, rerun
+
+    def _failed_pr(self, **kw):
+        return self._pr(self._check("validate", "FAILURE"),
+                        self._check("unit-tests", "SUCCESS", job=12), **kw)
+
+    def test_checkout_failure_is_rerun(self):
+        counts, fetch, rerun = self._run([self._failed_pr()])
+        self.assertEqual(counts, {"rerun": 1, "exhausted": 0, "failed": 0})
+        fetch.assert_called_once_with("o/r", 11)
+        rerun.assert_called_once_with("o/r", 99)
+
+    def test_real_check_failure_is_not_rerun(self):
+        for step in ("Run quality gate (strict, changed only)", "Run unit tests",
+                     "Validate against article.schema.json",
+                     "Check for deletions outside data/articles/ (#6793)"):
+            counts, _, rerun = self._run([self._failed_pr()], job=self._job(failed=step))
+            rerun.assert_not_called()
+            self.assertEqual(counts["rerun"], 0, step)
+
+    def test_lost_runner_is_rerun(self):
+        _, _, rerun = self._run([self._failed_pr()], job=self._job(failed=None))
+        rerun.assert_called_once()
+
+    def test_second_failure_goes_to_human(self):
+        counts, _, rerun = self._run([self._failed_pr()], job=self._job(attempt=2))
+        rerun.assert_not_called()
+        self.assertEqual(counts["exhausted"], 1)
+
+    def test_already_rerunning_or_green_is_not_fetched(self):
+        for other in ("SUCCESS", ""):
+            _, fetch, _ = self._run([self._pr(
+                self._check("validate", "FAILURE"), self._check("validate", other))])
+            fetch.assert_not_called()
+
+    def test_non_required_check_is_ignored(self):
+        _, fetch, _ = self._run([self._pr(self._check("k8-py38-imports", "FAILURE"))])
+        fetch.assert_not_called()
+
+    def test_too_old_run_and_skipped_pr_are_ignored(self):
+        old = self._pr(self._check("validate", "FAILURE", started="2026-11-01T00:00:00Z"))
+        _, fetch, _ = self._run([old])
+        fetch.assert_not_called()
+        _, fetch, _ = self._run([self._failed_pr()], skip={7})
+        fetch.assert_not_called()
+
+    def test_dry_run_does_not_rerun(self):
+        counts, _, rerun = self._run([self._failed_pr()], dry_run=True)
+        rerun.assert_not_called()
+        self.assertEqual(counts["rerun"], 1)
+
+    def test_rerun_error_does_not_stop_the_rest(self):
+        import subprocess
+        counts, _, rerun = self._run(
+            [self._failed_pr(number=7), self._failed_pr(number=8)],
+            rerun_error=[subprocess.CalledProcessError(1, "gh", stderr="502"), None])
+        self.assertEqual(counts, {"rerun": 1, "exhausted": 0, "failed": 1})
+        self.assertEqual(rerun.call_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
