@@ -104,10 +104,11 @@ import datetime as dt
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("recover_pending_pr_checks")
@@ -240,6 +241,18 @@ MAIN_RED_RECENT_HOURS = 48
 # 1 時間ごとの schedule で 48 時間 = 48 本 + scripts/ への push
 MAIN_RUNS_LIMIT = 100
 # unit-tests ジョブのこの結果を「赤」とみなす
+# --- 検査が始まる前に落ちた required check の再実行 (2026-12-19・#13563) -----
+#
+# checkout の通信が 3 回とも切れて `validate` が落ちた PR は、check が「付いている」
+# ので close→reopen の対象にならず、main は緑なので下の main-red の対象にもならず、
+# 誰も拾わなかった。準備の step で落ちた (= 中身を 1 つも検査していない) ものだけを
+# 1 回再実行する。検査の step で落ちたものは本物の不合格なので触らない。
+# 「1 回だけ」は run の試行回数 (run_attempt) で見るのでラベルは要らない。
+SETUP_STEP_PREFIXES = ("Set up job", "Initialize containers", "Run actions/",
+                       "Checkout ", "Install ")
+# GitHub は 30 日を過ぎた run を再実行できない。毎回失敗し続けないよう手前で外す
+SETUP_RERUN_MAX_AGE_DAYS = 25
+
 RED_CONCLUSIONS = ("failure", "timed_out", "startup_failure")
 # 1 回の run で update-branch する上限 (App の API を連打しない)
 MAIN_RED_MAX_RETRIGGERS = 40
@@ -829,8 +842,12 @@ def update_pr_branch(repo: str, pr_number: int, head_sha: str) -> None:
 
 
 def recover_main_red_failures(repo: str, prs: List[Dict[str, Any]], now: dt.datetime,
-                              dry_run: bool) -> Dict[str, int]:
-    """main が赤い間に unit-tests が落ちた PR を、main が緑に戻ったあと 1 回だけ走り直させる。"""
+                              dry_run: bool,
+                              touched: Optional[Set[int]] = None) -> Dict[str, int]:
+    """main が赤い間に unit-tests が落ちた PR を、main が緑に戻ったあと 1 回だけ走り直させる。
+
+    ``touched`` を渡すと、走り直させた PR の番号を足す (後段が二重に触らないため)。
+    """
     counts = {"retriggered": 0, "failed": 0}
     failed = [(pr, failed_unit_tests_started_at(pr.get("statusCheckRollup") or []))
               for pr in prs if pr.get("autoMergeRequest")]
@@ -859,6 +876,8 @@ def recover_main_red_failures(repo: str, prs: List[Dict[str, Any]], now: dt.date
             continue
         logger.info("pr=%s main_red_retrigger=update_branch head=%s", pr["number"],
                     pr["headRefOid"])
+        if touched is not None:
+            touched.add(pr["number"])
         if dry_run:
             counts["retriggered"] += 1
             continue
@@ -878,6 +897,84 @@ def recover_main_red_failures(repo: str, prs: List[Dict[str, Any]], now: dt.date
                 f"{(e.stderr or '').strip()[:200]}")
             continue
         counts["retriggered"] += 1
+    return counts
+
+
+def failed_required_jobs(rollup: List[Dict[str, Any]]) -> List[Tuple[int, dt.datetime]]:
+    """落ちたままの required check の (job id, 開始時刻)。
+
+    同じ名前の check に成功か実行中が 1 つでもあれば、もう走り直しているので含めない。
+    """
+    out = []
+    for context in REQUIRED_CONTEXTS:
+        entries = [c for c in rollup if c.get("name") == context]
+        if not entries or any(c.get("conclusion") != "FAILURE" for c in entries):
+            continue
+        entries = [c for c in entries if c.get("startedAt")]
+        if not entries:
+            continue
+        latest = max(entries, key=lambda c: _parse_ts(c["startedAt"]))
+        m = re.search(r"/actions/runs/[0-9]+/job/([0-9]+)", latest.get("detailsUrl") or "")
+        if m:
+            out.append((int(m.group(1)), _parse_ts(latest["startedAt"])))
+    return out
+
+
+def failed_before_checks(job: Dict[str, Any]) -> bool:
+    """検査の step に入る前に落ちた job か。
+
+    落ちた step が 1 つも無い failure は runner ごと失われたもの (検査の結果ではない)。
+    """
+    if job.get("conclusion") != "failure":
+        return False
+    failed = [s.get("name") or "" for s in job.get("steps") or []
+              if s.get("conclusion") == "failure"]
+    return all(name.startswith(SETUP_STEP_PREFIXES) for name in failed)
+
+
+def fetch_job(repo: str, job_id: int) -> Dict[str, Any]:
+    res = subprocess.run(["gh", "api", f"repos/{repo}/actions/jobs/{job_id}"],
+                         check=True, capture_output=True, text=True)
+    return json.loads(res.stdout)
+
+
+def rerun_failed_jobs(repo: str, run_id: int) -> None:
+    # App token で叩く (rerun_auto_merge と同じ理由)
+    subprocess.run(["gh", "run", "rerun", str(run_id), "-R", repo, "--failed"],
+                   check=True, capture_output=True, text=True, env=reopen_env())
+
+
+def recover_setup_failures(repo: str, prs: List[Dict[str, Any]], now: dt.datetime,
+                           dry_run: bool, skip: Set[int] = frozenset()) -> Dict[str, int]:
+    """通信エラーなどで検査前に落ちた required check を 1 回だけ再実行する (#13563)。"""
+    counts = {"rerun": 0, "exhausted": 0, "failed": 0}
+    for pr in prs:
+        if pr["number"] in skip:
+            continue
+        for job_id, started in failed_required_jobs(pr.get("statusCheckRollup") or []):
+            if now - started > dt.timedelta(days=SETUP_RERUN_MAX_AGE_DAYS):
+                continue
+            try:
+                job = fetch_job(repo, job_id)
+                if not failed_before_checks(job):
+                    continue
+                if (job.get("run_attempt") or 1) > 1:
+                    counts["exhausted"] += 1
+                    emit_warning_annotation(
+                        f"pr={pr['number']} setup_rerun=exhausted job={job.get('name')} "
+                        "(failed before running any check again after a rerun; needs human)")
+                    continue
+                logger.info("pr=%s setup_rerun=rerun job=%s run=%s", pr["number"],
+                            job.get("name"), job["run_id"])
+                if not dry_run:
+                    rerun_failed_jobs(repo, int(job["run_id"]))
+            except subprocess.CalledProcessError as e:
+                # 1 本の失敗で残りを止めない (run は main が赤くする)
+                counts["failed"] += 1
+                emit_warning_annotation(
+                    f"pr={pr['number']} setup_rerun=failed: {(e.stderr or '').strip()[:200]}")
+                continue
+            counts["rerun"] += 1
     return counts
 
 
@@ -1034,11 +1131,16 @@ def main() -> int:
         auto_merge["exhausted"],
     )
 
-    main_red = recover_main_red_failures(args.repo, prs, now, args.dry_run)
+    touched: Set[int] = set()
+    main_red = recover_main_red_failures(args.repo, prs, now, args.dry_run, touched)
     logger.info(
         "main-red recovery: retriggered=%d failed=%d",
         main_red["retriggered"], main_red["failed"],
     )
+
+    setup = recover_setup_failures(args.repo, prs, now, args.dry_run, skip=touched)
+    logger.info("setup-failure recovery: rerun=%d exhausted=%d failed=%d",
+                setup["rerun"], setup["exhausted"], setup["failed"])
 
     logger.info(
         "summary: candidates=%d close_reopened=%d "
@@ -1053,12 +1155,12 @@ def main() -> int:
     # run 35536800101 / 35543469464 で実際に出ていた)。
     if (close_reopened == 0 and recovered["none"] == 0 and dirty == 0
             and deferred_unknown_escalated == 0 and not any(auto_merge.values())
-            and not any(main_red.values())):
+            and not any(main_red.values()) and not any(setup.values())):
         logger.info("no recovery action needed this run")
 
-    # update-branch の失敗は 1 本ずつ警告して残りを続けたうえで、run を赤くする
+    # update-branch と再実行の失敗は 1 本ずつ警告して残りを続けたうえで、run を赤くする
     # (警告だけで緑に終わると誰も気づかない)
-    return 1 if main_red["failed"] else 0
+    return 1 if main_red["failed"] or setup["failed"] else 0
 
 
 if __name__ == "__main__":
