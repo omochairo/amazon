@@ -532,6 +532,10 @@
 .dx-btn--line, .dx-btn--x { display: inline-flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
 .dx-btn--line { background: #06C755; color: #fff; border-color: #06C755; }
 .dx-btn--x { background: #000; color: #fff; border-color: #000; }
+/* omcha-ops#1613 A10: 結果を LINE に保存 */
+.dx-line-save { margin: 1.25rem auto 0.75rem; max-width: 28rem; text-align: center; }
+.dx-line-save .dx-btn--save { width: 100%; font-weight: 800; }
+.dx-line-save-note { margin: 0.5rem 0 0; font-size: 0.8rem; color: var(--secondary); line-height: 1.6; }
 [data-theme="dark"] .dx-btn--x { border-color: #fff; }
 .dx-disclaimer {
     margin: 1.5rem 0 0;

@@ -26,6 +26,7 @@
     var D = window.OmochaDiagnosis;
     if (!D) return;
     var $ = function (id) { return document.getElementById(id); };
+    var LINE_SAVE = "https://line.me/R/oaMessage/%40502fuwxl/?";
     var els = {
       root: $("dx-root"), quiz: $("dx-quiz"), back: $("dx-back"), progressBar: $("dx-progress-bar"),
       progressText: $("dx-progress-text"), remain: $("dx-remain"),
@@ -35,6 +36,7 @@
       pText: $("dx-persona-text"), ageTip: $("dx-age-tip"), chips: $("dx-chips"), chipsLabel: $("dx-chips-label"), note: $("dx-note"),
       pCatch: $("dx-persona-catch"), strengths: $("dx-persona-strengths"), strengthsLabel: $("dx-persona-strengths-label"), strengthsList: $("dx-persona-strengths-list"), pPair: $("dx-persona-pair"),
       compare: $("dx-compare"), compareStart: $("dx-compare-start"), types: $("dx-types"), typesList: $("dx-types-list"), shareLine: $("dx-share-line"), shareX: $("dx-share-x"),
+      lineSave: $("dx-line-save"), saveLine: $("dx-save-line"),
       error: $("dx-error"), errorRetry: $("dx-error-retry"),
       top: $("dx-top"), gridTitle: $("dx-grid-title"), grid: $("dx-grid"), more: $("dx-more"),
       share: $("dx-share"), shareMsg: $("dx-share-msg"), retry: $("dx-retry"), refine: $("dx-refine")
@@ -323,7 +325,7 @@
       els.shareMsg.textContent = "";
       // navi-brain#166 F17: タイプの飾りはいったん全部隠す。診断結果の描画 (renderDiagnosis) だけが
       // 出し直すので、エラー表示・年齢別ベスト10 に LINE/X・比較ボタンが残らない
-      [els.shareLine, els.shareX, els.compareStart, els.compare, els.types, els.strengths, els.pPair].forEach(function (el) { if (el) el.hidden = true; });
+      [els.shareLine, els.shareX, els.compareStart, els.compare, els.types, els.strengths, els.pPair, els.lineSave].forEach(function (el) { if (el) el.hidden = true; });
       if (els.pCatch) els.pCatch.textContent = "";
       if (els.strengthsList) clear(els.strengthsList);
     }
@@ -515,6 +517,10 @@
       var shareText = p.share || ("おもちゃ診断の結果は「" + p.title + "」でした！");
       if (els.shareLine) els.shareLine.setAttribute("href", "https://social-plugins.line.me/lineit/share?url=" + encodeURIComponent(resultUrl) + "&text=" + encodeURIComponent(shareText));
       if (els.shareX) els.shareX.setAttribute("href", "https://x.com/intent/tweet?text=" + encodeURIComponent(shareText) + "&url=" + encodeURIComponent(resultUrl));
+      if (els.saveLine && els.lineSave) {
+        els.saveLine.setAttribute("href", LINE_SAVE + encodeURIComponent(lineSaveText(p)));
+        els.lineSave.hidden = false;
+      }
       renderCompare(p);
       renderTypes(p);
       els.retry.textContent = "🔄 最初から診断する";
@@ -572,6 +578,13 @@
         var path = window.location.pathname;
         window.history.replaceState(null, "", query ? path + "?" + query : path);
       } catch (e) { /* file:// など replaceState できない環境 */ }
+    }
+
+    // omcha-ops#1613 A10: LINE 公式アカウント「おもちゃいろ公式」の下書きを開き、送信で結果を保存する。
+    // 最後の行の目印を LINE 側 (omochairo/amazon-sale-notifier の worker/src/shindan.js) が読む。
+    // 目印はタイプと答えのクエリ (toQuery と同じ)。選択肢を変えたら LINE 側の NAVI_DX も変える
+    function lineSaveText(p) {
+      return "診断の結果を保存します\nおもちゃ診断：" + p.emoji + " " + p.title + "\n#omcha-navi-" + p.key + "?" + D.toQuery(answers);
     }
 
     function shareUrl() {
@@ -643,6 +656,7 @@
       els.shareMsg.textContent = url;
     });
 
+    if (els.saveLine) els.saveLine.addEventListener("click", function () { track("diagnosis_save_line", { persona: D.persona(answers).key }); });
     [[els.shareLine, "line"], [els.shareX, "x"]].forEach(function (pair) {
       if (pair[0]) pair[0].addEventListener("click", function () { track("diagnosis_share", { method: pair[1], persona: D.persona(answers).key }); });
     });
