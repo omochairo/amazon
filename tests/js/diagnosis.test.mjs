@@ -739,3 +739,43 @@ test("GA4 (navi-brain#169 対策 4): 共有リンクから「だれに」を選�
   assert.deepEqual(names.filter((n) => n.startsWith("diagnosis_") && n !== "diagnosis_edit"),
     ["diagnosis_result_view", "diagnosis_start", "diagnosis_complete"]);
 });
+
+// omcha-ops#1613 A10: 結果を LINE 公式アカウントに保存する下書き。最後の行の目印を LINE 側が読む
+const saveText = (ui) => {
+  const href = ui.$("dx-save-line").getAttribute("href");
+  assert.ok(href.startsWith("https://line.me/R/oaMessage/%40502fuwxl/?"), href);
+  return decodeURIComponent(href.slice("https://line.me/R/oaMessage/%40502fuwxl/?".length));
+};
+
+test("LINEに保存: 結果のタイプと答えのクエリを目印にした下書きを開く (わが子・持っているもの付き)", async () => {
+  const gtagCalls = [];
+  const ui = boot({ gtag: (...a) => gtagCalls.push(a) });
+  assert.match(LAYOUT, /id="dx-line-save" hidden/, "結果が出るまで出さない");
+  await answerChild3y(ui);
+  await ui.pick("のりもの・うごくもの");
+  ui.$("dx-multi-next").click();
+  await tick(20);
+  assert.equal(ui.$("dx-line-save").hidden, false);
+  assert.equal(saveText(ui), "診断の結果を保存します\nおもちゃ診断：🧱 つくって発見タイプ\n#omcha-navi-build?w=child&a=3y&i=build&b=3000&p=safety&o=vehicle");
+  ui.$("dx-save-line").click();
+  assert.ok(gtagCalls.some((c) => c[1] === "diagnosis_save_line" && c[2].persona === "build"));
+});
+
+test("LINEに保存: 出産祝いは年齢を持たず、タイプは「はじめてのおもちゃ」", async () => {
+  const ui = boot();
+  await ui.pick("出産祝いに");
+  await ui.pick("おまかせ");
+  await ui.pick("〜10,000円");
+  await ui.pick("安全・安心");
+  await tick(20);
+  assert.equal(saveText(ui), "診断の結果を保存します\nおもちゃ診断：👶 はじめてのおもちゃ\n#omcha-navi-birth?w=birth&i=any&b=10000&p=safety");
+});
+
+test("LINEに保存: 通信失敗のエラー表示では出さない", async () => {
+  const ui = boot({ fetchImpl: async () => { throw new Error("offline"); } });
+  await answerChild3y(ui);
+  ui.$("dx-multi-next").click();
+  await tick(20);
+  assert.equal(ui.$("dx-error").hidden, false);
+  assert.equal(ui.$("dx-line-save").hidden, true);
+});
