@@ -10,10 +10,12 @@
 // 仕様:
 // - 最大 12 件、重複 ASIN は viewed_at 更新で先頭へ
 // - 自分自身は除外
+// - 404 ページは記録しない。記録済みならその商品を消す (カードから再び 404 へ行くのを防ぐ)
 // - localStorage 不可なら sessionStorage / memory fallback
 (function (global) {
   var KEY = "omcha:recent:v1";
   var MAX = 12;
+  var NOT_FOUND_TITLE = "404 Page not found"; // Hugo の 404 ページの <title> の先頭
   var memStore = null;
 
   function _read() {
@@ -111,6 +113,22 @@
     push(meta);
   }
 
+  // 404 ページも URL は /products/<asin>/ のままなので、URL だけでは商品ページと区別できない。
+  // 目印は layouts/404.html の .not-found-page。
+  function _isNotFoundPage() {
+    return !!document.querySelector(".not-found-page");
+  }
+
+  // 以前の版が 404 ページから記録した分を消す。404 には .post-title が無く
+  // document.title が題に入っているので、それで見分ける。
+  function _purgeNotFound() {
+    var arr = _read();
+    var next = arr.filter(function (r) {
+      return !(r && typeof r.title === "string" && r.title.indexOf(NOT_FOUND_TITLE) === 0);
+    });
+    if (next.length !== arr.length) _write(next);
+  }
+
   function _renderTo(mount) {
     var arr = _read();
     var current = _currentAsin();
@@ -182,9 +200,14 @@
 
   function boot() {
     try {
+      _purgeNotFound();
       // 商品ページなら自動 push (render 前に実行して当該 ASIN を先頭に)
       if (/^\/products\/[a-z0-9]+\/?$/i.test(global.location.pathname)) {
-        _autoPushFromArticle();
+        if (_isNotFoundPage()) {
+          remove(_currentAsin());
+        } else {
+          _autoPushFromArticle();
+        }
       }
       render(document);
     } catch (e) { /* never break page */ }

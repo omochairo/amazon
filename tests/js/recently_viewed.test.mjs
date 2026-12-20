@@ -119,3 +119,51 @@ test("D: data-product-name が無ければ従来どおり H1 の文字を記録�
   const list = bootArticle(h1);
   assert.equal(list[0].title, "長い題");
 });
+
+function bootWithStored(pathname, stored, notFound) {
+  const local = memStorage();
+  local.setItem("omcha:recent:v1", JSON.stringify(stored));
+  const sandbox = {
+    document: {
+      readyState: "complete",
+      title: notFound ? NOT_FOUND_TITLE : "テスト商品ページ",
+      addEventListener() {},
+      querySelector: (sel) => (notFound && sel === ".not-found-page" ? {} : null),
+      querySelectorAll: () => [],
+      getElementById: () => null,
+    },
+    window: { location: { pathname }, dispatchEvent() {} },
+    Event: class { constructor(type) { this.type = type; } },
+    localStorage: local,
+    sessionStorage: memStorage(),
+    console,
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(SRC, sandbox);
+  return Array.from(sandbox.window.OmochaRecent.list(), (r) => r.asin);
+}
+const NOT_FOUND_TITLE = "404 Page not found | おもちゃいろ 比較ナビ";
+const OK = { asin: "B0BBBBBBBB", title: "ある商品", url: "/products/b0bbbbbbbb/" };
+
+test("E: 404 ページは /products/<asin>/ でも記録しない", () => {
+  assert.deepEqual(bootWithStored("/products/b0aaaaaaaa/", [OK], true), ["B0BBBBBBBB"]);
+});
+
+test("F: 記録済みの商品が 404 になっていたら、その商品だけ消す", () => {
+  const gone = { asin: "B0AAAAAAAA", title: "外した商品", url: "/products/b0aaaaaaaa/" };
+  assert.deepEqual(bootWithStored("/products/b0aaaaaaaa/", [gone, OK], true), ["B0BBBBBBBB"]);
+});
+
+test("G: 以前の版が 404 から記録した分は、どのページを開いても消える", () => {
+  const bad = { asin: "B0AAAAAAAA", title: NOT_FOUND_TITLE, url: "/products/b0aaaaaaaa/" };
+  const noTitle = { asin: "B0CCCCCCCC", title: null };
+  assert.deepEqual(bootWithStored("/", [bad, OK, noTitle], false), ["B0BBBBBBBB", "B0CCCCCCCC"]);
+});
+
+test("H: 404 の目印がテンプレートの実物と一致する", () => {
+  const tpl = readFileSync(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../hugo/layouts/404.html"), "utf8");
+  assert.match(tpl, /class="not-found-page"/);
+  assert.match(SRC, /querySelector\("\.not-found-page"\)/);
+});
