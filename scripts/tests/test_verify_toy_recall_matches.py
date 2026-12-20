@@ -340,3 +340,38 @@ def test_verify_candidates_records_whether_agy_actually_answered():
     assert out["failed"]["verify_status"] == vtrm.STATUS_AGY_FAILED
     assert out["unparsed"]["verify_status"] == vtrm.STATUS_UNPARSED
     assert all(out[k]["matched_asins"] == [] for k in ("answered-none", "failed", "unparsed"))
+
+
+def test_verify_candidates_match_without_usable_asin_is_not_settled():
+    """「一致: あり」なのに ASIN を特定できない答えを「一致なし」で決着させない。
+
+    決着済みにすると open_toy_recall_issue.py が issue を自動 close し、
+    リコールの一致を見落とす。
+    """
+    from scripts import open_toy_recall_issue as otri
+
+    index = {"b": [{"asin": "B0BD3GW7S8", "name": "くるくるチャイム", "name_full": ""}]}
+    responses = {
+        "no-asin-line": "一致: あり\n理由: ASIN欄を書き忘れた",
+        "unknown-asin": "一致: あり\nASIN: B0000000ZZ\n理由: それっぽい",
+        "broken-asin": "一致: あり\nASIN: くるくるチャイム\n理由: 商品名で答えた",
+        "self-corrected": "一致: なし\n理由: 別商品\n\n一致: あり\nASIN: B0000000ZZ\n理由: 訂正",
+    }
+    for title, text in responses.items():
+        out = vtrm.verify_candidates(
+            [{"brand": "b", "title": title}], index,
+            caller=lambda prompt, *, model, timeout_s, _t=text: _t,
+        )
+        assert out[0]["matched_asins"] == [], title
+        assert out[0]["verify_status"] == vtrm.STATUS_MATCH_WITHOUT_ASIN, title
+        assert otri.unsettled_candidates(out) == out, title
+
+
+def test_verify_candidates_keeps_answered_when_some_asins_are_valid():
+    index = {"b": [{"asin": "B0BD3GW7S8", "name": "くるくるチャイム", "name_full": ""}]}
+    out = vtrm.verify_candidates(
+        [{"brand": "b", "title": "t"}], index,
+        caller=lambda prompt, *, model, timeout_s: "一致: あり\nASIN: B0BD3GW7S8, B0000000ZZ\n理由: x",
+    )
+    assert out[0]["matched_asins"] == ["B0BD3GW7S8"]
+    assert out[0]["verify_status"] == vtrm.STATUS_ANSWERED
