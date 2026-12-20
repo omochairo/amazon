@@ -55,10 +55,13 @@ BATCH = 20
 MAX_PAIRS = 100
 TITLE_MAX = 200
 ARTICLE_EXCLUDE_SUFFIXES = (".enrichment.json", ".quality.json", ".seo.json")
-# 見比べに使う agy のモデル。記事の書き手 (writer_lane.DEFAULT_MODEL = hydrogen-high) とは分ける。
+# 見比べに使う agy のモデル。記事の書き手 (writer_lane.DEFAULT_MODEL) とは分ける。
 # 12-15 の 678 組で high と同じ当たり具合 (別の商品を same 1/195・同じ商品を隠す 25%)、
 # トークンは 20 組 約 1 万 (high は約 2.5 万)、所要は約 20 秒 (high は 1〜2 分) (#13111)
-LISTING_MODEL = "gemini-4-hydrogen-low"
+# 上の数字は hydrogen の low と high。12-20 に helium-low へ替えた: 台帳で Decision が決めた 60 組
+# (同じ 30・別 30) を聞き直し、別の商品を same にしたのは両方 2 組、同じ商品を same としたのは
+# helium 29・hydrogen 30 組だった
+LISTING_MODEL = "gemini-helium-low"
 # agy が same と答えても、題名の重なりがこれより小さい組は unsure にする。12-16 の最初の 2 回で、
 # agy の same 69 組のうち 8 組が別の商品だった (木製と金属のジャングルジム・16 個と 8 個のセットなど)。
 # 8 組とも重なりは 0.76 以下で、0.8 以上の 38 組に誤りは無かった。重なりが大きくても別の商品の

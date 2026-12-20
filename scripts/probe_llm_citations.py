@@ -74,7 +74,7 @@ logger = logging.getLogger("probe_llm_citations")
 
 # agy の既定モデル（--model なし）は更新で黙って動き、枠の小さい重いモデルに
 # 替わることもある（2026-10-16 に Gemini 4 Argon へ）ので明示ピンする。
-# mine_experience.DEFAULT_ANTIGRAVITY_MODEL と同じ値。ANTIGRAVITY_MODEL で上書き可。
+# 時系列で比べる計測なので、mine_experience のモデルを替えてもここは揃えない (2026-12-20)。ANTIGRAVITY_MODEL で上書き可。
 DEFAULT_ANTIGRAVITY_MODEL = "gemini-4-hydrogen-low"
 
 
