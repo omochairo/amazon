@@ -78,7 +78,7 @@ def test_success_argv_agent_and_settings(tmp_path, monkeypatch):
     # --print の直後が指示文 (間に他のフラグを挟むと agy はそれを指示文として扱う)
     assert argv[0] == "agy-fake" and argv[1] == "--print" and "prompt.txt" in argv[2]
     assert argv[argv.index("--agent") + 1] == "navi-writer"
-    assert argv[argv.index("--model") + 1] == "gemini-4-hydrogen-high"
+    assert argv[argv.index("--model") + 1] == "gemini-helium-high"
     assert argv[argv.index("--mode") + 1] == "plan"
     settings = Path(argv[argv.index("--settings") + 1])
     deny = json.loads(settings.read_text(encoding="utf-8"))["permissions"]["deny"]

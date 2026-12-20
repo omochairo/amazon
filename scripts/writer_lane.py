@@ -62,10 +62,11 @@ STATUS_BRANCH_PREFIX = "data/source-status-k8w-"
 LISTING_BRANCH_PREFIX = "data/listing-checks-k8w-"
 # 記事はあるが出典が足りない商品 (source_status の article_short) を 1 回で見直す上限 (候補供給 P1b)
 ARTICLE_RECHECKS = 10
-DEFAULT_MODEL = "gemini-4-hydrogen-high"
+# 2026-12-20 に hydrogen-high から替えた (費用が安い。同じプロンプト 2 本で検査はどちらも 100 点)
+DEFAULT_MODEL = "gemini-helium-high"
 # 出品の見比べのモデルの既定 (listing_review.LISTING_MODEL と同じ。枠の関門で見るためにここにも置く。
 # 一致はテストが確かめる)
-LISTING_MODEL_FALLBACK = "gemini-4-hydrogen-low"
+LISTING_MODEL_FALLBACK = "gemini-helium-low"
 # 出典不足で外した ASIN を選び直さない日数。素材 (34 / 57 の事前収集) は日次で増えるので短めにする
 SKIP_SOURCES_DAYS = 3
 # 枠切れの待ちの上限 (Resets in が長くても、小さな依頼は通ることがある: agy MCP の 2026-10-16 実測)

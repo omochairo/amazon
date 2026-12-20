@@ -331,7 +331,7 @@ def test_quota_wait_is_capped(lane):
 def test_mcp_quota_file_gates(lane, tmp_path, monkeypatch):
     d = tmp_path / "local" / "agy"
     d.mkdir(parents=True)
-    (d / "quota.json").write_text(json.dumps({"gemini-4-hydrogen-high": NOW.timestamp() + 60}))
+    (d / "quota.json").write_text(json.dumps({wl.DEFAULT_MODEL: NOW.timestamp() + 60}))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     w = Writer([])
     lane.run(w)

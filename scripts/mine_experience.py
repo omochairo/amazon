@@ -121,7 +121,8 @@ ANTIGRAVITY_TIMEOUT_S = 120
 # 更新で黙って動く (実測: `agy --output-format json` の応答にモデル名は入らない
 # ため、production からは何に乗っているか観測できない) ので明示ピンする。
 # 値の根拠は scripts/bench_agy_model.py の実測 (docs/ANTIGRAVITY_MODEL_BENCH.md)。
-DEFAULT_ANTIGRAVITY_MODEL = "gemini-4-hydrogen-low"
+# (2026-12-20 に hydrogen-low から helium-low へ替えた。費用のため。ベンチは helium では未実施)
+DEFAULT_ANTIGRAVITY_MODEL = "gemini-helium-low"
 
 # run 単位のサーキットブレーカー (#6602)。
 #

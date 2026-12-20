@@ -5,7 +5,7 @@
 
 backend:
 - agy (既定): Google Antigravity CLI を K8 でヘッドレスに呼ぶ。モデルは既定で
-  gemini-4-hydrogen-high (--model を省くと agy の既定が黙って変わるので必ず付ける)。
+  gemini-helium-high (--model を省くと agy の既定が黙って変わるので必ず付ける)。
   **書き手に Web を使わせない** (A3): 作業フォルダに道具を read_file だけにした
   エージェント定義 (.agents/agents/navi-writer/agent.md) を置いて --agent で呼ぶ。
   --settings の deny では search_web が止まらなかった (2026-11-14 K8 で実測)。
@@ -146,7 +146,7 @@ def write(prompt_text: str, *, workdir: str, backend: str = "agy", model: str | 
     """instruction: 「プロンプトを読んで…」の続きの文 (None なら記事 1 本を書かせる今の文)。
     num_ctx: ollama の文脈長 (None なら 65536)。agy では使わない。"""
     started = time.monotonic()
-    chosen_model = model or ("gemini-4-hydrogen-high" if backend == "agy" else "gemma4:26b-a4b-it-qat")
+    chosen_model = model or ("gemini-helium-high" if backend == "agy" else "gemma4:26b-a4b-it-qat")
     def result(ok=False, article=None, text="", error="", error_text="", usage=None, reset_s=None,
                conversation_id=None, tool_calls=None, web_calls=0):
         return WriteResult(ok, article, text, error, error_text, usage or {}, time.monotonic()-started,
