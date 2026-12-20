@@ -145,11 +145,14 @@ MATCH_COMMENT_MARKER = "toy-recall-asin-match"
 NO_MATCH_COMMENT_MARKER = "toy-recall-no-match"
 
 
-def render_match_comment(matches: list[dict], model: str) -> str:
-    """agyが一致ありと判定した候補だけをまとめる (#4320 follow-up)。
+def render_match_comment(
+    matches: list[dict], model: str, *, unsettled: list[dict] | None = None,
+) -> str:
+    """agyが一致ありと判定した候補と、照合が確定しなかった候補をまとめる (#4320 follow-up)。
 
     人間が確認するのはこのコメントだけでよいようにする — 元Issueの数十件の
-    ブランド一致一覧を全部読み直す必要が無いのが狙い。
+    ブランド一致一覧を全部読み直す必要が無いのが狙い。未確定の候補 (`unsettled`) を
+    省くと、一致分だけ対応して Issue を閉じたときに見落とすので、ここにも出す。
     """
     parts = [
         f"<!-- {MATCH_COMMENT_MARKER} -->",
@@ -172,6 +175,18 @@ def render_match_comment(matches: list[dict], model: str) -> str:
         parts.append(f"- agy判定理由: {c.get('match_reason') or '(理由なし)'}")
         parts.append(f"- 公示日: {c.get('post_date', '')} / 詳細: {c.get('url', '')}")
         parts.append("")
+    if unsettled:
+        parts += [
+            f"## ほかに照合が確定しなかった候補 {len(unsettled)} 件",
+            "",
+            f"{UNSETTLED_REASONS}**一致なしとは確定していないので、上の一致分に対応しても、"
+            "これらを確認するまでこの Issue を close しない。**",
+            "",
+            RERUN_HINT,
+            "",
+            *_unsettled_lines(unsettled),
+            "",
+        ]
     return "\n".join(parts)
 
 
@@ -182,6 +197,28 @@ SETTLED_STATUSES = frozenset({"no_articles", "answered"})
 def unsettled_candidates(candidates: list[dict]) -> list[dict]:
     """照合が確定しなかった候補。verify_status の無い古い出力も未確定に数える。"""
     return [c for c in candidates if c.get("verify_status") not in SETTLED_STATUSES]
+
+
+UNSETTLED_REASONS = (
+    "照合が確定しない理由は、空応答・timeout・形式不正、"
+    "または `match_without_asin` = agy が「一致あり」と答えたが ASIN を特定できない。"
+)
+RERUN_HINT = (
+    "agy の状態を確認し、必要なら K8 で `scripts/toy_recall_verify_cycle.sh` を再実行する "
+    "(state file を消すと同じ run を再照合する)。"
+)
+UNSETTLED_LIST_LIMIT = 20
+
+
+def _unsettled_lines(unsettled: list[dict]) -> list[str]:
+    lines = []
+    for c in unsettled[:UNSETTLED_LIST_LIMIT]:
+        title = (c.get("title") or "").replace("|", "／")
+        url = f" / 詳細: {c['url']}" if c.get("url") else ""
+        lines.append(f"- {c.get('brand', '')} — {title} ({c.get('verify_status') or 'status なし'}){url}")
+    if len(unsettled) > UNSETTLED_LIST_LIMIT:
+        lines.append(f"- … ほか {len(unsettled) - UNSETTLED_LIST_LIMIT} 件")
+    return lines
 
 
 def render_no_match_comment(total: int, model: str, *, closing: bool) -> str:
@@ -208,19 +245,13 @@ def render_unsettled_comment(total: int, unsettled: list[dict], model: str) -> s
         f"## 照合未完了: 確定しなかった候補 {len(unsettled)} 件 ({total} 件中)",
         "",
         f"`verify_toy_recall_matches.py` (agy: {model}) の照合で、一致は 0 件だったが、"
-        f"{len(unsettled)} 件は照合が確定しなかった (空応答・timeout・形式不正、"
-        "または `match_without_asin` = agy が「一致あり」と答えたが ASIN を特定できない)。"
+        f"{len(unsettled)} 件は照合が確定しなかった。{UNSETTLED_REASONS}"
         "**一致なしと確定できないので、この Issue は open のまま残す。**",
         "",
-        "agy の状態を確認し、必要なら K8 で `scripts/toy_recall_verify_cycle.sh` を再実行する "
-        "(state file を消すと同じ run を再照合する)。",
+        RERUN_HINT,
         "",
+        *_unsettled_lines(unsettled),
     ]
-    for c in unsettled[:20]:
-        title = (c.get("title") or "").replace("|", "／")
-        parts.append(f"- {c.get('brand', '')} — {title} ({c.get('verify_status', 'status なし')})")
-    if len(unsettled) > 20:
-        parts.append(f"- … ほか {len(unsettled) - 20} 件")
     return "\n".join(parts)
 
 
@@ -274,7 +305,9 @@ def _post_match_comment(args: argparse.Namespace) -> int:
         logger.warning("no open toy-recall issue found — cannot post match comment")
         return 1
 
-    body = render_match_comment(matched, args.model)
+    # 一致が付いた候補は上に出るので、残りだけを未確定として並べる
+    unsettled = unsettled_candidates([c for c in candidates if not c.get("matched_asins")])
+    body = render_match_comment(matched, args.model, unsettled=unsettled)
     if args.dry_run:
         out = pathlib.Path("_toy_recall_match_comment_preview.md")
         out.write_text(body, encoding="utf-8")
@@ -282,7 +315,8 @@ def _post_match_comment(args: argparse.Namespace) -> int:
         return 0
 
     post_issue_comment(args.repo, issue_number, body)
-    logger.info("posted match comment on #%d (%d matches)", issue_number, len(matched))
+    logger.info("posted match comment on #%d (%d matches, %d unsettled)",
+                issue_number, len(matched), len(unsettled))
     return 0
 
 
@@ -331,7 +365,7 @@ def main() -> int:
     p.add_argument(
         "--matches", default=None,
         help="verify_toy_recall_matches.py の出力。渡すと新規Issue作成の代わりに、"
-             "matched_asins が付いた候補だけを既存の open Issue にコメント追記する",
+             "matched_asins が付いた候補と照合が確定しなかった候補を、既存の open Issue にコメント追記する",
     )
     p.add_argument("--model", default="gemini-helium-high", help="--matches 使用時、コメントに記載するモデル名")
     args = p.parse_args()

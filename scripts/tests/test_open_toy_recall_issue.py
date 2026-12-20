@@ -211,3 +211,41 @@ def test_find_open_issue_number_ignores_issue_only_mentioning_marker(monkeypatch
 
     monkeypatch.setattr("scripts.open_toy_recall_issue.subprocess.run", fake_run)
     assert otri.find_open_issue_number("owner/repo") == 12
+
+
+def test_match_comment_also_lists_unsettled_candidates(tmp_path, monkeypatch):
+    # 一致分だけ対応して close すると、確定しなかった候補を見落とす
+    args, calls = _no_match_setup(tmp_path, monkeypatch, [
+        {"brand": "b", "title": "hit-legacy", "matched_asins": ["B0BD3GW7S8"]},
+        {"brand": "c", "title": "settled", "matched_asins": [], "verify_status": "answered"},
+        {"brand": "d", "title": "failed", "matched_asins": [], "verify_status": "agy_failed"},
+        {"brand": "e", "title": "no-asin", "matched_asins": [],
+         "verify_status": "match_without_asin", "url": "https://example.test/r1"},
+    ])
+    assert otri._post_match_comment(args) == 0
+    assert calls["close"] == []
+    [(_, body)] = calls["comment"]
+    matched_part, unsettled_part = body.split("## ほかに照合が確定しなかった候補 2 件")
+    assert "B0BD3GW7S8" in matched_part
+    assert "failed (agy_failed)" in unsettled_part
+    assert "no-asin (match_without_asin) / 詳細: https://example.test/r1" in unsettled_part
+    assert "hit-legacy" not in unsettled_part
+    assert "settled (answered)" not in body
+    assert "close しない" in unsettled_part
+
+
+def test_match_comment_omits_unsettled_section_when_all_settled(tmp_path, monkeypatch):
+    args, calls = _no_match_setup(tmp_path, monkeypatch, [
+        {"brand": "b", "title": "t", "matched_asins": ["B0BD3GW7S8"], "verify_status": "answered"},
+        {"brand": "c", "title": "t2", "matched_asins": [], "verify_status": "no_articles"},
+    ])
+    assert otri._post_match_comment(args) == 0
+    [(_, body)] = calls["comment"]
+    assert "確定しなかった" not in body
+
+
+def test_unsettled_list_shows_how_many_were_cut():
+    many = [{"brand": "b", "title": f"t{i}", "verify_status": "agy_failed"} for i in range(23)]
+    body = otri.render_match_comment([], "m", unsettled=many)
+    assert "候補 23 件" in body
+    assert "ほか 3 件" in body
