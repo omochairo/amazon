@@ -8,7 +8,7 @@
 設計判断:
 - ブランド一致だけでは「そのブランドの全記事」が対象になり誤検出が大きすぎる
   (#4320 の実測: 24 ブランドで記事の24%)。人力で全件 bigram 突合するのは
-  非現実的なので、判定そのものを agy (機械的・大容量入力向き、gemini-4-hydrogen-high)
+  非現実的なので、判定そのものを agy (機械的・大容量入力向き、gemini-helium-high)
   に委ねる。ただし GitHub Actions のクラウド実行からは agy を呼べない
   (認証がこの K8 ホストの aisys ユーザーのファイルベース認証に紐づく) ため、
   本スクリプトは K8 側で `fetch_toy_recalls.py` の出力 (CI artifact) を読んで
@@ -61,7 +61,7 @@ DEFAULT_INPUT = "data/analytics/toy_recall_candidates.json"
 DEFAULT_ARTICLES_GLOB = "data/articles/*.json"
 # mine_experience.py / draft_sns_reply.py と同じ既定タイムアウト。
 ANTIGRAVITY_TIMEOUT_S = 120
-DEFAULT_MODEL = "gemini-4-hydrogen-high"
+DEFAULT_MODEL = "gemini-helium-high"
 MAX_EXTRA_RETRIES = 2
 RETRY_SLEEP_SECONDS = 5
 # 40件は10〜15秒で安定して応答するが60件超は失敗し始めた実測 (2026-09-10) を受け、
