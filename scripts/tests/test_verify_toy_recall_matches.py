@@ -375,3 +375,44 @@ def test_verify_candidates_keeps_answered_when_some_asins_are_valid():
     )
     assert out[0]["matched_asins"] == ["B0BD3GW7S8"]
     assert out[0]["verify_status"] == vtrm.STATUS_ANSWERED
+
+
+def _run_main(monkeypatch, tmp_path, payload, *extra):
+    inp, out = tmp_path / "in.json", tmp_path / "out.json"
+    inp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr("sys.argv", [
+        "verify_toy_recall_matches.py", "--input", str(inp), "--out", str(out), *extra,
+    ])
+    return vtrm.main(), out
+
+
+def test_main_zero_candidates_lets_the_next_step_finish(monkeypatch, tmp_path):
+    """候補 0 件の月も出力を書く。無いと後段が落ち、同じ run を毎回やり直す。"""
+    from scripts import open_toy_recall_issue as otri
+
+    rc, out = _run_main(monkeypatch, tmp_path, {"rows_scanned": 800, "candidates": []})
+    assert rc == 0
+    assert json.loads(out.read_text(encoding="utf-8")) == {"rows_scanned": 800, "candidates": []}
+
+    def no_gh(*_a, **_k):
+        raise AssertionError("候補 0 件で gh を呼んだ")
+
+    monkeypatch.setattr("scripts.open_toy_recall_issue.subprocess.run", no_gh)
+    monkeypatch.setattr("sys.argv", [
+        "open_toy_recall_issue.py", "--matches", str(out), "--repo", "owner/repo",
+    ])
+    assert otri.main() == 0
+
+
+def test_main_rejects_input_without_candidates_list(monkeypatch, tmp_path):
+    for payload in ({}, {"candidates": None}):
+        rc, out = _run_main(monkeypatch, tmp_path, payload)
+        assert rc == 2
+        assert not out.exists()
+
+
+def test_main_does_not_write_when_filter_leaves_nothing(monkeypatch, tmp_path):
+    rc, out = _run_main(
+        monkeypatch, tmp_path, {"candidates": [{"brand": "b", "title": "t"}]}, "--brand", "無い")
+    assert rc == 0
+    assert not out.exists()
