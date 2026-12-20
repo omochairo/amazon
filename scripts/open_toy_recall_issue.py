@@ -20,7 +20,7 @@ matched_asins が付いた候補だけを「要承認」コメントとして既
 「brand_recalls には掲載 ASIN まで特定できたものだけを登録する」と決めたので、
 一致 0 件の Issue に人手の作業は残らない。何も書かずにいると、照合済みなのに
 未処理に見える Issue が開いたまま残る。ただし次のときは close しない:
-- agy が答えなかった候補がある (verify_status が answered / no_articles 以外、
+- 照合が確定しなかった候補がある (verify_status が answered / no_articles 以外、
   または verify_status の無い古い出力)。agy の故障を「一致なし」として閉じない
 - Issue に以前の一致コメントがある (人間の承認待ちを消さない)
 """
@@ -180,7 +180,7 @@ SETTLED_STATUSES = frozenset({"no_articles", "answered"})
 
 
 def unsettled_candidates(candidates: list[dict]) -> list[dict]:
-    """agy が答えなかった候補。verify_status の無い古い出力も未確定に数える。"""
+    """照合が確定しなかった候補。verify_status の無い古い出力も未確定に数える。"""
     return [c for c in candidates if c.get("verify_status") not in SETTLED_STATUSES]
 
 
@@ -205,10 +205,11 @@ def render_no_match_comment(total: int, model: str, *, closing: bool) -> str:
 def render_unsettled_comment(total: int, unsettled: list[dict], model: str) -> str:
     parts = [
         f"<!-- {NO_MATCH_COMMENT_MARKER} -->",
-        f"## 照合未完了: agy が答えなかった候補 {len(unsettled)} 件 ({total} 件中)",
+        f"## 照合未完了: 確定しなかった候補 {len(unsettled)} 件 ({total} 件中)",
         "",
         f"`verify_toy_recall_matches.py` (agy: {model}) の照合で、一致は 0 件だったが、"
-        f"{len(unsettled)} 件は agy が答えなかった (空応答・timeout・形式不正)。"
+        f"{len(unsettled)} 件は照合が確定しなかった (空応答・timeout・形式不正、"
+        "または `match_without_asin` = agy が「一致あり」と答えたが ASIN を特定できない)。"
         "**一致なしと確定できないので、この Issue は open のまま残す。**",
         "",
         "agy の状態を確認し、必要なら K8 で `scripts/toy_recall_verify_cycle.sh` を再実行する "

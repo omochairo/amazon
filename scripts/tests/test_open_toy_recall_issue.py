@@ -123,7 +123,7 @@ def test_no_match_keeps_issue_open_when_agy_did_not_answer(tmp_path, monkeypatch
     assert otri._post_match_comment(args) == 0
     assert calls["close"] == []
     [(_, body)] = calls["comment"]
-    assert "agy が答えなかった候補 2 件 (3 件中)" in body
+    assert "確定しなかった候補 2 件 (3 件中)" in body
     assert "t2" in body and "t3" in body and "t1" not in body
 
 

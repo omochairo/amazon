@@ -195,7 +195,8 @@ def parse_verify_response(text: str, valid_asins: set[str]) -> tuple[list[str], 
     """応答テキストを (一致ASINのリスト, 理由) に分解する。
 
     形式が崩れている・ASIN欄が無い・一致ASINが候補一覧に無い (幻覚)場合は
-    すべて「一致なし」に倒す (fail-closed)。
+    すべて空リストに倒す (fail-closed)。「一致: あり」なのに空になった場合の
+    区別は verify_candidates が verify_status に残す。
     """
     m = MATCH_RE.search(text or "")
     if not m or m.group(1) != "あり":
@@ -307,6 +308,9 @@ STATUS_NO_ARTICLES = "no_articles"  # 当サイトにそのブランドの記事
 STATUS_ANSWERED = "answered"        # agy が 一致: あり/なし の形式で答えた
 STATUS_AGY_FAILED = "agy_failed"    # 空応答・timeout・非ゼロ終了
 STATUS_UNPARSED = "unparsed"        # 応答はあったが 一致: 欄が無い
+# 一致: あり と答えたのに、ASIN 欄が無い・候補一覧に無い ASIN だけだった。
+# 「一致なし」ではないので決着済みにしない (issue を自動 close させない)。
+STATUS_MATCH_WITHOUT_ASIN = "match_without_asin"
 SETTLED_STATUSES = frozenset({STATUS_NO_ARTICLES, STATUS_ANSWERED})
 
 
@@ -337,6 +341,10 @@ def verify_candidates(
             c["verify_status"] = STATUS_AGY_FAILED
         elif not MATCH_RE.search(text):
             c["verify_status"] = STATUS_UNPARSED
+        elif not asins and "あり" in MATCH_RE.findall(text):
+            c["verify_status"] = STATUS_MATCH_WITHOUT_ASIN
+            logger.warning("agy は一致ありと答えたが ASIN を特定できない — 未決着として残す: %s (%s)",
+                           c.get("title", ""), c.get("brand", ""))
         else:
             c["verify_status"] = STATUS_ANSWERED
         if asins:
@@ -384,7 +392,7 @@ def main() -> int:
         return 3
     matched = [c for c in verified if c.get("matched_asins")]
     unsettled = [c for c in verified if c.get("verify_status") not in SETTLED_STATUSES]
-    logger.info("%d/%d candidates matched an ASIN (%d unsettled: agy failed / unparsed)",
+    logger.info("%d/%d candidates matched an ASIN (%d unsettled: agy failed / unparsed / match without ASIN)",
                 len(matched), len(verified), len(unsettled))
 
     data["candidates"] = verified

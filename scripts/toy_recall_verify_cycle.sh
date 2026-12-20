@@ -54,17 +54,29 @@ fi
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
 
-if ! gh run download "$RUN_ID" -R "$REPO" -n "$ARTIFACT_NAME" -D "$WORKDIR"; then
-    log "no '$ARTIFACT_NAME' artifact on run $RUN_ID (likely 0 candidates that month) — marking processed"
+# `gh run download` は「成果物が無い」も「通信エラー」も同じ終了コード 1 なので、
+# 先に一覧を引いて区別する。処理済みにしてよいのは、一覧が取れて、そこに名前が
+# 無いときだけ。それ以外の失敗は記録せず非ゼロで終わり、次の回に同じ run をやり直す
+# (リコールの見落としになるため、失敗を「候補 0 件」とみなさない)。
+if ! ARTIFACTS=$(gh api --paginate "repos/${REPO}/actions/runs/${RUN_ID}/artifacts?per_page=100" \
+    --jq '.artifacts[].name'); then
+    log "could not list artifacts of run $RUN_ID — NOT marking processed, will retry next time"
+    exit 1
+fi
+if ! grep -Fxq -- "$ARTIFACT_NAME" <<< "$ARTIFACTS"; then
+    log "no '$ARTIFACT_NAME' artifact on run $RUN_ID — marking processed"
     echo "$RUN_ID" > "$STATE_FILE"
     exit 0
+fi
+if ! gh run download "$RUN_ID" -R "$REPO" -n "$ARTIFACT_NAME" -D "$WORKDIR"; then
+    log "failed to download '$ARTIFACT_NAME' of run $RUN_ID — NOT marking processed, will retry next time"
+    exit 1
 fi
 
 CANDIDATES_JSON="$WORKDIR/toy_recall_candidates.json"
 if [ ! -f "$CANDIDATES_JSON" ]; then
-    log "downloaded artifact missing expected file — marking processed without verifying"
-    echo "$RUN_ID" > "$STATE_FILE"
-    exit 0
+    log "downloaded artifact missing expected file — NOT marking processed, will retry next time"
+    exit 1
 fi
 
 cd "$CHECKOUT_DIR"
