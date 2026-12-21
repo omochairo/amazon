@@ -369,13 +369,24 @@ def main() -> int:
         logger.error("input not found: %s", in_path)
         return 2
     data = json.loads(in_path.read_text(encoding="utf-8"))
-    candidates = data.get("candidates") or []
+    candidates = data.get("candidates")
+    if not isinstance(candidates, list):
+        # 壊れた入力を「候補 0 件」とみなさない (run が処理済みになってしまう)
+        logger.error("no candidates list in %s — broken input", in_path)
+        return 2
+    if not candidates:
+        # 候補が本当に 0 件の月。出力が無いと後段の open_toy_recall_issue.py が
+        # 「ファイルが無い」で落ち、toy_recall_verify_cycle.sh が同じ run を毎回やり直す。
+        out_path = pathlib.Path(args.out) if args.out else in_path
+        out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        logger.info("0 candidates in input — wrote %s as is", out_path)
+        return 0
     if args.brand:
         candidates = [c for c in candidates if c.get("brand") == args.brand]
     if args.limit is not None:
         candidates = candidates[: args.limit]
     if not candidates:
-        logger.info("no candidates to verify — exiting")
+        logger.info("no candidates left after --brand / --limit — exiting")
         return 0
 
     article_index = build_article_index(args.articles_glob)
