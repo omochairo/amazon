@@ -1749,6 +1749,9 @@ brands:
   # TOKOTOYZ (トコトイズ)=ライフスタイルカンパニー (東京) のホビーブランド。スクイーズ「ぷにっこ」の発売元で、
   # 同社の発表 (atpress 5875063) と公式ストアで確かめた。記事が 2 件の薄いハブなので noindex (#12978)。
   - {canonical: TOKOTOYZ, tier: B, region: JP, noindex: true, aliases: [TOKOTOYZ, TOKOTOYZ(トコトイズ), トコトイズ]}
+  # アイリスプラザ=アイリスオーヤマのグループの通販会社 (仙台市)。すべり台・トランポリンなどの室内遊具が
+  # この名義で Amazon に出ている。玩具専業ではなく、記事が 2 件の薄いハブなので noindex (#13707)。
+  - {canonical: アイリスプラザ, tier: D, region: JP, noindex: true, aliases: [アイリスプラザ, アイリスプラザ(IRIS PLAZA), IRIS PLAZA]}
   # #9819: 楽天ランキング常連のキックバイク。題名照合 (resolve_ranking_asins) のブランド判定に要る。
   # 「ゴーストライダー」にも部分一致するので、ほかのブランドに負けるよう末尾に置く
   # (brand_normalizer の fuzzy 一致は taxonomy の並び順で最初に当たったものを採る)。
