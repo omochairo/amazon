@@ -183,17 +183,6 @@
       "notes": "同シリーズ別商品の説明にて「踏んでも痛くない、軽くて安全なプラスチックブロックです。」と言及。"
     },
     {
-      "id": "src-4",
-      "name": "学研 Gakkenニューブロック はじめようバッグは何歳から？口コミ・最...",
-      "url": "https://navi.omcha.jp/products/b0bvz26952/",
-      "tier": "medium",
-      "evidence_type": "secondary",
-      "published_at": "2026-05-18",
-      "author": "メディア記事",
-      "conflict_of_interest": "none",
-      "notes": "同シリーズ他商品のレビューにて「踏んでも痛くない安全性と、成長に合わせて長く遊べる設計」と評価。"
-    },
-    {
       "id": "src-5",
       "name": "Gakkenニューブロック 公式サイト",
       "url": "https://newblock.jp/",
@@ -212,11 +201,10 @@
       "confidence": "high",
       "supporting_source_ids": [
         "src-1",
-        "src-3",
-        "src-4"
+        "src-3"
       ],
-      "cross_checked": true,
-      "notes": "メーカー公式と複数の第三者サイトで言及が一致。"
+      "cross_checked": false,
+      "notes": "商品ページと、同シリーズの別商品を扱う販売店の記載による。"
     },
     {
       "claim": "大きな作品を作るのに十分な、基本パーツが240個も含まれた大容量セットである。",
@@ -244,11 +232,10 @@
       "confidence": "high",
       "supporting_source_ids": [
         "src-1",
-        "src-4",
         "src-5"
       ],
-      "cross_checked": true,
-      "notes": "メーカー公式の記載と、他商品の検証記事で一致。"
+      "cross_checked": false,
+      "notes": "メーカー公式サイトと販売ページの記載による。"
     }
   ],
   "technical_specs": {
