@@ -52,7 +52,7 @@
               <span class="xmas-compare-title">{{ .name }}</span>
             </a>
           </th>
-          <td class="xmas-compare-price">{{ with .best_price }}¥{{ lang.FormatNumberCustom 0 . }}{{ end }}{{ with .xmas.price }}<br><span class="xmas-compare-drop">Amazon がふだんより{{ lang.FormatNumberCustom 0 .drop_yen }}円安い</span>{{ end }}</td>
+          <td class="xmas-compare-price">{{ with .best_price }}¥{{ lang.FormatNumberCustom 0 . }}{{ end }}{{ with .xmas.price }}<br><span class="xmas-compare-drop">Amazon がふだんより{{ lang.FormatNumberCustom 0 .drop_yen }}円安い</span>{{ end }}{{ if .xmas.stockout_30d }}<br><span class="xmas-mark xmas-mark--stock">在庫切れを観測</span>{{ end }}</td>
           <td>{{ if ne (printf "%v" $age) "<nil>" }}{{ partial "age_label.html" (int $age) }}{{ else }}—{{ end }}</td>
           <td>{{ with .magnet.pieces }}{{ int . }}{{ else }}—{{ end }}{{ if .magnet.mini }}<br>（ミニ）{{ end }}</td>
           <td>{{ with .magnet.unit_price }}約{{ lang.FormatNumberCustom 0 . }}円{{ else }}—{{ end }}</td>
