@@ -273,6 +273,15 @@ def test_suggest_skips_product_names_and_generic_words_12977():
     assert suggest(gsc, set())["candidates"] == []
 
 
+def test_suggest_skips_product_names_and_generic_words_13706():
+    # #13706: 登録済みブランドの商品名と、セット名・カードの一般語でブランドではない
+    words = ("スターター", "ブースター", "キュアアルカナスペシャルセット", "ピクチューブ")
+    gsc = _make_gsc(by_query=[
+        {"query": q, "impressions": 18, "clicks": 0, "ctr": 0.0, "position": 5.0} for q in words
+    ])
+    assert suggest(gsc, set())["candidates"] == []
+
+
 def test_suggest_skips_rejected_brand_exact_match_only():
     # #9362: 供給側で却下済みの brand (Ghbunuz) は大小無視の完全一致で落とす。
     # 部分一致では落とさない (短い却下名が別ブランドを巻き込まないように)
