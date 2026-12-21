@@ -599,3 +599,19 @@ def test_xmas_referred_table_says_when_empty_and_report_has_heading():
     md = f.build_report([], [event("2026-11-12", ART, "page_view", 1)], META)
     assert "### (l) クリスマスページから進んだ先での購入クリック" in md
     assert md.index("### (h)") < md.index("### (l)") < md.index("### (i)")
+
+
+def test_indoor_table():
+    """navi-brain#218 T1: (i) と同じ作りで、ページと slot だけが違う。"""
+    P = "/indoor-play/"
+    nav = [nav_row("2026-12-22", P, "nav_click", "indoor-table", 4),
+           nav_row("2026-12-22", P, "nav_click", "indoor-card-open", 5),
+           nav_row("2026-12-22", "/family-games/", "nav_click", "indoor-table", 9)]
+    got = f.table_games([click("2026-12-22", P, "indoor-card-shop", "amazon", 2)],
+                        [], nav, path=P, nav_slots=f.INDOOR_NAV_SLOTS,
+                        cta_slots=f.INDOOR_CTA_SLOTS, to_article=f.INDOOR_TO_ARTICLE)
+    text = "\n".join(got)
+    assert "| `indoor-table` | 比較表 | サイト内 | 4 |" in text
+    assert "記事へ 4（" in text and "店へ 2（" in text
+    assert "`indoor-card-open` はたたみを閉じる" in text and "games-" not in text
+    assert f.page_type(P) == "室内遊具" and f.slot_group("indoor-card-shop") == "特集・一覧"
