@@ -177,6 +177,14 @@ def main() -> int:
         return 1
     logger.info("parsed %d recall rows", len(rows))
 
+    # 一覧は過去分の累計なので、検証済みを除く前の一致は毎月 80 件以上ある (2026-12 時点)。
+    # 0 件なら、区分名の変更やブランド表の破損で絞り込みが壊れている。成功で終わると
+    # 「リコール候補なし」として後段が処理済みにするので、ここで落として気付けるようにする。
+    if not parse_candidates(html, forms, set()):
+        logger.error("%d rows parsed but no brand matched even before excluding verified ids "
+                     "— filter is broken (category names / brand taxonomy?)", len(rows))
+        return 1
+
     candidates = parse_candidates(html, forms, verified)
     logger.info("%d brand-matched candidates (excluding %d verified)", len(candidates), len(verified))
 
