@@ -43,7 +43,9 @@
   {{- with index site.Data.features "family-games" }}{{ if and .items .games_page }}{{ $games = true }}{{ end }}{{ end -}}
   {{- $indoor := false -}}
   {{- with index site.Data.features "indoor-play" }}{{ if and .items .indoor_page }}{{ $indoor = true }}{{ end }}{{ end -}}
-  {{- if or $themes $games $indoor }}
+  {{- $magnet := false -}}
+  {{- with index site.Data.features "magnet-blocks" }}{{ if and .items .magnet_page }}{{ $magnet = true }}{{ end }}{{ end -}}
+  {{- if or $themes $games $indoor $magnet }}
   <div class="explore-links-group">
     <h3 class="explore-links-label">テーマから</h3>
     <div class="tag-chips">
@@ -62,6 +64,13 @@
       <span class="tag-chip is-current" aria-current="page">体を動かす室内遊具</span>
       {{- else }}
       <a class="tag-chip" href="{{ "indoor-play/" | relURL }}">体を動かす室内遊具</a>
+      {{- end }}
+      {{- end }}
+      {{- if $magnet }}
+      {{- if eq $.RelPermalink ("magnet-blocks/" | relURL) }}
+      <span class="tag-chip is-current" aria-current="page">マグネットブロック</span>
+      {{- else }}
+      <a class="tag-chip" href="{{ "magnet-blocks/" | relURL }}">マグネットブロック</a>
       {{- end }}
       {{- end }}
     </div>

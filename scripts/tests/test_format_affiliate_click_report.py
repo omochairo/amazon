@@ -615,3 +615,13 @@ def test_indoor_table():
     assert "記事へ 4（" in text and "店へ 2（" in text
     assert "`indoor-card-open` はたたみを閉じる" in text and "games-" not in text
     assert f.page_type(P) == "室内遊具" and f.slot_group("indoor-card-shop") == "特集・一覧"
+
+
+def test_magnet_table():
+    P = f.MAGNET_PATH
+    got = f.table_games([click("2026-12-22", P, "magnet-card-shop", "amazon", 2)], [],
+                        [nav_row("2026-12-22", P, "nav_click", "magnet-table", 4)], path=P,
+                        nav_slots=f.MAGNET_NAV_SLOTS, cta_slots=f.MAGNET_CTA_SLOTS, to_article=f.MAGNET_TO_ARTICLE)
+    text = "\n".join(got)
+    assert "| `magnet-table` | 比較表 | サイト内 | 4 |" in text and "店へ 2（" in text
+    assert f.page_type(P) == "マグネットブロック" and f.slot_group("magnet-card-shop") == "特集・一覧"

@@ -280,6 +280,28 @@
   {{- end -}}
 {{- end }}
 
+{{- /* --- マグネットブロック (navi-brain#218): 磁石ブロックの商品 → /magnet-blocks/ の同じ形の節。
+       front matter の magnet_blocks は build_post.py が magnet_blocks_page.kind_of で書く */ -}}
+{{- with .Params.magnet_blocks -}}
+  {{- $mk := . -}}
+  {{- with index site.Data.features "magnet-blocks" -}}
+    {{- if and .items .magnet_page -}}
+      {{- $mHref := "/magnet-blocks/" -}}
+      {{- range .magnet_page.kinds }}{{ if eq .key $mk }}{{ $mHref = printf "/magnet-blocks/#magnet-%s" $mk }}{{ end }}{{ end }}
+<aside class="hub-banner" aria-label="マグネットブロックを比べる">
+  <a class="hub-banner-link" href="{{ $mHref | relURL }}">
+    <span class="hub-banner-icon" aria-hidden="true">🧲</span>
+    <span class="hub-banner-text">
+      <span class="hub-banner-title">マグネットブロック {{ len .items }}件の比較</span>
+      <span class="hub-banner-meta">形・ピース数・1ピースあたりの値段で比べる</span>
+    </span>
+    <span class="hub-banner-cta" aria-hidden="true">比べて選ぶ →</span>
+  </a>
+</aside>
+    {{- end -}}
+  {{- end -}}
+{{- end }}
+
 {{- /* --- Age hub banner (#2687 柱1): サテライト商品 → 年齢別 category hub
        (/toys-age-N/) への逆リンク。age_min_months から単一 bucket を計算し該当する
        1 つの年齢 hub へ送る (build_category_hubs.py の AGE_HUBS と同じ境界・最小年齢

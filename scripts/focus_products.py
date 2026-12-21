@@ -86,6 +86,10 @@ def _pages(d: Path, today: dt.date) -> list[dict[str, Any]]:
     if ind:
         out.append({"key": "indoor-play", "kind": "gift", "label": ind.get("label") or "体を動かす室内遊具",
                     "url": "/indoor-play/", "due": "", "items": ind.get("items") or []})
+    mag = _load(d, "magnet-blocks")
+    if mag:
+        out.append({"key": "magnet-blocks", "kind": "gift", "label": mag.get("label") or "マグネットブロック",
+                    "url": "/magnet-blocks/", "due": "", "items": mag.get("items") or []})
     return out
 
 

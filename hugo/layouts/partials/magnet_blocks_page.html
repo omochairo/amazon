@@ -1,0 +1,110 @@
+{{- /*
+  magnet_blocks_page.html — マグネットブロック /magnet-blocks/ の本文 (navi-brain#218)。
+
+  入力 (dict):
+    .page : Page (.Content = content/magnet-blocks.md の本文。選び方の節に入れる)
+    .data : magnet-blocks.json (build_category_hubs.py → scripts/magnet_blocks_page.py)
+
+  並び: 結論 (形ごとの件数・予算と、節へのリンク) → 形ごとに [手持ちとつながるか・比較表・カード] → 選び方 → よくある質問 → 選び方の基準
+  カードはクリスマスページの xmas_card.html を共用し、計測の slot は magnet-* にする。
+*/ -}}
+{{- $page := .page -}}
+{{- $data := .data -}}
+{{- $ip := $data.magnet_page | default dict -}}
+{{- $items := $data.items -}}
+
+<section class="xmas-answer" aria-label="このページの結論">
+  <p class="xmas-answer-season">マグネットブロック{{ len $items }}件を、形別にピース数・1ピースあたりの値段・対象年齢で比べました（価格は毎日更新）</p>
+  <ul class="xmas-answer-points">
+    {{- range $ip.kinds }}
+    <li><a href="#magnet-{{ .key }}">{{ .emoji }} {{ .label }}</a>: {{ .count }}件{{ with .median_price }}／予算の目安 約{{ lang.FormatNumberCustom 0 . }}円{{ end }}</li>
+    {{- end }}
+  </ul>
+</section>
+
+{{- range $ki, $k := $ip.kinds }}
+{{- $rows := where $items "kind" $k.key }}
+<section class="games-band" id="magnet-{{ $k.key }}" aria-labelledby="magnet-{{ $k.key }}-title">
+  <h2 id="magnet-{{ $k.key }}-title">{{ $k.label }} {{ len $rows }}件の比較</h2>
+  {{- if eq $ki 0 }}
+  <p class="xmas-table-note">表は横にスクロールできます。ピース数は、商品の情報に書いてあるものだけ載せています。「—」は確認できなかった項目です。1ピースあたりの値段は、最安値をピース数で割った目安です。</p>
+  {{- end }}
+  <p><strong>手持ちとつながるか:</strong> {{ $k.connect }}{{ with $k.sources }}（出典: {{ range $i, $s := . }}{{ if $i }}・{{ end }}<a href="{{ $s.url }}" target="_blank" rel="noopener">{{ $s.label }}</a>{{ end }}）{{ end }}</p>
+  <div class="xmas-table-scroll" tabindex="0" role="region" aria-label="{{ $k.label }}の比較表（横にスクロールできます）">
+    <table class="xmas-compare">
+      <thead>
+        <tr>
+          <th scope="col">順位・商品</th>
+          <th scope="col">最安値</th>
+          <th scope="col">対象年齢</th>
+          <th scope="col">ピース数</th>
+          <th scope="col">1ピース<br>あたり</th>
+          <th scope="col">知育スコア</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{- range $rows }}
+        {{- $age := index . "age_min_months" }}
+        <tr>
+          <th scope="row" class="xmas-compare-name">
+            <a class="xmas-compare-link" href="{{ .url_internal }}" data-nav-slot="magnet-table">
+              <span class="xmas-compare-head"><span class="xmas-compare-rank">{{ .rank }}</span>{{ with .image }}<img src="{{ . }}" alt="" loading="lazy" decoding="async" width="56" height="56">{{ end }}</span>
+              <span class="xmas-compare-title">{{ .name }}</span>
+            </a>
+          </th>
+          <td class="xmas-compare-price">{{ with .best_price }}¥{{ lang.FormatNumberCustom 0 . }}{{ end }}{{ with .xmas.price }}<br><span class="xmas-compare-drop">Amazon がふだんより{{ lang.FormatNumberCustom 0 .drop_yen }}円安い</span>{{ end }}{{ if .xmas.stockout_30d }}<br><span class="xmas-mark xmas-mark--stock">在庫切れを観測</span>{{ end }}</td>
+          <td>{{ if ne (printf "%v" $age) "<nil>" }}{{ partial "age_label.html" (int $age) }}{{ else }}—{{ end }}</td>
+          <td>{{ with .magnet.pieces }}{{ int . }}{{ else }}—{{ end }}{{ if .magnet.mini }}<br>（ミニ）{{ end }}</td>
+          <td>{{ with .magnet.unit_price }}約{{ lang.FormatNumberCustom 0 . }}円{{ else }}—{{ end }}</td>
+          <td class="xmas-compare-num">{{ with .ivs_100 }}{{ int . }}{{ end }}</td>
+        </tr>
+        {{- end }}
+      </tbody>
+    </table>
+  </div>
+  {{- /* 40 件ぶんのカードを全部並べるとスマホで約 3.2 万 px になるので、カードは上位だけ。残りは表から記事へ */}}
+  <h3>{{ $k.label }}の上位{{ len (first 3 $rows) }}件の口コミと特徴</h3>
+  <ol class="xmas-cards">
+    {{- range first 3 $rows }}
+    {{- partial "xmas_card.html" (dict "item" . "label" $k.label "slot" "magnet" "idp" (printf "magnet-%s-item-" $k.key) "open" (and (eq $ki 0) (eq (int .rank) 1))) }}
+    {{- end }}
+  </ol>
+</section>
+{{- end }}
+
+<section class="xmas-guide" id="magnet-guide" aria-labelledby="magnet-guide-title">
+  <h2 id="magnet-guide-title">買う前に確かめること</h2>
+  <div class="xmas-guide-body">
+    {{ $page.Content }}
+  </div>
+</section>
+
+{{- with $ip.faq }}
+<section class="xmas-faq" id="magnet-faq" aria-labelledby="magnet-faq-title">
+  <h2 id="magnet-faq-title">よくある質問</h2>
+  {{- range . }}
+  <div class="xmas-faq-item">
+    <h3>Q. {{ .q }}</h3>
+    <p>{{ .a }}</p>
+    {{- with .links }}
+    <p class="xmas-faq-links">{{ range $i, $l := . }}{{ if $i }}・{{ end }}<a href="{{ $l.url }}">{{ $l.label }}</a>{{ end }}</p>
+    {{- end }}
+  </div>
+  {{- end }}
+  {{- $qa := slice }}
+  {{- range . }}{{ $qa = $qa | append (dict "@type" "Question" "name" .q "acceptedAnswer" (dict "@type" "Answer" "text" .a)) }}{{ end }}
+  <script type="application/ld+json">
+{{ dict "@context" "https://schema.org" "@type" "FAQPage" "mainEntity" $qa | jsonify (dict "indent" "  ") | safeJS }}
+  </script>
+</section>
+{{- end }}
+
+<section class="xmas-basis" aria-labelledby="magnet-basis-title">
+  <h2 id="magnet-basis-title">このページの選び方の基準</h2>
+  <ul>
+    <li>当サイトに記事のある商品から、磁石でつなげて形を作るブロックを選び、形は商品画像と商品名で分けています。1種類の形だけを足す買い足し用のパーツと、交換用のボールは入れていません。</li>
+    <li>順位は形の中での順です。楽天のおもちゃランキングに直近30日で3日以上入った売れ筋を先に、残りは<a href="/about-score/">知育スコア</a>（教育効果・安全性・長く遊べる・コスパの4軸）の高い順に並べています。1つのメーカーに偏らないよう、形ごとにメーカーあたりの件数を絞っています。</li>
+    <li>評価された点・気になる点は、各商品の記事が集めた購入者の声・レビュー記事・メーカーの情報の要約です。</li>
+  </ul>
+  <p class="ranking-disclaimer">※ 知育スコアと価格は集計時点のものです。価格・在庫・配送日はリンク先で必ずご確認ください。このページの店へのリンクには、Amazon アソシエイト・楽天アフィリエイト・バリューコマースの広告を含みます。</p>
+</section>

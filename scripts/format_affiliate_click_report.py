@@ -17,6 +17,7 @@ Actions のログ・job summary には出さない (workflow 23 の冒頭を参�
   (h) クリスマスページ (/xmas-age-N/) の押された位置と、ページごとの記事へ・店へ (navi-brain#214)
   (i) 家族で遊べるゲーム (/family-games/) の押された位置と、記事へ・店へ (navi-brain#216)
   (m) 体を動かす室内遊具 (/indoor-play/) の押された位置と、記事へ・店へ (navi-brain#218)
+  (n) マグネットブロック (/magnet-blocks/) の押された位置と、記事へ・店へ (navi-brain#218)
   (k) 記事のセクション (H2) の到達と、購入クリックの直前のセクション (navi-brain#165 R0)
   (l) クリスマスページから直接進んだページでの購入クリック (navi-brain#169 対策 5。(h) の直後に出す)
 
@@ -111,10 +112,20 @@ INDOOR_NAV_SLOTS = (
 INDOOR_CTA_SLOTS = (("indoor-card-shop", "カード → 店"),)
 INDOOR_TO_ARTICLE = ("indoor-table", "indoor-card-article")
 
+# navi-brain#218: マグネットブロック。hugo/layouts/partials/magnet_blocks_page.html の slot
+MAGNET_PATH = "/magnet-blocks/"
+MAGNET_NAV_SLOTS = (
+    ("magnet-table", "比較表"),
+    ("magnet-card-article", "カード → 記事"),
+    ("magnet-card-open", "カードの「〜を見る」を開く"),
+)
+MAGNET_CTA_SLOTS = (("magnet-card-shop", "カード → 店"),)
+MAGNET_TO_ARTICLE = ("magnet-table", "magnet-card-article")
+
 NETWORKS = ("amazon", "rakuten", "yahoo")
 
 PAGE_TYPES = ("記事", "ランキング", "予算別", "おトク", "値下げ", "診断", "年齢別",
-              "クリスマス", "家族で遊べるゲーム", "室内遊具", "テーマ別", "タグ", "ブランド", "トップ", "その他")
+              "クリスマス", "家族で遊べるゲーム", "室内遊具", "マグネットブロック", "テーマ別", "タグ", "ブランド", "トップ", "その他")
 _ARTICLE_RE = re.compile(r"^/products/([a-z0-9]{10})/", re.IGNORECASE)
 
 SLOT_GROUPS = ("記事の購入ボタン", "在庫表", "価格カード", "追従バー", "特集・一覧", "その他")
@@ -148,6 +159,8 @@ def page_type(path: str) -> str:
         return "家族で遊べるゲーム"
     if first == "indoor-play":  # navi-brain#218 T1
         return "室内遊具"
+    if first == "magnet-blocks":  # navi-brain#218
+        return "マグネットブロック"
     if first.endswith("-toys"):
         return "テーマ別"
     if first == "tags":
@@ -173,7 +186,7 @@ def slot_group(slot: str) -> str:
     if s == "sticky":
         return "追従バー"
     if s.startswith("list-card") or s.startswith("ranking") or s.startswith("xmas-") or s.startswith("games-") \
-            or s.startswith("indoor-"):
+            or s.startswith(("indoor-", "magnet-")):
         return "特集・一覧"
     return "その他"
 
@@ -748,7 +761,7 @@ def build_report(clicks: list[dict], events: list[dict], meta: dict, *,
     out += table_page_type_slot(s_clicks)
     out += ["", f"### (d) 週ごとの推移 (直近 {trend_weeks} 週)", "",
             "記事の購入ボタン = `buy-*`・`buy-box` / 価格カード = `price-*` / "
-            "特集・一覧 = `list-card*`・`ranking*`・`xmas-*`・`games-*`・`indoor-*`。記事のクリック率 = 記事ページの"
+            "特集・一覧 = `list-card*`・`ranking*`・`xmas-*`・`games-*`・`indoor-*`・`magnet-*`。記事のクリック率 = 記事ページの"
             " affiliate_click ÷ 記事ページの page_view", ""]
     out += table_weekly(clicks, events, fetched_start, end, trend_weeks)
     out += ["", "### (e) 診断の流れ (診断ページの分)", ""]
@@ -775,6 +788,9 @@ def build_report(clicks: list[dict], events: list[dict], meta: dict, *,
     out += ["", f"### (m) 体を動かす室内遊具 (`{INDOOR_PATH}`)", ""]
     out += table_games(s_clicks, s_events, s_nav, path=INDOOR_PATH, nav_slots=INDOOR_NAV_SLOTS,
                        cta_slots=INDOOR_CTA_SLOTS, to_article=INDOOR_TO_ARTICLE)
+    out += ["", f"### (n) マグネットブロック (`{MAGNET_PATH}`)", ""]
+    out += table_games(s_clicks, s_events, s_nav, path=MAGNET_PATH, nav_slots=MAGNET_NAV_SLOTS,
+                       cta_slots=MAGNET_CTA_SLOTS, to_article=MAGNET_TO_ARTICLE)
     if repo_root is not None:
         import article_type_report  # navi-brain#165 T7
         out += ["", "### (j) 記事の型ごとの成果 (検索 → page_view → 購入クリック)", ""]

@@ -101,6 +101,13 @@
         {{- end }}
       {{- end }}
     {{- end }}
+    {{- if eq $g.slug "blocks" }}
+      {{- with index site.Data.features "magnet-blocks" }}
+        {{- if and .items .magnet_page }}
+          {{- $children = slice (dict "name" "マグネットブロック（形別の比較）" "count" 0 "url" "/magnet-blocks/") | append $children }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
     {{- $groups = $groups | append (dict "emoji" $g.emoji "name" $g.name "slug" $g.slug "children" $children) }}
   {{- end }}
 {{- end }}
