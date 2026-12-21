@@ -1,0 +1,13 @@
+{{- /*
+  magnet_blocks_links.html (navi-brain#218 のサイト内リンク)
+  「マグネットブロック」(/magnet-blocks/) への 1 行の案内。データが無い日は何も出さない。
+  呼び出し元: 年齢 hub (feature.html: 3・4〜5 歳)・磁石ブロックのタグのページ (term.html)。
+*/ -}}
+{{- with index site.Data.features "magnet-blocks" }}
+{{- if and .items .magnet_page }}
+<p class="games-callout">
+  <span class="games-callout-label">🧲 磁石のブロックを選ぶなら</span>
+  <a data-nav-slot="magnet-link" href="{{ "magnet-blocks/" | relURL }}">マグネットブロック{{ len .items }}件を形とピース数で比べる</a>
+</p>
+{{- end }}
+{{- end }}

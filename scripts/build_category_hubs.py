@@ -1367,7 +1367,7 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
         raw_root: Path | None = None,
         age_max_per_brand: int = 0, history_path: Path | None = None,
         today: date | None = None, xmas: bool = True, birthday: bool = True, family_games: bool = True,
-        indoor_play: bool = True,
+        indoor_play: bool = True, magnet_blocks: bool = True,
         ip_hubs: list[str] | None = None,
         narrative_dir: Path | None = None,
         price_watch_dir: Path | None = None,
@@ -1471,7 +1471,7 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     counts["new_arrivals_top"] = len(top_payload)
     raw_index = theme_raw  # テーマの節で読んだ記事 JSON を使い回す (全記事の 2 回読みを避ける)
-    if raw_index is None and (xmas or birthday or ip_hubs or family_games or indoor_play):
+    if raw_index is None and (xmas or birthday or ip_hubs or family_games or indoor_play or magnet_blocks):
         import ip_hubs as iph
         raw_index = iph.load_raw_articles(articles_dir)
     xmas_ordered: dict[str, list] = {}
@@ -1493,11 +1493,17 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
                             raw_index=raw_index, price_watch_dir=price_watch_dir,
                             price_history_dir=price_history_dir, raw_root=raw_root,
                             per_asin_dir=per_asin_dir)
-    if indoor_play:
-        _write_indoor_play(records, mm_index, out_hugo, generated_at, counts,
-                           ranking_history=ranking_history, today=today, raw_index=raw_index,
-                           price_watch_dir=price_watch_dir, price_history_dir=price_history_dir,
-                           raw_root=raw_root, per_asin_dir=per_asin_dir)
+    if indoor_play or magnet_blocks:
+        # navi-brain#218: 種類・形ごとに仕様で比べるページ (作りが同じなので書き出しは共用)
+        import indoor_play_page
+        import magnet_blocks_page
+        for on, module, section in ((indoor_play, indoor_play_page, "indoor_page"),
+                                    (magnet_blocks, magnet_blocks_page, "magnet_page")):
+            if on:
+                _write_kind_page(module, section, records, mm_index, out_hugo, generated_at, counts,
+                                 ranking_history=ranking_history, today=today, raw_index=raw_index,
+                                 price_watch_dir=price_watch_dir, price_history_dir=price_history_dir,
+                                 raw_root=raw_root, per_asin_dir=per_asin_dir)
     if family_games:
         # navi-brain#211 R2: シリーズの型違いを比べるページ (scripts/series_compare.py)。
         # hub_index には入れない (/family-games/ と同じ。ハブどうしの相互リンクを押し出さない)
@@ -1799,12 +1805,11 @@ def _write_family_games(records, mm_index, brand_index, out_hugo: Path, generate
             logger.info("%s %s: %d items", fg.PAGE_KEY, band["label"], band["count"])
 
 
-def _write_indoor_play(records, mm_index, out_hugo: Path, generated_at: str, counts: dict[str, int], *,
-                       ranking_history, today, raw_index: dict[str, dict[str, Any]],
-                       price_watch_dir: Path | None = None, price_history_dir: Path | None = None,
-                       raw_root: Path | None = None, per_asin_dir: Path | None = None) -> None:
-    """navi-brain#218 T1: 体を動かす室内遊具 /indoor-play/ の JSON を書く (scripts/indoor_play_page.py)。"""
-    import indoor_play_page as ip
+def _write_kind_page(ip, section: str, records, mm_index, out_hugo: Path, generated_at: str,
+                     counts: dict[str, int], *, ranking_history, today, raw_index: dict[str, dict[str, Any]],
+                     price_watch_dir: Path | None = None, price_history_dir: Path | None = None,
+                     raw_root: Path | None = None, per_asin_dir: Path | None = None) -> None:
+    """navi-brain#218: /indoor-play/・/magnet-blocks/ の JSON を書く (ip = そのページの module)。"""
     import market_prices
     import product_image
     extras: dict[str, Any] = {k: v for k, v in (("price_watch_dir", price_watch_dir),
@@ -1825,7 +1830,7 @@ def _write_indoor_play(records, mm_index, out_hugo: Path, generated_at: str, cou
         logger.warning("%s: not built (%s)", ip.PAGE_KEY, payload["skipped"])
     else:
         logger.info("%s: %d items (%s)", ip.PAGE_KEY, payload["count"],
-                    ", ".join(f"{k['key']}={k['count']}" for k in payload["indoor_page"]["kinds"]))
+                    ", ".join(f"{k['key']}={k['count']}" for k in payload[section]["kinds"]))
 
 
 def write_xmas_type_weights(articles_dir: Path, out_path: Path = XMAS_TYPE_WEIGHTS_PATH, *,

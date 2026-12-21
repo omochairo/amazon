@@ -43,6 +43,10 @@
 {{- if and (eq $kind "tags") (in (slice "室内遊具" "トランポリン" "ジャングルジム" "すべり台" "ロディ" "ホッピング") .Title) }}
 {{- partial "indoor_play_links.html" . }}
 {{- end }}
+{{- /* navi-brain#218: 磁石ブロックのタグのページから /magnet-blocks/ へ */ -}}
+{{- if and (eq $kind "tags") (in (slice "マグネットブロック" "マグ・フォーマー" "マグフォーマー" "磁石ブロック" "マグビルド" "マグネットタイル" "マグネット" "ピタゴラス") .Title) }}
+{{- partial "magnet_blocks_links.html" . }}
+{{- end }}
 
 {{- /* navi-brain#209: ブランドページの最安値は、このページに並ぶ商品カードと同じ
        「今の最安値」(partials/cheapest_price.html) の最小値。brand_hub.json の
