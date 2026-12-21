@@ -138,3 +138,8 @@ def test_one_tatami_when_no_dimensions():
     recs, raw = _many()
     p = _build(recs, raw, items={"G000": {"features": ["一畳以内に置けるコンパクト設計。"]}})
     assert p["items"][0]["indoor"]["size"] == "1畳に収まる"
+
+
+def test_soft_block_name_with_athletic_first():
+    # 「アスレチックソフトブロック」のように語の順が逆の商品名も拾う
+    assert ip.kind_of(_raw("ふやせるアスレチックソフトブロック")).key == "soft"
