@@ -55,6 +55,7 @@ def test_kind(name, asin, want):
 @pytest.mark.parametrize("name,full,other,want", [
     ("Jasonwell 108pcs マグネットブロック", "", [], 108),
     ("PicassoTiles 333ピース", "", [], 333),
+    ("マグネットブロック 100pcsセット", "", [], 100),
     ("ラウンドハウス", "", ["対象年齢3歳以上", "8種40パーツ入り"], 40),
     ("Vexolite", "", ["マグネット内蔵", "150ピース入り", "光るブロック3個付き"], 150),
     ("Tegu Pip 1~99歳用", "", ["対象年齢:1歳以上"], None),
@@ -83,7 +84,7 @@ def test_payload_groups_caps_brand_and_computes_unit_price():
     p = _build(_many())
     kinds = {k["key"]: k["count"] for k in p["magnet_page"]["kinds"]}
     assert list(kinds) == ["panel", "frame"]
-    assert kinds["panel"] == 8  # KitWell 4 + CONNETIX 3 で足りない 1 件は、外した KitWell から戻す
+    assert kinds["panel"] == 8  # KitWell 3 + CONNETIX 3 で足りない 2 件は、外した KitWell から戻す
     assert kinds["frame"] == 6
     first = p["items"][0]
     assert first["magnet"]["pieces"] == 60 and first["magnet"]["unit_price"] == 100
@@ -92,8 +93,9 @@ def test_payload_groups_caps_brand_and_computes_unit_price():
 
 def test_brand_cap_prefers_other_makers():
     items = _many() + [(f"X{i:09d}", f"magna-tiles セット{i} {40 + i}ピース", 50 - i, 9000, "Magna-Tiles") for i in range(3)]
+    items += [("Y000000001", "Magna-Tiles 32ピース", 40, 9000, "B")]
     panel = [e["name"] for e in _build(items)["items"] if e["kind"] == "panel"]
-    assert len(panel) == 8 and sum("マグビルド" in n for n in panel) == 4
+    assert len(panel) == 8 and sum("マグビルド" in n for n in panel) == 3
 
 
 def test_contained_name_is_a_different_product():
@@ -102,6 +104,17 @@ def test_contained_name_is_a_different_product():
                        ("Q000000002", "ピタゴラス BASIC ボールコースターサウンド", 59, 5000, "ピープル"),
                        ("Q000000003", "ピタゴラス BASIC ボールコースター", 58, 3000, "ピープル")]
     assert [e["asin"] for e in _build(items)["items"] if e["kind"] == "pythagoras"] == ["Q000000001", "Q000000002"]
+
+
+def test_maker_absorbs_spelling():
+    """実データの表記ゆれ。まとまらないと 1 社の上限が効かない (12-21 に板の形 8 件中 6 件が 1 社になった)。"""
+    kit = {mb._maker(_raw("マグビルド セット", brand=b)) for b in ("KitWell", "KitWell (キットウェル)", "キットウェル")}
+    mag = {mb._maker(_raw("マグ・フォーマー", brand=b)) for b in ("ボーネルンド", "ボーネルンド(BorneLund)", "マグフォーマー")}
+    pic = {mb._maker(_raw(n, brand="PicassoTiles")) for n in ("PicassoTiles 333ピース", "ピカソタイルズ 60ピース")}
+    assert len(kit) == len(mag) == len(pic) == 1
+    assert mb._maker(_raw("x", brand="Jasonwell")) == mb._maker(_raw("y", brand="Jasonwell"))
+    assert mb._maker(_raw("x", brand="Jasonwell")) != mb._maker(_raw("x", brand="Gemmicc"))
+    assert mb._maker(_raw("x", brand="未知のA")) != mb._maker(_raw("x", brand="未知のB"))
 
 
 def test_too_few_items_builds_nothing():

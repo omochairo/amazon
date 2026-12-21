@@ -30,7 +30,7 @@ PAGE_URL = "/magnet-blocks/"
 LABEL = "マグネットブロック"
 # 形ごとの上限。全部並べると 80 件を超えて長くなるので、比べる相手の多い板・骨組み・ピタゴラスを厚くする
 MAX_PER_KIND = {"panel": 8, "frame": 8, "pythagoras": 8, "cube": 6, "stick": 5, "wood": 5}
-MAX_PER_BRAND = 4     # 1 社だけの節にしない (足りなければ外した分を戻す)
+MAX_PER_BRAND = 3     # 1 社だけの節にしない (足りなければ外した分を戻す)
 MIN_PER_KIND = 2
 MIN_ITEMS = 12
 
@@ -41,7 +41,7 @@ KINDS: tuple[PlayType, ...] = (
     PlayType("pythagoras", "🏠", "ピタゴラス", (r"ピタゴラス(?!イッチ)",)),
     PlayType("cube", "🧊", "立方体", (r"マジキューブ|magicube|ピタコロ",)),
     PlayType("stick", "🦴", "棒と玉", (r"スマートマックス|smartmax|ジオマグ|ゲオマグ|geomag",)),
-    PlayType("wood", "🪵", "木のブロック", (r"tegu|テグ(?=ポケット|\s|$)",)),
+    PlayType("wood", "🪵", "木のブロック", (r"tegu|テグ(?=ポケット|\d|\s|$)",)),
 )
 # 「手持ちとつながるか」。メーカーの公式ページに書いてあることだけ (2026-12-21 に確認)。
 # 公式に書いていない組み合わせは「確認できていない」と書き、つながる・つながらないを言わない。
@@ -95,7 +95,7 @@ _EXCLUDE_RE = re.compile(
     r"ひし形|三角形|四角形|五角形|六角形|正方形|長方形|車輪パーツ|拡張|交換用|ボールパック|idea ?book|アイデアブック"
     r"|ハリネズミ|レースカー|お絵描き|おえかき|ボード|ホイール|シェイプ|ジオメトリパック")
 
-_PIECES_RE = re.compile(r"(?<![\d.])(\d{1,3})\s*(?:ピース|pcs?\b|パーツ|個入り|個(?=[\s)）\]］、。]|セット|$)|キューブ|点セット|-?piece)")
+_PIECES_RE = re.compile(r"(?<![\d.])(\d{1,3})\s*(?:ピース|pcs?(?![a-z])|パーツ|個入り|個(?=[\s)）\]］、。]|セット|$)|キューブ|点セット|-?piece)")
 # 記事の仕様の「8種40パーツ入り」「150ピース入り」。「光るブロック3個付き」のような付属の数は読まない
 _PIECES_SPEC_RE = re.compile(r"(?<![\d.])(\d{1,3})\s*(?:ピース|パーツ|キューブ|pcs)")
 
@@ -104,18 +104,24 @@ def kind_of(raw: dict[str, Any], asin: str | None = None) -> PlayType | None:
     """ブロックの形。マグネットブロックでない・形を確かめていない物は None。"""
     product = _product(raw)
     name = _norm(product.get("name"))
-    if _EXCLUDE_RE.search(name):
-        return None
     key = _BY_ASIN.get(asin or str(product.get("asin") or ""))
     if key:
         return _BY_KEY[key]
+    if _EXCLUDE_RE.search(name):
+        return None
     hits = [k for k, pat in _KIND_RE if pat.search(name)]
     return hits[0] if hits else None
+
+
+# 記事の仕様の数が、メーカー公式の数 (Tegu Daredevil は 8) と合わない商品。数を出さない
+_PIECES_UNSURE = frozenset({"B00U0SXNP6"})
 
 
 def pieces_of(raw: dict[str, Any], amazon_item: dict[str, Any] | None = None) -> int | None:
     """ピース数。商品名 → 記事の仕様の順に、書いてあるものだけ。"""
     product = _product(raw)
+    if product.get("asin") in _PIECES_UNSURE:
+        return None
     for s in (product.get("name"), product.get("name_full"), (amazon_item or {}).get("title")):
         m = _PIECES_RE.search(_norm(s))
         if m and int(m.group(1)) >= 6:
@@ -166,7 +172,15 @@ def _maker(raw: dict[str, Any]) -> str:
     p = _product(raw)
     if re.search(r"マグ・?フォーマー|magformers", _norm(p.get("name"))):
         return "magformers"
-    return _norm(normalize_brand(p.get("brand") or "") or p.get("brand"))
+    # 「KitWell (キットウェル)」「キットウェル」のように表記が割れるので、分かるメーカーは商品名でまとめる
+    if "マグビルド" in _norm(p.get("name")):
+        return "kitwell"
+    if re.search(r"picasso ?tiles|ピカソタイル", _norm(p.get("name"))):
+        return "picassotiles"
+    brand = str(p.get("brand") or "")
+    hit = normalize_brand(brand)
+    # 辞書に無いブランドの canonical は全部「ノーブランド」になるので、書いてある名前で分ける
+    return _norm(brand if hit.match_type == "unknown" else hit.canonical)
 
 
 def _cap(items: list, raw_index: dict[str, dict[str, Any]], limit: int) -> list:

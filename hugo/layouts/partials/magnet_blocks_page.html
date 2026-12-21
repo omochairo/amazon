@@ -62,8 +62,10 @@
       </tbody>
     </table>
   </div>
+  {{- /* 40 件ぶんのカードを全部並べるとスマホで約 3.2 万 px になるので、カードは上位だけ。残りは表から記事へ */}}
+  <h3>{{ $k.label }}の上位{{ len (first 3 $rows) }}件の口コミと特徴</h3>
   <ol class="xmas-cards">
-    {{- range $rows }}
+    {{- range first 3 $rows }}
     {{- partial "xmas_card.html" (dict "item" . "label" $k.label "slot" "magnet" "idp" (printf "magnet-%s-item-" $k.key) "open" (and (eq $ki 0) (eq (int .rank) 1))) }}
     {{- end }}
   </ol>
