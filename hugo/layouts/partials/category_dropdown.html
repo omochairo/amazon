@@ -93,6 +93,14 @@
         {{- end }}
       {{- end }}
     {{- end }}
+    {{- /* navi-brain#218 T1: 外遊び・アクティブのグループの先頭に「室内遊具」(件数は書かない。#7386) */ -}}
+    {{- if eq $g.slug "outdoor" }}
+      {{- with index site.Data.features "indoor-play" }}
+        {{- if and .items .indoor_page }}
+          {{- $children = slice (dict "name" "室内遊具（種類別の比較）" "count" 0 "url" "/indoor-play/") | append $children }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
     {{- $groups = $groups | append (dict "emoji" $g.emoji "name" $g.name "slug" $g.slug "children" $children) }}
   {{- end }}
 {{- end }}

@@ -41,7 +41,9 @@
          「ほかのテーマ」4 件が押し出される)。データがあってページが出ている日だけ並べる */ -}}
   {{- $games := false -}}
   {{- with index site.Data.features "family-games" }}{{ if and .items .games_page }}{{ $games = true }}{{ end }}{{ end -}}
-  {{- if or $themes $games }}
+  {{- $indoor := false -}}
+  {{- with index site.Data.features "indoor-play" }}{{ if and .items .indoor_page }}{{ $indoor = true }}{{ end }}{{ end -}}
+  {{- if or $themes $games $indoor }}
   <div class="explore-links-group">
     <h3 class="explore-links-label">テーマから</h3>
     <div class="tag-chips">
@@ -53,6 +55,13 @@
       <span class="tag-chip is-current" aria-current="page">家族で遊べるゲーム（年齢別）</span>
       {{- else }}
       <a class="tag-chip" href="{{ "family-games/" | relURL }}">家族で遊べるゲーム（年齢別）</a>
+      {{- end }}
+      {{- end }}
+      {{- if $indoor }}
+      {{- if eq $.RelPermalink ("indoor-play/" | relURL) }}
+      <span class="tag-chip is-current" aria-current="page">体を動かす室内遊具</span>
+      {{- else }}
+      <a class="tag-chip" href="{{ "indoor-play/" | relURL }}">体を動かす室内遊具</a>
       {{- end }}
       {{- end }}
     </div>

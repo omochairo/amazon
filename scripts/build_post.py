@@ -85,6 +85,7 @@ from build_feature_lists import PRICE_BANDS, parse_min_months
 import amazon_specs
 import build_category_hubs
 import family_games_page
+import indoor_play_page
 import ip_hubs
 from fetch_amazon import get_secret
 from filter_raw_per_asin import exclude_title_only
@@ -4972,6 +4973,10 @@ def _frontmatter_meta(
     games_band = family_games_page.band_for_article(data)
     if games_band:
         meta["family_games_band"] = games_band
+    # navi-brain#218 T1: 室内遊具の記事は /indoor-play/ の同じ種類の節へ送る (判定はページの選び方と同じ)
+    indoor_kind = indoor_play_page.kind_of(data)
+    if indoor_kind:
+        meta["indoor_play"] = indoor_kind.key
 
     # #1124: Jules 側の ivs_score / ivs_detail 生成は廃止。スコアは
     # brand_tier(25) + safety(10) + age(10) + edu(15) + media(15) + market(10) + price(15)

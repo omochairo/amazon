@@ -1,0 +1,14 @@
+{{- /*
+  indoor_play_links.html (navi-brain#218 T1 のサイト内リンク)
+  「体を動かす室内遊具」(/indoor-play/) への 1 行の案内。データが無い日は何も出さない。
+  呼び出し元: 年齢 hub (feature.html: 1・2・3 歳)・遊具のタグのページ (term.html)。
+  商品ページは related_carousel.html のバナー (front matter の indoor_play) が受け持つ。
+*/ -}}
+{{- with index site.Data.features "indoor-play" }}
+{{- if and .items .indoor_page }}
+<p class="games-callout">
+  <span class="games-callout-label">🛝 家の中で体を動かすなら</span>
+  <a data-nav-slot="indoor-link" href="{{ "indoor-play/" | relURL }}">室内遊具{{ len .items }}件を耐荷重・大きさで比べる</a>
+</p>
+{{- end }}
+{{- end }}

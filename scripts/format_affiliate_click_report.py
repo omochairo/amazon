@@ -16,6 +16,7 @@ Actions のログ・job summary には出さない (workflow 23 の冒頭を参�
   (g) トップの区画の到達 (home_section_view ÷ トップの page_view)
   (h) クリスマスページ (/xmas-age-N/) の押された位置と、ページごとの記事へ・店へ (navi-brain#214)
   (i) 家族で遊べるゲーム (/family-games/) の押された位置と、記事へ・店へ (navi-brain#216)
+  (m) 体を動かす室内遊具 (/indoor-play/) の押された位置と、記事へ・店へ (navi-brain#218)
   (k) 記事のセクション (H2) の到達と、購入クリックの直前のセクション (navi-brain#165 R0)
   (l) クリスマスページから直接進んだページでの購入クリック (navi-brain#169 対策 5。(h) の直後に出す)
 
@@ -100,10 +101,20 @@ GAMES_NAV_SLOTS = (
 GAMES_CTA_SLOTS = (("games-card-shop", "カード → 店"),)
 GAMES_TO_ARTICLE = ("games-top3", "games-table", "games-card-article", "games-oshogatsu")
 
+# navi-brain#218 T1: 体を動かす室内遊具。hugo/layouts/partials/indoor_play_page.html の slot
+INDOOR_PATH = "/indoor-play/"
+INDOOR_NAV_SLOTS = (
+    ("indoor-table", "比較表"),
+    ("indoor-card-article", "カード → 記事"),
+    ("indoor-card-open", "カードの「〜を見る」を開く"),
+)
+INDOOR_CTA_SLOTS = (("indoor-card-shop", "カード → 店"),)
+INDOOR_TO_ARTICLE = ("indoor-table", "indoor-card-article")
+
 NETWORKS = ("amazon", "rakuten", "yahoo")
 
 PAGE_TYPES = ("記事", "ランキング", "予算別", "おトク", "値下げ", "診断", "年齢別",
-              "クリスマス", "家族で遊べるゲーム", "テーマ別", "タグ", "ブランド", "トップ", "その他")
+              "クリスマス", "家族で遊べるゲーム", "室内遊具", "テーマ別", "タグ", "ブランド", "トップ", "その他")
 _ARTICLE_RE = re.compile(r"^/products/([a-z0-9]{10})/", re.IGNORECASE)
 
 SLOT_GROUPS = ("記事の購入ボタン", "在庫表", "価格カード", "追従バー", "特集・一覧", "その他")
@@ -135,6 +146,8 @@ def page_type(path: str) -> str:
         return "クリスマス"
     if first == "family-games":  # navi-brain#216
         return "家族で遊べるゲーム"
+    if first == "indoor-play":  # navi-brain#218 T1
+        return "室内遊具"
     if first.endswith("-toys"):
         return "テーマ別"
     if first == "tags":
@@ -159,7 +172,8 @@ def slot_group(slot: str) -> str:
         return "価格カード"
     if s == "sticky":
         return "追従バー"
-    if s.startswith("list-card") or s.startswith("ranking") or s.startswith("xmas-") or s.startswith("games-"):
+    if s.startswith("list-card") or s.startswith("ranking") or s.startswith("xmas-") or s.startswith("games-") \
+            or s.startswith("indoor-"):
         return "特集・一覧"
     return "その他"
 
@@ -578,10 +592,11 @@ def table_xmas_referred(events, nav) -> list[str]:
     return out
 
 
-def table_games(clicks, events, nav) -> list[str]:
-    """(i) 家族で遊べるゲーム。作り直し前の版が無いページなので、分母は期間のページの page_view ぜんぶ。"""
+def table_games(clicks, events, nav, *, path=GAMES_PATH, nav_slots=GAMES_NAV_SLOTS,
+                cta_slots=GAMES_CTA_SLOTS, to_article=GAMES_TO_ARTICLE) -> list[str]:
+    """(i) 家族で遊べるゲーム・(m) 室内遊具。作り直し前の版が無いページなので、分母は期間のページの page_view ぜんぶ。"""
     def on_page(r) -> bool:
-        return (r.get("pagePath") or "") == GAMES_PATH and _is_iso_date(r.get("date"))
+        return (r.get("pagePath") or "") == path and _is_iso_date(r.get("date"))
 
     pv = sum(int(r.get("eventCount", 0)) for r in events
              if r.get("eventName") == "page_view" and on_page(r))
@@ -594,10 +609,10 @@ def table_games(clicks, events, nav) -> list[str]:
         if on_page(r):
             cta_by_slot[r.get("slot", "")] += int(r.get("eventCount", 0))
     if not pv and not nav_by_slot and not cta_by_slot:
-        return [f"まだデータがありません（`{GAMES_PATH}` の page_view・クリックが無い）"]
+        return [f"まだデータがありません（`{path}` の page_view・クリックが無い）"]
     rows = []
-    for kind, known, counts in (("サイト内", GAMES_NAV_SLOTS, nav_by_slot),
-                                ("店へ", GAMES_CTA_SLOTS, cta_by_slot)):
+    for kind, known, counts in (("サイト内", nav_slots, nav_by_slot),
+                                ("店へ", cta_slots, cta_by_slot)):
         names = {s for s, _ in known}
         for slot, label in known:
             rows.append([f"`{slot}`", label, kind, counts.get(slot, 0), _rate(counts.get(slot, 0), pv)])
@@ -606,11 +621,12 @@ def table_games(clicks, events, nav) -> list[str]:
             label = "ヘッダー・ページ内のほかのリンク" if kind == "サイト内" else "ほかの購入リンク"
             rows.append(["そのほか", label, kind, rest, _rate(rest, pv)])
     out = _table(["slot", "位置", "行き先", "件数", "page_view あたり"], rows, align="lllrr")
-    article = sum(nav_by_slot.get(s, 0) for s in GAMES_TO_ARTICLE)
+    article = sum(nav_by_slot.get(s, 0) for s in to_article)
     shop = sum(cta_by_slot.values())
     out += ["", f"page_view {pv}・記事へ {article}（{_rate(article, pv)}）・店へ {shop}（{_rate(shop, pv)}）。"
-            "記事へ = `games-top3`・`games-table`・`games-card-article`・`games-oshogatsu`、"
-            "店へ = このページの affiliate_click ぜんぶ。`games-card-open` はたたみを閉じるときも数える"]
+            f"記事へ = {'・'.join(f'`{s}`' for s in to_article)}、"
+            "店へ = このページの affiliate_click ぜんぶ。"
+            f"`{cta_slots[0][0].removesuffix('-shop')}-open` はたたみを閉じるときも数える"]
     if not any(r.get("eventName") == "nav_click" for r in nav):
         out.append("⚠️ この期間の nav_click の行がありません（取得の失敗を含む）。サイト内の列は 0 になっています")
     return out
@@ -732,7 +748,7 @@ def build_report(clicks: list[dict], events: list[dict], meta: dict, *,
     out += table_page_type_slot(s_clicks)
     out += ["", f"### (d) 週ごとの推移 (直近 {trend_weeks} 週)", "",
             "記事の購入ボタン = `buy-*`・`buy-box` / 価格カード = `price-*` / "
-            "特集・一覧 = `list-card*`・`ranking*`・`xmas-*`・`games-*`。記事のクリック率 = 記事ページの"
+            "特集・一覧 = `list-card*`・`ranking*`・`xmas-*`・`games-*`・`indoor-*`。記事のクリック率 = 記事ページの"
             " affiliate_click ÷ 記事ページの page_view", ""]
     out += table_weekly(clicks, events, fetched_start, end, trend_weeks)
     out += ["", "### (e) 診断の流れ (診断ページの分)", ""]
@@ -756,6 +772,9 @@ def build_report(clicks: list[dict], events: list[dict], meta: dict, *,
     out += table_xmas_referred(s_events, s_nav)
     out += ["", f"### (i) 家族で遊べるゲーム (`{GAMES_PATH}`)", ""]
     out += table_games(s_clicks, s_events, s_nav)
+    out += ["", f"### (m) 体を動かす室内遊具 (`{INDOOR_PATH}`)", ""]
+    out += table_games(s_clicks, s_events, s_nav, path=INDOOR_PATH, nav_slots=INDOOR_NAV_SLOTS,
+                       cta_slots=INDOOR_CTA_SLOTS, to_article=INDOOR_TO_ARTICLE)
     if repo_root is not None:
         import article_type_report  # navi-brain#165 T7
         out += ["", "### (j) 記事の型ごとの成果 (検索 → page_view → 購入クリック)", ""]
