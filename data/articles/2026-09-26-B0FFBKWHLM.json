@@ -192,17 +192,6 @@
             "notes": "EVA水鉄砲としての機能やサイズ感の情報を確認"
         },
         {
-            "id": "src-navi-omcha",
-            "name": "おもちゃいろ 比較ナビ",
-            "url": "https://navi.omcha.jp/products/b0ffbkwhlm/",
-            "tier": "medium",
-            "evidence_type": "secondary",
-            "published_at": "2026-09-26",
-            "author": "第三者メディア",
-            "conflict_of_interest": "none",
-            "notes": "やわらかいスポンジ素材と強力な押し出しポンプ式で、夏の水遊びをダイナミックに楽しめる一品と評価されていることを確認"
-        },
-        {
             "id": "src-tokusengai",
             "name": "特選街web",
             "url": "https://tokusengai.com/_ct/17290323",
@@ -254,7 +243,6 @@
             "confidence": "high",
             "supporting_source_ids": [
                 "src-amazon-desc",
-                "src-navi-omcha",
                 "src-tokusengai"
             ],
             "cross_checked": true,
@@ -265,11 +253,10 @@
             "category": "quality",
             "confidence": "high",
             "supporting_source_ids": [
-                "src-amazon-desc",
-                "src-navi-omcha"
+                "src-amazon-desc"
             ],
-            "cross_checked": true,
-            "notes": "プールや海辺などの水遊びで使用されることを複数情報源で確認"
+            "cross_checked": false,
+            "notes": "Amazon商品ページの記載による。"
         }
     ],
     "technical_specs": {
