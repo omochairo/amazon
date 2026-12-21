@@ -1,29 +1,29 @@
 {
-  "date": "2026-12-14",
-  "articles": 3362,
-  "failing": 64,
-  "failing_rate": 0.01904,
+  "date": "2026-12-21",
+  "articles": 3424,
+  "failing": 59,
+  "failing_rate": 0.01723,
   "by_check": {
     "how_to_choose": 35,
-    "sources_v5": 28,
+    "sources_v5": 23,
     "review_signals": 1
   },
   "by_deduction": {
-    "title_serp_fit": 774,
-    "review_signals": 625,
-    "faq": 407,
-    "prices_verified": 348,
-    "keywords": 332,
-    "howto_title_promise": 298,
-    "narrative": 279,
+    "title_serp_fit": 771,
+    "review_signals": 624,
+    "prices_verified": 431,
+    "faq": 405,
+    "keywords": 331,
+    "howto_title_promise": 296,
+    "narrative": 278,
     "verdict_headline": 226,
-    "claims_discipline": 205,
-    "product_image": 200,
+    "claims_discipline": 210,
+    "product_image": 203,
     "tag_granularity": 200,
-    "score_claim_consistency": 117,
+    "score_claim_consistency": 115,
     "how_to_choose": 60,
     "cert_claims_declared": 18,
-    "target_age_vs_amazon": 7,
+    "target_age_vs_amazon": 5,
     "persona_fit_counts": 2
   },
   "deduction_reasons": {
@@ -35,11 +35,11 @@
       "claim が ['ASTM'] を主張しているが product.certifications 未申告 → 裏取りが走らない": 1
     },
     "claims_discipline": {
-      "cross_checked=true が N 件未満": 181,
+      "cross_checked=true が N 件未満": 186,
       "claims が N 件未満": 24
     },
     "faq": {
-      "only N questions contain product name (recommend >=N)": 407
+      "only N questions contain product name (recommend >=N)": 405
     },
     "how_to_choose": {
       "how_to_choose に生の ASIN コード: ['BNCNHNLNNW', 'BNCVKMNNNZ'] (soft: 表記規律。読者に意味がないので生成側で書かないこと)": 2,
@@ -59,11 +59,11 @@
       "product name not in any keyword": 175,
       "brand 'レゴ(LEGO)' not in any keyword": 13,
       "brand 'アガツマ(AGATSUMA)' not in any keyword": 7,
-      "brand 'バンダイ(BANDAI)' not in any keyword": 7,
+      "brand 'バンダイ(BANDAI)' not in any keyword": 6,
       "brand 'くもん出版' not in any keyword": 4
     },
     "narrative": {
-      "closing NN<NNN": 98,
+      "closing NN<NNN": 97,
       "closing NNN<NNN": 95,
       "daily_use NNN<NNN": 44,
       "why_this_product NNN<NNN": 36,
@@ -73,25 +73,25 @@
       "not_recommended_for が N-N 件でない": 2
     },
     "prices_verified": {
-      "unverified=yahoo verified=rakuten (warn-only": 105,
-      "unverified=rakuten verified=yahoo (warn-only": 84,
-      "unverified=rakuten,yahoo verified=none (warn-only": 81,
-      "unverified=yahoo verified=none (warn-only": 60,
-      "unverified=rakuten verified=none (warn-only": 18
+      "unverified=yahoo verified=rakuten (warn-only": 122,
+      "unverified=rakuten verified=yahoo (warn-only": 110,
+      "unverified=rakuten,yahoo verified=none (warn-only": 105,
+      "unverified=yahoo verified=none (warn-only": 74,
+      "unverified=rakuten verified=none (warn-only": 20
     },
     "product_image": {
-      "product-image-not-in-amazon-json (warn-only": 191,
+      "product-image-not-in-amazon-json (warn-only": 194,
       "product-image-missing: product.image が空 (表示は amazon.json の画像で補う)": 9
     },
     "review_signals": {
-      "high_points[N] の supporting_source_ids は実在する非販売出典を含める必要があります": 324,
+      "high_points[N] の supporting_source_ids は実在する非販売出典を含める必要があります": 323,
       "concerns[N] の supporting_source_ids は実在する非販売出典を含める必要があります": 90,
       "high_points が N-N 件でない": 82,
       "summary_one_line が NN-NN 字でない": 63,
       "use_scenes が N-N 件でない": 34
     },
     "score_claim_consistency": {
-      "点数と食い違う言い切り ['safety_claim']": 67,
+      "点数と食い違う言い切り ['safety_claim']": 65,
       "点数と食い違う言い切り ['recommend_claim']": 46,
       "点数と食い違う言い切り ['recommend_claim', 'safety_claim']": 4
     },
@@ -103,14 +103,13 @@
       "product-name tags=[\"Let's Smile レベルN\"] (warn-only, #NNNN)": 1
     },
     "target_age_vs_amazon": {
-      "target-age-below-amazon (warn-only): 記事は N歳以上、Amazon の商品情報は「対象年齢:N歳以上」。メーカー公式で確かめて data/age_overrides.json へ": 3,
+      "target-age-below-amazon (warn-only): 記事は N歳以上、Amazon の商品情報は「対象年齢:N歳以上」。メーカー公式で確かめて data/age_overrides.json へ": 2,
       "target-age-below-amazon (warn-only): 記事は NNヶ月以上、Amazon の商品情報は「対象年齢N歳以上」。メーカー公式で確かめて data/age_overrides.json へ": 1,
-      "target-age-below-amazon (warn-only): 記事は N歳以上、Amazon の商品情報は「対象年齢:N才〜」。メーカー公式で確かめて data/age_overrides.json へ": 1,
       "target-age-below-amazon (warn-only): 記事は N歳以上、Amazon の商品情報は「対象年齢:N歳」。メーカー公式で確かめて data/age_overrides.json へ": 1,
       "target-age-below-amazon (warn-only): 記事は N歳以上、Amazon の商品情報は「対象年齢N歳以上」。メーカー公式で確かめて data/age_overrides.json へ": 1
     },
     "title_serp_fit": {
-      "検索意図語が先頭 NN 字に無い (NN 字目): 商品名の直後に N つ置く (warn-only, #NNNN 項目N)": 532,
+      "検索意図語が先頭 NN 字に無い (NN 字目): 商品名の直後に N つ置く (warn-only, #NNNN 項目N)": 529,
       "product.name が NN 字 (先頭 NN 字に意図語を置くには NN 字以下): §N の「短い通称」に寄せる": 144,
       "先頭 NN 字に product.name が無い (name=NN 字): title で型番・シリーズ・ブランドの英字併記などを足し直さない": 94,
       "検索意図語が先頭 NN 字に無い (タイトル全体に無し): 商品名の直後に N つ置く (warn-only, #NNNN 項目N)": 4
@@ -126,86 +125,72 @@
   "cert_fetch": false,
   "md_evaluated": 0,
   "cross_checked": {
-    "articles_with_claims": 3359,
-    "zero": 126,
-    "zero_rate": 0.03751
+    "articles_with_claims": 3421,
+    "zero": 127,
+    "zero_rate": 0.03712
   },
   "cohorts": {
     "recent_100": {
       "n": 100,
-      "from": "2026-11-21-B0H4YHDF1Q",
-      "to": "2026-12-14-B0HV36HFLL",
+      "from": "2026-12-07-B0CP8P47ZL",
+      "to": "2026-12-21-B0HG9131BZ",
       "failing": 0,
       "failing_rate": 0.0,
       "by_deduction": {
-        "claims_discipline": 9,
-        "prices_verified": 3,
-        "product_image": 2
+        "prices_verified": 9,
+        "claims_discipline": 6,
+        "product_image": 1
       },
       "zero_firing_95_upper": 0.03,
       "cross_checked": {
         "articles_with_claims": 100,
-        "zero": 8,
-        "zero_rate": 0.08
+        "zero": 3,
+        "zero_rate": 0.03
       }
     },
     "recent_200": {
       "n": 200,
-      "from": "2026-11-09-B0FPXFNQ5X",
-      "to": "2026-12-14-B0HV36HFLL",
-      "failing": 1,
-      "failing_rate": 0.005,
+      "from": "2026-11-18-B0HM68HJXB",
+      "to": "2026-12-21-B0HG9131BZ",
+      "failing": 0,
+      "failing_rate": 0.0,
       "by_deduction": {
-        "claims_discipline": 15,
-        "prices_verified": 11,
-        "product_image": 5,
-        "review_signals": 4,
-        "score_claim_consistency": 3,
-        "narrative": 1,
-        "tag_granularity": 1
+        "claims_discipline": 12,
+        "prices_verified": 12,
+        "product_image": 2
       },
       "zero_firing_95_upper": 0.015,
       "cross_checked": {
         "articles_with_claims": 200,
-        "zero": 12,
-        "zero_rate": 0.06
+        "zero": 8,
+        "zero_rate": 0.04
       }
     },
     "recent_300": {
       "n": 300,
-      "from": "2026-11-04-B0BVPLLCF9",
-      "to": "2026-12-14-B0HV36HFLL",
+      "from": "2026-11-08-B071Y525J7",
+      "to": "2026-12-21-B0HG9131BZ",
       "failing": 1,
       "failing_rate": 0.00333,
       "by_deduction": {
-        "claims_discipline": 23,
-        "prices_verified": 23,
-        "review_signals": 13,
-        "product_image": 6,
-        "score_claim_consistency": 4,
-        "narrative": 3,
-        "title_serp_fit": 3,
-        "tag_granularity": 1
+        "prices_verified": 27,
+        "claims_discipline": 19,
+        "product_image": 5,
+        "review_signals": 4,
+        "score_claim_consistency": 3,
+        "narrative": 1,
+        "tag_granularity": 1,
+        "title_serp_fit": 1
       },
       "zero_firing_95_upper": 0.01,
       "cross_checked": {
         "articles_with_claims": 300,
-        "zero": 13,
-        "zero_rate": 0.04333
+        "zero": 12,
+        "zero_rate": 0.04
       }
     }
   },
   "failing_slugs": [
-    {
-      "slug": "2026-06-07-B0F1STNMN9",
-      "total_score": 96,
-      "failed_checks": [
-        {
-          "name": "sources_v5",
-          "message": "navi.omcha.jp (このサイト自身) を出典にしている: https://navi.omcha.jp/products/b0bvz26952/ (自己引用は不可。外して別のサイトの出典で裏付ける)"
-        }
-      ]
-    },
     {
       "slug": "2026-06-09-B0CHY7FK28",
       "total_score": 94,
@@ -343,16 +328,6 @@
         {
           "name": "sources_v5",
           "message": "navi.omcha.jp (このサイト自身) を出典にしている: https://navi.omcha.jp/products/b0gl815n6k/ (自己引用は不可。外して別のサイトの出典で裏付ける)"
-        }
-      ]
-    },
-    {
-      "slug": "2026-07-27-B0053VTGQK",
-      "total_score": 95,
-      "failed_checks": [
-        {
-          "name": "how_to_choose",
-          "message": "how_to_choose mentions ASIN(s) not in competitors.json: ['B000LVJSLK']"
         }
       ]
     },
@@ -547,6 +522,16 @@
       ]
     },
     {
+      "slug": "2026-08-06-B0FB2DXDF3",
+      "total_score": 95,
+      "failed_checks": [
+        {
+          "name": "how_to_choose",
+          "message": "how_to_choose mentions ASIN(s) not in competitors.json: ['B0D5CFLFV3']"
+        }
+      ]
+    },
+    {
       "slug": "2026-08-06-B0FRD8Q1P5",
       "total_score": 95,
       "failed_checks": [
@@ -618,7 +603,7 @@
     },
     {
       "slug": "2026-08-26-B0CK4R5677",
-      "total_score": 96,
+      "total_score": 97,
       "failed_checks": [
         {
           "name": "sources_v5",
@@ -643,16 +628,6 @@
         {
           "name": "sources_v5",
           "message": "sources field 無し (v5 §6.5.1 必須。消して通さない)"
-        }
-      ]
-    },
-    {
-      "slug": "2026-09-11-B0FKRF6F4V",
-      "total_score": 97,
-      "failed_checks": [
-        {
-          "name": "sources_v5",
-          "message": "本文 (claims / review_signals の supporting_source_ids) から参照された非販売の出典が 1 サイト (omcha.jp)。別々のサイトで 2 件以上必須 (v5 §6.5.1。サイトはドメイン単位・SNS は合わせて 1・販売ページと通販サイトは数えない)"
         }
       ]
     },
@@ -737,16 +712,6 @@
       ]
     },
     {
-      "slug": "2026-09-26-B0FFBKWHLM",
-      "total_score": 96,
-      "failed_checks": [
-        {
-          "name": "sources_v5",
-          "message": "navi.omcha.jp (このサイト自身) を出典にしている: https://navi.omcha.jp/products/b0ffbkwhlm/ (自己引用は不可。外して別のサイトの出典で裏付ける)"
-        }
-      ]
-    },
-    {
       "slug": "2026-09-26-B0FWK6FFN7",
       "total_score": 97,
       "failed_checks": [
@@ -763,26 +728,6 @@
         {
           "name": "sources_v5",
           "message": "本文 (claims / review_signals の supporting_source_ids) から参照された非販売の出典が 1 サイト (omcha.jp)。別々のサイトで 2 件以上必須 (v5 §6.5.1。サイトはドメイン単位・SNS は合わせて 1・販売ページと通販サイトは数えない)"
-        }
-      ]
-    },
-    {
-      "slug": "2026-10-01-B0GL815N6K",
-      "total_score": 96,
-      "failed_checks": [
-        {
-          "name": "sources_v5",
-          "message": "navi.omcha.jp (このサイト自身) を出典にしている: https://navi.omcha.jp/products/b0gl7kr1xq/ (自己引用は不可。外して別のサイトの出典で裏付ける)"
-        }
-      ]
-    },
-    {
-      "slug": "2026-10-03-B0HG8PKYVH",
-      "total_score": 97,
-      "failed_checks": [
-        {
-          "name": "sources_v5",
-          "message": "navi.omcha.jp (このサイト自身) を出典にしている: https://navi.omcha.jp/products/b0dv8xcy15/ (自己引用は不可。外して別のサイトの出典で裏付ける)"
         }
       ]
     },
@@ -838,17 +783,19 @@
     }
   ],
   "diff": {
-    "previous_date": "2026-12-07",
+    "previous_date": "2026-12-14",
     "new": [
-      "2026-08-01-B0BW2L5WVC",
-      "2026-08-26-B0CK4R5677",
-      "2026-10-28-B0HL8823NQ"
+      "2026-08-06-B0FB2DXDF3"
     ],
     "recovered": [
-      "2026-07-30-B07TSMF1BF"
+      "2026-06-07-B0F1STNMN9",
+      "2026-07-27-B0053VTGQK",
+      "2026-09-11-B0FKRF6F4V",
+      "2026-09-26-B0FFBKWHLM",
+      "2026-10-01-B0GL815N6K",
+      "2026-10-03-B0HG8PKYVH"
     ],
     "persisting": [
-      "2026-06-07-B0F1STNMN9",
       "2026-06-09-B0CHY7FK28",
       "2026-07-16-B07B7FDZT6",
       "2026-07-16-B08WRPSMMR",
@@ -863,7 +810,6 @@
       "2026-07-26-B085TTFQTH",
       "2026-07-26-B0G1XJDT9J",
       "2026-07-26-B0GL7CRD8L",
-      "2026-07-27-B0053VTGQK",
       "2026-07-27-B0DT9CMSDR",
       "2026-07-28-B000FUTQN2",
       "2026-07-28-B07PGSD41M",
@@ -876,6 +822,7 @@
       "2026-07-31-B074L8RV1F",
       "2026-07-31-B08152B7W1",
       "2026-08-01-B07JG53FL4",
+      "2026-08-01-B0BW2L5WVC",
       "2026-08-01-B0H2XGRN73",
       "2026-08-02-B0BPSRT9SK",
       "2026-08-03-B089JYCQKC",
@@ -889,9 +836,9 @@
       "2026-08-20-B0F9YGNZGY",
       "2026-08-23-B0H8S2Y11G",
       "2026-08-24-B0B5X37328",
+      "2026-08-26-B0CK4R5677",
       "2026-08-26-B0H4PVR55T",
       "2026-09-08-B0DPHB7DMT",
-      "2026-09-11-B0FKRF6F4V",
       "2026-09-21-B082HX5B97",
       "2026-09-23-B0BJK8DGPG",
       "2026-09-23-B0BL5QT2D1",
@@ -900,14 +847,12 @@
       "2026-09-24-B0CZ6VHGKK",
       "2026-09-25-B0D93GZT3W",
       "2026-09-25-B0FJ759242",
-      "2026-09-26-B0FFBKWHLM",
       "2026-09-26-B0FWK6FFN7",
       "2026-09-30-B0CLQX6XDT",
-      "2026-10-01-B0GL815N6K",
-      "2026-10-03-B0HG8PKYVH",
       "2026-10-05-B0BL9BQGNM",
       "2026-10-06-B00NXJB1QW",
       "2026-10-06-B0BW3BQVW3",
+      "2026-10-28-B0HL8823NQ",
       "2026-11-15-B0GPPD991S"
     ]
   }
