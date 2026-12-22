@@ -61,10 +61,14 @@ SAFETY_CLAIM_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 _REC_VERB = r"(?:推|おすすめ|お勧め|オススメ|勧め|すすめ|選べ|選ん|選び)"
 RECOMMEND_CLAIM_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("自信を持って推せる", re.compile(rf"自信を(?:持|も)って(?:強く)?(?:{_REC_VERB}|太鼓判)")),
-    ("迷わず推せる", re.compile(rf"迷わず(?:{_REC_VERB}|買)")),
+    ("迷わず推せる", re.compile(rf"迷わず(?:導入を)?(?:{_REC_VERB}|買)")),
     ("太鼓判", re.compile(r"太鼓判を押")),
     ("間違いなく推せる", re.compile(rf"間違いなく(?:{_REC_VERB}|買って損)")),
     ("文句なし", re.compile(rf"文句なし(?:に|の)?(?:{_REC_VERB}|一品|逸品)")),
+    # 2026-12-22 に足した分。「迷わず候補に入れたい」は弱い言い方なので対象にしない (テストで固定)
+    ("自信を持って贈れる", re.compile(r"自信を(?:持|も)って(?:贈|プレゼント)")),
+    ("間違いなく喜ばれる", re.compile(
+        r"間違いなく(?:買い|喜(?:ば|ぶ|ん)|思い出に残|[^、。]{0,10}心を(?:掴|つか))")),
 )
 
 # 言い切りの直後にこれが来たら、打ち消し・条件付き・問いかけなので数えない
@@ -92,9 +96,9 @@ CLOSING_REPLACEMENTS: tuple[tuple[str, str], ...] = (
     ("迷わず推せる一品です。", "検討する価値のある一品です。"),
 )
 
-# 推奨を強める語。RECOMMEND_CLAIM_PATTERNS に当たった語句の頭から外す。
+# 推奨を強める語。RECOMMEND_CLAIM_PATTERNS に当たった語句 (前後は確かめ済み) の頭から外す。
 # 「太鼓判」「文句なし」は外すと文が壊れるので対象にしない (数えるだけ)。
-_INTENSIFIER = re.compile(rf"^(?:自信を(?:持|も)って(?:強く)?|迷わず|間違いなく)(?={_REC_VERB}|買って損)")
+_INTENSIFIER = re.compile(r"^(?:自信を(?:持|も)って(?:強く)?|迷わず|間違いなく)")
 
 NARRATIVE_SECTIONS = (
     "lead", "why_this_product", "gift_appeal", "daily_use",
@@ -166,6 +170,16 @@ def iter_sections(article: dict) -> Iterator[tuple[str, str]]:
                 yield key, item
 
 
+def iter_verdict_sections(article: dict) -> Iterator[tuple[str, str]]:
+    """narrative の外で、推奨の言い切りがページに出る欄 (締めの所感・結論の見出し)。"""
+    value = article.get("editorial_comment")
+    if isinstance(value, str) and value:
+        yield "editorial_comment", value
+    verdict = article.get("verdict")
+    if isinstance(verdict, dict) and isinstance(verdict.get("headline"), str):
+        yield "verdict.headline", verdict["headline"]
+
+
 def _sentences(text: str) -> Iterator[str]:
     for s in _SENTENCE_SPLIT.split(text):
         s = s.strip()
@@ -200,6 +214,11 @@ def find_claims(article: dict, view: Optional[ScoreView]) -> list[ClaimHit]:
                                              _SAFETY_GENERIC_AFTER):
                     hits.append(ClaimHit("safety_claim", label, section, phrase, sentence))
             if check_rec:
+                for label, phrase in _match(RECOMMEND_CLAIM_PATTERNS, sentence):
+                    hits.append(ClaimHit("recommend_claim", label, section, phrase, sentence))
+    if check_rec:
+        for section, text in iter_verdict_sections(article):
+            for sentence in _sentences(text):
                 for label, phrase in _match(RECOMMEND_CLAIM_PATTERNS, sentence):
                     hits.append(ClaimHit("recommend_claim", label, section, phrase, sentence))
     return hits
@@ -265,11 +284,18 @@ def soften_low_score_claims(article: dict, view: Optional[ScoreView]) -> int:
     """総合が LOW_TOTAL_MAX 以下の記事で、強い推奨を弱める (build の描画前に呼ぶ)。
 
     article を直接書き換え、変えた箇所の数を返す。closing の定型句の置き換えを先に行い、
-    残った強い推奨は全セクションで強める語だけを外す。
+    残った強い推奨は全セクションと締めの所感・結論の見出しで、強める語だけを外す。
     """
     total = replace_low_score_closing(article, view)
     if view is None or view.total_100 > LOW_TOTAL_MAX:
         return total
+    for section, text in list(iter_verdict_sections(article)):
+        text, n = _drop_intensifiers(text)
+        total += n
+        if section == "editorial_comment":
+            article["editorial_comment"] = text
+        else:
+            article["verdict"]["headline"] = text
     narrative = article.get("narrative")
     if not isinstance(narrative, dict):
         return total

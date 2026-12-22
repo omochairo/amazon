@@ -155,6 +155,10 @@ class SoftenTest(unittest.TestCase):
             ("方には、自信をもって強く推せる一品です。", "方には、推せる一品です。"),
             ("迷わずおすすめできる選択肢です。", "おすすめできる選択肢です。"),
             ("間違いなく買って損のない一品です。", "買って損のない一品です。"),
+            ("方には、迷わず導入をおすすめできます。", "方には、導入をおすすめできます。"),
+            ("自信を持って贈れます。", "贈れます。"),
+            ("間違いなく喜ばれる選択肢です。", "喜ばれる選択肢です。"),
+            ("間違いなく子どもたちの心を掴みます。", "子どもたちの心を掴みます。"),
         ):
             with self.subTest(text=text):
                 got, n = self.soften(text)
@@ -164,6 +168,15 @@ class SoftenTest(unittest.TestCase):
     def test_list_sections_and_multiple_sentences(self):
         got, n = self.soften(["一文目です。迷わず選べます。自信を持って推せます。", "二つ目。"])
         self.assertEqual((got, n), (["一文目です。選べます。推せます。", "二つ目。"], 2))
+
+    def test_editorial_comment_and_verdict_headline(self):
+        art = {"editorial_comment": "迷わず推せる一品です。",
+               "verdict": {"headline": "導入としては間違いなく買い、長く遊ぶなら別商品"}}
+        self.assertEqual({h.section for h in sc.find_claims(art, LOW_TOTAL)},
+                         {"editorial_comment", "verdict.headline"})
+        self.assertEqual(sc.soften_low_score_claims(art, LOW_TOTAL), 2)
+        self.assertEqual(art["editorial_comment"], "推せる一品です。")
+        self.assertEqual(art["verdict"]["headline"], "導入としては買い、長く遊ぶなら別商品")
 
     def test_closing_table_wins_over_intensifier(self):
         got, n = self.soften("自信を持って推せる一品です。", section="closing")
@@ -179,6 +192,7 @@ class SoftenTest(unittest.TestCase):
             ("自信を持っておすすめしません。", LOW_TOTAL),
             ("子どもが自信を持って取り組めます。", LOW_TOTAL),
             ("迷わず遊び始められます。", LOW_TOTAL),
+            ("お子さまでも迷わず扱いやすい設計です。", LOW_TOTAL),
             ("安全性の高さが魅力です。", LOW_TOTAL),
         ):
             with self.subTest(text=text):
