@@ -2024,3 +2024,156 @@ def test_select_mining_targets_reports_writer_waiting(tmp_path, monkeypatch):
         source_status_path=status,
     )
     assert targets == ["B0WAITSOON"] and report["writer_waiting_selected"] == 1
+
+
+# --------------------------------------------------------------------------
+# agy が止まっていた回の取り戻し (amazon-home-ops#459)
+# --------------------------------------------------------------------------
+
+def _select(tmp_path, ledger, asins=(), **kw):
+    kw.setdefault("limit", 0)
+    return mine_experience.select_mining_targets(
+        base=tmp_path / "per_asin", ledger=ledger, now=_NOW,
+        gsc_by_page_path=kw.pop("gsc", tmp_path / "no_gsc.jsonl"),
+        **_pool(tmp_path, list(asins)), **kw)
+
+
+@pytest.mark.parametrize("agy", ["breaker", "errored", "failed", "unavailable"])
+def test_no_yield_with_agy_down_is_retried_after_a_week_not_a_month(tmp_path, agy):
+    waiting, ready = "B0NOYIELD1", "B0NOYIELD2"
+    ledger = {
+        waiting: {"last_attempt": _iso(6), "written": False, "agy": agy},
+        ready: {"last_attempt": _iso(7), "written": False, "agy": agy},
+    }
+    targets, report = _select(tmp_path, ledger, [waiting, ready])
+    assert targets == [ready]
+    assert report["counts"] == {"agy_retry_wait": 1, "agy_no_yield": 1}
+
+
+def test_agy_degraded_outside_audit_and_queue_is_selected_from_ledger(tmp_path):
+    """29 run で 0 回だった抜け: experience.json がある ASIN は母集団に居なかった。"""
+    base = tmp_path / "per_asin"
+    degraded, healthy, old = "B0DEGRADE1", "B0HEALTHY1", "B0DEGRADE2"
+    _exp(base, degraded, days_ago=10)
+    _exp(base, healthy, days_ago=40)
+    _exp(base, old, days_ago=45)  # 30 日を超えても取り直しのまま
+    ledger = {
+        degraded: {"last_attempt": _iso(10), "written": True, "agy": "breaker"},
+        healthy: {"last_attempt": _iso(40), "written": True, "agy": "ok"},
+        old: {"last_attempt": _iso(45), "written": True, "agy": "errored"},
+    }
+    targets, report = _select(tmp_path, ledger)
+    assert sorted(targets) == [degraded, old]
+    assert report["counts"] == {"agy_degraded": 2}
+
+
+def test_agy_retry_is_capped_and_ordered_by_impressions_after_never(tmp_path):
+    base = tmp_path / "per_asin"
+    zero = [f"B0ZERO{i:04d}" for i in range(12)]
+    degraded = [f"B0DEGR{i:04d}" for i in range(8)]
+    ledger = {a: {"last_attempt": _iso(8), "written": False, "agy": "breaker"} for a in zero}
+    for a in degraded:
+        _exp(base, a, days_ago=8)
+        ledger[a] = {"last_attempt": _iso(8), "written": True, "agy": "failed"}
+    # 2 区分を混ぜて表示回数を振る (番号が小さいほど多い)
+    ranked = [a for pair in zip(zero, degraded) for a in pair] + zero[8:]
+    gsc = tmp_path / "gsc.jsonl"
+    gsc.write_text("".join(
+        json.dumps({"date": "2026-09-10", "page": f"https://x/products/{a.lower()}/",
+                    "impressions": 100 - i}) + "\n"
+        for i, a in enumerate(ranked)), encoding="utf-8")
+
+    targets, report = _select(tmp_path, ledger, zero + ["B0NEVER001"], gsc=gsc)
+
+    assert mine_experience.AGY_RETRY_PER_RUN == 5
+    assert targets == ["B0NEVER001"] + ranked[:5]
+    assert report["backlog_remaining"] == len(ranked) - 5
+
+
+def test_waiting_agy_degraded_is_not_remined_as_stale(tmp_path):
+    base = tmp_path / "per_asin"
+    asin = "B0DEGRADE1"
+    _exp(base, asin, days_ago=40)
+    # 2 日前の取り直しは agy がまた止まっていて、ファイルを残した
+    ledger = {asin: {"last_attempt": _iso(2), "written": False, "agy": "breaker", "degraded": True}}
+    targets, report = _select(tmp_path, ledger, [asin])
+    assert targets == []
+    assert report["counts"] == {"fresh": 1}
+    ledger[asin]["last_attempt"] = _iso(7)
+    assert _select(tmp_path, ledger, [asin])[1]["selected"] == [{"asin": asin, "reason": "agy_degraded"}]
+
+
+def test_kept_retry_counts_as_checked_not_stale(tmp_path):
+    base = tmp_path / "per_asin"
+    asin = "B0KEPT0001"
+    _exp(base, asin, days_ago=40)
+    ledger = {asin: {"last_attempt": _iso(1), "written": False, "agy": "ok", "kept": True}}
+    assert _select(tmp_path, ledger, [asin])[0] == []
+    ledger[asin]["last_attempt"] = _iso(31)
+    assert _select(tmp_path, ledger, [asin])[1]["selected"] == [{"asin": asin, "reason": "stale"}]
+
+
+def _run_retry(tmp_path, monkeypatch, *, agy, new_count, old_count=3, prev=None):
+    """agy_degraded の取り直しを 1 件回し、(summary, ledger entry, 残った snippet 数, 掘った回数) を返す。"""
+    asin = "B0DEGRADE1"
+    base = tmp_path / "per_asin"
+    (base / asin).mkdir(parents=True)
+    old = {"asin": asin, "generated_at": _iso(10), "snippets": [{"text": "old"}] * old_count}
+    (base / asin / "experience.json").write_text(json.dumps(old), encoding="utf-8")
+    calls = []
+
+    def fake_mine_asin(a, **kw):
+        calls.append(a)
+        if not new_count:
+            return None
+        return {"asin": a, "generated_at": "new", "snippets": [{"text": "new"}] * new_count}
+
+    monkeypatch.setattr(mine_experience, "mine_asin", fake_mine_asin)
+    monkeypatch.setattr(mine_experience, "_prefetch_agy", lambda a, **kw: ([], agy))
+    ledger = {asin: prev or {"last_attempt": _iso(10), "written": True, "agy": "breaker"}}
+    summary = mine_experience.run([asin], base=base, ledger=ledger, reasons={asin: "agy_degraded"})
+    left = json.loads((base / asin / "experience.json").read_text(encoding="utf-8"))["snippets"]
+    return summary, ledger[asin], left, len(calls)
+
+
+def test_retry_with_agy_still_down_keeps_file_and_degraded_mark(tmp_path, monkeypatch):
+    summary, entry, left, calls = _run_retry(tmp_path, monkeypatch, agy="breaker", new_count=9)
+    assert calls == 0
+    assert [s["text"] for s in left] == ["old"] * 3
+    assert entry["degraded"] is True and entry["written"] is False
+    assert (summary["written"], summary["skipped"], summary["kept"]) == (0, 0, 1)
+
+
+def test_degraded_mark_survives_repeated_outages(tmp_path, monkeypatch):
+    prev = {"last_attempt": _iso(7), "written": False, "agy": "errored", "degraded": True}
+    _, entry, _, _ = _run_retry(tmp_path, monkeypatch, agy="breaker", new_count=0, prev=prev)
+    assert entry["degraded"] is True
+
+
+@pytest.mark.parametrize("new_count", [0, 2])
+def test_retry_never_replaces_with_less_material(tmp_path, monkeypatch, new_count):
+    summary, entry, left, calls = _run_retry(tmp_path, monkeypatch, agy="ok", new_count=new_count)
+    assert calls == 1
+    assert [s["text"] for s in left] == ["old"] * 3
+    assert entry["kept"] is True and "degraded" not in entry
+    assert summary["kept"] == 1
+
+
+@pytest.mark.parametrize("new_count", [3, 5])
+def test_retry_overwrites_when_material_does_not_shrink(tmp_path, monkeypatch, new_count):
+    summary, entry, left, _ = _run_retry(tmp_path, monkeypatch, agy="ok", new_count=new_count)
+    assert [s["text"] for s in left] == ["new"] * new_count
+    assert entry["written"] is True and "degraded" not in entry and "kept" not in entry
+    assert (summary["written"], summary["kept"]) == (1, 0)
+
+
+def test_selection_report_eta_counts_the_retry_cap(tmp_path, monkeypatch):
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    mine_experience.report_selection({
+        "candidates": 40, "counts": {"agy_no_yield": 40}, "limit": 50, "backlog_remaining": 35,
+        "selected": [{"asin": f"B0ZERO{i:04d}", "reason": "agy_no_yield"} for i in range(5)],
+    })
+    text = summary.read_text(encoding="utf-8")
+    assert "最短 **7 run**" in text
+    assert "対象 **40** 件のうち今回 **5** 件" in text
