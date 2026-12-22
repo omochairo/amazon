@@ -43,6 +43,7 @@ class SafetyClaimTest(unittest.TestCase):
                      "安心・安全な素材です。",
                      "安心かつ安全な素材です。",
                      "赤ちゃんが口に入れても安心な素材です。",
+                     "口に入れても問題のない規格で製造されています。",
                      "舐めても大丈夫な塗料を使っています。"):
             with self.subTest(text=text):
                 self.assertTrue(self.kinds(text), text)
