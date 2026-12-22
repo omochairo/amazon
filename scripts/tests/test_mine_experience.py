@@ -1416,10 +1416,13 @@ def test_run_records_every_attempt_in_ledger_and_job_summary(tmp_path, monkeypat
         kw["breaker"].record_ok()
         return []
 
-    # agy は run() の先読みスレッドで回り、ledger の agy 欄もそちらで決まる
+    def fake_mine_asin(asin, **kw):
+        kw["agy_fallback"]()  # 他のソースは 0 件だった
+        return payload if asin == "B0WRITTEN1" else None
+
     monkeypatch.setattr(mod, "resolve_product_identity", lambda asin, base=None: ("t", "p", "b"))
     monkeypatch.setattr(mod, "gather_antigravity", fake_gather_antigravity)
-    monkeypatch.setattr(mod, "mine_asin", lambda asin, **kw: payload if asin == "B0WRITTEN1" else None)
+    monkeypatch.setattr(mod, "mine_asin", fake_mine_asin)
     summary_file = tmp_path / "summary.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary_file))
     ledger_path = tmp_path / "vol" / "mining_ledger.json"
@@ -1755,56 +1758,102 @@ def test_run_timing_is_all_zero_in_dry_run(tmp_path, monkeypatch):
 
 
 # --------------------------------------------------------------------------
-# agy の先読み (#7952 / #6602): 次の ASIN の agy を今の ASIN の gemma と重ねる
+# agy は他のソースで 0 件の ASIN だけ (amazon-home-ops#459)
 # --------------------------------------------------------------------------
 
-def _identity_by_asin(asin, base=None):
-    return ("title", asin, "brand")  # product_name に ASIN を入れて、agy がどの件か追えるようにする
+def _run_fallback(tmp_path, monkeypatch, *, blog, agy_ok=True, old_count=0, reason="never", prev=None):
+    """blog から blog 件抽出できる 1 ASIN を本物の mine_asin で回す。
+    (agy を呼んだ回数, summary, ledger entry, 残った snippet の text) を返す。"""
+    asin = "B0FALLBK01"
+    base = tmp_path / "per_asin"
+    exp = base / asin / "experience.json"
+    if old_count:
+        exp.parent.mkdir(parents=True)
+        exp.write_text(json.dumps({"asin": asin, "generated_at": _iso(40),
+                                   "snippets": [{"text": "old"}] * old_count}), encoding="utf-8")
+    calls = []
+
+    def fake_agy(product_name, brand, **kw):
+        calls.append(product_name)
+        if not agy_ok:
+            kw["breaker"].record_error("RESOURCE_EXHAUSTED")
+            return []
+        kw["breaker"].record_ok()
+        return [{"text": "agy", "source_type": "antigravity", "source_url": ""}]
+
+    mod = mine_experience
+    monkeypatch.setattr(mod, "resolve_product_identity", lambda a, base=None: ("t", "p", "b"))
+    monkeypatch.setattr(mod, "gather_antigravity", fake_agy)
+    # 候補の本文はあるのに gemma が商品違いと判定した (抽出 0 件) 場合も「0 件」に数える
+    monkeypatch.setattr(mod, "gather_third_party", lambda *a, **k: [{"text": "blog", "source_type": "blog"}])
+    monkeypatch.setattr(mod, "gather_threads", lambda *a, **k: [])
+    monkeypatch.setattr(mod, "gather_youtube_opportunistic", lambda *a, **k: [])
+    monkeypatch.setattr(mod, "gather_yahoo_aggregate", lambda a: ([], {}))
+    monkeypatch.setattr(mod, "extract_snippets", lambda c, *a, **k: [{"text": c["text"]}] * (
+        blog if c["text"] == "blog" else 2))
+    ledger = {asin: prev} if prev else {}
+    summary = mod.run([asin], base=base, ledger=ledger, reasons={asin: reason})
+    left = [x["text"] for x in json.loads(exp.read_text(encoding="utf-8"))["snippets"]] if exp.exists() else None
+    return len(calls), summary, ledger[asin], left
 
 
-def test_run_prefetches_next_agy_while_current_asin_is_mined(tmp_path, monkeypatch):
-    """A1 の gemma 中に A2 の agy が走る。直列なら A2 の agy は A1 の後なので待ちが解けない。"""
-    import threading
-    import scripts.mine_experience as mod
-    a2_agy_started = threading.Event()
-    overlapped = []
-
-    def fake_gather_antigravity(product_name, brand, **kw):
-        if product_name == "B0PIPE0002":
-            a2_agy_started.set()
-        return [{"text": f"agy:{product_name}", "source_type": "antigravity", "source_url": ""}]
-
-    def fake_mine_asin(asin, **kw):
-        if asin == "B0PIPE0001":
-            overlapped.append(a2_agy_started.wait(timeout=5))
-        return None
-
-    monkeypatch.setattr(mod, "resolve_product_identity", _identity_by_asin)
-    monkeypatch.setattr(mod, "gather_antigravity", fake_gather_antigravity)
-    monkeypatch.setattr(mod, "mine_asin", fake_mine_asin)
-    mod.run(["B0PIPE0001", "B0PIPE0002"], base=tmp_path, ledger={})
-    assert overlapped == [True]
+def test_agy_is_not_called_when_other_sources_yield(tmp_path, monkeypatch):
+    calls, summary, entry, left = _run_fallback(tmp_path, monkeypatch, blog=1)
+    assert calls == 0
+    assert left == ["blog"]
+    assert entry["agy"] == "not_needed" and entry["written"] is True
+    assert (summary["agy_not_needed"], summary["agy"]["ok"]) == (1, 0)
 
 
-def test_run_hands_each_asin_its_own_agy_candidates_in_order(tmp_path, monkeypatch):
-    import scripts.mine_experience as mod
-    agy_order, received = [], {}
+def test_agy_is_called_once_when_other_sources_yield_nothing(tmp_path, monkeypatch):
+    calls, summary, entry, left = _run_fallback(tmp_path, monkeypatch, blog=0)
+    assert calls == 1
+    assert left == ["agy"] * 2
+    assert entry["agy"] == "ok" and entry["written"] is True
+    assert summary["agy_not_needed"] == 0
 
-    def fake_gather_antigravity(product_name, brand, **kw):
-        agy_order.append(product_name)
-        return [{"text": f"agy:{product_name}", "source_type": "antigravity", "source_url": ""}]
 
-    def fake_mine_asin(asin, **kw):
-        received[asin] = [c["text"] for c in kw["agy_candidates"]]
-        return None
+def test_agy_down_fallback_is_still_recorded_as_down(tmp_path, monkeypatch):
+    """要るのに止まっていた回は、これまでどおり 7 日後の取り直しに回る。"""
+    calls, _, entry, left = _run_fallback(tmp_path, monkeypatch, blog=0, agy_ok=False)
+    assert calls == 1 and left is None
+    assert entry["agy"] == "errored" and entry["written"] is False
+    assert mine_experience._agy_down(entry)
 
-    monkeypatch.setattr(mod, "resolve_product_identity", _identity_by_asin)
-    monkeypatch.setattr(mod, "gather_antigravity", fake_gather_antigravity)
-    monkeypatch.setattr(mod, "mine_asin", fake_mine_asin)
-    targets = ["B0ORDER001", "B0ORDER002", "B0ORDER003"]
-    mod.run(targets, base=tmp_path, ledger={})
-    assert agy_order == targets  # agy は 1 本ずつ・targets の順 (breaker の数え方が変わらない)
-    assert received == {a: [f"agy:{a}"] for a in targets}
+
+def test_stale_remine_without_agy_does_not_shrink_material(tmp_path, monkeypatch):
+    """前は agy の素材も入っていた分を、他のソースだけの少ない素材で上書きしない。"""
+    calls, summary, entry, left = _run_fallback(tmp_path, monkeypatch, blog=1, old_count=3, reason="stale")
+    assert calls == 0
+    assert left == ["old"] * 3
+    assert entry["kept"] is True and "degraded" not in entry
+    assert (summary["written"], summary["kept"], summary["skipped"]) == (0, 1, 0)
+
+
+def test_stale_remine_without_agy_overwrites_when_material_does_not_shrink(tmp_path, monkeypatch):
+    calls, _, entry, left = _run_fallback(tmp_path, monkeypatch, blog=3, old_count=3, reason="stale")
+    assert calls == 0 and left == ["blog"] * 3
+    assert entry["written"] is True
+
+
+def test_degraded_retry_calls_agy_even_if_other_sources_yield(tmp_path, monkeypatch):
+    """agy 抜きで書いた分の取り直しは素材を増やすのが目的なので、先に agy を呼ぶ。"""
+    calls, _, entry, left = _run_fallback(
+        tmp_path, monkeypatch, blog=1, old_count=1, reason="agy_degraded",
+        prev={"last_attempt": _iso(10), "written": True, "agy": "breaker"})
+    assert calls == 1 and left == ["agy", "agy", "blog"]
+    assert entry["agy"] == "ok"
+
+
+def test_not_needed_is_not_selected_as_an_agy_retry(tmp_path):
+    asin = "B0NOTNEED1"
+    exp = tmp_path / asin / "experience.json"
+    exp.parent.mkdir(parents=True)
+    exp.write_text(json.dumps({"generated_at": _iso(10), "snippets": [{"text": "x"}]}), encoding="utf-8")
+    ledger = {asin: {"last_attempt": _iso(10), "written": True, "agy": "not_needed"}}
+    reason, _ = mine_experience.classify_target(
+        asin, base=tmp_path, ledger=ledger, now=_NOW)
+    assert reason == "fresh"
 
 
 def test_run_skips_agy_for_unknown_asin_and_records_unavailable(tmp_path, monkeypatch):
@@ -1832,7 +1881,7 @@ def test_mine_asin_uses_prefetched_agy_candidates_without_calling_agy(monkeypatc
     assert seen == ["先読み済み"]
 
 
-def test_run_timing_reports_wall_and_agy_wait_and_adds_prefetch_busy_time(tmp_path, monkeypatch):
+def test_run_timing_includes_fallback_agy(tmp_path, monkeypatch):
     import scripts.mine_experience as mod
 
     def fake_gather_antigravity(product_name, brand, **kw):
@@ -1840,14 +1889,12 @@ def test_run_timing_reports_wall_and_agy_wait_and_adds_prefetch_busy_time(tmp_pa
         kw["timing"].add("http", 0.5)
         return []
 
-    monkeypatch.setattr(mod, "resolve_product_identity", _identity_by_asin)
+    monkeypatch.setattr(mod, "resolve_product_identity", lambda a, base=None: ("t", a, "b"))
     monkeypatch.setattr(mod, "gather_antigravity", fake_gather_antigravity)
-    monkeypatch.setattr(mod, "mine_asin", lambda asin, **kw: None)
-    summary = mod.run(["B0WALL0001", "B0WALL0002"], base=tmp_path, ledger={})
-    t = summary["timing"]
-    assert t["seconds"]["agy"] == pytest.approx(4.0)   # 先読みスレッドの稼働時間を足す
+    monkeypatch.setattr(mod, "mine_asin", lambda asin, **kw: kw["agy_fallback"]() or None)
+    t = mod.run(["B0WALL0001", "B0WALL0002"], base=tmp_path, ledger={})["timing"]
+    assert t["seconds"]["agy"] == pytest.approx(4.0)
     assert t["seconds"]["http"] == pytest.approx(1.0)
-    assert t["wall_seconds"] >= t["agy_wait_seconds"] >= 0.0
     assert t["seconds"]["other"] >= 0.0
 
 
@@ -2129,7 +2176,7 @@ def _run_retry(tmp_path, monkeypatch, *, agy, new_count, old_count=3, prev=None)
         return {"asin": a, "generated_at": "new", "snippets": [{"text": "new"}] * new_count}
 
     monkeypatch.setattr(mine_experience, "mine_asin", fake_mine_asin)
-    monkeypatch.setattr(mine_experience, "_prefetch_agy", lambda a, **kw: ([], agy))
+    monkeypatch.setattr(mine_experience, "_call_agy", lambda a, **kw: ([], agy))
     ledger = {asin: prev or {"last_attempt": _iso(10), "written": True, "agy": "breaker"}}
     summary = mine_experience.run([asin], base=base, ledger=ledger, reasons={asin: "agy_degraded"})
     left = json.loads((base / asin / "experience.json").read_text(encoding="utf-8"))["snippets"]
