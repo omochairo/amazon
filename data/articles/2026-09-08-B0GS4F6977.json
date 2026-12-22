@@ -68,6 +68,10 @@
   },
   "faq": [
     {
+      "question": "バレットグリフォンHの定価と発売日は？トイザらスやイオンでも買えますか？",
+      "answer": "タカラトミー公式の製品ページでは、UX-19 スターター バレットグリフォンHは2026年4月25日発売、定価は2,600円（税込）です。通販には定価より高い出品もあるので、買う前に見比べてください。トイザらスやイオンの店頭で扱っているかは当サイトでは分からないため、各店舗にお問い合わせください。"
+    },
+    {
       "question": "バレットグリフォンHは何歳から遊べますか？",
       "answer": "対象年齢は6歳以上です。高速回転するパーツが含まれるため、必ず対象年齢を守り、専用のスタジアムで安全に遊んでください。"
     },
@@ -219,6 +223,17 @@
       "author": "販売店",
       "conflict_of_interest": "possible",
       "notes": "販売ページの商品説明"
+    },
+    {
+      "id": "src-official",
+      "name": "タカラトミー BEYBLADE X 公式 UX-19 製品ページ",
+      "url": "https://beyblade.takaratomy.co.jp/beyblade-x/lineup/ux19.html",
+      "tier": "high",
+      "evidence_type": "primary",
+      "published_at": "2026-04-25",
+      "author": "メーカー公式",
+      "conflict_of_interest": "possible",
+      "notes": "UX-19 スターター バレットグリフォンH。2026年4月25日発売、2,600円（税込）"
     }
   ],
   "claims": [
@@ -263,6 +278,16 @@
       ],
       "cross_checked": false,
       "notes": "仕様としての電池不要とギミックの評価"
+    },
+    {
+      "claim": "UX-19 スターター バレットグリフォンHは2026年4月25日発売で、公式の価格は2,600円（税込）",
+      "category": "comparative_advantage",
+      "confidence": "high",
+      "supporting_source_ids": [
+        "src-official"
+      ],
+      "cross_checked": false,
+      "notes": "メーカー公式の製品ページの記載"
     }
   ],
   "technical_specs": {
