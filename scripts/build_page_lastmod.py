@@ -25,7 +25,7 @@
   しまう。ここでは content 直下の md だけを対象にし、sitemap.xml の側も
   「.Lastmod が空のときだけ」この値を使う (商品ページなど既存の lastmod は不変)。
 
-git の履歴が読めない (shallow clone・git が無い) ときは空の {} を書いて正常終了する
+git の履歴が読めない (HEAD の履歴が切れた shallow clone・git が無い) ときは空の {} を書いて正常終了する
 (sitemap は従来どおり lastmod 無しになるだけで、ビルドは止めない)。
 """
 from __future__ import annotations
@@ -68,16 +68,35 @@ def parse_git_log(text: str, content_rel: str = CONTENT_REL) -> dict[str, str]:
     return out
 
 
+def head_history_is_truncated(repo: Path) -> bool:
+    """HEAD の履歴が浅い clone で途中までしか無いか。
+
+    `git rev-parse --is-shallow-repository` だけでは決めない。これは「リポジトリの
+    どこかに浅い境界があるか」なので、フル clone のあとに別ブランチを
+    `git fetch --depth 1` しただけでも true になる。配信ビルド (.gitlab-ci.yml の
+    build-site) は analytics-data をそう取るため、main の履歴が全部あるのに毎回
+    {} を書いていた。境界のコミットが HEAD の履歴の中にあるときだけ「切れている」とする。
+    """
+    def run(*args: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True, text=True, encoding="utf-8", check=True,
+        ).stdout
+
+    if run("rev-parse", "--is-shallow-repository").strip() != "true":
+        return False
+    shallow_file = repo / run("rev-parse", "--git-path", "shallow").strip()
+    boundaries = set(shallow_file.read_text(encoding="utf-8").split())
+    # 切れた所のコミットは「親の無いコミット」に見えるので、そこだけ突き合わせる
+    return not boundaries.isdisjoint(run("rev-list", "--max-parents=0", "HEAD").split())
+
+
 def git_log(repo: Path, content_rel: str = CONTENT_REL) -> str | None:
     try:
-        shallow = subprocess.run(
-            ["git", "-C", str(repo), "rev-parse", "--is-shallow-repository"],
-            capture_output=True, text=True, encoding="utf-8", check=True,
-        ).stdout.strip()
-        if shallow == "true":
+        if head_history_is_truncated(repo):
             # 浅い履歴だと全ファイルが最後の 1 コミットの時刻になり、全特集が
             # 「今日変わった」ことになってしまう。出さない方がまし
-            print("[page_lastmod] shallow clone なので書き出さない", file=sys.stderr)
+            print("[page_lastmod] HEAD の履歴が途中で切れている (shallow clone) ので書き出さない", file=sys.stderr)
             return None
         res = subprocess.run(
             [

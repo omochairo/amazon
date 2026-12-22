@@ -83,6 +83,57 @@ def test_main_writes_last_commit_time_per_page(repo, tmp_path, monkeypatch):
     assert data["feature-b.md"].startswith("2026-12-01T10:00:00")
 
 
+def _origin_with_analytics_branch(repo, monkeypatch):
+    """main に 2 コミットと、親の無い 1 コミットの analytics-data を持つ配布元を作る。"""
+    page = repo / "hugo" / "content" / "feature-a.md"
+    page.write_text("a1", encoding="utf-8")
+    _commit(repo, "first", "2026-12-01T10:00:00+09:00", monkeypatch)
+    (repo / "other.txt").write_text("x", encoding="utf-8")
+    _commit(repo, "second", "2026-12-05T10:00:00+09:00", monkeypatch)
+    _git(repo, "branch", "-M", "main")
+    _git(repo, "checkout", "-q", "--orphan", "analytics-data")
+    _commit(repo, "snapshot", "2026-12-06T10:00:00+09:00", monkeypatch)
+    _git(repo, "checkout", "-q", "main")
+    return repo.as_uri()  # file:// でないと --depth が効かない
+
+
+def _is_shallow(repo):
+    return subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--is-shallow-repository"],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+
+
+def test_full_clone_with_depth1_fetch_of_other_branch_still_writes(repo, tmp_path, monkeypatch):
+    """配信ビルドと同じ手順: フル clone のあと analytics-data だけ --depth 1 で取る。
+
+    リポジトリは shallow 扱いになるが main の履歴は全部あるので、書き出せる。
+    """
+    url = _origin_with_analytics_branch(repo, monkeypatch)
+    clone = tmp_path / "clone"
+    _git(tmp_path, "clone", "-q", "--branch", "main", "--single-branch", url, str(clone))
+    _git(clone, "fetch", "-q", "--depth", "1", "origin", "analytics-data")
+    assert _is_shallow(clone) == "true"  # 不具合の前提が再現できている
+
+    out = tmp_path / "page_lastmod.json"
+    assert bpl.main(["--repo", str(clone), "--out", str(out)]) == 0
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert set(data) == {"feature-a.md"}
+    assert data["feature-a.md"].startswith("2026-12-01T10:00:00")
+
+
+def test_shallow_clone_of_head_writes_empty(repo, tmp_path, monkeypatch):
+    """HEAD 自体が浅いときは全ページが最後の 1 コミットの時刻になるので、書き出さない。"""
+    url = _origin_with_analytics_branch(repo, monkeypatch)
+    clone = tmp_path / "clone"
+    _git(tmp_path, "clone", "-q", "--branch", "main", "--depth", "1", url, str(clone))
+    assert _is_shallow(clone) == "true"
+
+    out = tmp_path / "page_lastmod.json"
+    assert bpl.main(["--repo", str(clone), "--out", str(out)]) == 0
+    assert json.loads(out.read_text(encoding="utf-8")) == {}
+
+
 def test_main_writes_empty_when_not_a_repo(tmp_path):
     out = tmp_path / "page_lastmod.json"
     assert bpl.main(["--repo", str(tmp_path), "--out", str(out)]) == 0
