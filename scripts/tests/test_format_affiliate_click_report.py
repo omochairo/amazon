@@ -625,3 +625,20 @@ def test_magnet_table():
     text = "\n".join(got)
     assert "| `magnet-table` | 比較表 | サイト内 | 4 |" in text and "店へ 2（" in text
     assert f.page_type(P) == "マグネットブロック" and f.slot_group("magnet-card-shop") == "特集・一覧"
+
+
+def test_table_countries_compares_all_and_japan_without_mixing():
+    def ev(name, n, path="/products/b000000000/"):
+        return {"date": "2026-12-20", "pagePath": path, "eventName": name, "eventCount": n}
+
+    events = [ev("all:page_view", 40), ev("page_view", 10),
+              ev("all:affiliate_click", 2), ev("affiliate_click", 2)]
+    out = "\n".join(f.table_countries(events, date(2026, 12, 14), date(2026, 12, 20), 1))
+    assert "| 12-14〜12-20 | 40 | 10 | 25.0% | 2 | 2 | 5.0% | 20.0% |" in out
+    # 全ての国の行は、ほかの表の page_view に混ざらない
+    assert "| 10 |" in "\n".join(f.table_top_pages(
+        [{"pagePath": "/products/b000000000/", "eventCount": 2}], events, 5, None))
+
+
+def test_table_countries_without_all_rows():
+    assert "ありません" in f.table_countries([], date(2026, 12, 14), date(2026, 12, 20), 1)[0]

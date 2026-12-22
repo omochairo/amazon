@@ -134,7 +134,7 @@ def test_click_request_dims_filter_and_order():
     assert [x.name for x in req.metrics] == ["eventCount"]
     assert (req.date_ranges[0].start_date, req.date_ranges[0].end_date) == ("2026-11-01", "2026-11-28")
     assert _filter_fields(req.dimension_filter) == [
-        ("hostName", "navi.omcha.jp", "EXACT"), ("eventName", "affiliate_click", "EXACT")]
+        ("hostName", "navi.omcha.jp", "EXACT"), ("countryId", "JP", "EXACT"), ("eventName", "affiliate_click", "EXACT")]
     assert [o.dimension.dimension_name for o in req.order_bys] == m.CLICK_DIMS
     assert (req.offset, req.limit) == (10000, 10000)
 
@@ -144,8 +144,9 @@ def test_event_request_filters_by_event_names():
                           m.event_filter())
     fields = _filter_fields(req.dimension_filter)
     assert fields[0] == ("hostName", "navi.omcha.jp", "EXACT")
-    assert fields[1][0] == "eventName"
-    names = set(fields[1][1])
+    assert fields[1] == ("countryId", "JP", "EXACT")
+    assert fields[2][0] == "eventName"
+    names = set(fields[2][1])
     assert {"page_view", "affiliate_click", "m_sticky_tap", "sale_notice_click",
             "diagnosis_start", "diagnosis_complete", "article_feedback"} <= names
 
@@ -159,6 +160,7 @@ def test_nav_request_dims_filter_and_order():
     assert [x.name for x in req.metrics] == ["eventCount"]
     assert _filter_fields(req.dimension_filter) == [
         ("hostName", "navi.omcha.jp", "EXACT"),
+        ("countryId", "JP", "EXACT"),
         ("eventName", ("nav_click", "home_section_view"))]
     assert [o.dimension.dimension_name for o in req.order_bys] == m.NAV_DIMS
 
@@ -241,7 +243,7 @@ def test_fetch_includes_nav_rows():
     out = m.fetch(client, "1", date(2026, 11, 1), date(2026, 11, 7))
     assert out["nav"] == [{"date": "2026-11-26", "pagePath": "/", "eventName": "home_section_view",
                            "slot": "sec:latest", "eventCount": 4}]
-    assert len(client.requests) == 5  # クリック・イベント・サイト内の移動・記事のセクション・クリスマスページ経由
+    assert len(client.requests) == 6  # クリック・イベント・サイト内の移動・記事のセクション・クリスマスページ経由・全ての国
     assert [d.name for d in client.requests[2].dimensions][-1] == "customEvent:slot"
 
 
@@ -274,6 +276,7 @@ def test_article_request_dims_filter_and_order():
     assert [d.name for d in req.dimensions] == ["date", "eventName", "customEvent:slot"]
     assert _filter_fields(req.dimension_filter) == [
         ("hostName", "navi.omcha.jp", "EXACT"),
+        ("countryId", "JP", "EXACT"),
         ("eventName", ("article_section_view", "article_click_section"))]
     assert [o.dimension.dimension_name for o in req.order_bys] == m.ARTICLE_DIMS
 
@@ -320,6 +323,7 @@ def test_xmas_ref_request_dims_and_filter():
     assert [d.name for d in req.dimensions] == ["date", "pagePath", "pageReferrer"]
     assert _filter_fields(req.dimension_filter) == [
         ("hostName", "navi.omcha.jp", "EXACT"),
+        ("countryId", "JP", "EXACT"),
         ("eventName", "affiliate_click", "EXACT"),
         ("pageReferrer", "https://navi.omcha.jp/xmas-", "BEGINS_WITH")]
 
@@ -422,3 +426,17 @@ def test_main_fails_loudly_on_api_error(tmp_path, monkeypatch):
     rc = m.main(["--property-id", "1", "--sa-json", "{}", "--out", str(tmp_path / "x.jsonl")])
     assert rc == 1
     assert not (tmp_path / "x.jsonl").exists()
+
+
+def test_every_table_query_is_japan_only():
+    for flt in (m.click_filter(), m.event_filter(), m.nav_filter(), m.article_filter(),
+                m.xmas_ref_filter()):
+        assert "countryId" in str(flt) and '"JP"' in str(flt)
+    assert "countryId" not in str(m.all_countries_filter())
+
+
+def test_fetch_marks_all_country_rows():
+    every = _resp([(["20261220", "/", "page_view"], 7)])
+    client = FakeClient([_resp([]), _resp([]), _resp([]), _resp([]), _resp([]), every])
+    res = m.fetch(client, "1", date(2026, 12, 14), date(2026, 12, 20))
+    assert [r["eventName"] for r in res["all_countries"]] == ["all:page_view"]

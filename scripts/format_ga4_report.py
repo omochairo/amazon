@@ -138,6 +138,37 @@ def render(data: dict, top_page: int, top_source: int) -> str:
         lines.append("> 注: omcha.jp (WP 本体) と navi.omcha.jp (Hugo 知育玩具ナビ) は同一 GA4 計測 ID を共有。Phase 4 score 連携時は navi のみ filter する。")
         lines.append("")
 
+    japan = data.get("navi_japan") or {}
+    if japan:
+        lines.append("### navi.omcha.jp: 全ての国と日本")
+        lines.append("| 範囲 | PV | engaged | avg dur | bounce |")
+        lines.append("|---|---:|---:|---:|---:|")
+        for label, key in (("全ての国", "all"), ("日本", "jp")):
+            row = (japan.get("totals") or {}).get(key) or {}
+            lines.append(
+                f"| {label} | {_fmt_int(row.get('screenPageViews', 0))} "
+                f"| {_fmt_int(row.get('engagedSessions', 0))} "
+                f"| {_fmt_dur(row.get('averageSessionDuration'))} "
+                f"| {_fmt_rate(row.get('bounceRate'))} |"
+            )
+        lines.append("")
+        lines.append("> 海外のボットで膨らむため、navi は日本の行で読む (navi-brain#281)。このレポートのほかの表は全ての国のまま。日本の IP を使うボットは除けていない。")
+        lines.append("")
+        jp_pages = japan.get("by_page", [])[:top_page]
+        if jp_pages:
+            lines.append(f"### navi の人気ページ（日本だけ）Top {len(jp_pages)}")
+            lines.append("| # | pagePath | PV | engaged | avg dur | bounce |")
+            lines.append("|---:|---|---:|---:|---:|---:|")
+            for i, row in enumerate(jp_pages, 1):
+                lines.append(
+                    f"| {i} | `{row.get('pagePath', '-')}` "
+                    f"| {_fmt_int(row.get('screenPageViews'))} "
+                    f"| {_fmt_int(row.get('engagedSessions'))} "
+                    f"| {_fmt_dur(row.get('averageSessionDuration'))} "
+                    f"| {_fmt_rate(row.get('bounceRate'))} |"
+                )
+            lines.append("")
+
     if by_device:
         lines.append("### デバイス別")
         lines.append("| device | PV | engagedSessions |")
