@@ -292,7 +292,9 @@ def test_axis_best_skips_axes_with_many_ties_and_breaks_ties_by_rank():
 
 
 def test_voice_of_skips_character_interest_and_keeps_article_text():
-    raw_ = {"review_signals": {"summary_one_line": " 音で遊べると好評です。 "},
+    raw_ = {"sources": [{"id": "s1", "author": "購入者レビュー"}],
+            "review_signals": {"summary_one_line": " 音で遊べると好評です。 ",
+                               "high_points": [{"text": "音が出る", "supporting_source_ids": ["s1"]}]},
             "persona_fit": {"recommended_for": ["音あそびが好きな子"],
                             "not_recommended_for": ["アンパンマンに興味がないお子さま",
                                                     "キャラクターものを避けたい方",
@@ -497,3 +499,11 @@ def test_precure_miniature_rod_not_transform_item_and_cosmetics_are_accessory():
     assert iph.is_accessory("プリティアッププリキットグロス キュアアルカナ", pc)
     assert iph.is_accessory("キュアアルカナ＆マシュタンマスコット", pc)
     assert not iph.is_accessory("プリコーデドール キュアアルカナ", pc)
+
+
+def test_voice_of_hides_summary_without_a_buyer_source():
+    """出典がメーカーの説明だけの要約を「買った人の声」にしない (amazon#4828)。"""
+    raw_ = {"sources": [{"id": "s1", "author": "メーカー公式", "url": "https://example.com/item"}],
+            "review_signals": {"summary_one_line": "高く評価されています。",
+                               "high_points": [{"text": "好評", "supporting_source_ids": ["s1"]}]}}
+    assert "voice" not in iph.voice_of(raw_, ANPAN)
