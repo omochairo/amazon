@@ -68,7 +68,7 @@ RECOMMEND_CLAIM_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     # 2026-12-22 に足した分。「迷わず候補に入れたい」は弱い言い方なので対象にしない (テストで固定)
     ("自信を持って贈れる", re.compile(r"自信を(?:持|も)って(?:贈|プレゼント)")),
     ("間違いなく喜ばれる", re.compile(
-        r"間違いなく(?:買い|喜(?:ば|ぶ|ん)|思い出に残|[^、。]{0,10}心を(?:掴|つか))")),
+        r"間違いなく(?:買い(?![替え足物換求])|喜(?:ば|ぶ|ん)|思い出に残|[^、。]{0,10}心を(?:掴|つか))")),
 )
 
 # 言い切りの直後にこれが来たら、打ち消し・条件付き・問いかけなので数えない
@@ -109,7 +109,7 @@ NARRATIVE_SECTIONS = (
 SAFETY_CLAIM_EXAMPLES = ("「安全性が高い」「高い安全性」「安全性は抜群」「安全面で優れる」"
                          "「安心・安全」「口に入れても安心」")
 RECOMMEND_CLAIM_EXAMPLES = ("「自信を持って推せる」「迷わず選べる」「太鼓判」"
-                            "「間違いなくおすすめ」「文句なし」")
+                            "「間違いなくおすすめ」「間違いなく喜ばれる」「文句なし」")
 
 _SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?])")
 
@@ -265,14 +265,14 @@ def _drop_intensifiers(text: str) -> tuple[str, int]:
     n = 0
     out = []
     for sentence in _SENTENCE_SPLIT.split(text):
-        spans = []
+        spans = set()  # 同じ語に 2 つの型が当たっても 1 回だけ外す
         for _label, rx in RECOMMEND_CLAIM_PATTERNS:
             for m in rx.finditer(sentence):
                 if _NEGATION_AFTER.match(sentence[m.end():]):
                     continue
                 head = _INTENSIFIER.match(m.group(0))
                 if head:
-                    spans.append((m.start(), m.start() + head.end()))
+                    spans.add((m.start(), m.start() + head.end()))
         for start, end in sorted(spans, reverse=True):
             sentence = sentence[:start] + sentence[end:]
         n += len(spans)
