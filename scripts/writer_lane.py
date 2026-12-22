@@ -401,7 +401,8 @@ def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=N
     asins = sourced_backlog.candidates(
         ex, cap, blocked=article_pick.load_blocklist() | article_pick.load_quarantine(),
         genre_flagged=genre_flagged, scorer=scorer, same_product=same_product,
-        checked=set(status or ()) | {r["asin"] for r in rows if r.get("asin")}, prefer=prefer)
+        checked=set(status or ()) | {r["asin"] for r in rows if r.get("asin")}, prefer=prefer,
+        named=sourced_backlog.named_sites)
     # cluster: どの予定から出た記事かを出自台帳に残す (pool は sourced-backlog のまま)
     return [{"asin": a, "pool": sourced_backlog.POOL, "source_keyword": None,
              **({"cluster": cluster_of[a]} if a in cluster_of else {})} for a in asins]
