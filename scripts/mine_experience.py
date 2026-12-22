@@ -15,6 +15,8 @@ data/raw/per_asin/<ASIN>/experience.json に書き出す read-mostly スクリ�
   ④ 上記で埋まらなければ、①②の元の並び順で再採掘 (fresh も含む)
   --asins 明示指定は上記に関係なく常に先頭で通る。--limit (既定 20) は最後に適用。
   select_mining_targets (#6602) はこの結果に K8 の ledger による鮮度判定を重ねる。
+  agy が止まっていた回の分 (0 件だった ASIN / agy 抜きで書いた experience.json) は
+  7 日後から取り直す。1 run AGY_RETRY_PER_RUN 件まで・検索表示の多い順。
 
 ソースアダプタ (各アダプタは candidate テキスト群 [{text, source_type, source_url}]
 を返す。**必要な env/secret が無い・API がエラーのときは stderr warning + 空リストで
@@ -637,12 +639,20 @@ def select_targets(
 # 積む理由がない。母艦から読めない代わりに、選定の内訳を Job Summary に出す。
 MINING_REFRESH_DAYS = 30   # Yahoo 原文の --refresh-days と同じ。入力が変わらない間は掘り直さない
 NO_YIELD_RETRY_DAYS = 30   # 0 件だった ASIN も、原文が更新されるまでは再試行しても同じ
-AGY_DEGRADED_REFRESH_DAYS = 7  # agy 抜きで書いた回は、agy が戻ったら早めに取り直す
+# agy が止まっていた回 (ledger の agy が ok 以外) は上の 30 日を当てはめない。
+# agy 抜きで書いた回も、0 件だった回も、7 日後に取り直す (agy の週の枠が戻る周期。
+# 特定の商品で agy が毎回失敗しても、枠を取るのは週 1 回で済む)。
+AGY_DEGRADED_REFRESH_DAYS = 7
+# 取り直し (上の 2 種の合計) は 1 run この件数まで。停止が数日続くと数百件たまるので、
+# 一度に掘ると agy の週の枠を使い切る (amazon-home-ops#459)。
+AGY_RETRY_PER_RUN = 15
 LEDGER_NAME = "mining_ledger.json"
 
 # 優先順。未処理を最優先にし、同じ区分の中は古いものから
-REASON_ORDER = ("explicit", "never", "agy_degraded", "no_yield_retry", "stale")
-SKIP_REASONS = ("fresh", "no_yield_recent")
+REASON_ORDER = ("explicit", "never", "agy_degraded", "agy_no_yield", "no_yield_retry", "stale")
+# 同じ順位で、1 run の上限を分け合う区分。並びは検索表示の多い順
+AGY_RETRY_REASONS = ("agy_degraded", "agy_no_yield")
+SKIP_REASONS = ("fresh", "no_yield_recent", "agy_retry_wait")
 
 
 def default_ledger_path() -> pathlib.Path:
@@ -682,6 +692,11 @@ def save_ledger(path: pathlib.Path, entries: dict) -> None:
     os.replace(tmp, path)
 
 
+def _agy_down(entry: dict | None) -> bool:
+    """ledger の最終試行で agy が効いていなかったか。"""
+    return entry is not None and entry.get("agy") != "ok"
+
+
 def classify_target(
     asin: str, *, base: pathlib.Path, ledger: dict, now: datetime,
 ) -> tuple[str, datetime | None]:
@@ -692,21 +707,31 @@ def classify_target(
     last_attempt = _parse_iso(entry.get("last_attempt")) if entry else None
 
     if generated is not None:
-        age = (now - generated).days
-        if age >= MINING_REFRESH_DAYS:
-            return "stale", generated
-        # ledger の最終試行がこの experience.json を書いた回で、agy が効いていなかった
-        degraded = (
-            entry is not None and entry.get("written") and entry.get("agy") != "ok"
-            and last_attempt is not None and last_attempt >= generated
+        # この experience.json は agy 抜きで書かれたままか。written はこのファイルを
+        # 書いた回、degraded は「取り直したが agy がまた止まっていて残した」回
+        degraded = _agy_down(entry) and last_attempt is not None and (
+            bool(entry.get("degraded"))
+            or (bool(entry.get("written")) and last_attempt >= generated)
         )
-        if degraded and age >= AGY_DEGRADED_REFRESH_DAYS:
-            return "agy_degraded", generated
+        if degraded:
+            # 期限切れ (stale) より先に判定する。stale に落とすと、上限と
+            # 「素材を減らさない」の確認を通らずに掘り直される
+            waited = min((now - generated).days, (now - last_attempt).days)
+            return ("agy_degraded" if waited >= AGY_DEGRADED_REFRESH_DAYS else "fresh"), generated
+        # 取り直しても素材が増えず残した回 (kept) は、その日に確かめ直したものとして数える
+        checked = generated
+        if entry and entry.get("kept") and last_attempt is not None:
+            checked = max(generated, last_attempt)
+        if (now - checked).days >= MINING_REFRESH_DAYS:
+            return "stale", generated
         return "fresh", generated
 
     if last_attempt is None:
         return "never", None
-    if (now - last_attempt).days < NO_YIELD_RETRY_DAYS:
+    days = (now - last_attempt).days
+    if _agy_down(entry):
+        return ("agy_no_yield" if days >= AGY_DEGRADED_REFRESH_DAYS else "agy_retry_wait"), last_attempt
+    if days < NO_YIELD_RETRY_DAYS:
         return "no_yield_recent", last_attempt
     return "no_yield_retry", last_attempt
 
@@ -735,6 +760,11 @@ def select_mining_targets(
     (fresh/stale/agy_degraded 等、ledger 込み) は既存の classify_target のまま
     据え置く — select_targets 側の never_mined/need_remine 分類は候補の並び順
     (tie-break) にのみ効く。
+
+    select_targets は experience.json がある ASIN を audit / rewrite_queue 由来しか
+    含まないので、agy 抜きで書いた分 (agy_degraded) は ledger から足す。
+    agy 停止分の取り直し (AGY_RETRY_REASONS) は合わせて AGY_RETRY_PER_RUN 件までで、
+    検索表示の多い順。
     """
     ledger = ledger if ledger is not None else {}
     now = now or datetime.now(timezone.utc)
@@ -751,6 +781,12 @@ def select_mining_targets(
         gsc_by_page_path=gsc_by_page_path, source_status_path=source_status_path,
     )
     writer_waiting = set(writer_material_requests(source_status_path))
+    pooled = set(pool)
+    pool += [
+        a for a in sorted(ledger)
+        if a not in pooled and _ASIN_RE.match(a)
+        and classify_target(a, base=base, ledger=ledger, now=now)[0] == "agy_degraded"
+    ]
 
     classified: dict[str, tuple[str, datetime | None]] = {}
     for a in pool:
@@ -758,16 +794,28 @@ def select_mining_targets(
             classified[a] = classify_target(a, base=base, ledger=ledger, now=now)
 
     eligible = [(a, r, t) for a, (r, t) in classified.items() if r not in SKIP_REASONS]
-    # 区分の優先順 → 区分内は古い順 (never は日時なしなので元の並び順を保つ)
+    # 区分の優先順 → 区分内は古い順 (never は日時なしなので元の並び順を保つ)。
+    # agy 停止分の取り直しだけは 2 区分をまとめて検索表示の多い順
     order = {a: i for i, a in enumerate(pool)}
-    eligible.sort(key=lambda x: (
-        REASON_ORDER.index(x[1]),
-        x[2] or datetime.min.replace(tzinfo=timezone.utc),
-        order[x[0]],
-    ))
+    impressions = load_product_impressions(gsc_by_page_path)
+    oldest = datetime.min.replace(tzinfo=timezone.utc)
+
+    def _rank(x: tuple[str, str, datetime | None]) -> tuple[int, datetime, int, int]:
+        a, reason, t = x
+        if reason in AGY_RETRY_REASONS:
+            return (REASON_ORDER.index(AGY_RETRY_REASONS[0]), oldest, -impressions.get(a, 0), order[a])
+        return (REASON_ORDER.index(reason), t or oldest, 0, order[a])
+
+    eligible.sort(key=_rank)
 
     chosen = [(a, "explicit") for a in dict.fromkeys(explicit)]
-    chosen += [(a, r) for a, r, _ in eligible]
+    retries = 0
+    for a, r, _ in eligible:
+        if r in AGY_RETRY_REASONS:
+            if retries >= AGY_RETRY_PER_RUN:
+                continue
+            retries += 1
+        chosen.append((a, r))
     if limit and limit > 0:
         chosen = chosen[:limit]
 
@@ -1527,6 +1575,8 @@ REASON_LABELS = {
     "explicit": "明示指定",
     "never": "未処理",
     "agy_degraded": "agy 抜きで書いた回の取り直し",
+    "agy_no_yield": "agy 停止で 0 件だった回の取り直し",
+    "agy_retry_wait": "agy 停止分・取り直し待ち (skip)",
     "no_yield_retry": "前回 0 件・期限切れで再試行",
     "stale": "期限切れ",
     "fresh": "新しい (skip)",
@@ -1572,18 +1622,30 @@ def report_selection(report: dict) -> None:
             lines.append(f"| {REASON_LABELS[key]} | {counts[key]} |")
     backlog = report.get("backlog_remaining")
     limit = report.get("limit")
+    selected = report.get("selected", [])
+    by_reason: dict[str, int] = {}
+    for s in selected:
+        by_reason[s["reason"]] = by_reason.get(s["reason"], 0) + 1
+    retry_total = sum(counts.get(r, 0) for r in AGY_RETRY_REASONS)
+    retry_selected = sum(by_reason.get(r, 0) for r in AGY_RETRY_REASONS)
     if backlog is not None and limit:
-        eta_runs = -(-backlog // limit) if backlog > 0 else 0  # ceil
+        # agy 停止分の取り直しは limit より少ない上限で減るので、長い方を取る
+        eta_runs = max(
+            -(-backlog // limit) if backlog > 0 else 0,  # ceil
+            -(-(retry_total - retry_selected) // min(limit, AGY_RETRY_PER_RUN)),
+        )
         lines += [
             "",
             f"今回選ばれなかった未処理・再採掘対象は残り **{backlog}** 件。"
             f" 1 run {limit} 件のペースだと最短 **{eta_runs} run** ぶん"
             "(新着記事の増加分は含まない下限。#6602)。",
         ]
-    selected = report.get("selected", [])
-    by_reason: dict[str, int] = {}
-    for s in selected:
-        by_reason[s["reason"]] = by_reason.get(s["reason"], 0) + 1
+    if retry_total:
+        lines += [
+            "",
+            f"agy 停止分の取り直し: 対象 **{retry_total}** 件のうち今回 **{retry_selected}** 件"
+            f" (1 run {AGY_RETRY_PER_RUN} 件まで)。",
+        ]
     lines += [
         "",
         f"今回掘る: **{len(selected)}** 件 ("
@@ -1594,6 +1656,12 @@ def report_selection(report: dict) -> None:
         "|---|---|---|---:|---|",
     ]
     _step_summary(lines)
+
+
+def _snippet_count(path: pathlib.Path) -> int:
+    data = _load(path)
+    snippets = data.get("snippets") if isinstance(data, dict) else None
+    return len(snippets) if isinstance(snippets, list) else 0
 
 
 def _agy_outcome(before: dict, after: dict) -> str:
@@ -1645,6 +1713,7 @@ def run(
     reasons = reasons or {}
     written = 0
     skipped = 0
+    kept = 0
     timing = TimingTracker()
     agy_timing = TimingTracker()  # 先読みスレッドの agy / 出典 URL 解決 (http)
     loop_elapsed_s = 0.0
@@ -1676,24 +1745,47 @@ def run(
             agy_candidates, agy = pending.result()
             agy_wait_s += time.monotonic() - asin_start
             pending = _submit(targets[i + 1]) if i + 1 < len(targets) else None
-            payload = mine_asin(
-                asin, base=base, ollama_url=ollama_url, model=model, session=session,
-                num_ctx=num_ctx, agy_breaker=agy_breaker, timing=timing,
-                agy_candidates=agy_candidates,
-            )
+            # agy 抜きで書いた分の取り直しは、素材を増やすためのもの。agy がまた
+            # 止まっていれば掘らず、掘っても snippet が減るなら既存を残す
+            exp_path = base / asin / OUT_NAME
+            had_exp = exp_path.exists()
+            retry = had_exp and reasons.get(asin) == "agy_degraded"
+            payload = None
+            if not retry or agy == "ok":
+                payload = mine_asin(
+                    asin, base=base, ollama_url=ollama_url, model=model, session=session,
+                    num_ctx=num_ctx, agy_breaker=agy_breaker, timing=timing,
+                    agy_candidates=agy_candidates,
+                )
             loop_elapsed_s += time.monotonic() - asin_start
             n = len(payload["snippets"]) if payload else 0
-            if payload is None:
-                skipped += 1
-                logger.info("%s: 0 snippets — not written", asin)
-            else:
+            if retry and payload is not None and n < _snippet_count(exp_path):
+                payload = None
+            if payload is not None:
                 out_path = write_experience(asin, payload, base=base)
                 written += 1
+                result_label = "書けた"
                 logger.info("%s: wrote %s (%d snippets)", asin, out_path, n)
+            elif retry:
+                kept += 1
+                result_label = "既存を残した"
+                logger.info("%s: agy=%s, %d snippets — keep existing %s", asin, agy, n, OUT_NAME)
+            else:
+                skipped += 1
+                result_label = "0 件"
+                logger.info("%s: 0 snippets — not written", asin)
 
             # 1 件ごとに保存する。step timeout で打ち切られても、そこまでの試行は残る
-            ledger[asin] = {"last_attempt": _now_iso(), "written": payload is not None,
-                            "snippets": n, "agy": agy}
+            prev = ledger.get(asin) if isinstance(ledger.get(asin), dict) else None
+            entry = {"last_attempt": _now_iso(), "written": payload is not None,
+                     "snippets": n, "agy": agy}
+            if payload is None and had_exp:
+                # ファイルは前のまま。agy 抜きの印は agy が効く回まで持ち越す
+                if agy != "ok" and _agy_down(prev) and (prev.get("written") or prev.get("degraded")):
+                    entry["degraded"] = True
+                elif agy == "ok" and retry:
+                    entry["kept"] = True
+            ledger[asin] = entry
             if ledger_path is not None:
                 try:
                     save_ledger(ledger_path, ledger)
@@ -1701,7 +1793,7 @@ def run(
                     logger.warning("マイニング ledger を保存できませんでした: %s", e)
             _step_summary([
                 f"| {asin} | {REASON_LABELS.get(reasons.get(asin, ''), '-')} "
-                f"| {'書けた' if payload else '0 件'} | {n} | {agy} |"
+                f"| {result_label} | {n} | {agy} |"
             ])
 
     # #6602 P2: 区分別の所要 (観測のみ)。"other" は ASIN ループの壁時計時間から、
@@ -1716,7 +1808,7 @@ def run(
     timing_summary["wall_seconds"] = round(loop_elapsed_s, 3)
     timing_summary["agy_wait_seconds"] = round(agy_wait_s, 3)
     summary = {
-        "targets": len(targets), "written": written, "skipped": skipped,
+        "targets": len(targets), "written": written, "skipped": skipped, "kept": kept,
         "agy": agy_breaker.summary(),
         "dead_hosts": dead_hosts.summary(),
         "timing": timing_summary,
@@ -1730,7 +1822,8 @@ def run(
         gemma_calls = t["gemma_calls"] or 1
         _step_summary([
             "",
-            f"**完了**: {len(targets)} 件中 {written} 件書けた / {skipped} 件は 0 件。",
+            f"**完了**: {len(targets)} 件中 {written} 件書けた / {skipped} 件は 0 件"
+            + (f" / {kept} 件は既存を残した。" if kept else "。"),
             f"agy: ok {agy_s['ok']} / failed {agy_s['failed']} / 非ゼロ終了 {agy_s['errored']}"
             f" / breaker で skip "
             f"{agy_s['skipped_by_breaker']}" + (" — **breaker 作動**" if agy_s["tripped"] else ""),
