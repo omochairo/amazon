@@ -1,42 +1,66 @@
 {
-  "generated_at": "2026-12-21T18:49:31.193355+00:00",
+  "generated_at": "2026-12-22T05:43:39.548010+00:00",
   "summary": {
     "rakuten": {
       "jan_400": 13,
-      "jan_books": 273,
+      "jan_books": 272,
       "jan_http_429": 3,
-      "jan_ichiba": 2241,
-      "jan_zero": 335,
-      "no_jan": 241,
-      "unknown": 402
+      "jan_ichiba": 2248,
+      "jan_zero": 340,
+      "no_jan": 239,
+      "unknown": 398
     },
     "yahoo": {
-      "jan": 2493,
+      "jan": 2495,
       "jan_400": 1,
-      "jan_zero": 422,
-      "no_jan": 253,
-      "unknown": 339
+      "jan_zero": 433,
+      "no_jan": 250,
+      "unknown": 334
     },
     "prevent_drops": {
-      "rakuten:lego_set_mismatch": 12,
-      "rakuten:model_mismatch": 42,
-      "rakuten:other_asin_url": 40,
-      "rakuten:piece_mismatch": 6,
-      "rakuten:rejected_listing": 59,
-      "rakuten:used_listing": 11,
-      "yahoo:model_mismatch": 115,
-      "yahoo:other_asin_url": 64,
-      "yahoo:rejected_listing": 46,
-      "yahoo:used_listing": 12
+      "rakuten:model_mismatch": 95,
+      "rakuten:other_asin_url": 39,
+      "rakuten:piece_mismatch": 1,
+      "rakuten:rejected_listing": 64,
+      "rakuten:used_listing": 36,
+      "yahoo:model_mismatch": 219,
+      "yahoo:other_asin_url": 34,
+      "yahoo:piece_mismatch": 24,
+      "yahoo:rejected_listing": 41,
+      "yahoo:used_listing": 52
     }
   },
   "items": [
     {
-      "asin": "B0C89FJN2D",
-      "jan_code": "4903447607404",
+      "asin": "B0GSVBSTCQ",
+      "jan_code": "0768834275291",
       "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
+        "method": "none",
+        "jan_attempt": "unknown"
+      },
+      "yahoo": {
+        "method": "none",
+        "jan_attempt": "unknown"
+      }
+    },
+    {
+      "asin": "B06XYCPC1T",
+      "jan_code": "4573201677952",
+      "rakuten": {
+        "method": "none",
+        "jan_attempt": "unknown"
+      },
+      "yahoo": {
+        "method": "none",
+        "jan_attempt": "unknown"
+      }
+    },
+    {
+      "asin": "B0727X4RBR",
+      "jan_code": "4589415910440",
+      "rakuten": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
       },
       "yahoo": {
         "method": "jan",
@@ -44,8 +68,8 @@
       }
     },
     {
-      "asin": "B0FNW8NWGV",
-      "jan_code": "0751604997424",
+      "asin": "B0HSTMCH81",
+      "jan_code": "7046061680419",
       "rakuten": {
         "method": "none",
         "jan_attempt": "unknown"
@@ -56,15 +80,15 @@
       }
     },
     {
-      "asin": "B0HLXX2VC6",
-      "jan_code": "",
+      "asin": "B06XYDBCJJ",
+      "jan_code": "4573201677969",
       "rakuten": {
-        "method": "text",
-        "jan_attempt": "no_jan"
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
       },
       "yahoo": {
-        "method": "text",
-        "jan_attempt": "no_jan"
+        "method": "none",
+        "jan_attempt": "unknown"
       }
     },
     {
@@ -80,7 +104,7 @@
       }
     },
     {
-      "asin": "B0HLXXV9DP",
+      "asin": "B0HLXSP8NK",
       "jan_code": "",
       "rakuten": {
         "method": "text",
@@ -92,43 +116,7 @@
       }
     },
     {
-      "asin": "B0CY1ZTWHM",
-      "jan_code": "0783296996768",
-      "rakuten": {
-        "method": "none",
-        "jan_attempt": "unknown"
-      },
-      "yahoo": {
-        "method": "none",
-        "jan_attempt": "unknown"
-      }
-    },
-    {
-      "asin": "B0GLNYWKR7",
-      "jan_code": "0742035467198",
-      "rakuten": {
-        "method": "none",
-        "jan_attempt": "unknown"
-      },
-      "yahoo": {
-        "method": "none",
-        "jan_attempt": "unknown"
-      }
-    },
-    {
-      "asin": "B0F223HF1H",
-      "jan_code": "3783036613143",
-      "rakuten": {
-        "method": "text",
-        "jan_attempt": "jan_zero"
-      },
-      "yahoo": {
-        "method": "text",
-        "jan_attempt": "jan_zero"
-      }
-    },
-    {
-      "asin": "B0HLXZN8BG",
+      "asin": "B0HPTPNHZR",
       "jan_code": "",
       "rakuten": {
         "method": "text",
@@ -140,27 +128,51 @@
       }
     },
     {
-      "asin": "B09CPN26RF",
-      "jan_code": "4971404318274",
+      "asin": "B0HRYBTD9N",
+      "jan_code": "",
       "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
+        "method": "text",
+        "jan_attempt": "no_jan"
       },
       "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
+        "method": "text",
+        "jan_attempt": "no_jan"
       }
     },
     {
-      "asin": "B0CNPSK5ZM",
-      "jan_code": "4570152160717",
+      "asin": "B0FS8BCJ1D",
+      "jan_code": "",
       "rakuten": {
         "method": "none",
         "jan_attempt": "unknown"
       },
       "yahoo": {
+        "method": "none",
+        "jan_attempt": "unknown"
+      }
+    },
+    {
+      "asin": "B0HSRNG4SF",
+      "jan_code": "",
+      "rakuten": {
+        "method": "none",
+        "jan_attempt": "unknown"
+      },
+      "yahoo": {
+        "method": "none",
+        "jan_attempt": "unknown"
+      }
+    },
+    {
+      "asin": "B0H8YN1XHC",
+      "jan_code": "",
+      "rakuten": {
         "method": "text",
-        "jan_attempt": "jan_zero"
+        "jan_attempt": "no_jan"
+      },
+      "yahoo": {
+        "method": "text",
+        "jan_attempt": "no_jan"
       }
     },
     {
@@ -176,6 +188,66 @@
       }
     },
     {
+      "asin": "B09FK23K4Y",
+      "jan_code": "0749269443172",
+      "rakuten": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      },
+      "yahoo": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      }
+    },
+    {
+      "asin": "B09CPN26RF",
+      "jan_code": "4971404318274",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
+      }
+    },
+    {
+      "asin": "B0C654CHWD",
+      "jan_code": "4580502231455",
+      "rakuten": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      },
+      "yahoo": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      }
+    },
+    {
+      "asin": "B0DFW9LGWV",
+      "jan_code": "4580502204701",
+      "rakuten": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      },
+      "yahoo": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      }
+    },
+    {
+      "asin": "B0D47MQ234",
+      "jan_code": "",
+      "rakuten": {
+        "method": "text",
+        "jan_attempt": "no_jan"
+      },
+      "yahoo": {
+        "method": "text",
+        "jan_attempt": "no_jan"
+      }
+    },
+    {
       "asin": "B0B4C64JLV",
       "jan_code": "4969755047974",
       "rakuten": {
@@ -188,75 +260,15 @@
       }
     },
     {
-      "asin": "B09R51QLXB",
-      "jan_code": "4971404319523",
+      "asin": "B0GGRQZ5QN",
+      "jan_code": "4580502310099",
       "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
+        "method": "none",
+        "jan_attempt": "unknown"
       },
       "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
-      }
-    },
-    {
-      "asin": "B0C3VKNLVT",
-      "jan_code": "4580502228950",
-      "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
-      },
-      "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
-      }
-    },
-    {
-      "asin": "B07XRWQR21",
-      "jan_code": "4969755047103",
-      "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
-      },
-      "yahoo": {
-        "method": "text",
-        "jan_attempt": "jan_zero"
-      }
-    },
-    {
-      "asin": "B0B8LSXJ72",
-      "jan_code": "",
-      "rakuten": {
-        "method": "text",
-        "jan_attempt": "no_jan"
-      },
-      "yahoo": {
-        "method": "text",
-        "jan_attempt": "no_jan"
-      }
-    },
-    {
-      "asin": "B09SL5Z36R",
-      "jan_code": "4969755043815",
-      "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
-      },
-      "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
-      }
-    },
-    {
-      "asin": "B0FFS8258X",
-      "jan_code": "4969755045901",
-      "rakuten": {
-        "method": "text",
-        "jan_attempt": "jan_zero"
-      },
-      "yahoo": {
-        "method": "text",
-        "jan_attempt": "jan_zero"
+        "method": "none",
+        "jan_attempt": "unknown"
       }
     },
     {
@@ -272,20 +284,8 @@
       }
     },
     {
-      "asin": "B0H336JG9C",
-      "jan_code": "4580502323303",
-      "rakuten": {
-        "method": "text",
-        "jan_attempt": "jan_zero"
-      },
-      "yahoo": {
-        "method": "text",
-        "jan_attempt": "jan_zero"
-      }
-    },
-    {
-      "asin": "B0C426GV4S",
-      "jan_code": "4971404320758",
+      "asin": "B0G4VFVD1M",
+      "jan_code": "4969755045802",
       "rakuten": {
         "method": "jan_ichiba",
         "jan_attempt": "jan_ichiba"
@@ -296,104 +296,152 @@
       }
     },
     {
-      "asin": "B0D4YCN2K9",
-      "jan_code": "4901123225232",
-      "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
-      },
-      "yahoo": {
-        "method": "text",
-        "jan_attempt": "jan_zero"
-      }
-    },
-    {
-      "asin": "B0FSJZW73G",
-      "jan_code": "4971413021967",
-      "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
-      },
-      "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
-      }
-    },
-    {
-      "asin": "B085Z9DNDW",
-      "jan_code": "4901123022572",
-      "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
-      },
-      "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
-      }
-    },
-    {
-      "asin": "B0C4ND6X65",
-      "jan_code": "4971404320765",
-      "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
-      },
-      "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
-      }
-    },
-    {
-      "asin": "B0H9LL9KX9",
-      "jan_code": "0762723957657",
-      "rakuten": {
-        "method": "text",
-        "jan_attempt": "jan_zero"
-      },
-      "yahoo": {
-        "method": "text",
-        "jan_attempt": "jan_zero"
-      }
-    },
-    {
-      "asin": "B0GY9Q3YSK",
+      "asin": "B0FZHZB9GM",
       "jan_code": "",
       "rakuten": {
         "method": "text",
         "jan_attempt": "no_jan"
       },
       "yahoo": {
-        "method": "text",
-        "jan_attempt": "no_jan"
+        "method": "none",
+        "jan_attempt": "unknown"
       }
     },
     {
-      "asin": "B0CBKQ79N6",
-      "jan_code": "5010996207548",
+      "asin": "B0H5R4R861",
+      "jan_code": "4580502325222",
+      "rakuten": {
+        "method": "none",
+        "jan_attempt": "unknown"
+      },
+      "yahoo": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      }
+    },
+    {
+      "asin": "B07XRWQR21",
+      "jan_code": "4969755047103",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      }
+    },
+    {
+      "asin": "B000OV0X48",
+      "jan_code": "0797681979588",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      }
+    },
+    {
+      "asin": "B0CDXWSJZB",
+      "jan_code": "6941607345955",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      }
+    },
+    {
+      "asin": "B01NBM0J6Y",
+      "jan_code": "6941057403090",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
+      }
+    },
+    {
+      "asin": "B0F6N8FRR7",
+      "jan_code": "0679070120569",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      }
+    },
+    {
+      "asin": "B0DQLPJ8H8",
+      "jan_code": "6941057428932",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
+      }
+    },
+    {
+      "asin": "B07FB5JR7F",
+      "jan_code": "6941057413129",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
+      }
+    },
+    {
+      "asin": "B09ZP8Q8S1",
+      "jan_code": "6920388687881",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
+      }
+    },
+    {
+      "asin": "B0CG6C3Q2X",
+      "jan_code": "6941057425801",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
+      }
+    },
+    {
+      "asin": "B0BFRMMSNV",
+      "jan_code": "4560416800732",
       "rakuten": {
         "method": "text",
         "jan_attempt": "jan_zero"
       },
       "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
+        "method": "text",
+        "jan_attempt": "jan_zero"
       }
     },
     {
-      "asin": "B0HCNSFR9N",
-      "jan_code": "",
-      "rakuten": {
-        "method": "text",
-        "jan_attempt": "no_jan"
-      },
-      "yahoo": {
-        "method": "text",
-        "jan_attempt": "no_jan"
-      }
-    },
-    {
-      "asin": "B085ZXH592",
-      "jan_code": "4901123025047",
+      "asin": "B07Q5RHJBL",
+      "jan_code": "4970134910314",
       "rakuten": {
         "method": "jan_ichiba",
         "jan_attempt": "jan_ichiba"
@@ -404,8 +452,8 @@
       }
     },
     {
-      "asin": "B003G138EU",
-      "jan_code": "4903447554500",
+      "asin": "B00HEGLCGE",
+      "jan_code": "6941057451732",
       "rakuten": {
         "method": "jan_ichiba",
         "jan_attempt": "jan_ichiba"
@@ -416,8 +464,8 @@
       }
     },
     {
-      "asin": "B0BXSGT258",
-      "jan_code": "4970093017161",
+      "asin": "B09ZPCL397",
+      "jan_code": "6920388688079",
       "rakuten": {
         "method": "jan_ichiba",
         "jan_attempt": "jan_ichiba"
@@ -428,19 +476,43 @@
       }
     },
     {
-      "asin": "B0HGWSVB9T",
-      "jan_code": "",
+      "asin": "B0D83J1GSN",
+      "jan_code": "4975887901435",
       "rakuten": {
         "method": "text",
-        "jan_attempt": "no_jan"
+        "jan_attempt": "jan_zero"
       },
       "yahoo": {
         "method": "text",
-        "jan_attempt": "no_jan"
+        "jan_attempt": "jan_zero"
       }
     },
     {
-      "asin": "B0H7JVWYLD",
+      "asin": "B0BG9NZN72",
+      "jan_code": "0787996172972",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      }
+    },
+    {
+      "asin": "B0F6N8JKW6",
+      "jan_code": "0679070120576",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      }
+    },
+    {
+      "asin": "B0CP382QTD",
       "jan_code": "",
       "rakuten": {
         "method": "text",
@@ -464,23 +536,11 @@
       }
     },
     {
-      "asin": "B0H7R8H9C1",
-      "jan_code": "",
+      "asin": "B0HQ71Y5JV",
+      "jan_code": "0733369169353",
       "rakuten": {
         "method": "text",
-        "jan_attempt": "no_jan"
-      },
-      "yahoo": {
-        "method": "text",
-        "jan_attempt": "no_jan"
-      }
-    },
-    {
-      "asin": "B0HBQ569NK",
-      "jan_code": "4595434879019",
-      "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
+        "jan_attempt": "jan_zero"
       },
       "yahoo": {
         "method": "text",
@@ -500,6 +560,18 @@
       }
     },
     {
+      "asin": "B0HBQ569NK",
+      "jan_code": "4595434879019",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      }
+    },
+    {
       "asin": "B0H1L24Z87",
       "jan_code": "",
       "rakuten": {
@@ -512,20 +584,8 @@
       }
     },
     {
-      "asin": "B0HKVM7G6T",
-      "jan_code": "0762740622637",
-      "rakuten": {
-        "method": "text",
-        "jan_attempt": "jan_zero"
-      },
-      "yahoo": {
-        "method": "text",
-        "jan_attempt": "jan_zero"
-      }
-    },
-    {
-      "asin": "B0HH81RSVM",
-      "jan_code": "4582770084481",
+      "asin": "B0HFMF45ZD",
+      "jan_code": "4582770084160",
       "rakuten": {
         "method": "jan_books",
         "jan_attempt": "jan_books"
@@ -536,8 +596,20 @@
       }
     },
     {
-      "asin": "B0H8BVFQGM",
-      "jan_code": "4582770016444",
+      "asin": "B0HH89DX9G",
+      "jan_code": "4582770019377",
+      "rakuten": {
+        "method": "jan_books",
+        "jan_attempt": "jan_books"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
+      }
+    },
+    {
+      "asin": "B0HH81RSVM",
+      "jan_code": "4582770084481",
       "rakuten": {
         "method": "jan_books",
         "jan_attempt": "jan_books"
@@ -560,42 +632,6 @@
       }
     },
     {
-      "asin": "B0HFLKGSD2",
-      "jan_code": "4582770084061",
-      "rakuten": {
-        "method": "jan_books",
-        "jan_attempt": "jan_books"
-      },
-      "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
-      }
-    },
-    {
-      "asin": "B0GKM3HJG9",
-      "jan_code": "4582769906978",
-      "rakuten": {
-        "method": "jan_books",
-        "jan_attempt": "jan_books"
-      },
-      "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
-      }
-    },
-    {
-      "asin": "B0HFLN6949",
-      "jan_code": "4582770084153",
-      "rakuten": {
-        "method": "jan_books",
-        "jan_attempt": "jan_books"
-      },
-      "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
-      }
-    },
-    {
       "asin": "B0F2PXWKB1",
       "jan_code": "0045557434236",
       "rakuten": {
@@ -605,6 +641,18 @@
       "yahoo": {
         "method": "text",
         "jan_attempt": "jan_zero"
+      }
+    },
+    {
+      "asin": "B0GYCGK8R9",
+      "jan_code": "4904810097372",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
       }
     },
     {
@@ -620,8 +668,8 @@
       }
     },
     {
-      "asin": "B0HGDZ59X5",
-      "jan_code": "4991901439593",
+      "asin": "B0BFGNQ8JB",
+      "jan_code": "4979750812415",
       "rakuten": {
         "method": "jan_ichiba",
         "jan_attempt": "jan_ichiba"
@@ -644,18 +692,6 @@
       }
     },
     {
-      "asin": "B0H8NQXG32",
-      "jan_code": "4550213142593",
-      "rakuten": {
-        "method": "none",
-        "jan_attempt": "unknown"
-      },
-      "yahoo": {
-        "method": "none",
-        "jan_attempt": "unknown"
-      }
-    },
-    {
       "asin": "B078Y4NRS3",
       "jan_code": "4970381198510",
       "rakuten": {
@@ -668,15 +704,15 @@
       }
     },
     {
-      "asin": "B0BFGNQ8JB",
-      "jan_code": "4979750812415",
+      "asin": "B0H8NQXG32",
+      "jan_code": "4550213142593",
       "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
+        "method": "none",
+        "jan_attempt": "unknown"
       },
       "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
+        "method": "none",
+        "jan_attempt": "unknown"
       }
     },
     {
@@ -692,15 +728,27 @@
       }
     },
     {
-      "asin": "B0HV1Z99LC",
-      "jan_code": "",
+      "asin": "B0HF79C336",
+      "jan_code": "4905330037732",
       "rakuten": {
-        "method": "text",
-        "jan_attempt": "no_jan"
+        "method": "jan_books",
+        "jan_attempt": "jan_books"
       },
       "yahoo": {
-        "method": "text",
-        "jan_attempt": "no_jan"
+        "method": "jan",
+        "jan_attempt": "jan"
+      }
+    },
+    {
+      "asin": "B0FXZY4V7L",
+      "jan_code": "4544742906405",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
       }
     },
     {
@@ -740,11 +788,11 @@
       }
     },
     {
-      "asin": "B0C6M8D846",
-      "jan_code": "4977524489214",
+      "asin": "B0C6TDJ66F",
+      "jan_code": "4975430517786",
       "rakuten": {
-        "method": "jan_books",
-        "jan_attempt": "jan_books"
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
       },
       "yahoo": {
         "method": "jan",
@@ -752,8 +800,8 @@
       }
     },
     {
-      "asin": "B0FD33KMMV",
-      "jan_code": "4977554633014",
+      "asin": "B0D61QPF33",
+      "jan_code": "4971404322370",
       "rakuten": {
         "method": "jan_ichiba",
         "jan_attempt": "jan_ichiba"
@@ -776,6 +824,42 @@
       }
     },
     {
+      "asin": "B0FD33KMMV",
+      "jan_code": "4977554633014",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
+      }
+    },
+    {
+      "asin": "B0F9DM3H3F",
+      "jan_code": "4905040351166",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
+      }
+    },
+    {
+      "asin": "B09TZXDBWS",
+      "jan_code": "4905040319838",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
+      }
+    },
+    {
       "asin": "B0H6WTG6M7",
       "jan_code": "7320115424496",
       "rakuten": {
@@ -785,18 +869,6 @@
       "yahoo": {
         "method": "none",
         "jan_attempt": "unknown"
-      }
-    },
-    {
-      "asin": "B0F9D8KGTL",
-      "jan_code": "4905040323651",
-      "rakuten": {
-        "method": "jan_books",
-        "jan_attempt": "jan_books"
-      },
-      "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
       }
     },
     {
@@ -812,19 +884,19 @@
       }
     },
     {
-      "asin": "B0F9XQDDW6",
-      "jan_code": "4573604130160",
+      "asin": "B0FXKSFRM8",
+      "jan_code": "4907953765122",
       "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
+        "method": "text",
+        "jan_attempt": "jan_zero"
       },
       "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
+        "method": "text",
+        "jan_attempt": "jan_zero"
       }
     },
     {
-      "asin": "B0HTMKWVBR",
+      "asin": "B0HTMGZSTX",
       "jan_code": "",
       "rakuten": {
         "method": "text",
@@ -896,15 +968,15 @@
       }
     },
     {
-      "asin": "B004KKX7AG",
-      "jan_code": "4904810418900",
+      "asin": "B0HW2F5675",
+      "jan_code": "",
       "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
+        "method": "text",
+        "jan_attempt": "no_jan"
       },
       "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
+        "method": "text",
+        "jan_attempt": "no_jan"
       }
     },
     {
@@ -929,66 +1001,6 @@
       "yahoo": {
         "method": "none",
         "jan_attempt": "unknown"
-      }
-    },
-    {
-      "asin": "B0GYCGK8R9",
-      "jan_code": "4904810097372",
-      "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
-      },
-      "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
-      }
-    },
-    {
-      "asin": "B0002U3M30",
-      "jan_code": "4904810644880",
-      "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
-      },
-      "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
-      }
-    },
-    {
-      "asin": "B08BPQLYV5",
-      "jan_code": "4904810157106",
-      "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
-      },
-      "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
-      }
-    },
-    {
-      "asin": "B07QXJMC6D",
-      "jan_code": "4904810129066",
-      "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
-      },
-      "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
-      }
-    },
-    {
-      "asin": "B000C5M04M",
-      "jan_code": "4904810723462",
-      "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
-      },
-      "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
       }
     },
     {
@@ -2567,8 +2579,8 @@
       "asin": "B07TXYC6WD",
       "jan_code": "0722765467934",
       "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "unknown"
+        "method": "text",
+        "jan_attempt": "jan_zero"
       },
       "yahoo": {
         "method": "none",
@@ -2855,8 +2867,8 @@
       "asin": "B0F324L5QW",
       "jan_code": "4944121902224",
       "rakuten": {
-        "method": "none",
-        "jan_attempt": "unknown"
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
       },
       "yahoo": {
         "method": "jan",
@@ -3995,8 +4007,8 @@
       "asin": "B0CL6SV924",
       "jan_code": "4546598014990",
       "rakuten": {
-        "method": "jan_books",
-        "jan_attempt": "jan_books"
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
       },
       "yahoo": {
         "method": "jan",
@@ -4343,8 +4355,8 @@
       "asin": "B0CGWXM8T2",
       "jan_code": "4589648020770",
       "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
+        "method": "text",
+        "jan_attempt": "jan_zero"
       },
       "yahoo": {
         "method": "jan",
@@ -5256,7 +5268,7 @@
       "jan_code": "4904810930341",
       "rakuten": {
         "method": "jan_ichiba",
-        "jan_attempt": "unknown"
+        "jan_attempt": "jan_ichiba"
       },
       "yahoo": {
         "method": "jan",
@@ -5856,7 +5868,7 @@
       "jan_code": "4944121548897",
       "rakuten": {
         "method": "jan_ichiba",
-        "jan_attempt": "unknown"
+        "jan_attempt": "jan_ichiba"
       },
       "yahoo": {
         "method": "text",
@@ -8516,6 +8528,18 @@
       }
     },
     {
+      "asin": "B0G1LW5CMP",
+      "jan_code": "4580095496651",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
+      }
+    },
+    {
       "asin": "B0D5LK66GH",
       "jan_code": "4570118241863",
       "rakuten": {
@@ -8828,6 +8852,18 @@
       }
     },
     {
+      "asin": "B0CFW22SBY",
+      "jan_code": "5702017583020",
+      "rakuten": {
+        "method": "jan_books",
+        "jan_attempt": "jan_books"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
+      }
+    },
+    {
       "asin": "B0F4JWBC23",
       "jan_code": "4977389734061",
       "rakuten": {
@@ -9023,8 +9059,8 @@
       "asin": "B0BQJ4NPBB",
       "jan_code": "4975201182274",
       "rakuten": {
-        "method": "none",
-        "jan_attempt": "unknown"
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
       },
       "yahoo": {
         "method": "jan",
@@ -9503,8 +9539,8 @@
       "asin": "B0FPXD9B3S",
       "jan_code": "5702018033210",
       "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
+        "method": "jan_books",
+        "jan_attempt": "jan_books"
       },
       "yahoo": {
         "method": "jan",
@@ -9568,7 +9604,7 @@
       },
       "yahoo": {
         "method": "jan",
-        "jan_attempt": "unknown"
+        "jan_attempt": "jan"
       }
     },
     {
@@ -11435,8 +11471,8 @@
       "asin": "B0DQCLDQN1",
       "jan_code": "4571678590163",
       "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "unknown"
+        "method": "text",
+        "jan_attempt": "jan_zero"
       },
       "yahoo": {
         "method": "jan",
@@ -13635,8 +13671,8 @@
         "jan_attempt": "jan_ichiba"
       },
       "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
+        "method": "text",
+        "jan_attempt": "jan_zero"
       }
     },
     {
@@ -16643,8 +16679,8 @@
       "asin": "B083P6BV27",
       "jan_code": "4975430514839",
       "rakuten": {
-        "method": "jan_books",
-        "jan_attempt": "jan_books"
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
       },
       "yahoo": {
         "method": "jan",
@@ -16696,7 +16732,7 @@
       },
       "yahoo": {
         "method": "jan",
-        "jan_attempt": "unknown"
+        "jan_attempt": "jan"
       }
     },
     {
@@ -21731,8 +21767,8 @@
       "asin": "B0CFVYPKGB",
       "jan_code": "5702017567402",
       "rakuten": {
-        "method": "jan_books",
-        "jan_attempt": "jan_books"
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
       },
       "yahoo": {
         "method": "jan",
@@ -21755,8 +21791,8 @@
       "asin": "B09D7KKZQ9",
       "jan_code": "4542325120576",
       "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
+        "method": "jan_books",
+        "jan_attempt": "jan_books"
       },
       "yahoo": {
         "method": "jan",
@@ -22234,6 +22270,18 @@
     {
       "asin": "B0CHM1MNCF",
       "jan_code": "4944121548248",
+      "rakuten": {
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
+      },
+      "yahoo": {
+        "method": "jan",
+        "jan_attempt": "jan"
+      }
+    },
+    {
+      "asin": "B0H9W75D6N",
+      "jan_code": "4904810919063",
       "rakuten": {
         "method": "jan_ichiba",
         "jan_attempt": "jan_ichiba"
@@ -24111,8 +24159,8 @@
         "jan_attempt": "jan_zero"
       },
       "yahoo": {
-        "method": "jan",
-        "jan_attempt": "unknown"
+        "method": "text",
+        "jan_attempt": "jan_zero"
       }
     },
     {
@@ -25251,8 +25299,8 @@
         "jan_attempt": "unknown"
       },
       "yahoo": {
-        "method": "none",
-        "jan_attempt": "unknown"
+        "method": "jan",
+        "jan_attempt": "jan"
       }
     },
     {
@@ -26091,8 +26139,8 @@
         "jan_attempt": "jan_zero"
       },
       "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
+        "method": "text",
+        "jan_attempt": "jan_zero"
       }
     },
     {
@@ -26711,12 +26759,12 @@
       "asin": "B08G4W1L42",
       "jan_code": "5702016912289",
       "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "unknown"
+        "method": "jan_books",
+        "jan_attempt": "jan_books"
       },
       "yahoo": {
         "method": "jan",
-        "jan_attempt": "unknown"
+        "jan_attempt": "jan"
       }
     },
     {
@@ -27100,7 +27148,7 @@
       },
       "yahoo": {
         "method": "jan",
-        "jan_attempt": "unknown"
+        "jan_attempt": "jan"
       }
     },
     {
@@ -27484,7 +27532,7 @@
       },
       "yahoo": {
         "method": "jan",
-        "jan_attempt": "unknown"
+        "jan_attempt": "jan"
       }
     },
     {
@@ -28000,7 +28048,7 @@
       },
       "yahoo": {
         "method": "jan",
-        "jan_attempt": "unknown"
+        "jan_attempt": "jan"
       }
     },
     {
@@ -31809,7 +31857,7 @@
     },
     {
       "asin": "B0FPXFGZ25",
-      "jan_code": "5702018056547",
+      "jan_code": "5702018093689",
       "rakuten": {
         "method": "jan_ichiba",
         "jan_attempt": "unknown"
@@ -32055,8 +32103,8 @@
         "jan_attempt": "jan_ichiba"
       },
       "yahoo": {
-        "method": "jan",
-        "jan_attempt": "jan"
+        "method": "text",
+        "jan_attempt": "jan_zero"
       }
     },
     {
@@ -32936,6 +32984,18 @@
       }
     },
     {
+      "asin": "B0GVSS6BKH",
+      "jan_code": "9331193823543",
+      "rakuten": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      },
+      "yahoo": {
+        "method": "text",
+        "jan_attempt": "jan_zero"
+      }
+    },
+    {
       "asin": "B0C5R53MMW",
       "jan_code": "4972825227589",
       "rakuten": {
@@ -33791,8 +33851,8 @@
       "asin": "B0876QHR74",
       "jan_code": "4979092017035",
       "rakuten": {
-        "method": "jan_books",
-        "jan_attempt": "jan_books"
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
       },
       "yahoo": {
         "method": "jan",
@@ -34235,8 +34295,8 @@
       "asin": "B09QFJSNJW",
       "jan_code": "5702017162126",
       "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
+        "method": "jan_books",
+        "jan_attempt": "jan_books"
       },
       "yahoo": {
         "method": "jan",
@@ -34432,7 +34492,7 @@
       },
       "yahoo": {
         "method": "jan",
-        "jan_attempt": "unknown"
+        "jan_attempt": "jan"
       }
     },
     {
@@ -37539,8 +37599,8 @@
         "jan_attempt": "unknown"
       },
       "yahoo": {
-        "method": "none",
-        "jan_attempt": "unknown"
+        "method": "jan",
+        "jan_attempt": "jan"
       }
     },
     {
@@ -39335,8 +39395,8 @@
       "asin": "B01NAEKPWW",
       "jan_code": "5702018056530",
       "rakuten": {
-        "method": "jan_ichiba",
-        "jan_attempt": "jan_ichiba"
+        "method": "jan_books",
+        "jan_attempt": "jan_books"
       },
       "yahoo": {
         "method": "jan",
@@ -40559,8 +40619,8 @@
       "asin": "B0FPXDC9M4",
       "jan_code": "5702018060575",
       "rakuten": {
-        "method": "text",
-        "jan_attempt": "jan_zero"
+        "method": "jan_ichiba",
+        "jan_attempt": "jan_ichiba"
       },
       "yahoo": {
         "method": "jan",
