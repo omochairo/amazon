@@ -182,9 +182,9 @@ workflow の env 一覧にホスト名がそのまま出る（2026-10-22 まで�
 ## GitHub workflow の wave 構成 (再開順序)
 
 - **wave 1 (データ)**: 01 fetch-products / 04 validate (required check 提供元、fetch PR のマージに必須) / 07 rakuten-ranking / 08 wiki-cache / 34 third-party-sources / 38 wikidata-refresh / refresh_threads_token / 40 mirror
-- **wave 2 (生成・分析、wave 1 安定後 2日目安)**: 03 invoke-jules / 05 auto-merge / 06 lock-cleanup / 09-16 (feature-lists, brand-narrative, rewrite-idle 等) / 17-19 analytics / 37 toy-recall / 39 quarantine
-- **wave 3 (SNS、さらに2日目安)**: 20 sns-publish / 29 29b 30 31 32 33 35 36 (engagement 系)
-- **恒久 disable**: 02 publish (GitHub Pages デプロイは廃止。配信は GitLab。サイトビルドの workflow_run 連鎖 (02→03) は wave 2 で要再設計)
+- **wave 2 (生成・分析、wave 1 安定後 2日目安)**: 05 auto-merge / 06 lock-cleanup / 09-13 (feature-lists, rewrite-idle 等) / 17-19 analytics / 37 toy-recall / 39 quarantine（記事を書くのは K8 の記事レーン。03 は起こさない）
+- **wave 3 (SNS、さらに2日目安)**: 20 sns-publish / 30 31 32 36 (engagement 系。下書きは K8 のレーン)
+- **恒久 disable**: 02 publish (GitHub Pages デプロイは廃止。配信は GitLab。サイトのビルドは GitLab が `main` を受けて行う)
 
 ## BAN 再発防止 (トリガー規律)
 
