@@ -22,9 +22,11 @@
 - 「最高の」「間違いなし」単独 — 推奨以外 (「最高の状態で」「喜ぶこと間違いなし」) に多い
 - 打ち消し・条件付き (「安全性が高いとは言えない」「安全性が高いかどうか」)
 
-build 時の自動の置き換え (replace_low_score_closing) は、総合が 60 以下の記事の
-closing にある**完全一致の定型句**だけを中立の固定文にする。安全性の言い切りは
-文脈で意味が変わるので自動では書き換えない (数えるだけ)。
+build 時の自動の置き換え (soften_low_score_claims) は、総合が 60 以下の記事で次の 2 つをする。
+1. closing にある**完全一致の定型句**を中立の固定文にする (replace_low_score_closing)
+2. narrative の全セクションで、推奨を強める語 (「自信を持って」「迷わず」「間違いなく」)
+   だけを外す (「自信を持っておすすめできます」→「おすすめできます」)。文の残りは変えない
+安全性の言い切りは文脈で意味が変わるので自動では書き換えない (数えるだけ)。
 """
 from __future__ import annotations
 
@@ -59,18 +61,22 @@ SAFETY_CLAIM_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 _REC_VERB = r"(?:推|おすすめ|お勧め|オススメ|勧め|すすめ|選べ|選ん|選び)"
 RECOMMEND_CLAIM_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("自信を持って推せる", re.compile(rf"自信を(?:持|も)って(?:強く)?(?:{_REC_VERB}|太鼓判)")),
-    ("迷わず推せる", re.compile(rf"迷わず(?:{_REC_VERB}|買)")),
+    ("迷わず推せる", re.compile(rf"迷わず(?:導入を)?(?:{_REC_VERB}|買)")),
     ("太鼓判", re.compile(r"太鼓判を押")),
     ("間違いなく推せる", re.compile(rf"間違いなく(?:{_REC_VERB}|買って損)")),
     ("文句なし", re.compile(rf"文句なし(?:に|の)?(?:{_REC_VERB}|一品|逸品)")),
+    # 2026-12-22 に足した分。「迷わず候補に入れたい」は弱い言い方なので対象にしない (テストで固定)
+    ("自信を持って贈れる", re.compile(r"自信を(?:持|も)って(?:贈|プレゼント)")),
+    ("間違いなく喜ばれる", re.compile(
+        r"間違いなく(?:買い(?![替え足物換求])|喜(?:ば|ぶ|ん)|思い出に残|[^、。]{0,10}心を(?:掴|つか))")),
 )
 
 # 言い切りの直後にこれが来たら、打ち消し・条件付き・問いかけなので数えない
 # (「安全性が高いとは言えない」「口に入れても安全か」「舐めても大丈夫な素材か？」)。
 _NEGATION_AFTER = re.compile(
-    r"^.{0,4}(?:とは(?:言|い)え|とは限ら|かどうか|わけでは|ではな|ではありません|とまでは)"
-    r"|^(?:は|も)?(?:ない|なかっ|ありません|できな|できません)"
-    r"|^.{0,6}?か(?:[」』？?、。]|どうか|と(?:心配|不安|悩|気))")
+    r"^.{0,4}(?:とは(?:言|い)え|とは限[らり]|かどうか|わけでは|ではな|ではありません|とまでは)"
+    r"|^(?:は|も)?(?:ない|なかっ|ありません|できな|できません|しない|しません)"
+    r"|^.{0,6}?か(?:[」』？?、。]|どうか|と(?:心配|不安|悩|気)|不安|心配|迷|悩)")
 
 # 安全性の語のあとにこれが来たら、商品の主張ではなく読者の選び方の話
 # (「安全性の高さを重視するご家庭」「安全性が高いものを選ぶ」) なので数えない。
@@ -90,6 +96,10 @@ CLOSING_REPLACEMENTS: tuple[tuple[str, str], ...] = (
     ("迷わず推せる一品です。", "検討する価値のある一品です。"),
 )
 
+# 推奨を強める語。RECOMMEND_CLAIM_PATTERNS に当たった語句 (前後は確かめ済み) の頭から外す。
+# 「太鼓判」「文句なし」は外すと文が壊れるので対象にしない (数えるだけ)。
+_INTENSIFIER = re.compile(r"^(?:自信を(?:持|も)って(?:強く)?|迷わず|間違いなく)")
+
 NARRATIVE_SECTIONS = (
     "lead", "why_this_product", "gift_appeal", "daily_use",
     "safety_note", "closing", "how_to_choose",
@@ -99,7 +109,7 @@ NARRATIVE_SECTIONS = (
 SAFETY_CLAIM_EXAMPLES = ("「安全性が高い」「高い安全性」「安全性は抜群」「安全面で優れる」"
                          "「安心・安全」「口に入れても安心」")
 RECOMMEND_CLAIM_EXAMPLES = ("「自信を持って推せる」「迷わず選べる」「太鼓判」"
-                            "「間違いなくおすすめ」「文句なし」")
+                            "「間違いなくおすすめ」「間違いなく喜ばれる」「文句なし」")
 
 _SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?])")
 
@@ -160,6 +170,16 @@ def iter_sections(article: dict) -> Iterator[tuple[str, str]]:
                 yield key, item
 
 
+def iter_verdict_sections(article: dict) -> Iterator[tuple[str, str]]:
+    """narrative の外で、推奨の言い切りがページに出る欄 (締めの所感・結論の見出し)。"""
+    value = article.get("editorial_comment")
+    if isinstance(value, str) and value:
+        yield "editorial_comment", value
+    verdict = article.get("verdict")
+    if isinstance(verdict, dict) and isinstance(verdict.get("headline"), str):
+        yield "verdict.headline", verdict["headline"]
+
+
 def _sentences(text: str) -> Iterator[str]:
     for s in _SENTENCE_SPLIT.split(text):
         s = s.strip()
@@ -194,6 +214,11 @@ def find_claims(article: dict, view: Optional[ScoreView]) -> list[ClaimHit]:
                                              _SAFETY_GENERIC_AFTER):
                     hits.append(ClaimHit("safety_claim", label, section, phrase, sentence))
             if check_rec:
+                for label, phrase in _match(RECOMMEND_CLAIM_PATTERNS, sentence):
+                    hits.append(ClaimHit("recommend_claim", label, section, phrase, sentence))
+    if check_rec:
+        for section, text in iter_verdict_sections(article):
+            for sentence in _sentences(text):
                 for label, phrase in _match(RECOMMEND_CLAIM_PATTERNS, sentence):
                     hits.append(ClaimHit("recommend_claim", label, section, phrase, sentence))
     return hits
@@ -232,4 +257,58 @@ def replace_low_score_closing(article: dict, view: Optional[ScoreView]) -> int:
                 total += n
             out.append(item)
         narrative["closing"] = out
+    return total
+
+
+def _drop_intensifiers(text: str) -> tuple[str, int]:
+    """強い推奨の語句から、強める語だけを外す。打ち消し・問いかけの文は find_claims と同じく触らない。"""
+    n = 0
+    out = []
+    for sentence in _SENTENCE_SPLIT.split(text):
+        spans = set()  # 同じ語に 2 つの型が当たっても 1 回だけ外す
+        for _label, rx in RECOMMEND_CLAIM_PATTERNS:
+            for m in rx.finditer(sentence):
+                if _NEGATION_AFTER.match(sentence[m.end():]):
+                    continue
+                head = _INTENSIFIER.match(m.group(0))
+                if head:
+                    spans.add((m.start(), m.start() + head.end()))
+        for start, end in sorted(spans, reverse=True):
+            sentence = sentence[:start] + sentence[end:]
+        n += len(spans)
+        out.append(sentence)
+    return "".join(out), n
+
+
+def soften_low_score_claims(article: dict, view: Optional[ScoreView]) -> int:
+    """総合が LOW_TOTAL_MAX 以下の記事で、強い推奨を弱める (build の描画前に呼ぶ)。
+
+    article を直接書き換え、変えた箇所の数を返す。closing の定型句の置き換えを先に行い、
+    残った強い推奨は全セクションと締めの所感・結論の見出しで、強める語だけを外す。
+    """
+    total = replace_low_score_closing(article, view)
+    if view is None or view.total_100 > LOW_TOTAL_MAX:
+        return total
+    for section, text in list(iter_verdict_sections(article)):
+        text, n = _drop_intensifiers(text)
+        total += n
+        if section == "editorial_comment":
+            article["editorial_comment"] = text
+        else:
+            article["verdict"]["headline"] = text
+    narrative = article.get("narrative")
+    if not isinstance(narrative, dict):
+        return total
+    for key, value in list(narrative.items()):
+        if isinstance(value, str):
+            narrative[key], n = _drop_intensifiers(value)
+            total += n
+        elif isinstance(value, list):
+            items = []
+            for item in value:
+                if isinstance(item, str):
+                    item, n = _drop_intensifiers(item)
+                    total += n
+                items.append(item)
+            narrative[key] = items
     return total

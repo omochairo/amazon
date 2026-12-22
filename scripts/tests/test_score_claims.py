@@ -143,6 +143,64 @@ class ClosingReplacementTest(unittest.TestCase):
         self.assertEqual(sc.replace_low_score_closing(art, LOW_TOTAL), 0)
 
 
+class SoftenTest(unittest.TestCase):
+    def soften(self, text, view=LOW_TOTAL, section="gift_appeal"):
+        art = _art(**{section: text})
+        n = sc.soften_low_score_claims(art, view)
+        return art["narrative"][section], n
+
+    def test_drops_only_the_intensifier_in_any_section(self):
+        for text, want in (
+            ("贈り物として自信を持っておすすめできます。", "贈り物としておすすめできます。"),
+            ("方には、自信をもって強く推せる一品です。", "方には、推せる一品です。"),
+            ("迷わずおすすめできる選択肢です。", "おすすめできる選択肢です。"),
+            ("間違いなく買って損のない一品です。", "買って損のない一品です。"),
+            ("方には、迷わず導入をおすすめできます。", "方には、導入をおすすめできます。"),
+            ("自信を持って贈れます。", "贈れます。"),
+            ("間違いなくおすすめの心を掴む一品です。", "おすすめの心を掴む一品です。"),
+            ("間違いなく喜ばれる選択肢です。", "喜ばれる選択肢です。"),
+            ("間違いなく子どもたちの心を掴みます。", "子どもたちの心を掴みます。"),
+        ):
+            with self.subTest(text=text):
+                got, n = self.soften(text)
+                self.assertEqual((got, n), (want, 1))
+                self.assertEqual(sc.find_claims(_art(lead=got), LOW_TOTAL), [])
+
+    def test_list_sections_and_multiple_sentences(self):
+        got, n = self.soften(["一文目です。迷わず選べます。自信を持って推せます。", "二つ目。"])
+        self.assertEqual((got, n), (["一文目です。選べます。推せます。", "二つ目。"], 2))
+
+    def test_editorial_comment_and_verdict_headline(self):
+        art = {"editorial_comment": "迷わず推せる一品です。",
+               "verdict": {"headline": "導入としては間違いなく買い、長く遊ぶなら別商品"}}
+        self.assertEqual({h.section for h in sc.find_claims(art, LOW_TOTAL)},
+                         {"editorial_comment", "verdict.headline"})
+        self.assertEqual(sc.soften_low_score_claims(art, LOW_TOTAL), 2)
+        self.assertEqual(art["editorial_comment"], "推せる一品です。")
+        self.assertEqual(art["verdict"]["headline"], "導入としては買い、長く遊ぶなら別商品")
+
+    def test_closing_table_wins_over_intensifier(self):
+        got, n = self.soften("自信を持って推せる一品です。", section="closing")
+        self.assertEqual((got, n), ("検討する価値のある一品です。", 1))
+
+    def test_untouched(self):
+        for text, view in (
+            ("自信を持って推せます。", HIGH),
+            ("自信を持って推せます。", None),
+            ("自信を持っておすすめとは言えません。", LOW_TOTAL),
+            ("迷わず選べるか不安な方へ。", LOW_TOTAL),
+            ("自信を持って推せるとは限りません。", LOW_TOTAL),
+            ("自信を持っておすすめしません。", LOW_TOTAL),
+            ("子どもが自信を持って取り組めます。", LOW_TOTAL),
+            ("迷わず遊び始められます。", LOW_TOTAL),
+            ("お子さまでも迷わず扱いやすい設計です。", LOW_TOTAL),
+            ("間違いなく買い替え時です。", LOW_TOTAL),
+            ("安全性の高さが魅力です。", LOW_TOTAL),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self.soften(text, view), (text, 0))
+
+
 class ComputeViewTest(unittest.TestCase):
     def test_matches_score_calculator(self):
         art = {"product": {"asin": "B0TESTCLM1", "brand": "レゴ(LEGO)", "certifications": ["ST"],

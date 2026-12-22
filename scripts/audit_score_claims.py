@@ -2,7 +2,7 @@
 
 build が描画する記事 (ASIN ごとに最新の本文) について、build と同じ計算の点と
 narrative を score_claims で照らし、食い違いの件数と一覧を出す。
-build 時の closing の置き換え (score_claims.replace_low_score_closing) で消える分と、
+build 時の置き換え (score_claims.soften_low_score_claims) で消える分と、
 置き換えたあとも残る分を分けて数える。
 
 読み取りだけで、記事は書き換えない。
@@ -71,7 +71,7 @@ def audit(src: pathlib.Path) -> dict:
             totals["low_total"] += 1
 
         before = score_claims.find_claims(article, view)
-        replaced = score_claims.replace_low_score_closing(article, view)
+        replaced = score_claims.soften_low_score_claims(article, view)
         after = score_claims.find_claims(article, view)
         if not before:
             continue
@@ -113,7 +113,7 @@ def _print_summary(result: dict) -> None:
                     ("recommend_claim", "(b) 強い推奨の定型句"),
                     ("any", "合計 (重複を除く)")):
         print(f"  {name}: {t[k + ':before']} -> {t[k + ':after']}")
-    print(f"  closing を置き換えた記事: {t['closing_replaced_articles']}")
+    print(f"  build 時に置き換えた記事: {t['closing_replaced_articles']}")
     print("残る言い切り (種類, ラベル, セクション): 件数")
     for (kind, label, section), n in sorted(result["labels"].items(), key=lambda x: -x[1]):
         print(f"  {kind} {label} {section}: {n}")

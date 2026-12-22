@@ -5516,12 +5516,12 @@ def main() -> None:
                     except Exception:
                         fresh_sr = None
 
-            # navi-brain#165 T1: 総合が低い記事の closing にある強い推奨の定型句を
-            # 中立の固定文にする (点数と矛盾させない)。closing は内部リンクの挿入先
-            # (_inject_internal_links の許可セクション) に無いので、挿入の後でよい。
+            # navi-brain#165 T1: 総合が低い記事の強い推奨を弱める (点数と矛盾させない)。
+            # closing の定型句は中立の固定文に、ほかは「自信を持って」などの強める語だけを外す。
+            # 語を外すだけなので、内部リンク (_inject_internal_links) の挿入の後でよい。
             # 安全性の言い切りは自動で書き換えず数えるだけ。
             score_view = score_claims.view_from_result(fresh_sr) if fresh_sr is not None else None
-            if score_claims.replace_low_score_closing(data, score_view):
+            if score_claims.soften_low_score_claims(data, score_view):
                 score_claim_stats["closing_replaced"] += 1
             if score_claims.find_claims(data, score_view):
                 score_claim_stats["remaining"] += 1
@@ -5836,7 +5836,7 @@ def main() -> None:
         f"{internal_links_dropped_total} dropped"
     )
     print(
-        f"score_claims: closing 置き換え {score_claim_stats['closing_replaced']} 記事 / "
+        f"score_claims: 強い推奨の置き換え {score_claim_stats['closing_replaced']} 記事 / "
         f"点数と食い違う言い切りが残る {score_claim_stats['remaining']} 記事 "
         f"(一覧は scripts/audit_score_claims.py)"
     )
