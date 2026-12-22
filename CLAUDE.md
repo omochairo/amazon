@@ -8,7 +8,7 @@ Claude Code / 人間の開発者がこのリポジトリで作業するときの
 
 `navi.omcha.jp`（知育玩具比較サイト）のソース。市場データ収集 → 記事の書き手（下の「記事の書き手」）が記事生成 → Hugo でビルド → 配信、までを自動化している。**public** なのは Actions の無料枠を使うため。
 
-**本番の配信は NAS（セルフホスト）。GitLab Pages は待機系。GitHub Pages は使っていない**（リポジトリ設定でも無効化済み）。`main` への push を `40-mirror-to-gitlab.yml` が GitLab へ転送し、GitLab 側の CI（`.gitlab-ci.yml`）が `build-site` ジョブでビルドする。それを `deploy-nas` ジョブが本番へ置き、`pages` ジョブが待機系も更新する。構成と、障害時の切り替え・復帰手順は [docs/failover-to-gitlab.md](./docs/failover-to-gitlab.md)。
+**本番の配信は NAS（セルフホスト）。GitLab Pages は待機系。GitHub Pages は使っていない**（リポジトリ設定でも無効化済み）。`main` への push を `40-mirror-to-gitlab.yml` が GitLab へ転送し、GitLab 側の CI（`.gitlab-ci.yml`）が `build-site` ジョブでビルドする。それを `deploy-nas` ジョブが本番へ置き、`pages` ジョブが待機系も更新する（待機系は noindex の一覧ページを除いて配る）。構成と、障害時の切り替え・復帰手順は [docs/failover-to-gitlab.md](./docs/failover-to-gitlab.md)。
 
 ```
 GitHub Actions（開発・自動化・データ収集・記事生成）
