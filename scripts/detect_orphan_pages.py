@@ -94,8 +94,9 @@ def detect(ga4: dict[str, Any], *,
     detected = []
     eligible = 0
     # navi-brain#281: 日本だけの行があれば使う (海外のボットは着地だけなので孤児に見える)
-    jp = (ga4.get("navi_japan") or {}).get("by_page") if target_host == DEFAULT_TARGET_HOST else None
-    for row in jp or ga4.get("by_page", []):
+    japan = ga4.get("navi_japan") if target_host == DEFAULT_TARGET_HOST else None
+    # 取得できたときは、行が無くても全ての国へは戻さない (戻すのは取得の失敗でキーが無いときだけ)
+    for row in (japan if japan is not None else ga4).get("by_page", []):
         host = row.get("hostName", "")
         path = row.get("pagePath", "")
         if host != target_host or not path:

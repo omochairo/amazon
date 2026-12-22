@@ -30,3 +30,9 @@ def test_report_shows_all_and_japan():
                            "by_page": [_row("/products/jp/", 90)]}}
     out = report.render(data, 10, 10)
     assert "| 全ての国 | 300 |" in out and "| 日本 | 90 |" in out and "/products/jp/" in out
+
+
+def test_detectors_do_not_fall_back_when_japan_rows_are_empty():
+    data = {"by_page": [_row("/products/bot/", 500)], "navi_japan": {"by_page": []}}
+    for detect in (drop.detect, orphan.detect):
+        assert detect(data)["detected"] == []
