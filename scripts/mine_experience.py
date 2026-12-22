@@ -25,7 +25,8 @@ skip し、他レーンを止めない**):
                               済み) のヘッドレス実行による Web 検索要約。当初は
                               GEMINI_API_KEY + Google Search grounding だったが、無料枠
                               クォータをすぐ使い切る問題が判明したため置換した
-                              (owner 判断、2026-07-15)
+                              (owner 判断、2026-07-15)。**他のソースで 1 件も
+                              抽出できなかった ASIN だけ呼ぶ** (amazon-home-ops#459)
   - gather_third_party     : per_asin/third_party_sources.json + news.json の URL 本文 fetch
   - gather_threads         : THREADS_ACCESS_TOKEN + keyword_search API
   - gather_youtube_opportunistic : per_asin/youtube.json に既存エントリがある場合のみ字幕取得
@@ -63,7 +64,7 @@ import sys
 import threading
 import time
 import urllib.parse
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -237,9 +238,8 @@ def make_session(ollama_url: str = DEFAULT_OLLAMA_URL) -> tuple[requests.Session
 #
 # 1 run の所要を agy (agy CLI の subprocess 実行) / gemma (Ollama /api/generate
 # のリクエスト) / http (third_party・threads・youtube・agy 出典 URL 解決の fetch) /
-# other (残差) に分ける。agy は次の ASIN を先読みして gemma と重ねて回すので、
-# 各区分は「稼働時間」で、合計は壁時計 (wall_seconds) を超える。other は壁時計から
-# メインスレッドの gemma/http と agy 待ち (agy_wait_seconds) を引いた残差。gemma はさらに
+# other (残差) に分ける。other は壁時計 (wall_seconds) から
+# ほかの 3 区分を引いた残差。gemma はさらに
 # Ollama 応答の prompt_eval_duration (読込) / eval_duration (生成) を ns 単位で
 # 積算し、呼び出し回数・トークン数 (prompt_eval_count / eval_count) も集計する。
 # --------------------------------------------------------------------------
@@ -645,8 +645,12 @@ NO_YIELD_RETRY_DAYS = 30   # 0 件だった ASIN も、原文が更新される�
 AGY_DEGRADED_REFRESH_DAYS = 7
 # 取り直し (上の 2 種の合計) は 1 run この件数まで。停止が数日続くと数百件たまるので、
 # 一度に掘ると agy の週の枠を使い切る (amazon-home-ops#459)。枠は過去の実績で
-# 週 130〜165 回、新着だけで約 140 回使うので、取り直しは週 35 回に抑える。
+# 週 130〜165 回なので、取り直しは週 35 回に抑える。
 AGY_RETRY_PER_RUN = 5
+# agy の枠は K8 の外の PC とも共有で、全件に呼ぶと週の途中で切れる (amazon-home-ops#459)。
+# 他のソースで書けた ASIN には agy を呼ばず、ledger の agy 欄にこの印を残す。
+# 止まっていたわけではないので、取り直し (AGY_RETRY_REASONS) の対象にしない。
+AGY_NOT_NEEDED = "not_needed"
 LEDGER_NAME = "mining_ledger.json"
 
 # 優先順。未処理を最優先にし、同じ区分の中は古いものから
@@ -694,8 +698,8 @@ def save_ledger(path: pathlib.Path, entries: dict) -> None:
 
 
 def _agy_down(entry: dict | None) -> bool:
-    """ledger の最終試行で agy が効いていなかったか。"""
-    return entry is not None and entry.get("agy") != "ok"
+    """ledger の最終試行で agy を呼んだのに効いていなかったか。"""
+    return entry is not None and entry.get("agy") not in ("ok", AGY_NOT_NEEDED)
 
 
 def classify_target(
@@ -1524,11 +1528,13 @@ def mine_asin(
     agy_breaker: AgyCircuitBreaker | None = None,
     timing: TimingTracker | None = None,
     agy_candidates: list[dict] | None = None,
+    agy_fallback: Callable[[], list[dict]] | None = None,
 ) -> dict | None:
     """1 ASIN 分の候補収集 + gemma 抽出を行い、experience.json payload を返す
     (snippets 0 件なら None)。
 
-    `agy_candidates` を渡すと agy を呼ばずにそれを使う (run() が先読みした分)。"""
+    `agy_candidates` を渡すと agy を呼ばずにそれを使う。`agy_fallback` を渡すと、
+    他のソースから 1 件も抽出できなかったときだけそれを呼ぶ (amazon-home-ops#459)。"""
     session = session or requests.Session()
     title, product_name, brand = resolve_product_identity(asin, base)
     if not title:
@@ -1536,22 +1542,28 @@ def mine_asin(
         return None
 
     candidates: list[dict] = []
-    if agy_candidates is None:
+    if agy_candidates is None and agy_fallback is None:
         agy_candidates = gather_antigravity(
             product_name, brand, session=session, breaker=agy_breaker, timing=timing,
         )
-    candidates += agy_candidates
+    candidates += agy_candidates or []
     candidates += gather_third_party(asin, base=base, session=session, timing=timing)
     candidates += gather_threads(product_name, session=session, timing=timing)
     candidates += gather_youtube_opportunistic(asin, base=base, timing=timing)
     yahoo_candidates, rating_stats = gather_yahoo_aggregate(asin)
     candidates += yahoo_candidates
 
-    snippets: list[dict] = []
-    for c in candidates:
-        snippets += extract_snippets(
-            c, product_name, brand, ollama_url, model, session, sleeper, num_ctx, timing=timing,
-        )
+    def _extract(cands: list[dict]) -> list[dict]:
+        found: list[dict] = []
+        for c in cands:
+            found += extract_snippets(
+                c, product_name, brand, ollama_url, model, session, sleeper, num_ctx, timing=timing,
+            )
+        return found
+
+    snippets = _extract(candidates)
+    if not snippets and agy_fallback is not None:
+        snippets = _extract(agy_fallback())
 
     if not snippets:
         return None
@@ -1675,14 +1687,11 @@ def _agy_outcome(before: dict, after: dict) -> str:
     return "unavailable"
 
 
-def _prefetch_agy(
+def _call_agy(
     asin: str, *, base: pathlib.Path, session: requests.Session,
     breaker: AgyCircuitBreaker, timing: TimingTracker,
 ) -> tuple[list[dict], str]:
-    """1 ASIN 分の agy を回し、(candidates, ledger 用の結果) を返す。run() の先読みスレッドで動く。
-
-    breaker を動かすのはこのスレッドだけ (1 本・投入順に実行) なので、前後の
-    summary の差がそのままこの ASIN の結果になる。"""
+    """1 ASIN 分の agy を回し、(candidates, ledger 用の結果) を返す。"""
     before = breaker.summary()
     title, product_name, brand = resolve_product_identity(asin, base)
     candidates = (
@@ -1704,113 +1713,104 @@ def run(
     reasons: dict[str, str] | None = None,
 ) -> dict:
     session, dead_hosts = make_session(ollama_url)
-    # 先読みスレッド用の session。requests.Session は thread-safe ではないので分けるが、
-    # adapter は共有して timeout したホストの記憶 (dead_hosts) を両方で効かせる。
-    agy_session = requests.Session()
-    agy_session.mount("http://", dead_hosts)
-    agy_session.mount("https://", dead_hosts)
     agy_breaker = AgyCircuitBreaker()
     ledger = ledger if ledger is not None else {}
     reasons = reasons or {}
     written = 0
     skipped = 0
     kept = 0
+    agy_not_needed = 0
     timing = TimingTracker()
-    agy_timing = TimingTracker()  # 先読みスレッドの agy / 出典 URL 解決 (http)
     loop_elapsed_s = 0.0
-    agy_wait_s = 0.0
 
-    # #7952 / #6602: **次の ASIN の agy を、今の ASIN の gemma と重ねて回す**。
-    #
-    # 2026-09-23 の定時 run (n=30) で 1 ASIN 97.6 秒の内訳が agy 44% / gemma 46% /
-    # http 10% だった。両者は別の資源 (agy は Google 側の待ち、gemma は K8 の CPU) を
-    # 使うのに直列で待っていたので、重ねれば 1 ASIN ≈ max(agy, gemma) + http の
-    # 54.6 秒まで縮む見込み (85 分の窓で約 93 件)。推論機を 780M に替える案は
-    # 1.22 倍にとどまった (gemma の生成が重く、agy が縮まないため)。
-    #
-    # 先読みは 1 本だけ。agy の呼び出しは今までどおり 1 本ずつ・同じ回数で、
-    # 順番も targets のまま (breaker の「連続失敗」の数え方も変わらない)。
-    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="agy-prefetch") as pool:
-        def _submit(a: str):
-            return pool.submit(
-                _prefetch_agy, a, base=base, session=agy_session,
-                breaker=agy_breaker, timing=agy_timing,
-            )
+    # agy は「他のソースで 0 件」と分かってから呼ぶ (amazon-home-ops#459)。次の ASIN の
+    # agy を先読みして gemma と重ねる形 (#7952) は、要るか分かる前に枠を使うのでやめた。
+    # 直列でも、呼ぶのは半分ほどなので 1 件の所要は大きく変わらない見込み。
+    for asin in targets:
+        if dry_run:
+            logger.info("[dry-run] would mine %s", asin)
+            continue
+        asin_start = time.monotonic()
+        agy = AGY_NOT_NEEDED
 
-        pending = _submit(targets[0]) if targets and not dry_run else None
-        for i, asin in enumerate(targets):
-            if dry_run:
-                logger.info("[dry-run] would mine %s", asin)
-                continue
-            asin_start = time.monotonic()
-            agy_candidates, agy = pending.result()
-            agy_wait_s += time.monotonic() - asin_start
-            pending = _submit(targets[i + 1]) if i + 1 < len(targets) else None
-            # agy 抜きで書いた分の取り直しは、素材を増やすためのもの。agy がまた
-            # 止まっていれば掘らず、掘っても snippet が減るなら既存を残す
-            exp_path = base / asin / OUT_NAME
-            had_exp = exp_path.exists()
-            retry = had_exp and reasons.get(asin) == "agy_degraded"
+        def _agy(a: str = asin) -> list[dict]:
+            nonlocal agy
+            found, agy = _call_agy(
+                a, base=base, session=session, breaker=agy_breaker, timing=timing)
+            return found
+
+        # agy 抜きで書いた分の取り直しは、素材を増やすためのもの。先に agy を呼び、
+        # まだ止まっていれば掘らず、掘っても snippet が減るなら既存を残す
+        exp_path = base / asin / OUT_NAME
+        had_exp = exp_path.exists()
+        retry = had_exp and reasons.get(asin) == "agy_degraded"
+        mine_kw: dict[str, Any] = {
+            "base": base, "ollama_url": ollama_url, "model": model, "session": session,
+            "num_ctx": num_ctx, "agy_breaker": agy_breaker, "timing": timing,
+        }
+        payload = None
+        if retry:
+            agy_candidates = _agy()
+            if agy == "ok":
+                payload = mine_asin(asin, agy_candidates=agy_candidates, **mine_kw)
+        else:
+            payload = mine_asin(asin, agy_fallback=_agy, **mine_kw)
+            if payload is None and agy == AGY_NOT_NEEDED:
+                agy = "unavailable"  # 商品情報が無く、agy まで進まなかった
+        loop_elapsed_s += time.monotonic() - asin_start
+        n = len(payload["snippets"]) if payload else 0
+        # 期限切れの掘り直しも、agy を呼ばなかったせいで素材が減るなら既存を残す
+        keep_existing = retry or (had_exp and agy == AGY_NOT_NEEDED)
+        if keep_existing and payload is not None and n < _snippet_count(exp_path):
             payload = None
-            if not retry or agy == "ok":
-                payload = mine_asin(
-                    asin, base=base, ollama_url=ollama_url, model=model, session=session,
-                    num_ctx=num_ctx, agy_breaker=agy_breaker, timing=timing,
-                    agy_candidates=agy_candidates,
-                )
-            loop_elapsed_s += time.monotonic() - asin_start
-            n = len(payload["snippets"]) if payload else 0
-            if retry and payload is not None and n < _snippet_count(exp_path):
-                payload = None
-            if payload is not None:
-                out_path = write_experience(asin, payload, base=base)
-                written += 1
-                result_label = "書けた"
-                logger.info("%s: wrote %s (%d snippets)", asin, out_path, n)
-            elif retry:
-                kept += 1
-                result_label = "既存を残した"
-                logger.info("%s: agy=%s, %d snippets — keep existing %s", asin, agy, n, OUT_NAME)
-            else:
-                skipped += 1
-                result_label = "0 件"
-                logger.info("%s: 0 snippets — not written", asin)
+        if agy == AGY_NOT_NEEDED:
+            agy_not_needed += 1
+        if payload is not None:
+            out_path = write_experience(asin, payload, base=base)
+            written += 1
+            result_label = "書けた"
+            logger.info("%s: wrote %s (%d snippets)", asin, out_path, n)
+        elif keep_existing:
+            kept += 1
+            result_label = "既存を残した"
+            logger.info("%s: agy=%s, %d snippets — keep existing %s", asin, agy, n, OUT_NAME)
+        else:
+            skipped += 1
+            result_label = "0 件"
+            logger.info("%s: 0 snippets — not written", asin)
 
-            # 1 件ごとに保存する。step timeout で打ち切られても、そこまでの試行は残る
-            prev = ledger.get(asin) if isinstance(ledger.get(asin), dict) else None
-            entry = {"last_attempt": _now_iso(), "written": payload is not None,
-                     "snippets": n, "agy": agy}
-            if payload is None and had_exp:
-                # ファイルは前のまま。agy 抜きの印は agy が効く回まで持ち越す
-                if agy != "ok" and _agy_down(prev) and (prev.get("written") or prev.get("degraded")):
-                    entry["degraded"] = True
-                elif agy == "ok" and retry:
-                    entry["kept"] = True
-            ledger[asin] = entry
-            if ledger_path is not None:
-                try:
-                    save_ledger(ledger_path, ledger)
-                except OSError as e:
-                    logger.warning("マイニング ledger を保存できませんでした: %s", e)
-            _step_summary([
-                f"| {asin} | {REASON_LABELS.get(reasons.get(asin, ''), '-')} "
-                f"| {result_label} | {n} | {agy} |"
-            ])
+        # 1 件ごとに保存する。step timeout で打ち切られても、そこまでの試行は残る
+        prev = ledger.get(asin) if isinstance(ledger.get(asin), dict) else None
+        entry = {"last_attempt": _now_iso(), "written": payload is not None,
+                 "snippets": n, "agy": agy}
+        if payload is None and had_exp:
+            # ファイルは前のまま。agy 抜きの印は agy が効く回まで持ち越す
+            if _agy_down(entry) and _agy_down(prev) and (prev.get("written") or prev.get("degraded")):
+                entry["degraded"] = True
+            elif not _agy_down(entry):
+                # 期限切れで 0 件だった回も含む。印が無いと毎 run 選ばれて agy を呼び続ける
+                entry["kept"] = True
+        ledger[asin] = entry
+        if ledger_path is not None:
+            try:
+                save_ledger(ledger_path, ledger)
+            except OSError as e:
+                logger.warning("マイニング ledger を保存できませんでした: %s", e)
+        _step_summary([
+            f"| {asin} | {REASON_LABELS.get(reasons.get(asin, ''), '-')} "
+            f"| {result_label} | {n} | {agy} |"
+        ])
 
-    # #6602 P2: 区分別の所要 (観測のみ)。"other" は ASIN ループの壁時計時間から、
-    # メインスレッドで測った gemma/http と「agy の先読みを待った時間」を引いた残差。
-    # agy と先読み中の http は gemma と重なって流れるので、壁時計の内訳には入れず、
-    # 稼働時間として agy/http に足す (区分の合計は壁時計を超える)。
-    known_s = timing.seconds["gemma"] + timing.seconds["http"] + agy_wait_s
+    # #6602 P2: 区分別の所要 (観測のみ)。"other" は ASIN ループの壁時計時間から
+    # 測れた区分を引いた残差。
+    known_s = sum(timing.seconds[k] for k in ("agy", "gemma", "http"))
     timing.seconds["other"] = round(max(0.0, loop_elapsed_s - known_s), 3)
-    timing.add("agy", agy_timing.seconds["agy"])
-    timing.add("http", agy_timing.seconds["http"])
     timing_summary = timing.summary()
     timing_summary["wall_seconds"] = round(loop_elapsed_s, 3)
-    timing_summary["agy_wait_seconds"] = round(agy_wait_s, 3)
     summary = {
         "targets": len(targets), "written": written, "skipped": skipped, "kept": kept,
         "agy": agy_breaker.summary(),
+        "agy_not_needed": agy_not_needed,
         "dead_hosts": dead_hosts.summary(),
         "timing": timing_summary,
     }
@@ -1827,15 +1827,14 @@ def run(
             + (f" / {kept} 件は既存を残した。" if kept else "。"),
             f"agy: ok {agy_s['ok']} / failed {agy_s['failed']} / 非ゼロ終了 {agy_s['errored']}"
             f" / breaker で skip "
-            f"{agy_s['skipped_by_breaker']}" + (" — **breaker 作動**" if agy_s["tripped"] else ""),
+            f"{agy_s['skipped_by_breaker']}" + (" — **breaker 作動**" if agy_s["tripped"] else "")
+            + f" / 他の素材で足りて呼ばず {agy_not_needed}",
             f"timeout で止めたホスト: {', '.join(summary['dead_hosts']['hosts']) or 'なし'}"
             f" (送らずに済んだリクエスト {summary['dead_hosts']['skipped_requests']} 件)",
             "",
             "所要時間の内訳 (観測のみ、#6602 P2):",
             "",
-            f"壁時計 {t['wall_seconds']:.1f}s (1 件 {t['wall_seconds'] / max(1, len(targets)):.1f}s)。"
-            f"agy は次の件を gemma と並行で先読みするので、区分の合計は壁時計を超える。"
-            f"agy の先読みを待った時間 {t['agy_wait_seconds']:.1f}s。",
+            f"壁時計 {t['wall_seconds']:.1f}s (1 件 {t['wall_seconds'] / max(1, len(targets)):.1f}s)。",
             "",
             "| 区分 | 稼働秒 | 壁時計に対する割合 |",
             "|---|---:|---:|",
