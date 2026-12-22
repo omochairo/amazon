@@ -8,13 +8,15 @@ Claude Code / 人間の開発者がこのリポジトリで作業するときの
 
 `navi.omcha.jp`（知育玩具比較サイト）のソース。市場データ収集 → 記事の書き手（下の「記事の書き手」）が記事生成 → Hugo でビルド → 配信、までを自動化している。**public** なのは Actions の無料枠を使うため。
 
-**配信は GitLab Pages。GitHub Pages は使っていない**（リポジトリ設定でも無効化済み）。`main` への push を `40-mirror-to-gitlab.yml` が GitLab へ転送し、GitLab 側の `pages` ジョブ（`.gitlab-ci.yml`）がビルドして配信する。経緯と復帰手順は [docs/failover-to-gitlab.md](./docs/failover-to-gitlab.md)。
+**本番の配信は NAS（セルフホスト）。GitLab Pages は待機系。GitHub Pages は使っていない**（リポジトリ設定でも無効化済み）。`main` への push を `40-mirror-to-gitlab.yml` が GitLab へ転送し、GitLab 側の CI（`.gitlab-ci.yml`）が `build-site` ジョブでビルドする。それを `deploy-nas` ジョブが本番へ置き、`pages` ジョブが待機系も更新する（待機系は noindex の一覧ページを除いて配る）。構成と、障害時の切り替え・復帰手順は [docs/failover-to-gitlab.md](./docs/failover-to-gitlab.md)。
 
 ```
 GitHub Actions（開発・自動化・データ収集・記事生成）
         │ main へ push
         ▼
-40-mirror-to-gitlab.yml ──► GitLab main ──► .gitlab-ci.yml の pages ジョブ ──► navi.omcha.jp
+40-mirror-to-gitlab.yml ──► GitLab main ──► build-site（ビルド）
+                                              ├─► deploy-nas ──► NAS（本番） = navi.omcha.jp
+                                              └─► pages      ──► GitLab Pages（待機系）
 ```
 
 この分離のせいで **GitHub 側の run が全部緑でもサイトが凍りうる**（GitHub の責務は `git push` の成功まで）。外形監視は #5042。
@@ -61,7 +63,7 @@ GSC / GA4 の値と検索語を含む出力（`data/analytics/gsc_history/`・`h
 
 - 使う workflow は checkout の直後に `python3 scripts/private_analytics.py pull`、書いたら `push`（トークンは `secrets.NAVI_BRAIN_DATA_PAT`）。スクリプトは今まで通り同じパスを読み書きすればよい
 - 手元（K8）では `gh` の認証で `pull` できる。K8 の記事レーンは走るたびに自分で `pull` する
-- 配信ビルド（GitLab）が読む `query_intent.json`・`demand_gaps.json` は、`40-mirror-to-gitlab.yml` が GitLab の `analytics-data` ブランチへ写し、`pages` ジョブが取り込む
+- 配信ビルド（GitLab）が読む `query_intent.json`・`demand_gaps.json` は、`40-mirror-to-gitlab.yml` が GitLab の `analytics-data` ブランチへ写し、`build-site` ジョブが取り込む
 - **public の Actions のログ・job summary・artifact も全世界に見える。** 検索語や GSC の数値をそこに出さない（スクリプトの既定のログは件数と進み具合だけ。語の一覧は `--verbose` のときだけ出す）
 - 過去の分は public の履歴と第三者のミラーに残っている（消せない）
 
