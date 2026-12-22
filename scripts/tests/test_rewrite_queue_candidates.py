@@ -231,6 +231,8 @@ class WorkflowWiringTests(unittest.TestCase):
         # 件数は rewrite_queue.backlog_asins (= eligible_rewrite_asins − #9239 の冷却中)。
         self.assertIn("rewrite_queue.py --backlog-count", src)
         self.assertIn("REWRITE_QUEUE_CAP", src)
+        # 出典待ちの印は全マーカーの天井でも数えない (数えると積み込みが止まる)。
+        self.assertIn("rewrite_queue.py --ceiling-count", src)
         # close 一覧が無いと冷却中を除けない。03 と同じ取り方で渡しているか。
         self.assertIn("CLOSED_ARTICLE_PRS=", src)
 
