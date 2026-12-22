@@ -4787,6 +4787,7 @@ def _frontmatter_meta(
     asin_redirect_map: dict[str, list[str]] | None = None,
     extra_aliases: list[str] | None = None,
     rewrite_ident: rewrite_identity.Identity | None = None,
+    has_official_howto: bool | None = None,
 ) -> dict[str, Any]:
     # #2686 / #4964: 「どこで買える/在庫」型が適用された記事は決定的生成の
     # タイトルを最優先で使う (元 JSON の title / title_variants は書き換えず、
@@ -4799,6 +4800,11 @@ def _frontmatter_meta(
         variants = data.get("title_variants") or []
         if variants and isinstance(variants[0], dict) and variants[0].get("title"):
             title = variants[0]["title"]
+    # #4828 howto_title_promise: 公式の取説・あそびかたが無いページの h1・一覧では
+    # 「遊び方」を約束しない。<title> (seo_title) の判定は元の題で行い、変えない。
+    stored_title = title
+    if has_official_howto is False:
+        title = official_howto.strip_howto_promise(title)
     description = data.get("meta_description_optimized") or data.get("meta_description", "")
 
     product = data.get("product") or {}
@@ -4864,7 +4870,7 @@ def _frontmatter_meta(
             seo_product["target_age"] = "記録済み" if rewrite_ident.has_target_age else ""
             seo_article["product"] = seo_product
     seo_title_value = seo_title.build_seo_title(
-        seo_article, title, where_to_buy=bool(stock_title_override)
+        seo_article, stored_title, where_to_buy=bool(stock_title_override)
     )
     if seo_title_value:
         meta["seo_title"] = seo_title_value
@@ -5701,6 +5707,7 @@ def main() -> None:
                 asin_redirect_map=asin_redirect_map,
                 extra_aliases=old_aliases,
                 rewrite_ident=rewrite_ident,
+                has_official_howto=official_howto.has_official_url(_howto_obj),
             )
             if fm_meta.get("cta_layout"):
                 cta_layout_applied += 1
