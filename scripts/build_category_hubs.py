@@ -1294,6 +1294,30 @@ THEME_TYPE_COVER_MAX = 0.8    # テーマの 8 割以上に付く種類は節に
 THEME_KINDS_MIN = 2           # 区切りがこれ未満なら、その観点の節ごと出さない
 
 
+# navi-brain#218 T3: /craft-science-toys/ の夏の節 (7〜8 月だけ出る。feature.html) の区分け。
+# 商品名で分け、どちらの語も無ければ理由の「工作」で工作に入れる。分からないものは節に載せない
+# (下のランキングには残る)。「発電組立キット」のように両方に当たる物は実験を先に取る
+CRAFT_SUMMER_EXPERIMENT = re.compile(r"実験|科学|サイエンス|エレクトロニクス|発電|Circuits|スライム|水だんご|水族館|トルネード")
+CRAFT_SUMMER_CRAFT = re.compile(r"工作|クラフト|制作|デコレーション|ランタン|組立|まちのくるま")
+CRAFT_SUMMER_MAX = 6  # 区分けごとの件数 (順位の高い順)
+
+
+def craft_summer_groups(items) -> dict[str, list[str]]:
+    """ランキングの商品を「実験キット」「工作キット」に分け、それぞれ ASIN を順位順に返す。"""
+    groups: dict[str, list[str]] = {"experiment": [], "craft": []}
+    for rec in items:
+        name = rec.name or ""
+        if CRAFT_SUMMER_EXPERIMENT.search(name):
+            key = "experiment"
+        elif CRAFT_SUMMER_CRAFT.search(name) or "工作" in (rec.reason or ""):
+            key = "craft"
+        else:
+            continue
+        if len(groups[key]) < CRAFT_SUMMER_MAX:
+            groups[key].append(rec.asin)
+    return groups
+
+
 def theme_sections(pool, mm_index: dict[str, int], types_of: dict[str, list[str]]) -> dict[str, list]:
     """テーマ hub の ``{"age_sections": [...], "type_sections": [...]}``。
 
@@ -1424,6 +1448,8 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
             items = prioritize_ranked(top, ranking_history, today)
             types_of = {r.asin: _types(r.asin) for r in pool}
             extra = theme_sections(pool, theme_mm, types_of)
+            if key == "craft-science":
+                extra["summer"] = craft_summer_groups(items)
             if cap:
                 extra["max_per_brand"] = cap  # 一覧の注記に使う (feature.html)
             _write_hub(out_hugo, key, items, generated_at, counts, theme["label"],
