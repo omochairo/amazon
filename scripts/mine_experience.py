@@ -1787,7 +1787,8 @@ def run(
             # ファイルは前のまま。agy 抜きの印は agy が効く回まで持ち越す
             if _agy_down(entry) and _agy_down(prev) and (prev.get("written") or prev.get("degraded")):
                 entry["degraded"] = True
-            elif keep_existing and not _agy_down(entry):
+            elif not _agy_down(entry):
+                # 期限切れで 0 件だった回も含む。印が無いと毎 run 選ばれて agy を呼び続ける
                 entry["kept"] = True
         ledger[asin] = entry
         if ledger_path is not None:

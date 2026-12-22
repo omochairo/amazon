@@ -1830,6 +1830,22 @@ def test_stale_remine_without_agy_does_not_shrink_material(tmp_path, monkeypatch
     assert (summary["written"], summary["kept"], summary["skipped"]) == (0, 1, 0)
 
 
+def test_stale_remine_with_no_yield_is_not_retried_every_run(tmp_path, monkeypatch):
+    """agy まで呼んで 0 件だった期限切れは、確かめ直した日から 30 日待つ。"""
+    base = tmp_path / "per_asin"
+    monkeypatch.setattr(mine_experience, "_call_agy", lambda a, **kw: ([], "ok"))
+    monkeypatch.setattr(mine_experience, "mine_asin", lambda a, **kw: kw["agy_fallback"]() or None)
+    monkeypatch.setattr(mine_experience, "_now_iso", lambda: _iso(0))
+    asin = "B0STALE001"
+    (base / asin).mkdir(parents=True)
+    (base / asin / "experience.json").write_text(
+        json.dumps({"generated_at": _iso(40), "snippets": [{"text": "old"}]}), encoding="utf-8")
+    ledger = {}
+    mine_experience.run([asin], base=base, ledger=ledger, reasons={asin: "stale"})
+    assert ledger[asin]["kept"] is True
+    assert mine_experience.classify_target(asin, base=base, ledger=ledger, now=_NOW)[0] == "fresh"
+
+
 def test_stale_remine_without_agy_overwrites_when_material_does_not_shrink(tmp_path, monkeypatch):
     calls, _, entry, left = _run_fallback(tmp_path, monkeypatch, blog=3, old_count=3, reason="stale")
     assert calls == 0 and left == ["blog"] * 3
