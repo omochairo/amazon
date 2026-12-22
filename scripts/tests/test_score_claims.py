@@ -143,6 +143,48 @@ class ClosingReplacementTest(unittest.TestCase):
         self.assertEqual(sc.replace_low_score_closing(art, LOW_TOTAL), 0)
 
 
+class SoftenTest(unittest.TestCase):
+    def soften(self, text, view=LOW_TOTAL, section="gift_appeal"):
+        art = _art(**{section: text})
+        n = sc.soften_low_score_claims(art, view)
+        return art["narrative"][section], n
+
+    def test_drops_only_the_intensifier_in_any_section(self):
+        for text, want in (
+            ("贈り物として自信を持っておすすめできます。", "贈り物としておすすめできます。"),
+            ("方には、自信をもって強く推せる一品です。", "方には、推せる一品です。"),
+            ("迷わずおすすめできる選択肢です。", "おすすめできる選択肢です。"),
+            ("間違いなく買って損のない一品です。", "買って損のない一品です。"),
+        ):
+            with self.subTest(text=text):
+                got, n = self.soften(text)
+                self.assertEqual((got, n), (want, 1))
+                self.assertEqual(sc.find_claims(_art(lead=got), LOW_TOTAL), [])
+
+    def test_list_sections_and_multiple_sentences(self):
+        got, n = self.soften(["一文目です。迷わず選べます。自信を持って推せます。", "二つ目。"])
+        self.assertEqual((got, n), (["一文目です。選べます。推せます。", "二つ目。"], 2))
+
+    def test_closing_table_wins_over_intensifier(self):
+        got, n = self.soften("自信を持って推せる一品です。", section="closing")
+        self.assertEqual((got, n), ("検討する価値のある一品です。", 1))
+
+    def test_untouched(self):
+        for text, view in (
+            ("自信を持って推せます。", HIGH),
+            ("自信を持って推せます。", None),
+            ("自信を持っておすすめとは言えません。", LOW_TOTAL),
+            ("迷わず選べるか不安な方へ。", LOW_TOTAL),
+            ("自信を持って推せるとは限りません。", LOW_TOTAL),
+            ("自信を持っておすすめしません。", LOW_TOTAL),
+            ("子どもが自信を持って取り組めます。", LOW_TOTAL),
+            ("迷わず遊び始められます。", LOW_TOTAL),
+            ("安全性の高さが魅力です。", LOW_TOTAL),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self.soften(text, view), (text, 0))
+
+
 class ComputeViewTest(unittest.TestCase):
     def test_matches_score_calculator(self):
         art = {"product": {"asin": "B0TESTCLM1", "brand": "レゴ(LEGO)", "certifications": ["ST"],

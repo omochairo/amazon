@@ -881,8 +881,8 @@ SCORE_CLAIM_ENFORCE_FROM: Optional[str] = None
 def check_score_claim_consistency(data: dict) -> CheckResult:
     """点数と矛盾する言い切りが本文に残っていないか (警告のみ・施行日で hard)。
 
-    判定は build と同じ: closing の定型句は build 時に中立の文へ置き換わるので
-    (score_claims.replace_low_score_closing)、置き換えたあとに残るものだけを数える。
+    判定は build と同じ: 総合が低い記事の強い推奨は build 時に弱まるので
+    (score_claims.soften_low_score_claims)、置き換えたあとに残るものだけを数える。
 
     点は data/raw (per_asin・rakuten/yahoo_matched) を読んで計算する。PR 検証は
     リポジトリを丸ごと checkout しているので揃っているが、対象 ASIN の
@@ -909,10 +909,10 @@ def check_score_claim_consistency(data: dict) -> CheckResult:
     if not asin or not per_asin_dir.is_dir():
         notes.append("per_asin 不在のため点は暫定")
     rendered = copy.deepcopy(data)
-    replaced = score_claims.replace_low_score_closing(rendered, view)
+    replaced = score_claims.soften_low_score_claims(rendered, view)
     hits = score_claims.find_claims(rendered, view)
     if replaced:
-        notes.append(f"closing の定型句 {replaced} 箇所は build で置き換わる")
+        notes.append(f"強い推奨 {replaced} 箇所は build で置き換わる")
     if not hits:
         msg = "OK" + (f" ({'; '.join(notes)})" if notes else "")
         return CheckResult(name, True, 1.0, msg, scored=False)
