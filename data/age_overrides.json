@@ -1,6 +1,13 @@
 {
   "_doc": "記事 json に対象年齢が無い (または誤っている) 商品の、メーカー公表の対象年齢 (#9186)。scripts/age_semantics.py が読み、記事の年齢表記より優先する。source (メーカー公式の商品ページ等) と quote (そのページの文言) が無い値は使われない。推測で埋めない — 対象年齢を低く見積もると誤飲の危険がある物を乳幼児向けに出してしまう。",
   "overrides": {
+    "B085Q4W3WX": {
+      "age_min_months": 36,
+      "product_name": "キッドオー マグナタブ フリードロー KD607",
+      "source": "https://static1.squarespace.com/static/651627ccfa75fe1a3a3a7802/t/67734f3041223644d37f8f5d/1735610168346/2025%2BPlayMonster%2BCatalog%2B-%2BCompressed_compressed.pdf",
+      "quote": "FREE DRAW #24259 • Ages 3+（PlayMonster 2025 カタログ 23 ページ）",
+      "checked_at": "2026-12-23"
+    },
     "B071YP7PC7": {
       "age_min_months": 72,
       "product_name": "アーテック ペットボトルエコライト 097512",
