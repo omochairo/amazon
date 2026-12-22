@@ -644,8 +644,9 @@ NO_YIELD_RETRY_DAYS = 30   # 0 件だった ASIN も、原文が更新される�
 # 特定の商品で agy が毎回失敗しても、枠を取るのは週 1 回で済む)。
 AGY_DEGRADED_REFRESH_DAYS = 7
 # 取り直し (上の 2 種の合計) は 1 run この件数まで。停止が数日続くと数百件たまるので、
-# 一度に掘ると agy の週の枠を使い切る (amazon-home-ops#459)。
-AGY_RETRY_PER_RUN = 15
+# 一度に掘ると agy の週の枠を使い切る (amazon-home-ops#459)。枠は過去の実績で
+# 週 130〜165 回、新着だけで約 140 回使うので、取り直しは週 35 回に抑える。
+AGY_RETRY_PER_RUN = 5
 LEDGER_NAME = "mining_ledger.json"
 
 # 優先順。未処理を最優先にし、同じ区分の中は古いものから

@@ -2085,9 +2085,9 @@ def test_agy_retry_is_capped_and_ordered_by_impressions_after_never(tmp_path):
 
     targets, report = _select(tmp_path, ledger, zero + ["B0NEVER001"], gsc=gsc)
 
-    assert mine_experience.AGY_RETRY_PER_RUN == 15
-    assert targets == ["B0NEVER001"] + ranked[:15]
-    assert report["backlog_remaining"] == len(ranked) - 15
+    assert mine_experience.AGY_RETRY_PER_RUN == 5
+    assert targets == ["B0NEVER001"] + ranked[:5]
+    assert report["backlog_remaining"] == len(ranked) - 5
 
 
 def test_waiting_agy_degraded_is_not_remined_as_stale(tmp_path):
@@ -2171,9 +2171,9 @@ def test_selection_report_eta_counts_the_retry_cap(tmp_path, monkeypatch):
     summary = tmp_path / "summary.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     mine_experience.report_selection({
-        "candidates": 40, "counts": {"agy_no_yield": 40}, "limit": 50, "backlog_remaining": 25,
-        "selected": [{"asin": f"B0ZERO{i:04d}", "reason": "agy_no_yield"} for i in range(15)],
+        "candidates": 40, "counts": {"agy_no_yield": 40}, "limit": 50, "backlog_remaining": 35,
+        "selected": [{"asin": f"B0ZERO{i:04d}", "reason": "agy_no_yield"} for i in range(5)],
     })
     text = summary.read_text(encoding="utf-8")
-    assert "最短 **2 run**" in text
-    assert "対象 **40** 件のうち今回 **15** 件" in text
+    assert "最短 **7 run**" in text
+    assert "対象 **40** 件のうち今回 **5** 件" in text
