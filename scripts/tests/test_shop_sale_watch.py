@@ -209,6 +209,17 @@ def test_collect_one_failure_keeps_others():
     assert len(found) == 2 and len(errors) == 1
 
 
+def test_collect_reads_next_release_when_newest_fails():
+    pages = dict(PAGES)
+    pages[w.LYCORP_NEWS] = news_html([
+        ("020700", "2026-10-21", "Yahoo!ショッピングの「超PayPay祭」を開催"),
+        ("020600", "2026-10-20", "Yahoo!ショッピングの「超PayPay祭」を本日から開催"),
+    ])  # 020700 の詳細は取得できない
+    found, errors = w.collect(at("2026-10-22 12:00"), get=fake(pages))
+    assert "yahoo-paypay-final-2026-11-13" in [e["id"] for e in found]
+    assert len(errors) == 1
+
+
 def test_collect_drops_finished():
     found, _ = w.collect(at("2026-10-28 12:00"), get=fake(PAGES))
     assert [e["id"] for e in found] == ["yahoo-paypay-final-2026-11-13"]

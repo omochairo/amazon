@@ -58,7 +58,10 @@ def detect(ga4: dict[str, Any], *,
            max_results: int = DEFAULT_MAX_RESULTS) -> dict[str, Any]:
     detected = []
     eligible = 0
-    for row in ga4.get("by_page", []):
+    # navi-brain#281: 日本だけの行があれば使う (海外のボットを低エンゲージと取り違えない)
+    japan = ga4.get("navi_japan") if target_host == DEFAULT_TARGET_HOST else None
+    # 取得できたときは、行が無くても全ての国へは戻さない (戻すのは取得の失敗でキーが無いときだけ)
+    for row in (japan if japan is not None else ga4).get("by_page", []):
         host = row.get("hostName", "")
         path = row.get("pagePath", "")
         if host != target_host or not path:

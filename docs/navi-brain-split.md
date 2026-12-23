@@ -1,6 +1,6 @@
 # navi-brain split — 編集IP(プロンプト)の private 分離
 
-2026-07-22 制定。public repo `omochairo/amazon` を公開のまま維持しつつ、競合に模倣される
+2026-07-22 制定。下の workflow の番号と本数は制定時のもの。**2026-12-23 時点で brain を `jules/` に checkout するのは 03・04・44・55・99**（14・29・33・35 は Jules の終了で削除。記事と SNS の生成は K8 のレーンが手元の checkout から読む）。public repo `omochairo/amazon` を公開のまま維持しつつ、競合に模倣される
 価値の高い「編集知能」(生成プロンプト / few-shot 手本) だけを private repo に隔離する構成。
 
 ## 背景・判断

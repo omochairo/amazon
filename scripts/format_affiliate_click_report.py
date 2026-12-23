@@ -20,6 +20,9 @@ Actions のログ・job summary には出さない (workflow 23 の冒頭を参�
   (n) マグネットブロック (/magnet-blocks/) の押された位置と、記事へ・店へ (navi-brain#218)
   (k) 記事のセクション (H2) の到達と、購入クリックの直前のセクション (navi-brain#165 R0)
   (l) クリスマスページから直接進んだページでの購入クリック (navi-brain#169 対策 5。(h) の直後に出す)
+(o) 全ての国と日本の page_view・購入クリックの比較 (navi-brain#281。(a) の前に出す)
+
+(o) 以外は日本からのアクセスだけで数える (絞るのは fetch 側)。
 
 (a)〜(c)・(e)〜(h) は期間の終わりから --summary-days 日、(d) は取得した期間ぜんぶを
 7 日ずつ区切る (期間の終わりにそろえる。7 日に満たない端の週は出さない)。
@@ -725,6 +728,30 @@ def table_article_sections(nav, events, clicks) -> list[str]:
 
 
 
+def table_countries(events, start: date, end: date, weeks: int) -> list[str]:
+    """(o) 全ての国と日本の比較 (navi-brain#281)。
+
+    events の page_view は日本だけ (fetch 側で絞る)。全ての国の分は eventName が
+    "all:" で始まる行。日本の購入クリックは affiliate_click の行 (events 側) を使う。
+    """
+    if not any(str(r.get("eventName", "")).startswith("all:") for r in events):
+        return ["(全ての国の行がありません。取得の失敗を含む)"]
+    rows = []
+    for ws, we in week_windows(start, end, weeks):
+        def total(name, article_only=False):
+            return _sum(r for r in events if r.get("eventName") == name and _in(r.get("date"), ws, we)
+                        and (not article_only or page_type(r.get("pagePath", "")) == "記事"))
+        pv_all, pv_jp = total("all:page_view"), total("page_view")
+        rows.append([f"{ws:%m-%d}〜{we:%m-%d}", pv_all, pv_jp, _rate(pv_jp, pv_all),
+                     total("all:affiliate_click"), total("affiliate_click"),
+                     _rate(total("all:affiliate_click", True), total("all:page_view", True)),
+                     _rate(total("affiliate_click", True), total("page_view", True))])
+    if not rows:
+        return ["(7 日に満たないため比較なし)"]
+    return _table(["週", "page_view 全ての国", "page_view 日本", "日本の割合", "クリック 全ての国",
+                   "クリック 日本", "記事のクリック率 全ての国", "記事のクリック率 日本"], rows)
+
+
 # ---------------------------------------------------------------- 全体
 
 def build_report(clicks: list[dict], events: list[dict], meta: dict, *,
@@ -748,11 +775,16 @@ def build_report(clicks: list[dict], events: list[dict], meta: dict, *,
         f"- {BUY_BOX_LAUNCH:%m-%d} より前の HTML (`data-cta-slot` の無いもの) のクリックは"
         " `buy-box` / `body` として数えられる。推移の表の ※ は記事の購入ボタンを入れた週",
         "- page_view と診断のイベントは hostName が navi.omcha.jp のものだけ",
+        "- (o) 以外の表は**日本からのアクセスだけ** (`countryId` = JP。navi-brain#281)。2026-12-17〜22 は"
+        "海外のボットで全ての国の page_view が膨らんでいる。以前に投稿した表は全ての国で数えたままで、"
+        "書き換えない。日本の IP を使うボットは除けていない",
     ]
     for w in meta.get("warnings") or []:
         out.append(f"- ⚠️ {w}")
     if not s_clicks and not s_events:
         out += ["", "この期間のデータはありません。"]
+    out += ["", "### (o) 全ての国と日本の比較 (週ごと)", ""]
+    out += table_countries(events, fetched_start, end, trend_weeks)
     out += ["", f"### (a) クリックの多いページ 上位 {top}", ""]
     out += table_top_pages(s_clicks, s_events, top, name_of)
     out += ["", "### (b) 押された位置 (slot × network)", ""]

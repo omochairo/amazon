@@ -863,7 +863,7 @@ def _sources_note(asin, fetch_excerpts=False, fetch=None, no_web=False, excerpts
                 "すべて「1 サイト (1 件以上)」と読み替えてください。"
                 "発売まもない商品で第三者のレビューが少ないため、非販売の出典は 1 サイト (メーカー公式でも可) で足ります。"
                 "口コミ (review_signals) は、出典に実際にある第三者の声だけ書いてください。"
-                "無ければ review_signals は空でよく、本文に『発売まもなく口コミはまだ少ない』と書いてください。"
+                "無ければ review_signals は空でよく、口コミがまだ少ないことは product.cons に 1 回だけ書いてください (narrative には書かない)。"
                 "出典に無い口コミは作らないでください。書いた要素の supporting_source_ids は実在する非販売の出典を指してください。") if required == 1 else ""
     if no_web:
         first = ("1. 非販売 (第三者) の出典は、下の候補のうち「抜粋」が付いたもの (システムが本文を"

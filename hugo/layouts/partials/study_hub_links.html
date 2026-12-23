@@ -1,0 +1,29 @@
+{{- /*
+  study_hub_links.html (navi-brain#280 A-3)
+  学び系のタグのページから、同じ分野の特集 (/math-toys/ など) への 1 行の案内。
+  タグのページは新着順の一覧で、特集と同じ検索語で表示されるのに特集への道が無かった。
+  対応する特集が無いタグ・データが無い日は何も出さない。
+  呼び出し元: term.html (タグのページ)
+*/ -}}
+{{- $title := .Title -}}
+{{- $hubs := slice
+  (dict "key" "math" "url" "math-toys/" "label" "🔢 算数・かずで選ぶなら" "name" "算数・計算の知育玩具ランキング"
+        "tags" (slice "算数" "かずあそび" "数字" "そろばん" "算数教材"))
+  (dict "key" "shape" "url" "shape-toys/" "label" "🔷 図形で選ぶなら" "name" "図形おもちゃランキング"
+        "tags" (slice "図形" "図形パズル" "立体パズル"))
+  (dict "key" "kotoba" "url" "kotoba-toys/" "label" "💬 ことばで選ぶなら" "name" "ことばの知育玩具ランキング"
+        "tags" (slice "言語教育" "言葉遊び" "ことばずかん"))
+  (dict "key" "hiragana" "url" "hiragana-toys/" "label" "✏️ ひらがなで選ぶなら" "name" "ひらがなの知育玩具ランキング"
+        "tags" (slice "ひらがな" "ひらがな練習" "ひらがな学習"))
+-}}
+{{- range $hubs }}
+{{- if in .tags $title }}
+{{- $data := index site.Data.features .key }}
+{{- if and $data $data.items }}
+<p class="games-callout">
+  <span class="games-callout-label">{{ .label }}</span>
+  <a data-nav-slot="study-hub-link" href="{{ .url | relURL }}">{{ .name }}を見る</a>
+</p>
+{{- end }}
+{{- end }}
+{{- end }}

@@ -33,6 +33,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import price_overlay  # noqa: E402
 import toy_type  # noqa: E402
+import xmas_page  # noqa: E402
 from candidate_priority import load_character_terms  # noqa: E402
 
 # キー → 表示名・character_terms.yaml の正規化名・URL。
@@ -472,7 +473,7 @@ def voice_of(raw: dict[str, Any], hub: dict[str, Any]) -> dict[str, str]:
     out: dict[str, str] = {}
     rs = raw.get("review_signals") or {}
     summary = rs.get("summary_one_line") if isinstance(rs, dict) else None
-    if isinstance(summary, str) and summary.strip():
+    if isinstance(summary, str) and summary.strip() and xmas_page.has_voice_source(raw):
         out["voice"] = summary.strip()
     pf = raw.get("persona_fit") or {}
     if not isinstance(pf, dict):

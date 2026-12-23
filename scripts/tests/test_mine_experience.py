@@ -2213,6 +2213,36 @@ def test_degraded_mark_survives_repeated_outages(tmp_path, monkeypatch):
     assert entry["degraded"] is True
 
 
+def test_stale_refresh_hit_by_agy_outage_waits_instead_of_reselecting(tmp_path, monkeypatch):
+    asin = "B0STALE001"
+    base = tmp_path / "per_asin"
+    _exp(base, asin, days_ago=40)
+
+    def fake_mine_asin(a, **kw):
+        kw["agy_fallback"]()  # 他の素材が 0 件なので agy を呼ぶ
+        return None
+
+    monkeypatch.setattr(mine_experience, "mine_asin", fake_mine_asin)
+    monkeypatch.setattr(mine_experience, "_call_agy", lambda a, **kw: ([], "breaker"))
+    ledger = {asin: {"last_attempt": _iso(40), "written": True, "agy": "ok"}}
+    mine_experience.run([asin], base=base, ledger=ledger, reasons={asin: "stale"})
+
+    assert ledger[asin]["degraded"] is True
+    assert mine_experience.classify_target(
+        asin, base=base, ledger=ledger, now=datetime.now(timezone.utc))[0] == "fresh"
+
+
+def test_refresh_without_agy_call_is_kept_not_degraded(tmp_path, monkeypatch):
+    asin = "B0STALE002"
+    base = tmp_path / "per_asin"
+    _exp(base, asin, days_ago=40)
+    monkeypatch.setattr(mine_experience, "mine_asin", lambda a, **kw: None)
+    ledger = {asin: {"last_attempt": _iso(40), "written": True, "agy": "ok"}}
+    mine_experience.run([asin], base=base, ledger=ledger, reasons={asin: "stale"})
+
+    assert ledger[asin]["kept"] is True and "degraded" not in ledger[asin]
+
+
 @pytest.mark.parametrize("new_count", [0, 2])
 def test_retry_never_replaces_with_less_material(tmp_path, monkeypatch, new_count):
     summary, entry, left, calls = _run_retry(tmp_path, monkeypatch, agy="ok", new_count=new_count)

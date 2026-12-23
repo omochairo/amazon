@@ -64,7 +64,11 @@
       {{- $url := $page.RelPermalink }}
       {{- $hubURL := partial "hub_for_tag.html" $tag }}
       {{- if $hubURL }}{{- $url = $hubURL }}{{- end }}
+      {{- /* #4828: hub に寄せていない薄いタグ (記事数 < threshold) は noindex で、開いても
+             1〜2 件しか並ばない。記事下のタグ (posts/single.html) と同じ閾値で出さない。 */}}
+      {{- if or $hubURL (ge $count (int (site.Params.thinTermNoindexThreshold | default 3))) }}
       {{- $children = $children | append (dict "name" $tag "count" $count "url" $url) }}
+      {{- end }}
     {{- end }}
   {{- end }}
   {{- if gt (len $children) 0 }}

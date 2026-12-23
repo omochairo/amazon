@@ -1398,3 +1398,28 @@ class ThemeSectionsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_craft_summer_groups_splits_experiment_and_craft():
+    # navi-brain#218 T3: 夏の節の区分け。実験を先に取り、どちらでもない物は載せない
+    class _R:
+        def __init__(self, asin, name, reason=None):
+            self.asin, self.name, self.reason = asin, name, reason
+
+    groups = bch.craft_summer_groups([
+        _R("A1", "学研の科学 水素エネルギーロケット"),
+        _R("A2", "アーテック 手回し発電組立キット"),
+        _R("A3", "はじめてのダンボール工作キット"),
+        _R("A4", "どこでも手あらい！", "工作好きには推せる"),
+        _R("A5", "Nite Lite", "寝る前に"),
+    ])
+    assert groups == {"experiment": ["A1", "A2"], "craft": ["A3", "A4"]}
+
+
+def test_craft_summer_groups_caps_each_group():
+    class _R:
+        def __init__(self, i):
+            self.asin, self.name, self.reason = f"C{i}", "工作キット", None
+
+    groups = bch.craft_summer_groups([_R(i) for i in range(10)])
+    assert len(groups["craft"]) == bch.CRAFT_SUMMER_MAX

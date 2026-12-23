@@ -316,10 +316,15 @@ def collect(now: dt.datetime, get: Callable[[str], str] = fetch,
         except SourceError as exc:
             errors.append(str(exc))
     try:
-        for rel in parse_news_list(get(LYCORP_NEWS), now)[:MAX_RELEASES]:
-            found += parse_paypay_release(get(rel["url"]), rel["url"], now, misreads)
+        releases = parse_news_list(get(LYCORP_NEWS), now)[:MAX_RELEASES]
     except SourceError as exc:
         errors.append(str(exc))
+        releases = []
+    for rel in releases:
+        try:
+            found += parse_paypay_release(get(rel["url"]), rel["url"], now, misreads)
+        except SourceError as exc:
+            errors.append(str(exc))
     # 終わった回をページが出したままのことがある
     return [f for f in found if f["end"] >= now], errors
 

@@ -107,7 +107,10 @@
       "転がすだけのシンプルな構造なので対象年齢上限が低め"
     ],
     "target_age": "18ヶ月〜",
-    "certifications": [],
+    "certifications": [
+      "CE",
+      "食品衛生法"
+    ],
     "edu_domains": [
       "運動",
       "想像"
@@ -184,13 +187,13 @@
     {
       "id": "src-3",
       "name": "Edute公式 / キリンスロープ商品ページ",
-      "url": "https://www.edute.jp/c/brand/imtoy/im-8713/",
+      "url": "https://www.edute.jp/c/item/toy/slope/im-22006",
       "tier": "high",
       "evidence_type": "primary",
       "published_at": "2026-08-05",
       "author": "メーカー公式",
       "conflict_of_interest": "disclosed",
-      "notes": "CEマーク取得、食品衛生法準拠。キリンの口にパーツを入れる遊びも可能。"
+      "notes": "PSCマーク・CEマーク・食品衛生法をクリアしていると記載。対象年齢18ヶ月～。キリンの口にパーツを入れる遊びも紹介。"
     },
     {
       "id": "src-4",
@@ -239,15 +242,16 @@
   ],
   "claims": [
     {
-      "claim": "CE基準に合格し、食品衛生法に準じた塗料を使用しているとされている",
+      "claim": "エデュテ公式の商品ページに、CEマークと食品衛生法をクリアしていると記載されている",
       "category": "safety",
       "confidence": "high",
       "supporting_source_ids": [
         "src-6",
-        "src-7"
+        "src-7",
+        "src-3"
       ],
       "cross_checked": true,
-      "notes": "Amazonと公式に加え、第三者サイトでも安全性の高さを確認。"
+      "notes": "輸入元の公式ページの記載。"
     },
     {
       "claim": "パーツサイズが約5cmと大きめで誤飲リスクが低い",

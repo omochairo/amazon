@@ -198,6 +198,23 @@ def backlog_asins(
     return pending - pick_excluded_asins(pending, now=now, **(pick_exclusion_paths or {}))
 
 
+def ceiling_asins(
+    articles_dir: str = "data/articles",
+    queue_dir: str = QUEUE_DIR,
+    status_path: str | None = None,
+    now=None,
+) -> set[str]:
+    """12-rewrite-idle-fill の「全マーカーの天井」(上限の 2 倍) で数えるマーカー。
+
+    = ``eligible_rewrite_asins`` から出典待ちを除いたもの (冷却中は数える)。
+    出典待ちは見直しの期限 (数週間先) まで残り続けるので、数えると天井に張り付き、
+    backlog に空きがあっても 12 が積まなくなる (実測 2026-12-23: 印 28 件のうち
+    27 件が出典待ちで backlog=1。12-09 以降の 23 回のうち積んだのは 1 回)。
+    """
+    pending = eligible_rewrite_asins(articles_dir, queue_dir)
+    return pending - source_waiting_asins(status_path, now=now)
+
+
 def source_waiting_asins(status_path: str | None = None, now=None) -> set[str]:
     """K8 の記事レーンが出典待ちと記録し、見直しの期限がまだ来ていない ASIN (navi-brain#211)。
 
@@ -565,6 +582,11 @@ def main() -> int:
         "(#9239 / #11311 で pick から外れている ASIN を除く)。",
     )
     ap.add_argument(
+        "--ceiling-count",
+        action="store_true",
+        help="12-rewrite-idle-fill の全マーカーの天井で数える件数だけを出す (出典待ちを除く)。",
+    )
+    ap.add_argument(
         "--closed-prs",
         default=None,
         help="--backlog-count で使う、マージされずに close された PR の JSON "
@@ -599,6 +621,9 @@ def main() -> int:
     if args.list_cooling:
         for asin in sorted(cooling_asins(args.closed_prs)):
             print(asin)
+        return 0
+    if args.ceiling_count:
+        print(len(ceiling_asins(args.articles_dir, args.queue_dir)))
         return 0
     if args.backlog_count:
         # 呼び出し側は標準出力をそのまま数値として読むので、件数以外を出さない。

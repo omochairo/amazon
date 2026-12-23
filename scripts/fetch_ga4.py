@@ -107,6 +107,52 @@ def _feature_events_filter():
     )
 
 
+def _navi_japan_filter():
+    """hostName == navi かつ countryId == JP。"""
+    from google.analytics.data_v1beta.types import Filter, FilterExpression, FilterExpressionList
+    return FilterExpression(
+        and_group=FilterExpressionList(expressions=[
+            _navi_dimension_filter(),
+            FilterExpression(filter=Filter(
+                field_name="countryId",
+                string_filter=Filter.StringFilter(
+                    value="JP", match_type=Filter.StringFilter.MatchType.EXACT),
+            )),
+        ])
+    )
+
+
+def fetch_navi_japan(client, property_id: str, start: str, end: str, top_n: int) -> dict[str, Any]:
+    """navi の日本だけの合計とページ別 (navi-brain#281)。
+
+    海外のボットが page_view と直帰を膨らませるので、レポートの比較と
+    A-4 / A-5 の検出器に使う。既存の by_page・totals (履歴に積む値) は変えない。
+    """
+    metrics = ["screenPageViews", "engagedSessions", "averageSessionDuration",
+               "bounceRate", "engagementRate"]
+    totals = {}
+    for key, flt in (("all", _navi_dimension_filter()), ("jp", _navi_japan_filter())):
+        rows = _run_report(client, property_id, start, end, dims=[], metrics=metrics,
+                           dimension_filter=flt)
+        totals[key] = rows[0] if rows else {}
+    by_page = _run_report(
+        client, property_id, start, end, dims=["hostName", "pagePath"], metrics=metrics,
+        limit=top_n, dimension_filter=_navi_japan_filter(),
+        order_bys=[_metric_order_by("screenPageViews")],
+    )
+    landing = _run_report(
+        client, property_id, start, end, dims=["hostName", "landingPagePlusQueryString"],
+        metrics=["sessions"], limit=top_n, dimension_filter=_navi_japan_filter(),
+        order_bys=[_metric_order_by("sessions")],
+    )
+    entrances = _build_entrances_by_key(landing)
+    for r in by_page:
+        key = (r.get("hostName", ""), r.get("pagePath", ""))
+        if key in entrances:
+            r["entrances"] = entrances[key]
+    return {"totals": totals, "by_page": by_page}
+
+
 def feature_events_range(end: date) -> tuple[date, date]:
     """end を終端として、前月初日から end までの GA4 範囲を返す。"""
     first_this_month = end.replace(day=1)
@@ -209,7 +255,8 @@ def compute_range(days: int, end_date: str | None = None, lag_days: int = 0,
 
 def fetch(property_id: str, sa_json: str, days: int, top_n: int,
           end_date: str | None = None, lag_days: int = 0,
-          inclusive_days: bool = False, feature_events: bool = False) -> dict[str, Any]:
+          inclusive_days: bool = False, feature_events: bool = False,
+          navi_japan: bool = False) -> dict[str, Any]:
     from google.analytics.data_v1beta import BetaAnalyticsDataClient
     creds = _load_credentials(sa_json)
     client = BetaAnalyticsDataClient(credentials=creds)
@@ -315,6 +362,11 @@ def fetch(property_id: str, sa_json: str, days: int, top_n: int,
         "by_device": by_device,
         "by_source": by_source,
     }
+    if navi_japan:
+        try:
+            result["navi_japan"] = fetch_navi_japan(client, property_id, start_s, end_s, top_n)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("navi japan fetch failed; detectors fall back to all countries: %s", e)
     if feature_events:
         feature_start, feature_end = feature_events_range(end)
         feature_rows = []
@@ -352,6 +404,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="--days を両端込みの日数として扱う (未指定だと days+1 日間になる)")
     p.add_argument("--feature-events", action="store_true",
                    help="特集ページ・診断イベントを追加取得する")
+    p.add_argument("--navi-japan", action="store_true",
+                   help="navi の日本だけの合計・ページ別を追加取得する (navi-brain#281)")
     p.add_argument("--out", default=DEFAULT_OUT)
     return p
 
@@ -371,7 +425,7 @@ def main() -> int:
 
     try:
         result = fetch(args.property_id, sa_json, args.days, args.top_n, args.end_date,
-                       args.lag_days, args.inclusive_days, args.feature_events)
+                       args.lag_days, args.inclusive_days, args.feature_events, args.navi_japan)
     except Exception as e:
         logger.exception("GA4 fetch failed: %s", e)
         return 1
