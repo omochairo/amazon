@@ -41,6 +41,25 @@ def find_howto_promise(text: Any) -> str | None:
     return m.group(0) if m else None
 
 
+# 題の中で「ほかの項目と並べて書かれた」手順の語だけを外すための形
+# (例: 口コミ・最安値・遊び方 → 口コミ・最安値)。並びでない使い方は商品名の
+# 一部かもしれないので触らない。
+_TITLE_ITEMS = "口コミ|最安値|対象年齢|年齢|特徴|価格|評判|注意点|知育効果|安全性|仕様|選び方"
+_TITLE_HOWTO = "(?:おすすめの)?(?:" + _HOWTO_PROMISE_RE.pattern + ")"
+_TITLE_SEP = "(?:・|や|と|、)"
+_HOWTO_AFTER_ITEM_RE = re.compile(f"({_TITLE_ITEMS}){_TITLE_SEP}{_TITLE_HOWTO}")
+_HOWTO_BEFORE_ITEM_RE = re.compile(f"{_TITLE_HOWTO}{_TITLE_SEP}(?={_TITLE_ITEMS})")
+# 「口コミ・最安値は？遊び方を3サイト横断で比較」→ 遊び方を の 1 句だけ落とす。
+_HOWTO_AFTER_QUESTION_RE = re.compile(f"(?<=最安値は？){_TITLE_HOWTO}を(?=3サイト)")
+
+
+def strip_howto_promise(title: str) -> str:
+    """題の項目の並びから、手順を約束する語を外す。並びでなければそのまま返す。"""
+    title = _HOWTO_AFTER_ITEM_RE.sub(r"\1", title)
+    title = _HOWTO_BEFORE_ITEM_RE.sub("", title)
+    return _HOWTO_AFTER_QUESTION_RE.sub("", title)
+
+
 def load(asin: str | None, per_asin_root: pathlib.Path | str = "data/raw/per_asin") -> dict | None:
     """``official_howto.json`` を読む。無い・壊れている・dict でなければ None。"""
     if not asin or not isinstance(asin, str):
