@@ -345,5 +345,14 @@ class WriteXmasPagesTest(unittest.TestCase):
         self.assertEqual(d["xmas_page"]["picks"][0]["asin"], d["items"][0]["asin"])
 
 
+class AttributionWithoutVoiceTest(unittest.TestCase):
+    def test_skips_praise_that_cites_only_the_maker(self):
+        raw = {"sources": [{"id": "s1", "author": "メーカー公式", "url": "https://example.com/item"}],
+               "review_signals": {"high_points": [
+                   {"text": "懐かしく遊べるとの評価", "supporting_source_ids": ["s1"]},
+                   {"text": "電池を使わない", "supporting_source_ids": ["s1"]}]}}
+        self.assertEqual([g["text"] for g in xp.voices_of(raw)["good"]], ["電池を使わない"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -139,6 +139,36 @@ def _clean(text: Any) -> str:
     return re.sub(r"\s+", " ", str(text or "")).strip()
 
 
+# 人の受け止めを言う言い回し。出典がメーカーや販売元だけの文に付いていたら、声としては出せない
+_ATTRIBUTION_RE = re.compile(r"との声|声が|声も|好評|評価され|高く評価|との評価|支持され|支持を|喜ばれてい|寄せられ"
+                             r"|との指摘|指摘があ|指摘され|口コミ|と評判|評価を得")
+
+
+def _is_buyer_source(s: dict[str, Any]) -> bool:
+    """購入者の声が載っている出典か (出典の書き手が購入者、またはレビューのページ)。"""
+    return (_source_kind(s.get("author")) == "buyer"
+            or "review" in str(s.get("url") or "").lower()
+            or re.search(r"レビュー|口コミ", str(s.get("name") or "")) is not None)
+
+
+def has_voice_source(raw: dict[str, Any]) -> bool:
+    """review_signals のどれか 1 件でも、購入者の声かレビュー記事が載った出典を指しているか。
+
+    summary_one_line には出典番号が無いので、記事の声の欄全体で見る。偽なら要約を
+    「買った人の声」として出さない (amazon#4828)。
+    """
+    rs = raw.get("review_signals")
+    if not isinstance(rs, dict):
+        return False
+    src = _sources(raw)
+    return any(
+        str(i) in src and (_is_buyer_source(src[str(i)]) or _source_kind(src[str(i)].get("author")) == "media" or "ブロガー" in str(src[str(i)].get("author") or ""))
+        for key in ("high_points", "concerns", "use_scenes", "segment_voices")
+        for v in rs.get(key) or [] if isinstance(v, dict)
+        for i in v.get("supporting_source_ids") or []
+    )
+
+
 def voices_of(raw: dict[str, Any]) -> dict[str, Any] | None:
     """良い声 2・気になる声 1 (review_signals の high_points / concerns の先頭) と出典の数。"""
     rs = raw.get("review_signals")
@@ -155,6 +185,9 @@ def voices_of(raw: dict[str, Any]) -> dict[str, Any] | None:
             ids = v.get("supporting_source_ids") or []
             voiced = any(str(i) in src and _source_kind(src[str(i)].get("author")) in ("buyer", "media")
                          for i in ids)
+            if not voiced and _ATTRIBUTION_RE.search(_clean(v.get("text"))) \
+                    and not any(str(i) in src and _is_buyer_source(src[str(i)]) for i in ids):
+                continue  # 「好評」「との声」なのに、声の載った出典を指していない
             out.append((0 if voiced else 1, pos, {"text": _clean(v.get("text")),
                                                   "sources": _source_note(ids, src)}))
         return [e for _, _, e in sorted(out, key=lambda t: t[:2])]
