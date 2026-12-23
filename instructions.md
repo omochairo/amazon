@@ -9,9 +9,8 @@
 | 項目 | 値 |
 |---|---|
 | ターゲット読者 | 20〜40代の女性（プレゼント／自分用） |
-| 文体 | 〜です／〜ます。落ち着いた女性誌調。`〜だよ`禁止 |
-| 出力先 | `data/articles/{YYYY-MM-DD}-{ASIN}.json` |
-| 拡張出力（任意） | `.enrichment.json`, `.seo.json` |
+| 文体 | 〜です／〜ます。落ち着いた女性誌調。幼児口調（`〜だよ` など）は禁止 |
+| 出力先 | `data/articles/{YYYY-MM-DD}-{ASIN}.json` の 1 ファイル |
 | SEO最優先 | 商品名指名検索で発見されること |
 
 ## 1. ターゲット読者像
@@ -26,32 +25,25 @@
 ## 2. SEO戦略
 
 - **指名検索（商品名検索）** で見つかることが最優先
-- タイトル冒頭60字以内に商品名（カタカナ正式表記）を必ず入れる
+- `title` は先頭 30 字で、商品名と検索意図語 1 つが収まるようにする（`AGENTS.md` §2）
 - `keywords` 配列に「商品名」「ブランド名」「シリーズ名」「対象年齢」「贈り物用途」を入れる
-- 本文中で商品名を3回以上自然に登場させる（`scripts/quality_gate.py` が検査します）
 
-## 3. 多段Jules呼び出し
+## 3. 記事生成の段階
 
-Jules は3段階で呼ばれることがあります。プロンプト先頭に `[STAGE 1|2|3]` 表記があるので、自分の役割を確認してください。
-
-- **STAGE 1**: `jules/PROMPT_TEMPLATE.md` を参照。記事JSONを新規作成
-- **STAGE 2**: `jules/PROMPT_REVIEW_ENRICHMENT.md` を参照。`.enrichment.json` を追加（ナラティブ深掘り）
-- **STAGE 3**: `jules/PROMPT_SEO_OPTIMIZER.md` を参照。`.seo.json` を追加（FAQ・JSON-LD・タイトル変換案）
+記事生成は **1 段構成**です（`jules/PROMPT_TEMPLATE.md`）。以前の 3 段構成（`.enrichment.json` / `.seo.json` を後から足す形）は廃止しました。
 
 ## 4. 入力データ（読み取り専用）
 
-`data/raw/` 配下：amazon / rakuten / yahoo_result / rakuten_matched / yahoo_matched / youtube / news / books
-
-`data/articles/{slug}.json` の既存ファイル：STAGE 2/3 では入力として使用、STAGE 1 では存在チェック（重複回避）のみ
+`data/raw/` 配下（一覧は `AGENTS.md` §2）。`data/articles/` の既存ファイルは重複回避の確認にだけ使います。
 
 ## 5. 禁止事項（要約）
 
 - `.github/`, `scripts/`, `hugo/themes/`, `hugo/config.toml`, `requirements.txt`, `data/raw/`, `data/schema/` の変更
 - 既存の他記事JSONの編集・削除
 - ハルシネーション（実在しない受賞歴／URL／レビュー文の生成）
-- 子ども向けの幼い文体（`〜だよ`, `みてね`, `ぼく`, 「おもちゃロボ」など）
+- 子ども向けの幼い文体（`〜だよ`, `みてね`, `ぼく` など）。「おもちゃロボ」の扱いは `AGENTS.md` §0
 - APIキーの探索・`scripts/fetch_*.py` の実行
 
-## 6. 出力前セルフチェックリスト
+## 6. 出力前の確認
 
-`AGENTS.md` 第8章のチェックリストに従ってください。8項目すべて満たしてから保存します。
+`AGENTS.md` §5 の提出フロー（`validate_json.py` と `quality_gate.py` を通す）に従ってください。

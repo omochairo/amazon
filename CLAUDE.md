@@ -36,7 +36,7 @@ GitHub Actions（開発・自動化・データ収集・記事生成）
 - **新記事と書き直し: K8 の記事レーン**（2026-11-15 から）。K8 の定時タスクが毎日 1 回 `scripts/writer_lane.py` を回し、書き手は `scripts/article_writer.py` の口（agy。予備に ollama）。商品の選定 → 出典の事前チェック → `jules-lock/<ASIN>` → 執筆 → K8 の中で検査 → 1 回だけ書き直し → 合格分だけ PR（題 `[k8-writer] 記事生成: <ASIN>`）。下流（04 の検証・05 の自動マージ・06 のロック掃除）は Jules のときと同じ
 - 書き直しは `--max-rewrites` で `12-rewrite-idle-fill` の待ち行列から選ぶ。古い記事ファイルの削除と `rewrite_ledger` の記録は 12 の `--cleanup`
 - 毎回の数字は navi-brain の記録用 issue に自動で投稿される。止まったら `63-k8-writer-watch.yml` が赤くなる（記事 PR が 48 時間出ていない）
-- **Jules（Google の外部エージェント）は 2026-11-11 で終了。** 03・14・29・33・35 は定時起動を外した（ファイルは残してある）。SNS コピー・エンゲージ投稿・ブランド紹介の代わりはまだ無い
+- **Jules（Google の外部エージェント）は 2026-11-11 で終了。** 03 は定時起動を外した（ファイルは残してある）。14・29・33・35 は削除した。代わりは K8 のレーン: SNS コピー `scripts/sns_copy_lane.py`、エンゲージ投稿 `scripts/engagement_lane.py`、ブランド紹介 `scripts/brand_narrative_lane.py`（定時タスクの本体は `omochairo/amazon-home-ops`）
 - 経緯と残りは navi-brain#170
 
 ## 共同開発の会話は private 側でやる
@@ -81,8 +81,8 @@ CI (`.github/workflows/44-unit-tests.yml`) は全 PR で無条件に走る。手
 
 ```bash
 pip install -r requirements.txt && pip install pytest
-python -m pytest scripts/tests -q          # 3,254 passed（+ subtests 33）／約3分半
-node --test "tests/js/*.test.mjs"          # 27 件（sw 12 / affiliate_click 11 / carousel_snap 4、0.1秒）
+python -m pytest scripts/tests -q          # 約 8,500 件（2026-12-23 時点）
+node --test "tests/js/*.test.mjs"          # 287 件（2026-12-23 時点）
 ```
 
 `requirements.txt` は本番実行依存だけを管理していて pytest を含まない。テスト依存は個別に入れる（本番環境に不要な依存を持ち込まないため）。

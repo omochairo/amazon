@@ -1,5 +1,7 @@
 # X 投稿モード切替 (queue ↔ now) 手順
 
+> 2026-12-23 追記: engagement 投稿（`30-sns-engagement.yml`）は、2026-12-09 から定時実行では X に出していない（定時の 5 枠は Bluesky と Threads。X に出るのは手動 dispatch で channels に x を指定したときだけ）。定時で X に出るのは `20-sns-publish.yml` の記事リンク投稿 1 日 1 本で、そちらは workflow で `X_POST_MODE: now` を固定している（repo variable は見ない）。下の「切替手順」は 2026-06 当時のもの（`33` は削除済み）。
+
 session 95 (2026-06-04) — engagement 投稿の X 経路を「Buffer キュー積み」から
 「Buffer 即時配信 (shareNow)」へ切替できる足回り。
 
