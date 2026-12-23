@@ -1,10 +1,10 @@
 {
   "asin": "B0C88MZ421",
-  "fetched_at": "2026-12-11T12:07:13.306241+00:00",
+  "fetched_at": "2026-12-23T04:52:35.971518+00:00",
   "item": {
     "asin": "B0C88MZ421",
     "title": "学研 Gakken ガールズクラフト てづくりけしゴムランド (対象年齢6歳以上) A750718",
-    "price": 2200,
+    "price": 2090,
     "features": [
       "自分オリジナルのカワイイけしゴムが作れるキット。",
       "ねんどみたいなけしごむのもとをねって形を作ったら、レンジでゆでて、3分待てば出来上がり♪",
@@ -24,12 +24,12 @@
       "https://m.media-amazon.com/images/I/51ZzXC3hF-L._SL500_.jpg"
     ],
     "availability": "在庫あり。",
-    "loyalty_points": 22,
-    "savings_percentage": 0,
+    "loyalty_points": 21,
+    "savings_percentage": 5,
     "free_shipping": true,
     "seller": "Amazon.co.jp",
     "parent_asin": null,
-    "source": "Amazon (Refresh)",
+    "source": "Amazon",
     "browse_nodes": [
       {
         "id": "16397630051",
@@ -60,8 +60,15 @@
         "id": "5830559051",
         "name": "Toys - AmazonGlobal free shipping",
         "root": "おもちゃ"
+      },
+      {
+        "id": "203875064051",
+        "name": "ブラックフライデー_Deal_Toys",
+        "root": "おもちゃ"
       }
     ],
+    "lane": "demand",
+    "source_keyword": null,
     "image_width": 500,
     "image_height": 426
   }
