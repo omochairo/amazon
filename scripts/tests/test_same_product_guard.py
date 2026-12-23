@@ -269,3 +269,25 @@ def test_decider_from_env(tmp_path):
 def test_decision_decider_rejects_out_of_range_probability():
     d = g.DecisionDecider("k", None, post=lambda *a, **k: _FakeResp(200, 1.5))
     assert d("a", "b") is None and d.disabled
+
+
+def test_same_model_number_is_asked_even_when_titles_differ(tmp_path):
+    """似かたが下限に届かない色違い (2026-12-22 に 2 本とも記事になった組) を聞く。"""
+    _write(tmp_path, "B0AAAAAAA1", "ソニック なわとび クイックスピンクロス バイオレット QX-5078-V")
+    _write(tmp_path, "B0AAAAAAA2", "ソニック(Sonic) なわとび クイックスピンクロス ライトブルー QX-5078-LB",
+           article=False)
+    _write(tmp_path, "B0AAAAAAA3", "クツワ STAD スポーツなわとび NT010 ブルー 長さ2.7m")
+    _write(tmp_path, "B0AAAAAAA4", "クツワ なわとび スポーツなわとび パープル NT010PU", article=False)
+    calls = []
+    check = _decision_checker(tmp_path, lambda a, b: True, calls)
+    assert check("B0AAAAAAA2") == "B0AAAAAAA1"
+    assert check("B0AAAAAAA4") == "B0AAAAAAA3"
+    assert len(calls) == 2
+
+
+def test_model_stems():
+    assert g.model_stems("なわとび QX-5078-LB") == g.model_stems("なわとび ＱＸ－5078－Ｖ") == {"QX5078"}
+    assert g.model_stems("NT010PU") == {"NT010"}
+    # 寸法・車両の形式・年は型番とみなさない
+    assert g.model_stems("プラレール E233系 W310×H220×D265mm 2026 20ピース") == frozenset()
+    assert g.model_stems(None) == frozenset()

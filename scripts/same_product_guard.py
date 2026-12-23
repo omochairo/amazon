@@ -27,6 +27,10 @@ product.name_full (商品名だけ) を使う。読めないものは判定し�
   2026-12-10 の試験: 規則で捕まらず似かた 0.5 以上の 1,044 組から 100 組 (Claude がラベル:
   同じ 8・別 80・不明 12) で、確率 0.6 以上が同じ 7/8・別を同じと誤る 0/80。別の商品の最高は
   0.46 (絵柄違いのパズル)。
+  型番が同じ組は、似かたが下限に届かなくても聞く (``model_stems``)。「QX-5078-V」と「QX-5078-LB」、
+  「NT010」と「NT010PU」のような色違いは、商品名の書き方が違うだけで似かたが 0.26〜0.39 に落ち、
+  聞かれないまま記事が 2 本になった (2026-12-23)。下限を下げると、似かた 0.35〜0.5 の組だけで
+  7,449 組ある。型番が同じ組は 3,441 記事で 9 組で、答えは同じ商品 4 組が 0.82 以上、ほかは 0.55 以下。
   鍵は K8 にだけある (環境変数 SAME_PRODUCT_DECISION_KEY_FILE か GEMINI_API_KEY)。無ければ
   今までどおり JAN と名前だけで判定する。答えは SAME_PRODUCT_DECISION_CACHE のファイルに
   覚えて二度と聞かない。1 回の pick で聞くのは ``DECISION_MAX_CALLS`` 回まで。失敗したら
@@ -40,6 +44,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from typing import Callable, Iterable, Mapping
 
 from series_siblings import _grams, normalize_name
@@ -54,6 +59,11 @@ DECISION_THRESHOLD = 0.6
 DECISION_MIN_SIMILARITY = 0.5
 # 1 候補で聞く相手の数 (似ている順)
 DECISION_MAX_PER_ASIN = 2
+# 型番が同じで似かたが下限に届かない相手を、上とは別に聞く数
+DECISION_MAX_MODEL_PER_ASIN = 2
+# 型番: 英字 2〜5 + 数字 3〜6 桁。後ろの英字 3 字までは色・版の印とみて落とす。英字 1 字は寸法
+# (H220) や車両の形式 (E233) に当たるので見ない
+_MODEL = re.compile(r"(?<![A-Z0-9])([A-Z]{2,5})-?(\d{3,6})(?:-?[A-Z]{1,3})?(?![A-Z0-9])")
 # 1 回の pick で聞く回数の上限。1 回は最長 DECISION_TIMEOUT 秒で、再試行しないので
 # 最悪でも 40 x 20 秒 = 13 分強。答えはキャッシュするので 2 回目以降はほぼ聞かない
 DECISION_MAX_CALLS = 40
@@ -81,6 +91,12 @@ def _clean_jan(v) -> str | None:
 def _name_key(title: str | None) -> str | None:
     k = normalize_name(title or "")
     return k if len(k) >= MIN_NAME_LEN else None
+
+
+def model_stems(title: str | None) -> frozenset[str]:
+    """商品名の中の型番 (色の印を落としたもの)。「QX-5078-LB」→ ``{"QX5078"}``。"""
+    t = unicodedata.normalize("NFKC", title or "").upper()
+    return frozenset(m.group(1) + m.group(2) for m in _MODEL.finditer(t))
 
 
 def read_item(asin: str, per_asin_dir: str = "data/raw/per_asin") -> dict:
@@ -268,7 +284,8 @@ def make_checker(index: Mapping[str, Mapping[str, set[str]]],
 
     ``decider`` (``DecisionDecider`` か同じ形の関数) を渡すと、JAN と名前で決まらない ASIN を、
     商品名の似かたが ``DECISION_MIN_SIMILARITY`` 以上の既存記事・claim 済みの候補と比べて、
-    似ている順に ``DECISION_MAX_PER_ASIN`` 件まで聞く (色違い・香り違い・表記違い)。
+    似ている順に ``DECISION_MAX_PER_ASIN`` 件まで聞く (色違い・香り違い・表記違い)。似かたが届かなくても
+    型番が同じ相手は、別に ``DECISION_MAX_MODEL_PER_ASIN`` 件まで聞く。
     """
     by_asin = {i.get("asin"): i for i in items if isinstance(i, dict) and i.get("asin")}
     reader = read or (lambda a: read_item(a, per_asin_dir))
@@ -306,15 +323,19 @@ def make_checker(index: Mapping[str, Mapping[str, set[str]]],
         g = _grams(normalize_name(title))
         if not g:
             return None
-        near = []
+        near, same_model = [], []
+        stems = model_stems(title)
         for other, (t, og) in grams.items():
             if other == asin:
                 continue
             s = len(g & og) / len(g | og)
             if s >= DECISION_MIN_SIMILARITY:
                 near.append((s, other, t))
+            elif stems and stems & model_stems(t):
+                same_model.append((s, other, t))
         near.sort(key=lambda x: (-x[0], x[1]))
-        for _, other, t in near[:DECISION_MAX_PER_ASIN]:
+        same_model.sort(key=lambda x: (-x[0], x[1]))
+        for _, other, t in near[:DECISION_MAX_PER_ASIN] + same_model[:DECISION_MAX_MODEL_PER_ASIN]:
             try:
                 if decider(title, t):
                     return other
