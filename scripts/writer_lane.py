@@ -64,6 +64,11 @@ LISTING_BRANCH_PREFIX = "data/listing-checks-k8w-"
 ARTICLE_RECHECKS = 10
 # 2026-12-20 に hydrogen-high から替えた (費用が安い。同じプロンプト 2 本で検査はどちらも 100 点)
 DEFAULT_MODEL = "gemini-helium-high"
+# 読み物の本文 (navi-brain#287)。off = 書かない。trial = 最初の STORY_TRIAL_MAX 本だけ書き、公開前に
+# K が読めるよう下書き PR で止める (05 は下書きを自動マージしない)。本数に届いたら今までの記事に戻る。
+# on = 全部に書き、ほかの記事と同じく自動マージに乗せる。K の了承が出たら既定を on にする
+STORY_MODE = "trial"
+STORY_TRIAL_MAX = 10
 # 出品の見比べのモデルの既定 (listing_review.LISTING_MODEL と同じ。枠の関門で見るためにここにも置く。
 # 一致はテストが確かめる)
 LISTING_MODEL_FALLBACK = "gemini-helium-low"
@@ -83,9 +88,10 @@ class Env:
     """gh / git / python のサブプロセス・Web 取得・書き手・時計をまとめる。テストは偽物を渡す。"""
 
     def __init__(self, repo_slug="omochairo/amazon", runner=None, fetch=None, writer=None,
-                 clock=None, python=None, listing_screen=None):
+                 clock=None, python=None, listing_screen=None, image_opener=None):
         self.repo_slug = repo_slug
         self._listing_screen = listing_screen
+        self.image_opener = image_opener  # None なら urllib (商品の写真の取得)
         self._runner = runner or subprocess.run
         self.fetch = fetch  # None なら source_pages.fetch_page (build_jules_prompt の既定)
         self._writer = writer
@@ -194,6 +200,9 @@ def day_usage(rows, day, dry_run):
         ev = r.get("event")
         if ev == "write":
             calls += 1
+            tokens += int(r.get("tokens") or 0)
+        elif ev == "story_write":
+            # 本文の呼び出しは記事の回数の上限に入れない (本数が減る)。トークンの上限には入れる
             tokens += int(r.get("tokens") or 0)
         elif ev == "pr" and not dry_run:
             done += 1
@@ -615,6 +624,11 @@ PR_BODY = """K8 の記事レーン（k8-writer）が生成した記事です。n
 - 書き直し: {rewrites} 回
 """
 
+STORY_BODY = """
+読み物の本文（navi-brain#287）付き。{note}
+"""
+STORY_TRIAL_NOTE = "公開前に人が読むための試しなので、下書きで止めています。読んでよければ「Ready for review」にすると自動マージに乗ります。"
+
 
 def git(env, *args):
     return env.run(["git"] + list(args))
@@ -652,7 +666,7 @@ def back_to_main(env, branch, paths=()):
     git(env, "branch", "-D", branch)
 
 
-def create_pr(env, asin, today, article, meta, state_dir):
+def create_pr(env, asin, today, article, meta, state_dir, draft=False):
     stamp = env.now().astimezone(JST).strftime("%Y%m%d%H%M")
     branch = f"add-article-{asin}-k8w-{stamp}"
     rel = f"data/articles/{today}-{asin}.json"
@@ -667,9 +681,13 @@ def create_pr(env, asin, today, article, meta, state_dir):
             if r.returncode != 0:
                 raise RuntimeError(f"git {args[0]} failed: {(r.stderr or r.stdout or '').strip()[:300]}")
         body = Path(state_dir) / "pr_body.md"
-        body.write_text(PR_BODY.format(**meta), encoding="utf-8")
+        text = PR_BODY.format(**meta)
+        if article.get("story"):
+            text += STORY_BODY.format(note=STORY_TRIAL_NOTE if draft else "")
+        body.write_text(text, encoding="utf-8")
         r = env.gh(["pr", "create", "-R", env.repo_slug, "--base", "main", "--head", branch,
-                    "--title", PR_TITLE.format(asin=asin), "--body-file", str(body)])
+                    "--title", PR_TITLE.format(asin=asin), "--body-file", str(body)]
+                   + (["--draft"] if draft else []))
         if r.returncode != 0:
             raise RuntimeError(f"gh pr create failed: {(r.stderr or '').strip()[:300]}")
         url = (r.stdout or "").strip().splitlines()[-1] if (r.stdout or "").strip() else ""
@@ -930,6 +948,68 @@ def write_once(env, ledger, prompt, asin, attempt, args, state_dir, previous=Non
     return wr
 
 
+def story_wanted(args, rows):
+    """この記事に読み物の本文を書くか (navi-brain#287)。rows は台帳の全行。"""
+    mode = getattr(args, "story", "off")
+    if mode == "trial":
+        return sum(1 for r in rows if r.get("event") == "pr" and r.get("story")) < STORY_TRIAL_MAX
+    return mode == "on"
+
+
+def write_story(env, ledger, args, state_dir, adir, article, asin, today, citable, stats):
+    """合格した記事に読み物の本文を足す。戻り値 (story か None, 書けなかった理由)。
+
+    書けなくても記事は今までの形で出せるので、例外は投げず理由だけ返す (枠切れは "quota")。
+    検査に落ちたら、落ちた理由を渡して 1 回だけ書き直す。
+    """
+    import article_story
+    try:
+        guide = article_story.load_guide()
+        if guide is None:
+            return None, "no_guide"
+        mat = article_story.material(asin, citable, today=today, fetch=env.fetch)
+        images = article_story.save_images(mat["images"], Path(state_dir) / "ws" / "img",
+                                           opener=env.image_opener)
+        prompt = article_story.build_prompt(guide, mat)
+        save(adir, "story_prompt.txt", prompt)
+        previous = feedback = None
+        reason = ""
+        for attempt in (1, 2):
+            wr = env.write(prompt, workdir=str(Path(state_dir) / "ws"), backend=args.backend,
+                           model=args.model, timeout_s=args.timeout, previous_text=previous,
+                           feedback=feedback, instruction=article_story.instruction(images),
+                           as_text=True)
+            ledger.add("story_write", asin=asin, attempt=attempt, ok=wr.ok, error=wr.error,
+                       tokens=tokens_of(wr.usage), secs=round(wr.secs, 1), web_calls=wr.web_calls,
+                       images=len(images), pages=mat["pages"].count("## 出典 "), thin=mat["thin"])
+            stats["tokens"] += tokens_of(wr.usage)
+            stats["secs"] += wr.secs
+            save(adir, f"story-{attempt}.md", wr.text or "")
+            if wr.error == "quota":
+                mark_quota(state_dir, env.now(), wr.reset_s)
+                return None, "quota"
+            if wr.error and wr.error != "empty":
+                return None, wr.error
+            story, fails = article_story.parse(wr.text)
+            if wr.web_calls:
+                fails.append("Web を使った。Web は使えない")
+            if story is not None:
+                fails += article_story.problems_of(story)
+                fails += article_story.problems_with_material(story, mat["pages"], mat["text"], guide[2])
+                if not fails:
+                    fails += [f"{n}: {m}" for n, m in run_gate(env, dict(article, story=story), asin, today)[0]]
+            if not fails:
+                return story, ""
+            reason = " / ".join(fails)[:1500]
+            previous = wr.text or ""
+            feedback = ("前回の本文は次の検査で不合格になった。全部直して、記事の本文の全体を出し直す。\n"
+                        + "\n".join(f"- {f}" for f in fails))[:FEEDBACK_MAX]
+            save(adir, f"story-feedback-{attempt}.txt", feedback)
+        return None, reason
+    except Exception as e:  # noqa: BLE001 — 本文が書けなくても記事は出す
+        return None, f"{type(e).__name__}: {str(e)[:300]}"
+
+
 def checked_urls(cand, excerpts=None):
     """記録する「見た候補 URL」。今の候補全部 (抜粋の取得上限で開かなかった分・リンク切れも含む)。
 
@@ -1172,18 +1252,33 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
             if not fails:
                 stats["passed"] += 1
                 rewrites = attempt - 1
+                story_stop = False
+                if story_wanted(args, read_ledger(state_dir)):
+                    story, why = write_story(env, ledger, args, state_dir, adir, wr.article, asin,
+                                             today, citable, stats)
+                    if story:
+                        wr.article["story"] = story
+                        stats["stories"] = stats.get("stories", 0) + 1
+                    else:
+                        ledger.add("story_failed", asin=asin, reason=why)
+                        story_stop = why == "quota"
+                        stats["quota_stop"] = stats["quota_stop"] or story_stop
+                has_story = bool(wr.article.get("story"))
+                draft = has_story and args.story == "trial"
+                done = "stop" if story_stop else ""  # 枠切れなら、この記事を出してからその回をやめる
                 save(adir, "article.json", json.dumps(wr.article, ensure_ascii=False, indent=2))
                 if args.dry_run:
-                    ledger.add("pass", asin=asin, dry_run=True, score=score, attempts=attempt)
-                    return ""
+                    ledger.add("pass", asin=asin, dry_run=True, score=score, attempts=attempt,
+                               story=has_story)
+                    return done
                 meta = {"backend": args.backend, "model": wr.model, "score": score, "rewrites": rewrites}
                 try:
-                    url, branch = create_pr(env, asin, today, wr.article, meta, state_dir)
+                    url, branch = create_pr(env, asin, today, wr.article, meta, state_dir, draft=draft)
                 except Exception as e:  # noqa: BLE001
                     locks.release(asin)
                     stats["errors"] += 1
                     ledger.add("error", asin=asin, stage="pr", error="pr", detail=str(e)[:500])
-                    return ""
+                    return done
                 locks.keep(asin)
                 if status is not None:
                     # 記事ができた。行を消すとリポジトリの写しとの合わせで前の状態が戻るので、印を残す
@@ -1199,8 +1294,8 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
                            pool=origin.get("pool") or "", source_keyword=origin.get("source_keyword"),
                            experience_in_prompt=exp_in_prompt,
                            experience_generated_at=exp_generated_at,
-                           voices_in_prompt=voices_in_prompt)
-                return ""
+                           voices_in_prompt=voices_in_prompt, story=has_story)
+                return done
         if attempt == 1:
             # 1 回目の不合格の理由 (記事として読めたときだけ。読めなかったときは断りと区別できない)
             first_fails = [] if wr.error else list(fails)
@@ -1520,6 +1615,12 @@ def build_report(rows, pr_states, now, days=7, other_quota_days=()):
                      f"トークン {round((seen.get('tokens') or 0) / 10000, 1)} 万）"
                      + (f"・途中で止まった ({seen['error']})" if seen.get("error") else "")
                      + (f"・Decision 停止 ({seen['decision_error']})" if seen.get("decision_error") else ""))
+    stories = sum(1 for r in last_rows if r.get("event") in ("pr", "pass") and r.get("story"))
+    lost = [r for r in last_rows if r.get("event") == "story_failed"]
+    if stories or lost:
+        lines.append(f"- 読み物の本文（navi-brain#287）: 付いた {stories}・書けず今までの形で出した {len(lost)}"
+                     + ("（" + "、".join(f"{r.get('asin')}: {str(r.get('reason') or '')[:80]}" for r in lost[:5]) + "）"
+                        if lost else ""))
     if reason_count:
         lines.append("- 不合格の理由: " + "、".join(f"{k} {v}" for k, v in sorted(reason_count.items(), key=lambda x: -x[1])))
     problems = [r for r in last_rows if r.get("event") in ("failed", "error")][:10]
@@ -1615,6 +1716,8 @@ def main(argv=None):
     r.add_argument("--backend", choices=["agy", "ollama"], default="agy")
     r.add_argument("--model", default=DEFAULT_MODEL)
     r.add_argument("--timeout", type=int, default=900)
+    r.add_argument("--story", choices=["off", "trial", "on"], default=STORY_MODE,
+                   help="読み物の本文 (navi-brain#287)。trial は最初の数本だけ下書き PR で出す")
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--asin", nargs="*", default=None)
     r.add_argument("--repo-slug", default="omochairo/amazon")

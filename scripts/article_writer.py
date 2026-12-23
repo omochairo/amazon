@@ -142,9 +142,10 @@ def _audit(conversation_id, brain_dir=None):
 def write(prompt_text: str, *, workdir: str, backend: str = "agy", model: str | None = None,
           timeout_s: int = 900, previous_text: str | None = None, feedback: str | None = None,
           runner=None, brain_dir=None, sleep=None, instruction: str | None = None,
-          num_ctx: int | None = None) -> WriteResult:
+          num_ctx: int | None = None, as_text: bool = False) -> WriteResult:
     """instruction: 「プロンプトを読んで…」の続きの文 (None なら記事 1 本を書かせる今の文)。
-    num_ctx: ollama の文脈長 (None なら 65536)。agy では使わない。"""
+    num_ctx: ollama の文脈長 (None なら 65536)。agy では使わない。
+    as_text: JSON でなく文章を書かせる (navi-brain#287)。article は None のまま text を返す。"""
     started = time.monotonic()
     chosen_model = model or ("gemini-helium-high" if backend == "agy" else "gemma4:26b-a4b-it-qat")
     def result(ok=False, article=None, text="", error="", error_text="", usage=None, reset_s=None,
@@ -164,9 +165,9 @@ def write(prompt_text: str, *, workdir: str, backend: str = "agy", model: str | 
             with urllib.request.urlopen(req, timeout=timeout_s) as response:
                 data = json.loads(response.read().decode("utf-8"))
             text = data.get("response", "")
-            article = _extract(text)
+            article = None if as_text else _extract(text)
             if not text: return result(text=text, error="empty")
-            if article is None: return result(text=text, error="parse")
+            if article is None and not as_text: return result(text=text, error="parse")
             return result(True, article, text, usage={"input_tokens": data.get("prompt_eval_count", 0), "output_tokens": data.get("eval_count", 0)})
         except Exception as exc:
             return result(error="exit", error_text=str(exc))
@@ -197,7 +198,7 @@ def write(prompt_text: str, *, workdir: str, backend: str = "agy", model: str | 
     tail = instruction or "write exactly one article JSON. You cannot create files: output the article JSON as a single ```json code block and nothing else (no preface, no explanation). You have no web access. Use only the material in that file and never invent URLs."
     agy_instruction = "Read the file " + str(prompt_file) + " completely (it is long: keep reading until the end) and follow its instructions to " + tail
     if previous_text is not None and feedback is not None:
-        what = "article JSON" if instruction is None else "JSON"
+        what = "text" if as_text else "article JSON" if instruction is None else "JSON"
         agy_instruction += " Your previous attempt failed automated checks. Read " + str(previous_file) + " (your previous output) and " + str(feedback_file) + " (the failed checks), fix every problem, and output the complete corrected " + what + " in the same format."
     argv = [exe, "--print", agy_instruction, "--agent", "navi-writer", "--model", chosen_model, "--mode", "plan",
             "--print-timeout", str(timeout_s) + "s", "--output-format", "json", "--settings", str(settings)]
@@ -226,8 +227,8 @@ def write(prompt_text: str, *, workdir: str, backend: str = "agy", model: str | 
             return result(text=text, error=err, error_text=combined, usage=usage, reset_s=_reset_seconds(combined) if err == "quota" else None, conversation_id=cid)
         if "print timeout after" in combined.lower(): return result(text=text, error="timeout", error_text=combined, usage=usage, conversation_id=cid)
         if not text.strip(): return result(text=text, error="empty", usage=usage, conversation_id=cid)
-        article = _extract(text)
-        if article is None: return result(text=text, error="parse", usage=usage, conversation_id=cid)
+        article = None if as_text else _extract(text)
+        if article is None and not as_text: return result(text=text, error="parse", usage=usage, conversation_id=cid)
         # 道具の監査 (navi-brain#170 A3)。会話 ID が無い・ログが読めないときは、Web を使ったか
         # 確かめられないので記事を返さない
         calls, web = _audit(cid, brain_dir) if cid else (None, 0)

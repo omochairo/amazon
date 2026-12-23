@@ -171,6 +171,8 @@ def lane(tmp_path, monkeypatch):
         if "--material-wait-days" not in extra:
             # #4841 B の素材待ちは既定で有効。既存のテストは待たない前提で書いてあるので切る
             ap += ["--material-wait-days", "0"]
+        if "--story" not in extra:
+            ap += ["--story", "off"]  # 読み物の本文 (navi-brain#287) は下の専用のテストで見る
         args = parse(ap)
         return wl.cmd_run(args, env)
 
@@ -1122,3 +1124,97 @@ def test_expired_voices_are_not_material(lane):
     assert wl.has_writer_material(A1, today=TODAY) is False
     _write_voices(lane, A1)
     assert wl.has_writer_material(A1, today=TODAY) is True
+
+
+# ---------------------------------------------------------------- 読み物の本文 (navi-brain#287)
+
+@pytest.fixture()
+def story_lane(lane, monkeypatch):
+    import article_story
+    from test_article_story import MD
+    monkeypatch.setattr(article_story, "load_guide", lambda: ("決まり", "短く", "手本"))
+    monkeypatch.setattr(article_story, "material", lambda asin, urls, **kw: {
+        "text": "玉", "pages": "", "thin": False, "images": []})
+    lane.ok = wresult(None, text=MD)
+    lane.ok.ok = True
+    lane.bad = wresult(None, text=MD.replace("遊び方：3回たたくと玉が落ちる", "選ばれている理由"))
+    lane.bad.ok = True
+    return lane
+
+
+def _pr_calls(lane):
+    return [c for c, _ in lane.world.calls if c[:3] == ["gh", "pr", "create"] and "[k8-writer]" in " ".join(c)]
+
+
+def _committed(lane, asin):
+    return json.loads((lane.repo / f"data/articles/{TODAY}-{asin}.json").read_text(encoding="utf-8"))
+
+
+def test_story_trial_makes_draft_pr(story_lane):
+    lane = story_lane
+    w = Writer([wresult(article(A1)), lane.ok])
+    assert lane.run(w, "--asin", A1, "--story", "trial") == 0
+    assert "--draft" in _pr_calls(lane)[0]
+    assert len(_committed(lane, A1)["story"]["sections"]) == 3
+    assert w.calls[1]["as_text"] is True
+    assert events(lane, "pr")[0]["story"] is True
+    end = events(lane, "run_end")[0]
+    assert end["calls"] == 1 and end["tokens"] == 200000  # 回数の上限には入れず、トークンには入れる
+    assert wl.day_usage(ledger(lane), TODAY, False) == (1, 200000, 1)
+
+
+def test_story_on_is_not_draft(story_lane):
+    assert story_lane.run(Writer([wresult(article(A1)), story_lane.ok]), "--asin", A1, "--story", "on") == 0
+    assert "--draft" not in _pr_calls(story_lane)[0]
+
+
+def test_story_trial_stops_after_the_limit(story_lane, monkeypatch):
+    lane = story_lane
+    monkeypatch.setattr(wl, "STORY_TRIAL_MAX", 1)
+    lane.run(Writer([wresult(article(A1)), lane.ok, wresult(article(A2))]), "--asin", A1, A2, "--story", "trial")
+    first, second = _pr_calls(lane)
+    assert "--draft" in first and "--draft" not in second
+    assert "story" not in _committed(lane, A2)
+
+
+def test_story_rewritten_once_with_reasons(story_lane):
+    lane = story_lane
+    w = Writer([wresult(article(A1)), lane.bad, lane.ok])
+    lane.run(w, "--asin", A1, "--story", "trial")
+    assert "決まり文句" in w.calls[2]["feedback"] and w.calls[2]["previous_text"] == lane.bad.text
+    assert "story" in _committed(lane, A1)
+
+
+def test_story_failure_falls_back_to_plain_article(story_lane):
+    lane = story_lane
+    lane.run(Writer([wresult(article(A1)), lane.bad, lane.bad]), "--asin", A1, "--story", "trial")
+    assert "story" not in _committed(lane, A1)
+    assert "--draft" not in _pr_calls(lane)[0]
+    assert "決まり文句" in events(lane, "story_failed")[0]["reason"]
+    assert "書けず今までの形で出した 1" in wl.build_report(ledger(lane), None, NOW)
+
+
+def test_story_quota_publishes_article_then_stops(story_lane):
+    lane = story_lane
+    code = lane.run(Writer([wresult(article(A1)), wresult(error="quota", reset_s=3600)]),
+                    "--asin", A1, A2, "--story", "trial")
+    assert code == 3
+    assert [e["asin"] for e in events(lane, "pr")] == [A1]
+    assert (lane.state / "quota_until.json").exists()
+
+
+def test_story_exception_does_not_stop_the_article(story_lane, monkeypatch):
+    import article_story
+
+    def boom(*a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(article_story, "material", boom)
+    story_lane.run(Writer([wresult(article(A1))]), "--asin", A1, "--story", "trial")
+    assert events(story_lane, "story_failed")[0]["reason"].startswith("RuntimeError")
+    assert len(events(story_lane, "pr")) == 1
+
+
+def test_story_without_guide_is_skipped(lane):
+    lane.run(Writer([wresult(article(A1))]), "--asin", A1, "--story", "on")
+    assert events(lane, "story_failed")[0]["reason"] == "no_guide"
+    assert len(events(lane, "pr")) == 1
