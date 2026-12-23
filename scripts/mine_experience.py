@@ -1755,8 +1755,10 @@ def run(
                 payload = mine_asin(asin, agy_candidates=agy_candidates, **mine_kw)
         else:
             payload = mine_asin(asin, agy_fallback=_agy, **mine_kw)
-            if payload is None and agy == AGY_NOT_NEEDED:
-                agy = "unavailable"  # 商品情報が無く、agy まで進まなかった
+            if payload is None and agy == AGY_NOT_NEEDED and not had_exp:
+                # 商品情報が無く、agy まで進まなかった。ファイルがある場合は agy の停止と
+                # 区別するため not_needed のまま (下で kept になる)
+                agy = "unavailable"
         loop_elapsed_s += time.monotonic() - asin_start
         n = len(payload["snippets"]) if payload else 0
         # 期限切れの掘り直しも、agy を呼ばなかったせいで素材が減るなら既存を残す
@@ -1784,10 +1786,12 @@ def run(
         entry = {"last_attempt": _now_iso(), "written": payload is not None,
                  "snippets": n, "agy": agy}
         if payload is None and had_exp:
-            # ファイルは前のまま。agy 抜きの印は agy が効く回まで持ち越す
-            if _agy_down(entry) and _agy_down(prev) and (prev.get("written") or prev.get("degraded")):
+            # ファイルは前のまま。agy が止まっていた回は degraded の印を付け、7 日待って
+            # 取り直す。期限切れの掘り直し (前回は agy が効いていた) もここに入る。印が無いと
+            # stale のまま毎 run 選ばれる
+            if _agy_down(entry):
                 entry["degraded"] = True
-            elif not _agy_down(entry):
+            else:
                 # 期限切れで 0 件だった回も含む。印が無いと毎 run 選ばれて agy を呼び続ける
                 entry["kept"] = True
         ledger[asin] = entry
