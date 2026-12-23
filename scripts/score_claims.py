@@ -168,6 +168,21 @@ def iter_sections(article: dict) -> Iterator[tuple[str, str]]:
         for item in items:
             if isinstance(item, str) and item:
                 yield key, item
+    # 読み物の本文がある記事では、それがページに出る本文 (navi-brain#287)
+    story = article.get("story")
+    if isinstance(story, dict):
+        for text in _story_texts(story):
+            yield "story", text
+
+
+def _story_texts(story: dict) -> Iterator[str]:
+    for sec in story.get("sections") or []:
+        if not isinstance(sec, dict):
+            continue
+        for part in [sec] + [s for s in sec.get("subsections") or [] if isinstance(s, dict)]:
+            for key in ("heading", "body"):
+                if isinstance(part.get(key), str) and part[key]:
+                    yield part[key]
 
 
 def iter_verdict_sections(article: dict) -> Iterator[tuple[str, str]]:

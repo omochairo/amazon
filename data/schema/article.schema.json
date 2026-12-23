@@ -55,6 +55,39 @@
         "how_to_choose":    { "$ref": "#/definitions/narrativeSection" }
       }
     },
+    "story": {
+      "type": "object",
+      "description": "読み物の本文 (navi-brain#287)。ある記事では build_post が narrative の代わりにページの先頭へ出す。中身の検査は scripts/article_story.py。",
+      "required": ["title", "sections"],
+      "properties": {
+        "title": { "type": "string", "minLength": 5 },
+        "sections": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["joiner", "emoji", "heading", "body"],
+            "properties": {
+              "joiner": { "type": "string", "enum": ["の", "は", "と", "を", "が", "で"] },
+              "emoji": { "type": "string", "minLength": 1 },
+              "heading": { "type": "string", "minLength": 5 },
+              "body": { "type": "string" },
+              "subsections": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["heading", "body"],
+                  "properties": {
+                    "heading": { "type": "string", "minLength": 3 },
+                    "body": { "type": "string", "minLength": 1 }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "faq": {
       "type": "array",
       "minItems": 3,

@@ -108,7 +108,12 @@
     この印を目次に置き換える (印が無いページは従来どおり本文の前に出す)。 -#}
 <div class="toc-slot"></div>
 
-{% if narrative.lead %}{{ narrative.lead }}{% endif %}
+{# navi-brain#287: 読み物の本文。ある記事では build_post._apply_story が narrative を空にするので、
+    下の narrative の各節 (選び方・選ばれている理由・遊ばれ方・安全・贈り物・まとめ) は出ない。
+    記事の中盤まで読まれることは少ないので、価格・点数の欄より先に出す。 -#}
+{% if story_md %}{{ story_md }}
+
+{% endif %}{% if narrative.lead %}{{ narrative.lead }}{% endif %}
 
 {% if development_stage %}
 <details class="development-stage-accordion">
@@ -399,7 +404,7 @@
 {% endif %}
 
 {% if product.features %}
-### <small>{{ product.name }}の</small>主な特徴
+{{ '##' if story_md else '###' }} <small>{{ product.name }}の</small>主な特徴
 
 {# 2026-11-28 (ページを短くする): 先頭 3 件は出したまま (検索にも読者にも要る)、残りは折りたたむ。
     <details> の開き・閉じタグは空行で区切った独立の HTML ブロックにし、間の箇条書きは Markdown のまま。 #}
@@ -562,7 +567,7 @@
 {{ narrative_section(narrative.gift_appeal) }}
 {% endif %}
 
-{% if persona_fit and persona_fit.gift_scene %}
+{% if persona_fit and persona_fit.gift_scene and not story_md %}
 **こんなギフトシーンに**：{{ persona_fit.gift_scene | join('、') }}
 {% endif %}
 

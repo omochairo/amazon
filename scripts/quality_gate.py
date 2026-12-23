@@ -90,6 +90,10 @@ try:
 except ModuleNotFoundError:  # package 形式
     from scripts import source_sites  # type: ignore[no-redef]
 try:
+    import article_story
+except ModuleNotFoundError:  # package 形式
+    from scripts import article_story  # type: ignore[no-redef]
+try:
     import score_claims
 except ModuleNotFoundError:  # package 形式
     from scripts import score_claims  # type: ignore[no-redef]
@@ -1847,6 +1851,8 @@ def check_tone(data: dict) -> CheckResult:
         texts.append(f.get("question", ""))
         texts.append(f.get("answer", ""))
     texts.append(data.get("editorial_comment", ""))
+    if isinstance(data.get("story"), dict):
+        texts.append(article_story.plain_text(data["story"]))
     blob = "\n".join(t for t in texts if isinstance(t, str))
 
     hits = []
@@ -1862,6 +1868,17 @@ def check_tone(data: dict) -> CheckResult:
         return CheckResult("tone", True, 1.0, "OK")
     msg = ", ".join(f"'{h[1].strip()}'" for h in hits)
     return CheckResult("tone", False, 0.0, f"childish tone detected: {msg}")
+
+
+def check_story(data: dict) -> CheckResult:
+    """読み物の本文 (story) の形・見出し・書いてはいけない言葉 (navi-brain#287)。無い記事は見ない。"""
+    story = data.get("story")
+    if story is None:
+        return CheckResult("story", True, 1.0, "no story (skipped)", scored=False)
+    issues = article_story.problems_of(story)
+    if not issues:
+        return CheckResult("story", True, 1.0, "OK", scored=False)
+    return CheckResult("story", False, 0.0, "; ".join(issues[:5]), scored=False)
 
 
 def check_heading_hierarchy(md_text: str | None) -> CheckResult:
@@ -2215,6 +2232,7 @@ def evaluate_article(
     report.checks.append(check_no_reseller_pricing(data))
     report.checks.append(check_lead_hook(data))
     report.checks.append(check_tone(data))
+    report.checks.append(check_story(data))
     report.checks.append(check_heading_hierarchy(md_text))
     report.checks.append(check_body_word_count(md_text))
     report.checks.append(check_stock_where_to_buy(data, md_text, stock_index=stock_index))
