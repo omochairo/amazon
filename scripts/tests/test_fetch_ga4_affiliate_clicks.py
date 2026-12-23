@@ -161,7 +161,7 @@ def test_nav_request_dims_filter_and_order():
     assert _filter_fields(req.dimension_filter) == [
         ("hostName", "navi.omcha.jp", "EXACT"),
         ("countryId", "JP", "EXACT"),
-        ("eventName", ("nav_click", "home_section_view"))]
+        ("eventName", ("nav_click", "home_section_view", "video_play"))]
     assert [o.dimension.dimension_name for o in req.order_bys] == m.NAV_DIMS
 
 
@@ -174,8 +174,8 @@ def test_nav_rows_have_slot_and_event_name():
 
 def test_nav_event_names_exist_in_site_js():
     import pathlib
-    js = (pathlib.Path(__file__).resolve().parents[2] / "hugo/assets/js/nav_click.js"
-          ).read_text(encoding="utf-8")
+    base = pathlib.Path(__file__).resolve().parents[2] / "hugo/assets/js"
+    js = "".join((base / n).read_text(encoding="utf-8") for n in ("nav_click.js", "yt_inline.js"))
     for name in m.NAV_EVENTS:
         assert f"'{name}'" in js, name
 
@@ -243,7 +243,8 @@ def test_fetch_includes_nav_rows():
     out = m.fetch(client, "1", date(2026, 11, 1), date(2026, 11, 7))
     assert out["nav"] == [{"date": "2026-11-26", "pagePath": "/", "eventName": "home_section_view",
                            "slot": "sec:latest", "eventCount": 4}]
-    assert len(client.requests) == 6  # クリック・イベント・サイト内の移動・記事のセクション・クリスマスページ経由・全ての国
+    # クリック・イベント・サイト内の移動・記事のセクション・クリスマスページ経由・全ての国・ゲームの入り口
+    assert len(client.requests) == 7
     assert [d.name for d in client.requests[2].dimensions][-1] == "customEvent:slot"
 
 
@@ -440,3 +441,33 @@ def test_fetch_marks_all_country_rows():
     client = FakeClient([_resp([]), _resp([]), _resp([]), _resp([]), _resp([]), every])
     res = m.fetch(client, "1", date(2026, 12, 14), date(2026, 12, 20))
     assert [r["eventName"] for r in res["all_countries"]] == ["all:page_view"]
+
+
+def test_games_ref_rows_hide_external_urls():
+    d = {"date": "2026-12-20", "pagePath": "/family-games/"}
+    rows = [{**d, "referrer": "https://navi.omcha.jp/?x=1", "eventCount": 2},
+            {**d, "referrer": "https://navi.omcha.jp/", "eventCount": 1},
+            {**d, "referrer": "https://www.google.com/search?q=secret", "eventCount": 4},
+            {**d, "referrer": "https://navi.omcha.jp.example.com/a/", "eventCount": 1},
+            {**d, "referrer": "", "eventCount": 3}]
+    out = m.games_ref_rows(rows)
+    assert {r["referrer"]: r["eventCount"] for r in out} == {"/": 3, "external": 5, "none": 3}
+    assert all(r["eventName"] == m.GAMES_REF_EVENT for r in out)
+    assert "JP" in str(m.games_ref_filter()) and "/family-games/" in str(m.games_ref_filter())
+
+
+def test_fetch_includes_games_ref_and_survives_failure():
+    ref = _resp([(["20261220", "/family-games/", "https://navi.omcha.jp/"], 2)])
+    out = m.fetch(FakeClient([_resp([])] * 6 + [ref]), "1", date(2026, 12, 14), date(2026, 12, 20))
+    assert [(r["referrer"], r["eventCount"]) for r in out["games_ref"]] == [("/", 2)]
+
+    class _Boom(FakeClient):
+        def run_report(self, req):
+            if len(self.requests) == 6:
+                self.requests.append(req)
+                raise RuntimeError("boom")
+            return super().run_report(req)
+
+    out = m.fetch(_Boom([]), "1", date(2026, 12, 14), date(2026, 12, 20))
+    assert out["games_ref"] == []
+    assert any(w.startswith("家族で遊べるゲームの入り口") for w in out["meta"]["warnings"])

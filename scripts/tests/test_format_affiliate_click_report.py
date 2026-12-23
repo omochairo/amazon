@@ -642,3 +642,31 @@ def test_table_countries_compares_all_and_japan_without_mixing():
 
 def test_table_countries_without_all_rows():
     assert "ありません" in f.table_countries([], date(2026, 12, 14), date(2026, 12, 20), 1)[0]
+
+
+def test_video_and_games_entry_tables(tmp_path):
+    d = "2026-12-20"
+    rows = [
+        {"date": d, "pagePath": "/products/b0aaaaaaa1/", "eventName": "page_view", "eventCount": 100},
+        {"date": d, "pagePath": "/products/b0aaaaaaa1/", "eventName": "video_play", "slot": "article", "eventCount": 4},
+        {"date": d, "pagePath": "/family-games/", "eventName": f.GAMES_REF_EVENT, "referrer": "/", "eventCount": 3},
+        {"date": d, "pagePath": "/family-games/", "eventName": f.GAMES_REF_EVENT, "referrer": "external", "eventCount": 1},
+    ]
+    p = tmp_path / "r.jsonl"
+    p.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    clicks, events, nav = f.load_rows(p)
+    assert clicks == [] and len(nav) == 1
+    video = "\n".join(f.table_videos(nav, events))
+    assert "| 記事 | `article` |" in video and "4.0%" in video
+    entry = "\n".join(f.table_games_entry(events))
+    assert "| サイトの外 (検索・SNS など) | 1 | 25.0% |" in entry and "| `/` | 3 | 75.0% |" in entry
+    md = f.build_report(clicks, events, {"range": {"start": "2026-12-14", "end": d}}, nav=nav)
+    assert "### (p)" in md and "### (q)" in md
+    # 印の行は本物の page_view に足さない
+    assert f._sum(r for r in events if r["eventName"] == "page_view") == 100
+
+
+def test_marker_names_match_fetch():
+    import fetch_ga4_affiliate_clicks as m
+    assert (f.GAMES_REF_EVENT, f.EXTERNAL_REF, f.NO_REF, f.NAV_EVENTS, f.GAMES_PATH) == (
+        m.GAMES_REF_EVENT, m.EXTERNAL_REF, m.NO_REF, m.NAV_EVENTS, m.GAMES_PATH)
