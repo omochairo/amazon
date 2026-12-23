@@ -13,6 +13,7 @@ old body AFTER a newer one exists. These tests pin the load-bearing invariants:
 from __future__ import annotations
 
 import contextlib
+import datetime as dt
 import io
 import json
 import os
@@ -421,6 +422,21 @@ class BacklogExcludesCoolingTest(unittest.TestCase):
                     contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(rq.main(), 0)
             self.assertRegex(buf.getvalue().strip(), r"^\d+$")
+
+    def test_ceiling_excludes_source_waiting_but_not_cooling(self) -> None:
+        """出典待ちの印が全マーカーの天井を埋めて、12 が積まなくなっていた (2026-12)。"""
+        now = dt.datetime(2026, 12, 23, tzinfo=dt.timezone.utc)
+        with tempfile.TemporaryDirectory() as d:
+            articles, queue, _closed = self._setup(d)
+            every = rq.eligible_rewrite_asins(articles, queue)
+            waiting = sorted(every)[0]
+            status = os.path.join(d, "source_status.json")
+            with open(status, "w", encoding="utf-8") as f:
+                json.dump({waiting: {"state": "article_short", "recheck_after": "2027-01-10"}}, f)
+            self.assertEqual(rq.ceiling_asins(articles, queue, status, now=now), every - {waiting})
+            # 見直しの期限が来たら、また数える
+            later = dt.datetime(2027, 1, 11, tzinfo=dt.timezone.utc)
+            self.assertEqual(rq.ceiling_asins(articles, queue, status, now=later), every)
 
     def test_cli_backlog_count_prints_only_the_number(self) -> None:
         import contextlib
