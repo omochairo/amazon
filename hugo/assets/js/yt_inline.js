@@ -16,6 +16,9 @@
  * - 新しいタブで開く操作 (Ctrl/⌘/Shift/中ボタン) は止めない
  * - JS が動かない環境では従来どおり YouTube へのリンクとして働く
  * - gtag があれば video_play (video_id / slot) を送る。無ければ黙って何もしない
+
+ * - 削除・非公開になった動画は、サムネイルが灰色の 120x90 の代替画像になる (本物の
+ *   mqdefault は 320x180)。その動画の欄は、押しても再生できないので隠す
  */
 (function () {
   'use strict';
@@ -130,5 +133,34 @@
     else playSource(e, a, id);
   }
 
+  function hideGone(img) {
+    if (!img || img.tagName !== 'IMG' || !img.naturalWidth || img.naturalWidth > 120) return;
+    if ((img.getAttribute('src') || '').indexOf('https://i.ytimg.com/vi/') !== 0) return;
+    var a = img.closest && img.closest(SEL_THUMB);
+    if (!a) return;
+    (a.closest('.yt-thumb-item') || a).style.display = 'none';
+    recount(a.closest('details.videos-more'));
+  }
+
+  // 「ほかの関連動画を見る（N 本）」の本数を残りに合わせる。1 本も残らなければ欄ごと隠す
+  function recount(d) {
+    if (!d) return;
+    var left = 0;
+    var items = d.querySelectorAll('.yt-thumb-item');
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].style.display !== 'none') left++;
+    }
+    left += d.querySelectorAll('li a').length;  // 動画 ID が読めず一覧のリンクで出している分
+    if (!left) { d.style.display = 'none'; return; }
+    var s = d.querySelector('summary');
+    if (s) s.textContent = s.textContent.replace(/（\d+ 本）/, '（' + left + ' 本）');
+  }
+
   document.addEventListener('click', onClick);
+  // load は bubble しないので capture で受ける。このスクリプトより先に読み終えた画像は下で拾う
+  document.addEventListener('load', function (e) { hideGone(e.target); }, true);
+  var imgs = document.images || [];
+  for (var i = 0; i < imgs.length; i++) {
+    if (imgs[i].complete) hideGone(imgs[i]);
+  }
 })();

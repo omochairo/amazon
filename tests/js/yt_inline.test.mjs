@@ -203,3 +203,53 @@ test("S: YouTube 以外の出典リンクは触らない", () => {
     assert.equal(li.children.length, 0);
   }
 });
+
+// ---- 削除・非公開になった動画 ----
+function goneImg({ width = 120, src = "https://i.ytimg.com/vi/abcDEF12345/mqdefault.jpg", wrap = true, complete = false } = {}) {
+  const item = { style: {} };
+  const a = { style: {}, closest: (s) => (s === ".yt-thumb-item" && wrap ? item : null) };
+  const img = { tagName: "IMG", naturalWidth: width, complete, getAttribute: () => src, closest: () => a };
+  let onLoad = null;
+  const sandbox = { document: { images: [img], addEventListener: (t, fn) => { if (t === "load") onLoad = fn; } }, window: {} };
+  vm.createContext(sandbox);
+  vm.runInContext(SRC, sandbox);
+  return { item, a, load: () => onLoad({ target: img }) };
+}
+
+test("G: 代替画像 (120px) なら欄ごと隠す。比較ページはリンクを隠す", () => {
+  let s = goneImg(); s.load();
+  assert.equal(s.item.style.display, "none");
+  s = goneImg({ wrap: false }); s.load();
+  assert.equal(s.a.style.display, "none");
+});
+
+test("G: スクリプトより先に読み終えた画像も隠す", () => {
+  assert.equal(goneImg({ complete: true }).item.style.display, "none");
+});
+
+test("G: 本物のサムネイル・読めていない画像・YouTube 以外の画像は隠さない", () => {
+  for (const o of [{ width: 320 }, { width: 0 }, { src: "https://m.media-amazon.com/images/I/x.jpg" }]) {
+    const s = goneImg(o); s.load();
+    assert.equal(s.item.style.display, undefined, JSON.stringify(o));
+  }
+});
+
+test("G: 折りたたみの本数を残りに合わせ、0 本なら欄ごと隠す", () => {
+  for (const alive of [1, 0]) {
+    const item = { style: {} };
+    const summary = { textContent: `ほかの関連動画を見る（${alive + 1} 本）` };
+    const d = {
+      style: {},
+      querySelector: () => summary,
+      querySelectorAll: (s) => (s === ".yt-thumb-item" ? [item, ...Array.from({ length: alive }, () => ({ style: {} }))] : []),
+    };
+    const a = { style: {}, closest: (s) => (s === ".yt-thumb-item" ? item : s === "details.videos-more" ? d : null) };
+    const img = { tagName: "IMG", naturalWidth: 120, complete: true, closest: () => a,
+                  getAttribute: () => "https://i.ytimg.com/vi/abcDEF12345/mqdefault.jpg" };
+    const sandbox = { document: { images: [img], addEventListener: () => {} }, window: {} };
+    vm.createContext(sandbox);
+    vm.runInContext(SRC, sandbox);
+    if (alive) assert.equal(summary.textContent, "ほかの関連動画を見る（1 本）");
+    else assert.equal(d.style.display, "none");
+  }
+});
