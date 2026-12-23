@@ -13,6 +13,7 @@
 次からは出ない (二度と枠を使わない)。LLM も Tavily も使わない。
 
 並びは、まだ一度も記事レーンが見ていない商品 (出典の状態にも台帳にも無い) を先に、その中は
+題と要約に商品の名前が出る第三者候補のサイトが多い順 (named_sites)、同じなら
 per_asin の商品データの新しい順 (古い価格の商品を先に書かないため)。商品データが新しい
 商品ほど通常の候補で試し済みのことが多く、新しい順だけだと試し済みが先頭を占める
 (2026-12-03 の実データで上位 30 件中 6 件)。
@@ -33,10 +34,11 @@ def _jload(path):
         return json.load(f)
 
 
-def third_party_sites(per_dir, asin):
+def _third_party(per_dir, asin):
     """事前収集の第三者候補 (source_candidates と同じ選び方の先頭 8 件) のサイトの集合。
 
-    サイトは quality_gate と同じ source_sites.site_key (SNS は全部で 1 サイト)。
+    戻り値は [(サイト, source)]。サイトは quality_gate と同じ source_sites.site_key
+    (SNS は全部で 1 サイト)。
     """
     import score_per_asin_info as sc
     import source_sites
@@ -44,7 +46,7 @@ def third_party_sites(per_dir, asin):
     try:
         data = _jload(os.path.join(per_dir, asin, "third_party_sources.json"))
     except (OSError, ValueError):
-        return set()
+        return []
     urls = []
     for src in (data.get("sources") or []) if isinstance(data, dict) else []:
         url = src.get("url") if isinstance(src, dict) else None
@@ -56,16 +58,45 @@ def third_party_sites(per_dir, asin):
                 continue
         except ValueError:  # 壊れた URL (不正な IPv6 など) は数えない
             continue
-        urls.append(url)
-    sites = set()
-    for url in urls[:MAX_THIRD]:
+        urls.append((url, src))
+    out = []
+    for url, src in urls[:MAX_THIRD]:
         host = source_sites.host_of(url)
         if not host or source_sites.is_retail(host):
             continue
         if source_sites.registered_domain(host).split(".")[0] == "amazon":  # citable_urls と同じ
             continue
-        sites.add(source_sites.site_key(host))
-    return sites
+        out.append((source_sites.site_key(host), src))
+    return out
+
+
+def third_party_sites(per_dir, asin):
+    """事前収集の第三者候補のサイトの集合。"""
+    return {site for site, _ in _third_party(per_dir, asin)}
+
+
+def named_sites(per_dir, asin):
+    """事前収集の題・要約に商品の名前が出る第三者候補のサイト数 (MIN_SITES で打ち切り)。並びにだけ使う。
+
+    判定の語は記事レーンの事前チェック (build_jules_prompt.citable_urls) と同じ。違うのは、
+    ページを開かず Tavily の題と要約を見ること。過去の事前チェックの結果 787 件に当てると
+    (2026-12-23)、通った割合は 2 サイト 76%・1 サイト 34%・0 サイト 8% だった。
+    0 でも通る商品があるので、外すのには使わない。
+    """
+    import build_jules_prompt as bjp
+    import source_pages
+    d = _jload(os.path.join(per_dir, asin, "amazon.json"))
+    item = d.get("item") or {}
+    tokens = source_pages.identity_tokens(item.get("title") or "", (item.get("jan_code") or "",))
+    rare = bjp.rare_tokens(asin)
+    sites = set()
+    for site, src in _third_party(per_dir, asin):
+        text = f"{src.get('title') or ''} {src.get('snippet') or ''}"
+        hits = [t for t in tokens if t in text]
+        if (source_pages.strong_match(hits) and bjp.identifies_product(hits)
+                and any(h in rare for h in hits)):
+            sites.add(site)
+    return min(len(sites), MIN_SITES)
 
 
 def _fetched_at(per_dir, asin):
@@ -94,8 +125,8 @@ def _fetched_at(per_dir, asin):
 
 
 def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flagged=None,
-               scorer=None, checked=(), same_product=None, prefer=()):
-    """候補の ASIN を最大 cap 件、商品データの新しい順で返す。
+               scorer=None, checked=(), same_product=None, prefer=(), named=None):
+    """候補の ASIN を最大 cap 件返す (並びはモジュールの説明)。
 
     prefer: 先に回す ASIN (まとめの予定表に当たる商品。navi-brain#218 C4)。まだ見ていない商品より前。
         dict (ASIN -> 順位) なら順位の小さいほうが先 (まだ見ていない商品が先、の次に効く)。
@@ -104,6 +135,7 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
     blocked: blocklist / quarantine。genre_flagged: ASIN -> ジャンル不一致か。
     scorer: score_per_asin_info (should_defer で素材の足りない商品を外す。None なら外さない)。
     checked: 記事レーンが見たことのある ASIN (後ろに回す。外しはしない)。
+    named: (per_dir, asin) -> 並びの点 (named_sites)。None か失敗した商品は 0。
     same_product: ASIN -> 同じ商品の既存記事 (か今回の候補) の ASIN か None
     (navi-brain#211 R0。``same_product_guard.make_checker``。``.claim`` があれば足した候補を渡す)。
     商品データ (per_asin/<ASIN>/amazon.json) の無い商品は書けないので外す。
@@ -130,7 +162,13 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
             continue
         if ts is None:
             continue
-        found.append((asin in prefer, asin not in checked, -prefer.get(asin, 0), ts, asin))
+        score = 0
+        if named is not None:
+            try:
+                score = named(per_dir, asin)
+            except Exception:  # noqa: BLE001,S112 — 点が付けられなくても候補には残す
+                pass
+        found.append((asin in prefer, asin not in checked, -prefer.get(asin, 0), score, ts, asin))
     found.sort(reverse=True)
     out = []
     for *_, asin in found:

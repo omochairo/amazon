@@ -59,6 +59,39 @@ def test_candidates_two_sites_newest_first(tmp_path):
     assert sb.candidates(set(), 5, per_dir=str(tmp_path / "missing")) == []
 
 
+def test_candidates_named_first_among_unchecked(tmp_path):
+    per = tmp_path / "per"
+    put(per, "B0AAAAAAA1", TWO, fetched="2026-11-30T00:00:00+00:00")
+    put(per, "B0AAAAAAA2", TWO, fetched="2026-07-01T00:00:00+00:00")
+    put(per, "B0AAAAAAA3", TWO, fetched="2026-08-01T00:00:00+00:00")
+    score = {"B0AAAAAAA1": 0, "B0AAAAAAA2": 2, "B0AAAAAAA3": 2}
+    got = sb.candidates(set(), 3, per_dir=str(per), checked={"B0AAAAAAA3"},
+                        named=lambda d, a: score[a])
+    assert got == ["B0AAAAAAA2", "B0AAAAAAA1", "B0AAAAAAA3"]
+
+    def broken(d, a):
+        raise ValueError(a)
+    assert sb.candidates(set(), 1, per_dir=str(per), named=broken) == ["B0AAAAAAA1"]
+
+
+def test_named_sites_counts_title_and_snippet_matches(tmp_path, monkeypatch):
+    import build_jules_prompt as bjp
+    per = tmp_path / "per"
+    urls = TWO + ["https://third.example.net/c"]
+    put(per, "B0AAAAAAA1", urls, item={"title": "テスト社 ABC-1234 積み木"})
+    p = per / "B0AAAAAAA1" / "third_party_sources.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    monkeypatch.setattr(bjp, "rare_tokens", lambda asin: {"ABC-1234"})
+    assert sb.named_sites(str(per), "B0AAAAAAA1") == 0
+    data["sources"][0]["title"] = "ABC-1234 を遊んだ"
+    p.write_text(json.dumps(data), encoding="utf-8")
+    assert sb.named_sites(str(per), "B0AAAAAAA1") == 1
+    for src in data["sources"][1:]:
+        src["snippet"] = "型番 ABC-1234"
+    p.write_text(json.dumps(data), encoding="utf-8")
+    assert sb.named_sites(str(per), "B0AAAAAAA1") == sb.MIN_SITES
+
+
 def test_candidates_genre_and_defer_do_not_use_up_cap(tmp_path):
     per = tmp_path / "per"
     put(per, "B0AAAAAAA1", TWO, fetched="2026-11-30T00:00:00+00:00")
