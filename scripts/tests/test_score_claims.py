@@ -312,5 +312,35 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(t["any:after"], 1)
 
 
+class OutsideSafetyClaimTest(unittest.TestCase):
+    """narrative の外の安全の言い切りを数える (数えるだけ・#4828)。"""
+    ART = {
+        "meta_description": "安全性が高い積み木です。",
+        "faq": [{"question": "なめても安全ですか？", "answer": "なめても安全な塗料です。"},
+                {"question": "塗料は？", "answer": "販売元は「なめても安全な塗料」と説明しています。"}],
+        "claims": [{"claim": "口に入れても安心"}, "壊れた行"],
+        "product": {"features": ["なめても安全な塗料"], "pros": None},
+        "review_signals": {"high_points": [{"text": "安全性が高いとは言えない"}]},
+        "narrative": {"safety_note": ["安全性が高い商品です。"]},
+    }
+
+    def test_counts_only_own_assertions_outside_body(self):
+        low = sc.ScoreView(total_100=80, axes={"safety": 2.0})
+        hits = sc.find_outside_safety_claims(self.ART, low)
+        self.assertEqual([h.section for h in hits], ["meta_description", "faq.answer", "claims.claim"])
+
+    def test_high_safety_or_no_score_is_empty(self):
+        self.assertEqual(sc.find_outside_safety_claims(
+            self.ART, sc.ScoreView(total_100=80, axes={"safety": 4.0})), [])
+        self.assertEqual(sc.find_outside_safety_claims(self.ART, None), [])
+
+    def test_gate_warns_without_failing(self):
+        low = sc.ScoreView(total_100=80, axes={"safety": 2.0})
+        with mock.patch.object(quality_gate.score_claims, "compute_view", return_value=low):
+            r = quality_gate.check_safety_claim_outside_body(self.ART)
+        self.assertTrue(r.passed and r.warn and not r.scored)
+        self.assertEqual(r.score, 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()

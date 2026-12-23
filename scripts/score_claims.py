@@ -224,6 +224,49 @@ def find_claims(article: dict, view: Optional[ScoreView]) -> list[ClaimHit]:
     return hits
 
 
+# 誰の説明・声かを書いてある文は、記事の言い切りに数えない (本文の外の欄だけで使う)。
+_ATTRIBUTED = re.compile(r"説明|記載|明記|案内|紹介|とされ|(?:という|との)声")
+
+
+def iter_outside_sections(article: dict) -> Iterator[tuple[str, str]]:
+    """narrative の外で、記事の書き手が書いてページや検索結果に出る欄。
+
+    product.features (販売ページの特徴) と FAQ の質問文は、記事の主張ではないので返さない。
+    """
+    def _dict(value) -> dict:
+        return value if isinstance(value, dict) else {}
+
+    def _items(value) -> list:
+        return value if isinstance(value, list) else [value]
+
+    product, persona, signals = (_dict(article.get(k))
+                                 for k in ("product", "persona_fit", "review_signals"))
+    rows = [("meta_description", article.get("meta_description")),
+            ("review_signals.summary_one_line", signals.get("summary_one_line"))]
+    rows += [("faq.answer", _dict(x).get("answer")) for x in _items(article.get("faq"))]
+    rows += [("claims.claim", _dict(x).get("claim")) for x in _items(article.get("claims"))]
+    rows += [("product.pros", x) for x in _items(product.get("pros"))]
+    rows += [("persona_fit.recommended_for", x) for x in _items(persona.get("recommended_for"))]
+    rows += [("review_signals.high_points", _dict(x).get("text"))
+             for x in _items(signals.get("high_points"))]
+    rows += [("review_signals.segment_voices", _dict(x).get("summary"))
+             for x in _items(signals.get("segment_voices"))]
+    rows += list(iter_verdict_sections(article))
+    for section, text in rows:
+        if isinstance(text, str) and text:
+            yield section, text
+
+
+def find_outside_safety_claims(article: dict, view: Optional[ScoreView]) -> list[ClaimHit]:
+    """安全性の点が低い記事で、narrative の外に残る安全の言い切りを返す (#4828。数えるだけ)。"""
+    if view is None or view.safety > SAFETY_CLAIM_MAX_AXIS:
+        return []
+    return [ClaimHit("outside_safety_claim", label, section, phrase, sentence)
+            for section, text in iter_outside_sections(article)
+            for sentence in _sentences(text) if not _ATTRIBUTED.search(sentence)
+            for label, phrase in _match(SAFETY_CLAIM_PATTERNS, sentence, _SAFETY_GENERIC_AFTER)]
+
+
 def replace_low_score_closing(article: dict, view: Optional[ScoreView]) -> int:
     """総合が LOW_TOTAL_MAX 以下なら、closing の定型句を中立の固定文にする。
 
