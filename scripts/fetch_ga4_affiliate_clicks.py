@@ -3,7 +3,9 @@
 購入リンクのクリック (`affiliate_click`) を、記事別・位置別に見るための GA4 取得
 (navi-brain#165 T6)。read-only。
 
-取るもの (どちらも hostName == navi.omcha.jp の完全一致で絞り、`date` で日ごとに取る):
+取るもの (hostName == navi.omcha.jp の完全一致で絞り、`date` で日ごとに取る。1〜4 とクリスマス
+ページ経由は日本 (countryId == JP) からのアクセスだけ。比較用に全ての国の page_view と
+affiliate_click も別に取る。navi-brain#281):
   1. affiliate_click を date × pagePath × slot × network × asin で eventCount
   2. 下の EVENT_NAMES を date × pagePath × eventName で eventCount
      (page_view を分母に、診断の流れを数えるのに使う)
@@ -49,6 +51,12 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger("fetch_ga4_affiliate_clicks")
 
 NAVI_HOST = "navi.omcha.jp"
+# navi-brain#281: 読者は日本にいる。2026-12-17 から海外のボットが page_view を膨らませたので、
+# 表の数字は日本 (countryId) からのアクセスだけで数え、全ての国の分は比較用に別に取る。
+COUNTRY_JP = "JP"
+# 全ての国の page_view・購入クリックの行に付ける eventName の頭 (本物のイベントの行と混ぜない)
+ALL_PREFIX = "all:"
+ALL_EVENT_NAMES = ("page_view", "affiliate_click")
 JST = timezone(timedelta(hours=9))
 DEFAULT_DAYS = 28
 LAG_DAYS = 2
@@ -205,28 +213,36 @@ def _and(*exprs):
     return FilterExpression(and_group=FilterExpressionList(expressions=list(exprs)))
 
 
-def click_filter():
-    """hostName == navi かつ eventName == affiliate_click。"""
+def _navi_jp(*exprs):
+    """hostName == navi かつ countryId == JP かつ exprs。"""
     return _and(_string_filter("hostName", NAVI_HOST),
-                _string_filter("eventName", CLICK_EVENT))
+                _string_filter("countryId", COUNTRY_JP), *exprs)
+
+
+def all_countries_filter():
+    """比較用: 国で絞らない navi の page_view と affiliate_click。"""
+    return _and(_string_filter("hostName", NAVI_HOST),
+                _in_list_filter("eventName", ALL_EVENT_NAMES))
+
+
+def click_filter():
+    """navi・日本・eventName == affiliate_click。"""
+    return _navi_jp(_string_filter("eventName", CLICK_EVENT))
 
 
 def event_filter():
-    """hostName == navi かつ eventName が EVENT_NAMES のどれか。"""
-    return _and(_string_filter("hostName", NAVI_HOST),
-                _in_list_filter("eventName", EVENT_NAMES))
+    """navi・日本・eventName が EVENT_NAMES のどれか。"""
+    return _navi_jp(_in_list_filter("eventName", EVENT_NAMES))
 
 
 def nav_filter():
-    """hostName == navi かつ eventName が NAV_EVENTS のどれか。"""
-    return _and(_string_filter("hostName", NAVI_HOST),
-                _in_list_filter("eventName", NAV_EVENTS))
+    """navi・日本・eventName が NAV_EVENTS のどれか。"""
+    return _navi_jp(_in_list_filter("eventName", NAV_EVENTS))
 
 
 def article_filter():
-    """hostName == navi かつ eventName が ARTICLE_EVENTS のどれか。"""
-    return _and(_string_filter("hostName", NAVI_HOST),
-                _in_list_filter("eventName", ARTICLE_EVENTS))
+    """navi・日本・eventName が ARTICLE_EVENTS のどれか。"""
+    return _navi_jp(_in_list_filter("eventName", ARTICLE_EVENTS))
 
 
 def xmas_ref_filter():
@@ -238,8 +254,7 @@ def xmas_ref_filter():
             value=XMAS_REF_PREFIX, match_type=Filter.StringFilter.MatchType.BEGINS_WITH,
         ),
     ))
-    return _and(_string_filter("hostName", NAVI_HOST),
-                _string_filter("eventName", CLICK_EVENT), ref)
+    return _navi_jp(_string_filter("eventName", CLICK_EVENT), ref)
 
 
 def referrer_path(url: str) -> str | None:
@@ -344,11 +359,21 @@ def fetch(client, property_id: str, start: date, end: date, *,
         xmas_ref = xmas_ref_rows(raw)
     except Exception as e:  # noqa: BLE001
         xmas_ref, w5 = [], [f"取得に失敗 ({type(e).__name__})。この表だけ欠ける"]
+    # 6 本目 (navi-brain#281): 全ての国の分。日本との比較の表だけに使う
+    all_rows: list[dict] = []
+    w6: list[str] = []
+    try:
+        raw_all, w6 = run_paged(client, property_id, start, end, EVENT_DIMS, EVENT_KEYS,
+                                all_countries_filter(), page_size=page_size)
+        all_rows = [{**r, "eventName": ALL_PREFIX + r["eventName"]} for r in raw_all]
+    except Exception as e:  # noqa: BLE001
+        all_rows, w6 = [], [f"取得に失敗 ({type(e).__name__})。この表だけ欠ける"]
     warnings = list(dict.fromkeys(
         [f"クリックの取得: {w}" for w in w1] + [f"イベントの取得: {w}" for w in w2]
         + [f"サイト内の移動の取得: {w}" for w in w3]
         + [f"記事のセクションの取得: {w}" for w in w4]
-        + [f"クリスマスページ経由の取得: {w}" for w in w5]))
+        + [f"クリスマスページ経由の取得: {w}" for w in w5]
+        + [f"全ての国の取得: {w}" for w in w6]))
     return {
         "meta": {
             "fetched_at": datetime.now(timezone.utc).isoformat(),
@@ -361,6 +386,7 @@ def fetch(client, property_id: str, start: date, end: date, *,
         "nav": nav,
         "article": article,
         "xmas_ref": xmas_ref,
+        "all_countries": all_rows,
     }
 
 
@@ -431,7 +457,8 @@ def main(argv: list[str] | None = None) -> int:
 
     write_jsonl(pathlib.Path(args.out),
                 result["clicks"] + result["events"] + result.get("nav", [])
-                + result.get("article", []) + result.get("xmas_ref", []))
+                + result.get("article", []) + result.get("xmas_ref", [])
+                + result.get("all_countries", []))
     if args.meta_out:
         write_json(pathlib.Path(args.meta_out), result["meta"])
     in_actions = os.environ.get("GITHUB_ACTIONS") == "true"
