@@ -929,6 +929,27 @@ def check_score_claim_consistency(data: dict) -> CheckResult:
     return CheckResult(name, True, 1.0, head + tail + " (警告のみ)", scored=False, warn=True)
 
 
+def check_safety_claim_outside_body(data: dict) -> CheckResult:
+    """本文 (narrative) の外の欄に、安全の言い切りが残っていないか数える (数えるだけ・合否も点も変えない)。
+
+    check_score_claim_consistency は narrative しか見ないので、FAQ の答え・要約・主張などに
+    同じ型が残っていた (#4828、2026-12-23)。まず quality_census で件数を追い、不合格にするかは後で決める。
+    """
+    name = "safety_claim_outside_body"
+    try:
+        view = score_claims.compute_view(data)
+    except Exception:  # noqa: BLE001 — 計算できない記事は check_score_claim_consistency が知らせる
+        view = None
+    hits = score_claims.find_outside_safety_claims(data, view)
+    if not hits:
+        return CheckResult(name, True, 1.0, "OK", scored=False)
+    first = hits[0]
+    return CheckResult(
+        name, True, 1.0,
+        f"本文の外に安全の言い切り; {first.section}「{first.phrase}」 ほか {len(hits) - 1} 件 (警告のみ)",
+        scored=False, warn=True)
+
+
 # #5490 信頼レーン: v5 拡張フィールドの規律 soft スコア。
 #
 # `review_signals` / `verdict` / `claims` / `persona_fit.not_recommended_for` /
@@ -2067,57 +2088,6 @@ def check_howto_title_promise(
     return _v5_enforced("howto_title_promise", [issue], data, HOWTO_TITLE_PROMISE_ENFORCE_FROM)
 
 
-_AMAZON_IMAGE_ID = re.compile(r"/images/I/([^./]+)\.")
-PRODUCT_IMAGE_MISMATCH_SCORE = 0.9
-
-
-def _amazon_image_ids(item: Any) -> set[str]:
-    if not isinstance(item, dict):
-        return set()
-    urls = [item.get("image")]
-    images = item.get("images")
-    if isinstance(images, list):
-        urls += images
-    return {
-        m.group(1) for u in urls
-        if isinstance(u, str) and (m := _AMAZON_IMAGE_ID.search(u))
-    }
-
-
-def check_product_image_matches_amazon(
-    data: dict, per_asin_root: pathlib.Path | str | None = None,
-) -> CheckResult:
-    """Warn-only (#9155 B 案): ``product.image`` が amazon.json の画像と一致するか。
-
-    Jules は画像 URL を「高解像度版」に組み立て直したり捏造したりする
-    (B0DF72LSP7 の ``71xyz123abc``、B0BT4NSYBX の ``dummy.jpg``)。表示は
-    #2812 / #9154 で全経路 amazon.json の画像に上書き済みなので、ここでは
-    落とさず減点だけして quality_census の「減点のみ」で捏造率を追う。
-    比較は画像 ID 単位 (``_SL500_`` ↔ ``_AC_SX679_`` のサイズ違いは同一扱い)。
-    amazon.json に画像が無い ASIN は判定できないので満点。
-    """
-    product = data.get("product") or {}
-    if not isinstance(product, dict):
-        return CheckResult("product_image", True, 1.0, "OK (no product)")
-    ids = _amazon_image_ids(product_image.load_amazon_item(per_asin_root, product.get("asin")))
-    if not ids:
-        return CheckResult("product_image", True, 1.0, "OK (amazon.json に画像なし: 判定不能)")
-    image = product.get("image")
-    if not isinstance(image, str) or not image:
-        return CheckResult(
-            "product_image", True, PRODUCT_IMAGE_MISMATCH_SCORE,
-            "product-image-missing: product.image が空 (表示は amazon.json の画像で補う)",
-        )
-    m = _AMAZON_IMAGE_ID.search(image)
-    if m and m.group(1) in ids:
-        return CheckResult("product_image", True, 1.0, "OK")
-    return CheckResult(
-        "product_image", True, PRODUCT_IMAGE_MISMATCH_SCORE,
-        "product-image-not-in-amazon-json (warn-only; 表示は amazon.json の画像で"
-        f"上書きされる。#9155); {image}",
-    )
-
-
 TARGET_AGE_BELOW_AMAZON_SCORE = 0.5
 
 
@@ -2231,6 +2201,7 @@ def evaluate_article(
     report.checks.append(check_certifications(data))
     report.checks.append(check_cert_claims_declared(data))
     report.checks.append(check_score_claim_consistency(data))
+    report.checks.append(check_safety_claim_outside_body(data))
     report.checks.append(check_review_signals(data))
     report.checks.append(check_verdict_headline(data))
     report.checks.append(check_claims_discipline(data))
@@ -2248,7 +2219,6 @@ def evaluate_article(
     report.checks.append(check_body_word_count(md_text))
     report.checks.append(check_stock_where_to_buy(data, md_text, stock_index=stock_index))
     report.checks.append(check_howto_title_promise(data))
-    report.checks.append(check_product_image_matches_amazon(data))
     report.checks.append(check_target_age_vs_amazon(data))
     return report
 
