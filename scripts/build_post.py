@@ -37,6 +37,7 @@ import frontmatter
 import jinja2
 
 import article_format_log
+import article_story
 import asin_redirects
 import market_prices
 import faq_merge
@@ -3655,6 +3656,22 @@ def _drop_closing_price_sentences(closing: Any) -> Any:
 _PRICE_DROP_SECTIONS = ("gift_appeal", "how_to_choose", "why_this_product")
 
 
+def _apply_story(data: dict[str, Any]) -> None:
+    """読み物の本文 (story) がある記事は、それを本文にして narrative を出さない (navi-brain#287)。
+
+    narrative は記事 JSON に残る (検査・集計が読む) が、ここで空にするので、テンプレートの各節にも
+    JSON-LD にも出ない (ページに無い文を構造化データにだけ残さない)。
+    """
+    story = data.get("story")
+    product = data.get("product")
+    if not isinstance(story, dict) or not story.get("sections") or not isinstance(product, dict):
+        return
+    data["story_md"] = article_story.to_markdown(story, str(product.get("name") or ""))
+    data["narrative"] = {}
+    if data.get("price_body_stale") and not _body_has_price(data):
+        data["price_body_stale"] = False  # story の値段は日付つき (article_story が検査) なので、注記は要らない
+
+
 def _compact_empty_paragraphs(narrative: Any) -> None:
     """_PRICE_DROP_SECTIONS の配列から空の段落を除く (全部空なら [] になり節ごと出ない)。"""
     if not isinstance(narrative, dict):
@@ -5502,6 +5519,7 @@ def main() -> None:
             internal_links_dropped_total += links_dropped
             # navi-brain#241: 価格の文で丸ごと空いた段落 ("") を、内部リンクの挿入の後に詰める
             _compact_empty_paragraphs(data.get("narrative"))
+            _apply_story(data)
 
             # #1107: enrichment + 価格 backfill 後の data から ScoreResult を 1 回だけ算出し、
             # 本文 (data["score"]) と frontmatter (_frontmatter_meta) で再利用する
