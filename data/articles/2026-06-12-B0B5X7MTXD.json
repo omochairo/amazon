@@ -41,7 +41,7 @@
     "why_this_product": [
       "初めてのおもちゃとして「舐めても安全か」「清潔に保てるか」が気になる方が多いと思います。",
       "本品はネジを一切使用していない安全設計で、水やぬるま湯で丸洗いできるのが最大の特徴です。",
-      "メーカー公式情報でもABS樹脂を使用し、STマーク基準に合格した安全面が強調されています。",
+      "メーカー公式ではABS樹脂製と案内され、国内で販売する同社のおもちゃにはSTマークの表示があるとしています。",
       "何でも口に入れてしまう時期だからこそ、安全と衛生面を両立した設計は安心に繋がります。"
     ],
     "gift_appeal": [
@@ -102,7 +102,9 @@
       "熱湯消毒や食洗機は不可"
     ],
     "target_age": "2ヶ月以上",
-    "certifications": [],
+    "certifications": [
+      "ST"
+    ],
     "edu_domains": [
       "運動",
       "想像"
@@ -194,6 +196,16 @@
       "author": "メーカー公式/販売ページ",
       "conflict_of_interest": "possible",
       "notes": "安全基準:STマークと明記"
+    },
+    {
+      "id": "src-toyroyal-faq",
+      "name": "トイローヤル公式 / よくあるご質問",
+      "url": "https://www.toyroyal.co.jp/faq",
+      "tier": "high",
+      "evidence_type": "primary",
+      "author": "メーカー公式",
+      "conflict_of_interest": "possible",
+      "notes": "日本国内で販売する同社のおもちゃはSTマークの表示のある製品だと記載。"
     }
   ],
   "claims": [
@@ -221,14 +233,15 @@
       "notes": "複数の購入者レビューで音が評価されている"
     },
     {
-      "claim": "販売ページに、安全基準としてSTマークが記載されている",
+      "claim": "メーカー公式のよくあるご質問に、日本国内で販売する同社のおもちゃにはSTマークの表示があると記載されている",
       "category": "safety",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-6"
+        "src-6",
+        "src-toyroyal-faq"
       ],
       "cross_checked": false,
-      "notes": "公式情報に基づく"
+      "notes": "メーカー公式のよくあるご質問の記載。"
     },
     {
       "claim": "熱湯消毒や食洗機は使用できない",
