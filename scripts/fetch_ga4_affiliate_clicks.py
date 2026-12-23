@@ -44,6 +44,7 @@ import logging
 import os
 import pathlib
 import sys
+import urllib.parse
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable
 
@@ -91,7 +92,9 @@ EVENT_DIMS = ["date", "pagePath", "eventName"]
 EVENT_KEYS = {"date": "date", "pagePath": "pagePath", "eventName": "eventName"}
 
 # navi-brain#213: hugo/assets/js/nav_click.js が送るイベント。内訳は slot に載る。
-NAV_EVENTS = ("nav_click", "home_section_view")
+# video_play は hugo/assets/js/yt_inline.js が送る (slot = article / compare / source)。形が同じなので
+# 同じ問い合わせで取る。
+NAV_EVENTS = ("nav_click", "home_section_view", "video_play")
 NAV_DIMS = ["date", "pagePath", "eventName", "customEvent:slot"]
 NAV_KEYS = {"date": "date", "pagePath": "pagePath", "eventName": "eventName",
             "customEvent:slot": "slot"}
@@ -111,6 +114,15 @@ XMAS_REF_EVENT = "affiliate_click_from_xmas"
 XMAS_REF_PREFIX = f"https://{NAVI_HOST}/xmas-"
 XMAS_REF_DIMS = ["date", "pagePath", "pageReferrer"]
 XMAS_REF_KEYS = {"date": "date", "pagePath": "pagePath", "pageReferrer": "referrer"}
+
+# 家族で遊べるゲーム (/family-games/) を、どこから開いたか。page_view を pageReferrer で分ける。
+# サイトの外の URL は持ち出さず、navi の中のパスか EXTERNAL_REF / NO_REF のどれかにする。
+GAMES_PATH = "/family-games/"
+GAMES_REF_EVENT = "page_view_games_ref"
+GAMES_REF_DIMS = XMAS_REF_DIMS
+GAMES_REF_KEYS = XMAS_REF_KEYS
+EXTERNAL_REF = "external"
+NO_REF = "none"
 
 
 # ---------------------------------------------------------------- 純粋関数
@@ -257,6 +269,28 @@ def xmas_ref_filter():
     return _navi_jp(_string_filter("eventName", CLICK_EVENT), ref)
 
 
+def games_ref_filter():
+    """navi・日本・/family-games/ の page_view。"""
+    return _navi_jp(_string_filter("eventName", "page_view"),
+                    _string_filter("pagePath", GAMES_PATH))
+
+
+def games_ref_rows(rows: Iterable[dict]) -> list[dict]:
+    """参照元を navi の中のパス・EXTERNAL_REF・NO_REF にし、GAMES_REF_EVENT の行にする。同じキーは足す。"""
+    agg: dict[tuple[str, str], int] = {}
+    for r in rows:
+        url = str(r.get("referrer") or "")
+        if url in ("", "(not set)"):
+            ref = NO_REF
+        else:
+            u = urllib.parse.urlsplit(url)
+            ref = (u.path or "/") if u.hostname == NAVI_HOST else EXTERNAL_REF
+        k = (r.get("date", ""), ref)
+        agg[k] = agg.get(k, 0) + int(r.get("eventCount", 0))
+    return [{"date": d, "pagePath": GAMES_PATH, "referrer": ref, "eventName": GAMES_REF_EVENT,
+             "eventCount": n} for (d, ref), n in sorted(agg.items())]
+
+
 def referrer_path(url: str) -> str | None:
     """navi のクリスマスページの URL をパス (/xmas-age-3/ 等) にする。それ以外は None。
 
@@ -368,12 +402,22 @@ def fetch(client, property_id: str, start: date, end: date, *,
         all_rows = [{**r, "eventName": ALL_PREFIX + r["eventName"]} for r in raw_all]
     except Exception as e:  # noqa: BLE001
         all_rows, w6 = [], [f"取得に失敗 ({type(e).__name__})。この表だけ欠ける"]
+    # 7 本目: /family-games/ の入り口。落ちても他の結果は捨てない
+    games_ref: list[dict] = []
+    w7: list[str] = []
+    try:
+        raw_games, w7 = run_paged(client, property_id, start, end, GAMES_REF_DIMS, GAMES_REF_KEYS,
+                                  games_ref_filter(), page_size=page_size)
+        games_ref = games_ref_rows(raw_games)
+    except Exception as e:  # noqa: BLE001
+        games_ref, w7 = [], [f"取得に失敗 ({type(e).__name__})。この表だけ欠ける"]
     warnings = list(dict.fromkeys(
         [f"クリックの取得: {w}" for w in w1] + [f"イベントの取得: {w}" for w in w2]
         + [f"サイト内の移動の取得: {w}" for w in w3]
         + [f"記事のセクションの取得: {w}" for w in w4]
         + [f"クリスマスページ経由の取得: {w}" for w in w5]
-        + [f"全ての国の取得: {w}" for w in w6]))
+        + [f"全ての国の取得: {w}" for w in w6]
+        + [f"家族で遊べるゲームの入り口の取得: {w}" for w in w7]))
     return {
         "meta": {
             "fetched_at": datetime.now(timezone.utc).isoformat(),
@@ -387,6 +431,7 @@ def fetch(client, property_id: str, start: date, end: date, *,
         "article": article,
         "xmas_ref": xmas_ref,
         "all_countries": all_rows,
+        "games_ref": games_ref,
     }
 
 
@@ -458,7 +503,7 @@ def main(argv: list[str] | None = None) -> int:
     write_jsonl(pathlib.Path(args.out),
                 result["clicks"] + result["events"] + result.get("nav", [])
                 + result.get("article", []) + result.get("xmas_ref", [])
-                + result.get("all_countries", []))
+                + result.get("all_countries", []) + result.get("games_ref", []))
     if args.meta_out:
         write_json(pathlib.Path(args.meta_out), result["meta"])
     in_actions = os.environ.get("GITHUB_ACTIONS") == "true"

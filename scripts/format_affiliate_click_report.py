@@ -20,6 +20,8 @@ Actions のログ・job summary には出さない (workflow 23 の冒頭を参�
   (n) マグネットブロック (/magnet-blocks/) の押された位置と、記事へ・店へ (navi-brain#218)
   (k) 記事のセクション (H2) の到達と、購入クリックの直前のセクション (navi-brain#165 R0)
   (l) クリスマスページから直接進んだページでの購入クリック (navi-brain#169 対策 5。(h) の直後に出す)
+  (p) 動画の再生 (video_play) のページ種類 × 位置
+  (q) 家族で遊べるゲームを、どこから開いたか ((i) の直後に出す)
 (o) 全ての国と日本の page_view・購入クリックの比較 (navi-brain#281。(a) の前に出す)
 
 (o) 以外は日本からのアクセスだけで数える (絞るのは fetch 側)。
@@ -45,7 +47,15 @@ BUY_BOX_LAUNCH = date(2026, 11, 13)
 
 # navi-brain#213: hugo/assets/js/nav_click.js が送るイベント (fetch 側の NAV_EVENTS と同じ)。
 # 行は eventName を持つので、イベントの行と明示的に分ける (購入クリックに混ぜない)。
-NAV_EVENTS = ("nav_click", "home_section_view")
+# video_play は hugo/assets/js/yt_inline.js が送る。
+VIDEO_EVENT = "video_play"
+NAV_EVENTS = ("nav_click", "home_section_view", VIDEO_EVENT)
+VIDEO_SLOTS = (("article", "記事の関連動画 (2 本目以降)"), ("source", "出典の欄の動画"),
+               ("compare", "比較ページの動画"))
+# fetch 側の GAMES_REF_EVENT・EXTERNAL_REF・NO_REF と同じ。本物のイベントではなく、fetch が付ける印
+GAMES_REF_EVENT = "page_view_games_ref"
+EXTERNAL_REF = "external"
+NO_REF = "none"
 # navi-brain#165 R0: hugo/assets/js/article_section.js が送るイベント (fetch 側の ARTICLE_EVENTS と同じ)。
 # 行は pagePath を持たない (記事全体で数える)。load_rows では nav の行に入れる。
 ARTICLE_EVENTS = ("article_section_view", "article_click_section")
@@ -648,6 +658,46 @@ def table_games(clicks, events, nav, *, path=GAMES_PATH, nav_slots=GAMES_NAV_SLO
     return out
 
 
+def table_games_entry(events, top: int = 15) -> list[str]:
+    """(q) /family-games/ の page_view を、1 つ前のページごとに数える。"""
+    by_ref: dict[str, int] = defaultdict(int)
+    for r in events:
+        if r.get("eventName") == GAMES_REF_EVENT:
+            by_ref[r.get("referrer", "")] += int(r.get("eventCount", 0))
+    if not by_ref:
+        return ["(データなし。取得の失敗を含む)"]
+    total = sum(by_ref.values())
+    outside = {EXTERNAL_REF: "サイトの外 (検索・SNS など)", NO_REF: "参照元なし (直接・アプリなど)"}
+    inside = sorted(((p, n) for p, n in by_ref.items() if p not in outside), key=lambda kv: (-kv[1], kv[0]))
+    rows = [[label, by_ref.get(k, 0), _rate(by_ref.get(k, 0), total)] for k, label in outside.items()]
+    n_in = sum(n for _, n in inside)
+    rows.append(["サイトの中 (下はその内訳)", n_in, _rate(n_in, total)])
+    rows += [[f"`{p}`", n, _rate(n, total)] for p, n in inside[:top]]
+    rest = sum(n for _, n in inside[top:])
+    if rest:
+        rows.append(["そのほかのページ", rest, _rate(rest, total)])
+    return _table(["1 つ前のページ", "page_view", "割合"], rows)
+
+
+def table_videos(nav, events) -> list[str]:
+    """(p) 動画の再生。ページ種類 × 位置の件数と、同じ種類のページの page_view あたり。"""
+    counts: dict[tuple[str, str], int] = defaultdict(int)
+    for r in nav:
+        if r.get("eventName") == VIDEO_EVENT:
+            counts[(page_type(r.get("pagePath", "")), r.get("slot", ""))] += int(r.get("eventCount", 0))
+    if not counts:
+        return ["(video_play なし。取得の失敗を含む)"]
+    pv: dict[str, int] = defaultdict(int)
+    for r in events:
+        if r.get("eventName") == "page_view":
+            pv[page_type(r.get("pagePath", ""))] += int(r.get("eventCount", 0))
+    labels = dict(VIDEO_SLOTS)
+    rows = [[t, f"`{s}`", labels.get(s, ""), n, _rate(n, pv[t])]
+            for (t, s), n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+    rows.append(["**計**", "", "", sum(counts.values()), ""])
+    return _table(["ページの種類", "slot", "位置", "再生", "page_view あたり"], rows, align="lllrr")
+
+
 def _section_no(slot: str) -> int | None:
     """"h2:07" / "h2:07|buy-top" → 7。形が違えば None。"""
     head = (slot or "").split("|", 1)[0]
@@ -817,6 +867,8 @@ def build_report(clicks: list[dict], events: list[dict], meta: dict, *,
     out += table_xmas_referred(s_events, s_nav)
     out += ["", f"### (i) 家族で遊べるゲーム (`{GAMES_PATH}`)", ""]
     out += table_games(s_clicks, s_events, s_nav)
+    out += ["", f"### (q) `{GAMES_PATH}` をどこから開いたか", ""]
+    out += table_games_entry(s_events)
     out += ["", f"### (m) 体を動かす室内遊具 (`{INDOOR_PATH}`)", ""]
     out += table_games(s_clicks, s_events, s_nav, path=INDOOR_PATH, nav_slots=INDOOR_NAV_SLOTS,
                        cta_slots=INDOOR_CTA_SLOTS, to_article=INDOOR_TO_ARTICLE)
@@ -829,6 +881,10 @@ def build_report(clicks: list[dict], events: list[dict], meta: dict, *,
         out += article_type_report.table_article_types(s_clicks, s_events, s_start, end, repo_root)
     out += ["", "### (k) 記事のセクションの到達と購入クリックの直前のセクション", ""]
     out += table_article_sections(s_nav, s_events, s_clicks)
+    out += ["", "### (p) 動画の再生 (video_play)", "",
+            "押して再生を始めた数。記事の 1 本目の動画は YouTube の埋め込みなので入らない。"
+            "page_view あたりの分母は、動画の無いページも含む", ""]
+    out += table_videos(s_nav, s_events)
     out += ["", f"<sub>fetched_at: {meta.get('fetched_at', '')}</sub>", ""]
     return "\n".join(out)
 
