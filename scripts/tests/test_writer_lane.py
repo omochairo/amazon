@@ -1008,6 +1008,31 @@ def test_material_origins_skips_busy_and_keeps_existing_origin():
     assert [o["asin"] for o in out] == [A1, "B0DDDDDDD4"] and out[0]["pool"] == "cluster"
 
 
+def test_material_origins_drops_same_product_of_article_or_candidate(tmp_path):
+    """待っている間に別の色の記事ができた商品は戻さない (判定は戻すときにも通す)。"""
+    today = dt.date(2026, 11, 15)
+    entry = {"material_requested": "2026-11-13", "material_wait_until": "2026-11-14", "state": "writable"}
+    status = {A1: dict(entry), A2: dict(entry), A3: dict(entry)}
+    for a in (A1, A2, A3):
+        (tmp_path / a).mkdir()
+        (tmp_path / a / "amazon.json").write_text("{}", encoding="utf-8")
+    origin = {"asin": "B0DDDDDDD4", "pool": "ranking"}
+    claimed = []
+
+    def checker():
+        def same(asin):  # A1 = 既存記事の色違い、A3 = A2 (この回で戻す) の色違い
+            return "X" if asin == A1 or (asin == A3 and A2 in claimed) else None
+        same.claim = claimed.append
+        return same
+
+    out = wl.material_origins(status, today, [origin], busy=set(), per_dir=str(tmp_path), checker=checker)
+    assert [o["asin"] for o in out] == [A2, "B0DDDDDDD4"]
+    assert claimed == ["B0DDDDDDD4", A2]
+    # 判定を作れないときは外さない
+    out = wl.material_origins(status, today, [origin], busy=set(), per_dir=str(tmp_path), checker=lambda: None)
+    assert [o["asin"] for o in out] == [A1, A2, A3, "B0DDDDDDD4"]
+
+
 def _fetch_env(results):
     calls = []
 

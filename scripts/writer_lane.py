@@ -1007,24 +1007,55 @@ def has_writer_material(asin, today=None):
     return experience_info(asin)[0] or voices_info(asin, today=today)
 
 
-def material_origins(status, today_d, origins, busy, per_dir="data/raw/per_asin"):
+def _same_product_checker():
+    """同じ商品の別出品を見分ける関数 (navi-brain#211 R0)。作れなければ None (外さない)。"""
+    try:
+        import same_product_guard
+        return same_product_guard.make_checker(
+            same_product_guard.build_index(), decider=same_product_guard.decider_from_env())
+    except Exception:  # noqa: BLE001 — 判定できなければ外さない (article_pick と同じ)
+        return None
+
+
+def material_origins(status, today_d, origins, busy, per_dir="data/raw/per_asin",
+                     checker=_same_product_checker):
     """素材の待ちが明けた商品を候補の先頭に戻す (#4841 B)。
 
     既に候補にあればその候補を先頭へ移す。無ければ見送ったときの出自で候補を作る。
     busy (記事がある・open PR・ロック・出典の状態が待ち・直近の出典不足・blocklist/quarantine・
     マージされずに close された直後) の商品は戻さない (書き直しは pick が拾う)。書きに行った商品は
     process が待ちの印を外すので、書き損じても翌日また先頭に戻ることはない。
+
+    候補に無い商品を戻すときは、既存記事・今の候補と同じ商品 (色違いなど) でないかを見る。
+    待っている間に別の色の記事ができることがあり、pick を通らないここだけ素通りしていた。
+    checker はその判定を作る関数 (戻す商品があるときだけ呼ぶ)。
     """
     ready = source_status.material_ready(status or {}, today_d)
     if not ready:
         return origins
     by_asin = {o["asin"]: o for o in origins}
     front = []
+    same_product = None
+    if any(a not in by_asin and a not in busy for a in ready):
+        same_product = checker()
+        claim = getattr(same_product, "claim", None)
+        if claim is not None:
+            for o in origins:
+                claim(o["asin"])
     for asin in ready:
         if asin in by_asin:
             front.append(by_asin.pop(asin))
         elif asin not in busy and os.path.exists(os.path.join(per_dir, asin, "amazon.json")):
             # 商品データの無い商品はプロンプトが組めない (build_jules_prompt が SystemExit)
+            if same_product is not None:
+                try:
+                    if same_product(asin):
+                        continue
+                    claim = getattr(same_product, "claim", None)
+                    if claim is not None:
+                        claim(asin)
+                except Exception:  # noqa: BLE001,S112 — 判定の失敗で止めない (fail-open)
+                    pass
             e = status.get(asin) or {}
             front.append({"asin": asin, "pool": e.get("material_pool") or "",
                           "source_keyword": e.get("material_source_keyword")})
