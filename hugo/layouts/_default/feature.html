@@ -33,6 +33,8 @@
 {{- /* navi-brain#216 案 A: 家族で遊べるゲーム (年齢別)。12/1〜1/15 (日本時間) だけお正月遊びの節を上に出す */ -}}
 {{- $gamesFull := and (eq $type "family-games") $data $data.items $data.games_page -}}
 {{- $oshogatsu := or (eq $month 12) (and (eq $month 1) (le $jst.Day 15)) -}}
+{{- /* navi-brain#218 T3: 工作・実験キットのページに、7〜8 月 (日本時間) だけ夏休みの自由研究の節を出す */ -}}
+{{- $craftSummer := and (eq $type "craft-science") (or (eq $month 7) (eq $month 8)) -}}
 {{- /* 年齢 hub・クリスマスのページから /family-games/ の同じ年齢帯へ (partials/games_links.html)。
        年齢 hub の 2 歳は 3 歳の帯 (2 歳から遊べる物を含む) と名前が合わないので送らない */ -}}
 {{- $gamesBand := index (dict "age-3" "age3" "age-4" "age4" "age-6" "school"
@@ -137,6 +139,7 @@
   {{ $content }}
   {{- /* テーマ hub の年齢・遊び方の節 (navi-brain#211)。age_sections / type_sections を持つのはテーマ hub だけ */ -}}
   {{- if and $data (not (hasPrefix $type "age-")) }}{{ partial "theme_sections.html" $data }}{{ end }}
+  {{- if and $craftSummer $data }}{{ partial "craft_summer.html" $data }}{{ end }}
   {{- end }}
   {{- /* navi-brain#211: キャラクター別の束ねページ。選び分け・比較表・年齢/シリーズ/遊び方の節 */ -}}
   {{- if and $isIP $data }}

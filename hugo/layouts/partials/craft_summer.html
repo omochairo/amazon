@@ -1,0 +1,29 @@
+{{- /*
+  craft_summer.html — 夏休みの自由研究の節 (navi-brain#218 T3)。feature.html が 7〜8 月 (日本時間) に、
+  /craft-science-toys/ のランキングの前で呼ぶ。入力は craft-science.json。
+  summer = 区分けごとの ASIN (build_category_hubs.craft_summer_groups)。名前・価格・年齢は items から引く。
+*/ -}}
+{{- $d := . -}}
+{{- $byAsin := dict -}}
+{{- range $d.items }}{{ $byAsin = merge $byAsin (dict .asin .) }}{{ end -}}
+{{- $s := $d.summer | default dict -}}
+{{- if or $s.experiment $s.craft }}
+<section class="games-oshogatsu" id="craft-summer" aria-labelledby="craft-summer-title">
+  <h2 id="craft-summer-title">夏休みの自由研究に使える工作キット・実験キット</h2>
+  <p class="games-oshogatsu-note">下のランキングから、自由研究に使いやすい形で分けました。変化を観察して記録したいなら実験キット、形に残る作品を提出したいなら工作キットが向いています。</p>
+  <p class="games-oshogatsu-note">まとめるときは、作る前に予想を書き、手順と結果を写真に撮り、気づいたことを書き残しておくと進めやすくなります。</p>
+  {{- range slice (dict "title" "実験キット（変化を観察する）" "asins" $s.experiment) (dict "title" "工作キット（作って仕上げる）" "asins" $s.craft) }}
+  {{- $title := .title }}
+  {{- with .asins }}
+  <h3>{{ $title }}</h3>
+  <ul style="padding-left: 1.3rem">
+    {{- range . }}
+    {{- with index $byAsin . }}
+    <li><a href="{{ .url_internal }}" data-nav-slot="craft-summer" style="text-decoration: underline">{{ .name }}</a>{{ $meta := slice }}{{ with .age_min_months }}{{ $meta = $meta | append (print (partial "age_label.html" (int .))) }}{{ end }}{{ with .best_price }}{{ $meta = $meta | append (printf "¥%s" (lang.FormatNumberCustom 0 .)) }}{{ end }}{{ with $meta }}（{{ delimit . "・" }}）{{ end }}</li>
+    {{- end }}
+    {{- end }}
+  </ul>
+  {{- end }}
+  {{- end }}
+</section>
+{{- end }}
