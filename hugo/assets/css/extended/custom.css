@@ -8846,6 +8846,8 @@ a.sale-notice-main::after {
 .post-content table.xmas-compare .xmas-compare-link { display: flex; flex-direction: column; gap: .3rem; }
 .post-content table.xmas-compare .xmas-compare-head { display: flex; align-items: center; gap: .35rem; }
 .post-content table.xmas-compare .xmas-compare-head img { width: 56px; height: 56px; object-fit: contain; border-radius: 6px; background: #fff; margin: 0; }
+/* 比較表の一言ラベル (scripts/table_labels.py) */
+.post-content table.xmas-compare .ip-badges { display: flex; margin: .3rem 0 0; }
 .post-content table.xmas-compare .xmas-compare-age { display: inline-block; margin-top: .3rem; padding: .05rem .45rem; border-radius: 999px; font-size: .72rem; font-weight: 700; background: var(--code-bg); color: var(--primary); white-space: nowrap; }
 
 /* 家族で遊べるゲーム (年齢別) /family-games/ (navi-brain#216)。カード・表・結論はクリスマスページの xmas-* を共用 */

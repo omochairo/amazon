@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import table_labels  # noqa: E402
 import xmas_page  # noqa: E402
 from xmas_page import PlayType  # noqa: E402
 
@@ -32,6 +33,21 @@ BUDGET_MAX = 10000    # クリスマスページと同じ上限
 MAX_PER_BRAND = 2
 KIND_CAP = 4          # 年齢帯の中で 1 つの種類はここまで (12 件の 3 分の 1)
 MAX_AGE_MONTHS = 156  # 13 歳以上向け (大人のゲーム) は出さない
+
+
+def _most_players(row: dict[str, Any]) -> float | None:
+    """遊べる人数の上限。「何人でも」「2人以上」は上限が分からないので無限大 (ラベルは付けない)。"""
+    p = row["game"]["players"]
+    if not p:
+        return None
+    return float("inf") if p["max"] is None else p["max"]
+
+
+# 比較表の一言ラベル。対象年齢は帯の中でほぼそろうので入れない
+TABLE_LABELS = (
+    table_labels.PRICE,
+    table_labels.Metric("いちばん大人数で遊べる", _most_players, skip=lambda r: r["game"]["players"]["max"] is None),
+)
 
 # 年齢帯。1 商品は対象年齢の下限で 1 つの帯にだけ入る (年齢 hub と同じ考え方。帯どうしで同じ商品を並べない)。
 # lo / phrase は順位の理由 (xmas_page._age_phrase) に渡す。3 歳の帯は 2 歳からの物も入れる。
@@ -531,6 +547,7 @@ def build_payload(records, raw_index: dict[str, dict[str, Any]], mm_index: dict[
             entry["band"] = band["key"]
             entry["band_label"] = band["label"]
             entries.append(entry)
+        table_labels.add_labels(entries[-len(items):], TABLE_LABELS)
         bands_out.append({"key": band["key"], "label": band["label"], "count": len(items),
                           "picks": extra["picks"], "type_counts": extra["type_counts"],
                           "median_price": extra["median_price"], "price_min": extra["price_min"],
