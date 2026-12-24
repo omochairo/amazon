@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import table_labels  # noqa: E402
 import xmas_page  # noqa: E402
 from xmas_page import PlayType  # noqa: E402
 
@@ -30,6 +31,13 @@ PAGE_URL = "/indoor-play/"
 MAX_PER_KIND = 12
 MIN_PER_KIND = 2      # 1 件では比べられない
 MIN_ITEMS = 12        # ページ全体でこれに届かなければ出さない (#218 で決めた件数)
+
+# 比較表の一言ラベル
+TABLE_LABELS = (
+    table_labels.PRICE,
+    table_labels.Metric("耐荷重がいちばん大きい", lambda r: r["indoor"]["load_kg"]),
+    table_labels.AGE,
+)
 
 # 遊具の種類。上から順に見て、最初に当たった種類にする。
 #   - ソフトブロックの滑り台は「すべり台」より先 (布とウレタンの組み合わせ遊具で、比べる相手が違う)
@@ -305,6 +313,7 @@ def build_payload(records, raw_index: dict[str, dict[str, Any]], mm_index: dict[
                                "size": size_of(raw, item) or ("1畳に収まる" if _one_tatami(raw, item) else None),
                                "foldable": foldable(raw, item)}
             entries.append(entry)
+        table_labels.add_labels(entries[-len(items):], TABLE_LABELS)
         kinds_out.append({"key": key, "emoji": kind.emoji, "label": kind.label, "count": len(items),
                           "median_price": extra["median_price"], "price_min": extra["price_min"],
                           "price_max": extra["price_max"]})
