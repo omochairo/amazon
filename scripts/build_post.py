@@ -3666,7 +3666,11 @@ def _apply_story(data: dict[str, Any]) -> None:
     product = data.get("product")
     if not isinstance(story, dict) or not story.get("sections") or not isinstance(product, dict):
         return
-    data["story_md"] = article_story.to_markdown(story, str(product.get("name") or ""))
+    name = str(product.get("name") or "")
+    # 最初の 1 節 (検索した人への答え) と残りは、ページの別の場所に出す (post.md.j2)
+    data["story_lead_md"] = article_story.to_markdown({"sections": story["sections"][:1]}, name)
+    data["story_rest_md"] = article_story.to_markdown({"sections": story["sections"][1:]}, name)
+    data["story_md"] = article_story.to_markdown(story, name)
     data["narrative"] = {}
     if data.get("price_body_stale") and not _body_has_price(data):
         data["price_body_stale"] = False  # story の値段は日付つき (article_story が検査) なので、注記は要らない

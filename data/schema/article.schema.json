@@ -57,7 +57,7 @@
     },
     "story": {
       "type": "object",
-      "description": "読み物の本文 (navi-brain#287)。ある記事では build_post が narrative の代わりにページの先頭へ出す。中身の検査は scripts/article_story.py。",
+      "description": "読み物の本文 (navi-brain#287)。ある記事では build_post が narrative の代わりに出す。最初の 1 節は価格の欄のとなり、残りは価格の欄と画像の後に出る。中身の検査は scripts/article_story.py。",
       "required": ["title", "sections"],
       "properties": {
         "title": { "type": "string", "minLength": 5 },

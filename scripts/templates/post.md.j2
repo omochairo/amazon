@@ -108,10 +108,12 @@
     この印を目次に置き換える (印が無いページは従来どおり本文の前に出す)。 -#}
 <div class="toc-slot"></div>
 
-{# navi-brain#287: 読み物の本文。ある記事では build_post._apply_story が narrative を空にするので、
+{# navi-brain#287: 読み物の本文 (story)。ある記事では build_post._apply_story が narrative を空にするので、
     下の narrative の各節 (選び方・選ばれている理由・遊ばれ方・安全・贈り物・まとめ) は出ない。
-    記事の中盤まで読まれることは少ないので、価格・点数の欄より先に出す。 -#}
-{% if story_md %}{{ story_md }}
+    後ろの節ほど読まれず、価格の欄は買う判断に使われるので、価格の欄より前に出すのは最初の 1 節
+    (検索した人への答え) だけ。それも #1980 で価格の欄を後ろに回すページに限る。
+    ほかのページは価格の欄が先のまま。残りの節は、価格の欄と画像の後に出す。 -#}
+{% if story_md and cta_layout == 'informational' %}{{ story_lead_md }}
 
 {% endif %}{% if narrative.lead %}{{ narrative.lead }}{% endif %}
 
@@ -211,11 +213,35 @@
 {% endfor %}</div></div></section>
 {% endif %}
 {%- endset -%}
+{#- 画像の欄。story のある記事は本文の間 (価格の欄の後)、無い記事は従来の位置に出す。 -#}
+{%- set gallery_md -%}
+{% if product.images and product.images|length > 1 %}
+## <small>{{ product.name }}の</small>📸 関連画像情報
+
+{{ product.name }}の角度違いや使用イメージなど、Amazon掲載の追加画像をスライドショーでご紹介します。
+
+<div class="product-slideshow" data-autoplay="5000">
+<div class="slideshow-stage">{% for img in product.images[1:] %}<img src="{{ img }}" alt="{{ product.name }} 関連画像 {{ loop.index }}" loading="lazy" class="slide{% if loop.first %} active{% endif %}">{% endfor %}</div>
+<button type="button" class="slide-prev" aria-label="前の画像">‹</button>
+<button type="button" class="slide-next" aria-label="次の画像">›</button>
+<div class="slide-thumbs">{% for img in product.images[1:] %}<button type="button" class="slide-thumb{% if loop.first %} active{% endif %}" data-idx="{{ loop.index0 }}" aria-label="{{ loop.index }}枚目"><img src="{{ img }}" alt="{{ product.name }} サムネイル {{ loop.index }}" loading="lazy"></button>{% endfor %}</div>
+<div class="slide-counter"><span class="slide-current">1</span> / {{ product.images[1:]|length }}</div>
+</div>
+{% endif %}
+{%- endset -%}
 {#- #1980: A-7 query intent (commercial/informational) で購入 CTA (価格比較+Keepa) の
    掲載位置を切替。cta_layout 未設定 (大多数のページ) はここに従来どおり即出し、
    informational のみ後段 (💭 レビュー傾向の分析の後) に遅延する。 -#}
-{%- if cta_layout != 'informational' -%}
+{%- if cta_layout != 'informational' or story_md -%}
 {{ price_comparison_md }}
+{%- endif %}
+{%- if story_md %}
+
+{% if cta_layout != 'informational' %}{{ story_lead_md }}
+
+{% endif %}{{ gallery_md }}
+
+{{ story_rest_md }}
 {%- endif %}
 
 ## <small>{{ product.name }}の</small>🌟 知育スコアの内訳
@@ -301,23 +327,11 @@
 {% endif %}
 
 {#- #1980: informational 意図ページはここ (レビュー傾向の分析の後) まで購入 CTA を遅延。 -#}
-{%- if cta_layout == 'informational' -%}
+{%- if cta_layout == 'informational' and not story_md -%}
 {{ price_comparison_md }}
 {%- endif %}
 
-{% if product.images and product.images|length > 1 %}
-## <small>{{ product.name }}の</small>📸 関連画像情報
-
-{{ product.name }}の角度違いや使用イメージなど、Amazon掲載の追加画像をスライドショーでご紹介します。
-
-<div class="product-slideshow" data-autoplay="5000">
-<div class="slideshow-stage">{% for img in product.images[1:] %}<img src="{{ img }}" alt="{{ product.name }} 関連画像 {{ loop.index }}" loading="lazy" class="slide{% if loop.first %} active{% endif %}">{% endfor %}</div>
-<button type="button" class="slide-prev" aria-label="前の画像">‹</button>
-<button type="button" class="slide-next" aria-label="次の画像">›</button>
-<div class="slide-thumbs">{% for img in product.images[1:] %}<button type="button" class="slide-thumb{% if loop.first %} active{% endif %}" data-idx="{{ loop.index0 }}" aria-label="{{ loop.index }}枚目"><img src="{{ img }}" alt="{{ product.name }} サムネイル {{ loop.index }}" loading="lazy"></button>{% endfor %}</div>
-<div class="slide-counter"><span class="slide-current">1</span> / {{ product.images[1:]|length }}</div>
-</div>
-{% endif %}
+{% if not story_md %}{{ gallery_md }}{% endif %}
 
 {% if competitive_analysis %}
 ## <small>{{ product.name }}と</small>🆚 似た商品との比較
