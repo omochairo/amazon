@@ -1,8 +1,8 @@
 // tests/js/bot_mark.test.mjs — hugo/layouts/partials/extend_head.html の bot-mark 区間の単体テスト
 //
-// スマホを名乗る自動アクセスに GA4 の traffic_type = bot を付ける判定。
+// 自動アクセスに GA4 の traffic_type = bot を付ける判定。
 // 固定する不変条件:
-//   A. 画面 375x812 (縦横どちらも) かつ言語に日本語が無いときだけ目印を付ける
+//   A. 画面 375x812 / 600x800 (縦横どちらも) かつ言語に日本語が無いときだけ目印を付ける
 //   B. 目印は config より前に dataLayer に入る (自動の page_view にも載る)
 //   C. 日本語 (ja / ja-XX、大文字も) が 1 つでもある・言語が取れない・画面が違う ときは付けない
 //   D. 例外を出さない
@@ -43,7 +43,8 @@ function run(nav, screen) {
 const EN = { language: "en-US", languages: ["en-US", "en"] };
 
 test("A/B: ボットは config より前に traffic_type = bot", () => {
-  for (const sc of [{ width: 375, height: 812 }, { width: 812, height: 375 }]) {
+  for (const sc of [{ width: 375, height: 812 }, { width: 812, height: 375 },
+    { width: 800, height: 600 }, { width: 600, height: 800 }]) {
     const r = run(EN, sc);
     assert.equal(r.mark, 1);
     const set = r.dl.findIndex((a) => a[0] === "set");
@@ -60,6 +61,11 @@ test("C: 人には付けない", () => {
     [EN, { width: 390, height: 844 }],
     [{ language: "", languages: [] }, { width: 375, height: 812 }],
     [{}, {}],
+    [EN, {}],
+    [{ language: "ja", languages: ["ja"] }, { width: 800, height: 600 }],
+    [EN, { width: 1280, height: 800 }],
+    [EN, { width: 375, height: 600 }],
+    [EN, { width: 800, height: 812 }],
     [{ language: "ja_JP" }, { width: 375, height: 812 }],
     [{ languages: [" ja "] }, { width: 375, height: 812 }],
   ];
