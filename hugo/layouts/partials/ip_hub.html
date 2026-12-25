@@ -20,7 +20,8 @@
 
 {{- /* 部品 1: 観点別の 1 位。1 位が 3 件を超えて並ぶ観点 (安全性・コスパに多い) は ip_hubs が出さない */ -}}
 {{- /* 1 観点だけでは「観点別」の節にならない (たまごっちは長く遊べるだけ)。そのときはバッジだけ出す */ -}}
-{{- if ge (len ($d.axis_best | default slice)) 2 }}{{ with $d.axis_best }}
+{{- $showBest := ge (len ($d.axis_best | default slice)) 2 -}}
+{{- if $showBest }}{{ with $d.axis_best }}
 <section class="ip-section ip-best" aria-labelledby="ip-best-title">
   <h2 id="ip-best-title">観点別のいちばん</h2>
   <p class="ip-note"><a href="/about-score/">知育スコア</a>の観点ごとに、このページの {{ (index . 0).of }} 商品で最も高いものです。</p>
@@ -50,9 +51,11 @@
 <section class="ip-section ip-choose" aria-labelledby="ip-choose-title">
   <h2 id="ip-choose-title">どれを選ぶ？ こんな子にはこれ</h2>
   <ol class="ip-choose-list">
-    {{- range . }}
+    {{- /* 「観点別のいちばん」が無いページは、この節の先頭の画像がスマホの最初の画面に入り LCP になる (#14233)。
+          その 1 枚だけ優先して読む。節があるページでは画面の外なので lazy のまま */ -}}
+    {{- range $i, $_ := . }}
     <li class="ip-choose-item" data-asin="{{ .asin }}">
-      <a class="ip-choose-thumb" href="{{ .url_internal }}" aria-hidden="true" tabindex="-1">{{ with .image }}<img src="{{ . }}" alt="" loading="lazy" decoding="async" width="96" height="96">{{ end }}</a>
+      <a class="ip-choose-thumb" href="{{ .url_internal }}" aria-hidden="true" tabindex="-1">{{ with .image }}<img src="{{ . }}" alt=""{{ if and (eq $i 0) (not $showBest) }} fetchpriority="high"{{ else }} loading="lazy"{{ end }} decoding="async" width="96" height="96">{{ end }}</a>
       <div class="ip-choose-body">
         <p class="ip-choose-when">{{ .when }}</p>
         <p class="ip-choose-name"><a href="{{ .url_internal }}">{{ .name }}</a>{{ partial "ip_badges.html" .badges }}</p>
