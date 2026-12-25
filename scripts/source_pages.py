@@ -36,6 +36,9 @@ _UA = (
 _SCRIPT_RE = re.compile(r"<(script|style|noscript|template)[^>]*>.*?</\1>", re.DOTALL | re.IGNORECASE)
 _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
+# 本文に NUL などの制御文字が 1 つでもあると、書き手 (agy) の read_file がプロンプト全体をバイナリと
+# 見なして読めず、記事が書けない (2026-12-07〜12-25 に 4 商品)。改行・タブは _WS_RE が空白にする
+_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 # DNS で引けない (requests は NameResolutionError / getaddrinfo の文言で包む)
 _DNS_FAIL_RE = re.compile(
     r"NameResolutionError|Name or service not known|getaddrinfo failed|"
@@ -114,7 +117,7 @@ def looks_like_shop(raw_html: str, text: str) -> bool:
 def html_to_text(raw: str) -> str:
     raw = _SCRIPT_RE.sub(" ", raw)
     text = _TAG_RE.sub(" ", raw)
-    return _WS_RE.sub(" ", html.unescape(text)).strip()
+    return _WS_RE.sub(" ", _CTRL_RE.sub("", html.unescape(text))).strip()
 
 
 def classify_exception(exc: BaseException) -> str:
