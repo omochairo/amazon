@@ -331,7 +331,10 @@ def pick(env, rows, state_dir, run_id, forced, max_rewrites=0, exclude=()):
     rewrite_ledger に記録する。印の無い既存記事は選ばない (元の title が記録されないため)。
     """
     if forced:
-        return [{"asin": a, "pool": "", "source_keyword": None} for a in forced]
+        import picture_book_trial as pbt  # navi-brain#278: 試しの本は台帳に pool を残し、記事のある本は書かない
+        todo = set(pbt.without_article())
+        return [{"asin": a, "pool": pbt.POOL if pbt.is_trial(a) else "", "source_keyword": None}
+                for a in forced if not pbt.is_trial(a) or a in todo]
     existing = article_asins()
     pending = set()
     if max_rewrites > 0:
@@ -1629,7 +1632,9 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if args.cmd == "run":
         if args.asin:
-            bad = [a for a in args.asin if not re.fullmatch(r"B0[A-Z0-9]{8}", a)]
+            import picture_book_trial
+            bad = [a for a in args.asin
+                   if not re.fullmatch(r"B0[A-Z0-9]{8}", a) and not picture_book_trial.is_trial(a)]
             if bad:
                 ap.error(f"bad ASIN: {bad}")
         return cmd_run(args, Env(repo_slug=args.repo_slug))

@@ -77,6 +77,18 @@ def is_boundary_book_title(title) -> bool:
             and not BOUNDARY_BOOK_EXCLUDE_RE.search(title))
 
 
+def is_trial_picture_book(asin) -> bool:
+    """紙の絵本の試し (navi-brain#278) の本か。root は「本」なので、一覧の本だけを通す。"""
+    try:
+        try:
+            import picture_book_trial
+        except ImportError:  # pragma: no cover - repo root から import された場合
+            from scripts import picture_book_trial  # type: ignore[no-redef]
+        return picture_book_trial.is_trial(asin)
+    except Exception:  # noqa: BLE001 — 読めなければ通さない (従来どおり)
+        return False
+
+
 def is_non_target_title(title) -> bool:
     """商品名が知育玩具でない種類 (NON_TARGET_TITLE_RE) を指すか。"""
     return isinstance(title, str) and bool(NON_TARGET_TITLE_RE.search(title))
@@ -90,7 +102,7 @@ def classify_genre(browse_nodes, asin=None, title=None):
         verdict: "pass" | "flag" | "indeterminate"
         category_nodes: 判定に使った実カテゴリノードのリスト (indeterminate なら [])
 
-    - asin が ALLOWED_ASINS にあれば無条件 "pass"
+    - asin が ALLOWED_ASINS か紙の絵本の試し (navi-brain#278) にあれば無条件 "pass"
     - root が null のノードは判定不能として無視する (2026-07-08 の
       browseNodes.ancestor resource 追加より前の snapshot は全ノード root=null)
     - STORE_NODE_IDS は実カテゴリではないので除外
@@ -101,7 +113,7 @@ def classify_genre(browse_nodes, asin=None, title=None):
     """
     rooted = [nd for nd in (browse_nodes or []) if isinstance(nd, dict) and nd.get("root")]
     cat = [nd for nd in rooted if nd.get("id") not in STORE_NODE_IDS]
-    if asin and asin in ALLOWED_ASINS:
+    if asin and (asin in ALLOWED_ASINS or is_trial_picture_book(asin)):
         return "pass", cat
     if not cat:
         return "indeterminate", []
