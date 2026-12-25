@@ -153,3 +153,20 @@ def test_lock_release_reads_isbn_from_branch(yml, ref):
     pat = re.search(r"sed -nE 's/(\^add-article-[^/]+)/", src, re.IGNORECASE).group(1)
     assert re.match(pat, ref).group(1) == ref.split("-")[2]
     assert not re.match(pat, "add-article-B0ABCDEFGH-k8w-1")
+
+
+def test_trial_books_are_typed_as_picture_book():
+    # 種類が不明だと、値段が近いだけのおもちゃが比較カードに並ぶ。「くっついた」は工作に当たる
+    import toy_type
+    for a in pbt.asins():
+        assert toy_type.classify_article({"product": {"asin": a, "name": pbt._book(a)["title"]}}, None) == ["picture_book"]
+    assert toy_type.classify_article({"product": {"asin": "B0ABCDEFGH", "name": "ナーフ"}}, None) == ["action"]
+
+
+def test_prompt_has_no_control_characters(monkeypatch):
+    monkeypatch.setattr(bjp, "_paper_book_note", lambda a: "も\x00ちっこ\x7f")
+    try:
+        prompt = bjp.build_prompt(BOOK, today="2026-12-25", excerpts={})
+    except FileNotFoundError:
+        pytest.skip("jules/PROMPT_TEMPLATE.md が無い")
+    assert "も ちっこ" in prompt and "\x00" not in prompt and "\x7f" not in prompt

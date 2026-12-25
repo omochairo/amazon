@@ -156,4 +156,4 @@ def test_looks_like_shop_edge_cases_from_review():
 def test_html_to_text_drops_control_characters():
     # NUL が 1 つあると、書き手がプロンプト全体をバイナリと見なして読めない
     from source_pages import html_to_text
-    assert html_to_text("<p>も\x00ちっこ&#1;\x08\n\t日常</p>") == "もちっこ 日常"
+    assert html_to_text("<p>も\x00ちっこ&#1;\x08\n\t日常</p>") == "も ちっこ 日常"
