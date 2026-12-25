@@ -552,7 +552,7 @@ def fetch_for_asin(
     title = _product_title(asin, base)
     if not title:
         return {"asin": asin, "status": "skip_no_title", "sources": 0}
-    query = extract_search_keyword(title)
+    query = _picture_book_query(asin) or extract_search_keyword(title)
     if dry_run:
         return {"asin": asin, "status": "dry_run", "query": query, "sources": 0}
     out_path = base / asin / OUT_NAME
@@ -719,7 +719,33 @@ def _pickable_pool() -> list[str]:
     existing -= short
     # navi-brain#218 C4: まとめの予定表に当たる未記事の商品。01 の検索で入っても翌日には窓から落ちる
     cand |= {a for a, _ in _cluster_backlog(existing)}
+    # navi-brain#278: 紙の絵本の試し (一覧の本だけ)。商品データが入ってから集める
+    cand |= set(_picture_book_waiting())
     return sorted(cand - existing)
+
+
+def _picture_book_query(asin: str) -> str:
+    """紙の絵本の試し (navi-brain#278) の本なら「題 + 絵本」。それ以外は空文字。"""
+    try:
+        import picture_book_trial
+        return picture_book_trial.search_query(asin)
+    except Exception:  # noqa: BLE001 — 商品名から作る今までの検索語に戻る
+        return ""
+
+
+PICTURE_BOOK_MAX = 8  # 紙の絵本の試しに使う 1 回の上限 (月の枠をおもちゃの候補と分け合う)
+
+
+def _picture_book_waiting(base=None) -> list[str]:
+    """紙の絵本の試し (navi-brain#278) のうち、記事も出典のファイルも無く、商品データのある本。"""
+    try:
+        import picture_book_trial
+        base = pathlib.Path(base or PER_ASIN_DIR)
+        return [a for a in picture_book_trial.without_article()
+                if (base / a / "amazon.json").exists() and not (base / a / OUT_NAME).exists()][:PICTURE_BOOK_MAX]
+    except Exception as e:  # noqa: BLE001 — 本流は止めない
+        logger.warning("紙の絵本の試しを読めない — 足さない: %s", e)
+        return []
 
 
 _cluster_cache: dict = {}
@@ -787,6 +813,7 @@ def _waiting_priority() -> dict[str, int]:
     どちらも ``_pickable_pool`` と同じファイルから読む。読めなければ空 (本流は止めない)。
     """
     prio: dict[str, int] = {a: 1 for a in _article_short_asins()}
+    prio.update({a: 1 for a in _picture_book_waiting()})
     try:
         import rewrite_queue as _rq
         for a in _rq.eligible_rewrite_asins("data/articles"):

@@ -33,6 +33,10 @@ jobs:
           HEAD_UPPER=$(printf '%s' "$PR_HEAD_REF" | tr '[:lower:]' '[:upper:]')
           ASIN=$(printf '%s\n%s\n' "$PR_TITLE" "$HEAD_UPPER" | grep -oE 'B0[A-Z0-9]{8}' | head -1 || true)
           if [ -z "$ASIN" ]; then
+            # 紙の絵本 (navi-brain#278) の ASIN は ISBN-10 (05 と同じ)
+            ASIN=$(printf '%s' "$HEAD_UPPER" | sed -nE 's/^ADD-ARTICLE-([0-9]{9}[0-9X])-.*/\1/p')
+          fi
+          if [ -z "$ASIN" ]; then
             echo "PR title / branch has no ASIN; skipping"
             exit 0
           fi

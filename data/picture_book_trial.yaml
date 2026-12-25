@@ -1,0 +1,33 @@
+# 紙の絵本の試し (navi-brain#278・K の決定 2026-12-25)。25 冊だけ。大きくは増やさない。
+#
+# ここにある本だけを、記事レーンの手動指定 (writer_lane.py run --asin)・出典集め (34)・ジャンルの
+# 判定 (genre_gate) が通す。ふだんの自動の候補選びは今までどおり B0... の商品だけを見る。
+# asin は紙の本の Amazon の番号 (= ISBN-10)。題名と出版社は 2026-12-25 に openBD の書誌と一致を確かめた。
+# 選び方: omcha.jp に、その本を題にした記事が無いもの。0〜6 歳向けで、有名な順に偏らないように混ぜた。
+# authors は出典のページがその本の話かを確かめるのに使う (表紙の表記とよく使われる漢字の表記)。
+books:
+  - {asin: "4494001015", title: いないいないばあ, publisher: 童心社, authors: [松谷みよ子]}
+  - {asin: "4893094319", title: だるまさんが, publisher: ブロンズ新社, authors: [かがくいひろし]}
+  - {asin: "4799321102", title: もいもい, publisher: ディスカヴァー・トゥエンティワン, authors: [市原淳, 開一夫]}
+  - {asin: "4834002721", title: がたんごとんがたんごとん, publisher: 福音館書店, authors: [安西水丸]}
+  - {asin: "4834006875", title: おつきさまこんばんは, publisher: 福音館書店, authors: [林明子]}
+  - {asin: "4772101780", title: くっついた, publisher: こぐま社, authors: [三浦太郎]}
+  - {asin: "459106476X", title: ぴょーん, publisher: ポプラ社, authors: [まつおかたつひで, 松岡達英]}
+  - {asin: "4834008533", title: くだもの, publisher: 福音館書店, authors: [平山和子]}
+  - {asin: "4834008991", title: きんぎょがにげた, publisher: 福音館書店, authors: [五味太郎]}
+  - {asin: "4772100318", title: しろくまちゃんのほっとけーき, publisher: こぐま社, authors: [わかやまけん, 若山憲]}
+  - {asin: "4893252224", title: おべんとうバス, publisher: ひさかたチャイルド, authors: [真珠まりこ]}
+  - {asin: "4834002187", title: ねないこだれだ, publisher: 福音館書店, authors: [せなけいこ]}
+  - {asin: "489325250X", title: どうぞのいす, publisher: ひさかたチャイルド, authors: [香山美子, 柿本幸造]}
+  - {asin: "4591004651", title: ねずみくんのチョッキ, publisher: ポプラ社, authors: [なかえよしを, 上野紀子]}
+  - {asin: "4772100180", title: わたしのワンピース, publisher: こぐま社, authors: [にしまきかやこ, 西巻茅子]}
+  - {asin: "4323033494", title: へんしんトンネル, publisher: 金の星社, authors: [あきやまただし]}
+  - {asin: "4834000826", title: ぐりとぐら, publisher: 福音館書店, authors: [中川李枝子, なかがわりえこ]}
+  - {asin: "4041090601", title: パンどろぼう, publisher: KADOKAWA, authors: [柴田ケイコ]}
+  - {asin: "4097251384", title: 大ピンチずかん, publisher: 小学館, authors: [鈴木のりたけ]}
+  - {asin: "4893095625", title: りんごかもしれない, publisher: ブロンズ新社, authors: [ヨシタケシンスケ]}
+  - {asin: "4893096095", title: もうぬげない, publisher: ブロンズ新社, authors: [ヨシタケシンスケ]}
+  - {asin: "459276157X", title: ノラネコぐんだんパンこうじょう, publisher: 白泉社, authors: [工藤ノリコ]}
+  - {asin: "4834016293", title: そらまめくんのベッド, publisher: 福音館書店, authors: [なかやみわ]}
+  - {asin: "4834000621", title: おおきなかぶ, publisher: 福音館書店, authors: [内田莉莎子, 佐藤忠良]}
+  - {asin: "4834010171", title: めっきらもっきらどおんどん, publisher: 福音館書店, authors: [長谷川摂子, 降矢なな, ふりやなな]}
