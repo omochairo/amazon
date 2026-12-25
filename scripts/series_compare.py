@@ -475,6 +475,20 @@ def _extra_fact_texts(cfg: dict[str, Any]) -> list[str]:
     return [t for ef in cfg.get("extra_facts") or [] for t in ef.get("facts") or []]
 
 
+def is_extra(text: str, cfg: dict[str, Any]) -> bool:
+    """型ではない関連品 (別売りソフトなど) の商品名か。"""
+    ex = cfg.get("extras")
+    if not ex:
+        return False
+    t = _norm(text)
+    if not (re.search(_norm(cfg["require"]), t) and re.search(_norm(ex["pattern"]), t)):
+        return False
+    if ex.get("exclude") and re.search(_norm(ex["exclude"]), t):
+        return False  # ケース・互換品などはソフトとして並べない
+    # 型の名前に当たる物 (本体のセット) はソフトとして並べない
+    return not any(re.search(_norm(m["pattern"]), t) for m in cfg["models"])
+
+
 def _extras(cfg: dict[str, Any], records, raw_index, mm_index, per_asin_dir: Path) -> list[dict[str, Any]]:
     """型ではないが記事のある関連品 (別売りソフトなど)。シリーズの語と ``extras.pattern`` の両方に当たるもの。"""
     ex = cfg.get("extras")
@@ -485,13 +499,8 @@ def _extras(cfg: dict[str, Any], records, raw_index, mm_index, per_asin_dir: Pat
         raw = raw_index.get(r.asin)
         if not raw:
             continue
-        t = _norm(_full_name(r.asin, raw, per_asin_dir))
-        if not (re.search(_norm(cfg["require"]), t) and re.search(_norm(ex["pattern"]), t)):
+        if not is_extra(_full_name(r.asin, raw, per_asin_dir), cfg):
             continue
-        if ex.get("exclude") and re.search(_norm(ex["exclude"]), t):
-            continue  # ケース・互換品などはソフトとして並べない
-        if any(re.search(_norm(m["pattern"]), t) for m in cfg["models"]):
-            continue  # 型の名前に当たる物 (本体のセット) はソフトとして並べない
         e = _entry("", r, mm_index.get(r.asin))
         # 記事の短い名前 (「DREAM SWITCH 専用ソフト」) では見分けが付かないので、Amazon の題の型の語より後ろを出す
         full = _full_name(r.asin, raw, per_asin_dir)
@@ -595,11 +604,17 @@ def build_pages(records, raw_index, mm_index, out_hugo: Path, *, per_asin_dir: P
                 log.info("%s: %d models", key, payload["count"])
 
 
-def compare_url_for(name_full: str) -> dict[str, str] | None:
-    """商品名がどれかの比較ページの型に当たれば ``{"url", "label"}`` (記事ページ・ハブからのリンク用)。"""
+def compare_url_for(name_full: str) -> dict[str, Any] | None:
+    """商品名がどれかの比較ページの型に当たれば ``{"url", "label"}`` (記事ページからのリンク用)。
+
+    別売りソフトなど (``extras``) の記事なら ``"is_extra": True`` も付ける。型ではないので、
+    記事ページは「型の違い」でなく「本体の選び方」としてリンクを出す。
+    """
     for cfg in SERIES_COMPARE.values():
         if model_of(name_full, cfg):
             return {"url": cfg["url"], "label": cfg["label"]}
+        if is_extra(name_full, cfg):
+            return {"url": cfg["url"], "label": cfg["label"], "is_extra": True}
     return None
 
 

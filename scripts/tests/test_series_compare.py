@@ -121,6 +121,14 @@ def test_compare_url_for():
     assert sc.compare_url_for("アンパンマン おしゃべりパソコン") is None
 
 
+def test_compare_url_for_marks_software_as_extra():
+    soft = sc.compare_url_for("セガフェイブ DREAM SWITCH（ドリームスイッチ）専用ソフト それいけ！ アンパンマン おやすみシリーズ1")
+    assert soft["url"] == "/dreamswitch-hikaku/" and soft["is_extra"] is True
+    body = sc.compare_url_for("DREAM SWITCH (ドリームスイッチ) ベーシックセット")
+    assert body["url"] == "/dreamswitch-hikaku/" and not body.get("is_extra")
+    assert sc.compare_url_for("ドリームスイッチ 専用ソフト 収納ケース") is None
+
+
 def test_committed_narrative_passes_validate():
     path = os.path.join(os.path.dirname(__file__), "..", "..", "data", "series_compare", "cmp-kotobazukan.json")
     n = json.load(open(path, encoding="utf-8"))

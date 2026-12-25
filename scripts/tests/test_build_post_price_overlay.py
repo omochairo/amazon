@@ -23,8 +23,10 @@ import price_overlay  # type: ignore[import-not-found]  # noqa: E402
 from build_post import (  # type: ignore[import-not-found]  # noqa: E402
     _apply_amazon_unpriced,
     _apply_price_overlay,
+    _backfill_amazon_url,
     _attach_price_freshness,
     _recompute_best_price,
+    _resolve_buy_offer,
 )
 
 
@@ -247,6 +249,51 @@ class AmazonUnpricedTest(unittest.TestCase):
             data = _article(price=12685)
             data["product"]["prices"]["amazon"]["discontinued"] = True
             self.assertFalse(_apply_amazon_unpriced(data, root))
+
+
+class BackfillAmazonUrlTest(unittest.TestCase):
+    """navi-brain#211: 価格だけ出て「リンクなし」になる記事の Amazon URL を補う。"""
+
+    A = "B00000030"
+
+    def _run(self, *, url="", snap_url="https://www.amazon.co.jp/dp/B00000030/?tag=other-22",
+             tag="site-22", **amazon):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            if snap_url is not None:
+                (root / self.A).mkdir()
+                (root / self.A / "amazon.json").write_text(
+                    json.dumps({"asin": self.A, "item": {"asin": self.A, "url": snap_url}}), encoding="utf-8")
+            data = _article()
+            data["product"]["prices"]["amazon"].update(url=url, **amazon)
+            changed = _backfill_amazon_url(data, root, tag)
+            return changed, data["product"]["prices"]["amazon"]["url"]
+
+    def test_empty_url_is_filled_with_site_tag(self):
+        self.assertEqual(self._run(), (True, "https://www.amazon.co.jp/dp/B00000030/?tag=site-22"))
+
+    def test_search_flag_is_cleared_so_buy_button_can_use_it(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            (root / self.A).mkdir()
+            (root / self.A / "amazon.json").write_text(json.dumps(
+                {"item": {"url": "https://www.amazon.co.jp/dp/B00000030/"}}), encoding="utf-8")
+            data = _article()
+            data["product"]["prices"]["amazon"].update(url="", is_search=True)
+            _backfill_amazon_url(data, root, "site-22")
+            primary = _resolve_buy_offer(data)["primary"]
+        self.assertEqual((primary["site"], primary["kind"]), ("amazon", "cheapest"))
+
+    def test_existing_url_is_kept(self):
+        self.assertEqual(self._run(url="https://example.com/x"), (False, "https://example.com/x"))
+
+    def test_discontinued_stays_without_link(self):
+        self.assertEqual(self._run(discontinued=True), (False, ""))
+
+    def test_no_snapshot_or_other_product_is_noop(self):
+        self.assertEqual(self._run(snap_url=None), (False, ""))
+        self.assertEqual(self._run(snap_url=""), (False, ""))
+        self.assertEqual(self._run(snap_url="https://www.amazon.co.jp/dp/B0OTHER000/"), (False, ""))
 
 
 if __name__ == "__main__":
