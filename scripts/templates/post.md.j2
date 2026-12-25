@@ -359,7 +359,7 @@
    (同じブランドで商品名がよく似た公開記事)。価格・点数はビルド時の値。 -#}
 {#- navi-brain#211: 早見表 (型違いの記事) が無いページでも、型違いを比べるページがあればそこへ送る -#}
 {% macro series_compare_link() -%}
-<p class="series-siblings-lead"><a href="{{ series_compare.url }}">{{ series_compare.label | e }}の型の違いを詳しく比べる →</a></p>
+<p class="series-siblings-lead"><a href="{{ series_compare.url }}">{{ series_compare.label | e }}{% if series_compare.is_extra %}の本体はどれを選ぶ？型の違いを比べる{% else %}の型の違いを詳しく比べる{% endif %} →</a></p>
 {%- endmacro %}
 
 {% macro series_table() -%}
@@ -371,7 +371,7 @@
 {% for s in series_siblings %}<tr{% if s.is_self %} class="series-siblings-self"{% endif %}><td>{% if s.is_self %}<strong>{{ s.name | e }}</strong>（この商品）{% else %}<a href="{{ s.internal_url }}">{{ s.name | e }}</a>{% endif %}</td><td>{{ s.age_label or "—" }}</td><td>{% if s.price %}￥{{ "{:,}".format(s.price) }}{% else %}—{% endif %}</td><td>{% if s.score %}{{ s.score }}点{% else %}—{% endif %}</td></tr>
 {% endfor %}</tbody>
 </table>
-{% if series_compare %}<p class="series-siblings-lead"><a href="{{ series_compare.url }}">{{ series_compare.label | e }}の型の違いを詳しく比べる →</a></p>
+{% if series_compare %}<p class="series-siblings-lead"><a href="{{ series_compare.url }}">{{ series_compare.label | e }}{% if series_compare.is_extra %}の本体はどれを選ぶ？型の違いを比べる{% else %}の型の違いを詳しく比べる{% endif %} →</a></p>
 {% endif %}</div>
 {%- endmacro %}
 
@@ -391,7 +391,7 @@
 
 {{ series_table() }}
 {% elif series_compare %}
-## <small>{{ product.name }}と</small>🧭 ほかの型との違い
+## <small>{{ product.name }}と</small>🧭 {% if series_compare.is_extra %}本体の選び方{% else %}ほかの型との違い{% endif %}
 
 {{ series_compare_link() }}
 {% endif %}

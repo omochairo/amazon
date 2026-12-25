@@ -1236,6 +1236,9 @@ def _apply_price_inputs(
     _attach_price_freshness(data, per_asin_root)
     _attach_market_prices(data, rakuten_matched_index, yahoo_matched_index, shop_stale_cutoff)
     amazon_discontinued = _apply_amazon_discontinued(data, per_asin_root, amazon_partner_tag)
+    # 記事 JSON の Amazon URL が空のまま価格だけ入る商品のリンクを補う (navi-brain#211)。
+    # 取り扱い終了 (url をわざと空にする) の判定より後に呼ぶ。
+    _backfill_amazon_url(data, per_asin_root, amazon_partner_tag)
     # 最新 snapshot が価格を返さない出品の凍結価格を落とす (2026-08-09)。
     # _attach_market_prices の後・_apply_amazon_discontinued と同じ位置。
     unpriced_cleared = bool(_apply_amazon_unpriced(data, per_asin_root))
@@ -3819,6 +3822,38 @@ def _backfill_amazon_badges(
             if val:
                 amazon[field] = val
                 break
+
+
+def _backfill_amazon_url(
+    data: dict[str, Any],
+    per_asin_root: pathlib.Path,
+    amazon_partner_tag: str = "",
+) -> bool:
+    """記事 JSON の ``prices.amazon.url`` が空なら商品ページの URL を補う (navi-brain#211)。
+
+    執筆時に Amazon の出品が取れなかった記事は url が空で固まる。価格・在庫は
+    ``_apply_price_overlay`` が最新の観測で入れるので、価格カードが「￥11,000 リンクなし」になっていた。
+
+    snapshot がその ASIN の商品ページの URL を持っているときだけ補う (Amazon に出品が
+    あった証拠)。取り扱い終了の商品は ``_apply_amazon_discontinued`` が url を空にして
+    いるので触らない。タグは snapshot のものを使わず、サイトの設定値を付ける。
+    """
+    product = data.get("product") if isinstance(data.get("product"), dict) else None
+    if not product:
+        return False
+    asin = product.get("asin")
+    prices = product.get("prices")
+    amazon = prices.get("amazon") if isinstance(prices, dict) else None
+    if not asin or not isinstance(amazon, dict) or amazon.get("url") or amazon.get("discontinued"):
+        return False
+    item = _load_per_asin_amazon(per_asin_root, asin)
+    if not item or f"/dp/{asin}" not in str(item.get("url") or ""):
+        return False
+    url = f"https://www.amazon.co.jp/dp/{asin}/"
+    amazon["url"] = f"{url}?tag={amazon_partner_tag}" if amazon_partner_tag else url
+    # 商品ページの URL になったので「検索リンク」の印を外す (残すと購入ボタンの行き先に選ばれない)
+    amazon["is_search"] = False
+    return True
 
 
 # #4007: 本文 (Jules 生成テキスト) の 99.4% が価格リテラルを含むため、カード価格を
