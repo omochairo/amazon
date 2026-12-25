@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import table_labels  # noqa: E402
 import xmas_page  # noqa: E402
 from brand_normalizer import normalize as normalize_brand  # noqa: E402
 from indoor_play_page import _age_phrase, _feature_key, _links, _names, _norm, _product  # noqa: E402
@@ -33,6 +34,15 @@ MAX_PER_KIND = {"panel": 8, "frame": 8, "pythagoras": 8, "cube": 6, "stick": 5, 
 MAX_PER_BRAND = 3     # 1 社だけの節にしない (足りなければ外した分を戻す)
 MIN_PER_KIND = 2
 MIN_ITEMS = 12
+
+# 比較表の一言ラベル。ミニはピースが小さいので、1 ピースの値段では薦めない
+TABLE_LABELS = (
+    table_labels.PRICE,
+    table_labels.Metric("1ピースがいちばん安い", lambda r: r["magnet"]["unit_price"], lowest=True,
+                        skip=lambda r: r["magnet"]["mini"] or table_labels.stocked_out(r)),
+    table_labels.Metric("ピース数がいちばん多い", lambda r: r["magnet"]["pieces"]),
+    table_labels.AGE,
+)
 
 # 表示の順。名前 (商品名) に当てる語は、ブランドで形が 1 つに決まるものだけ。
 KINDS: tuple[PlayType, ...] = (
@@ -272,6 +282,7 @@ def build_payload(records, raw_index: dict[str, dict[str, Any]], mm_index: dict[
             entry["magnet"] = {"pieces": n, "mini": is_mini(raw),
                                "unit_price": round(entry["best_price"] / n) if n and entry.get("best_price") else None}
             entries.append(entry)
+        table_labels.add_labels(entries[-len(items):], TABLE_LABELS)
         kinds_out.append({"key": kind.key, "emoji": kind.emoji, "label": kind.label, "count": len(items),
                           "connect": CONNECT[kind.key][0],
                           "sources": [{"label": a, "url": u} for a, u in CONNECT[kind.key][1]],

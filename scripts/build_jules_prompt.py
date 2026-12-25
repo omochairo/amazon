@@ -1028,6 +1028,32 @@ def _age_note(asin, path=None):
     )
 
 
+def _verdict_note(asin, articles_dir="data/articles"):
+    """書き直しのとき、公開中の判定 (verdict.headline) をそのまま使わせる注記。新記事は空文字。
+
+    判定を 1 つに言い切る書き方 (テンプレート §5.E) は新記事だけに効かせる。書き直しは同じ商品の
+    公開中の記事を置き換えるので、渡さないと公開中の判定まで変わる (2026-12-24)。
+    """
+    try:
+        import rewrite_queue
+        slug = rewrite_queue.newest_body_slug(asin, articles_dir)
+        if not slug:
+            return ""
+        headline = (_jload(os.path.join(articles_dir, f"{slug}.json")).get("verdict") or {}).get("headline")
+    except Exception as e:  # best-effort: 注記が作れなくてもプロンプトは出す
+        print(f"warning: verdict note failed: {e}", file=sys.stderr)
+        return ""
+    if not isinstance(headline, str) or not headline.strip():
+        return ""
+    return (
+        "【公開中の判定 (verdict.headline はこの文をそのまま使う・テンプレート §5.E より優先)】\n"
+        f"- {headline.strip()}\n"
+        "- この記事は書き直しで、公開中の判定は変えない。言い切りの形に直さない。"
+        "変えてよいのは、25〜50 字に収まらない・金額や在庫が入っている・確かめた事実と違うときだけで、"
+        "そのときも判定の向き (薦める・薦めない・誰に合うか) は保つ"
+    )
+
+
 PICTURE_BOOK_TYPE = "picture_book"
 
 
@@ -1097,6 +1123,7 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
     score_note = _score_note(asin)
     series_note = _series_note(asin)
     age_note = _age_note(asin)
+    verdict_note = _verdict_note(asin)
     picture_book_note = _picture_book_note(amazon_item)
     if no_web:
         # Web 無しの書き手には出典の注記が要 (無ければ非販売の出典を選べない)。失敗は呼び出し側へ
@@ -1138,6 +1165,8 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
 {series_note}
 
 {age_note}
+
+{verdict_note}
 
 {picture_book_note}
 

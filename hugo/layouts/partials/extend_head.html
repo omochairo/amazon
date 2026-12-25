@@ -244,7 +244,7 @@
   gtag('js', new Date());
 
   /* bot-mark:start
-     スマホを名乗る自動アクセス (画面 375x812 で、ブラウザの言語に日本語が 1 つも無い) の
+     自動アクセス (画面が 375x812 か 600x800 (縦横は問わない) で、ブラウザの言語に日本語が 1 つも無い) の
      イベントに traffic_type = bot の目印を付ける。GA4 のデータフィルタ (内部トラフィック) で
      この値を除外する。config より前に set するので、自動の page_view にも載る。
      omcha.jp にも同じ判定がある (omcha-ops の docs/snippets/ga4-bot-mark.php)。判定を変えるときは両方を変える。
@@ -264,7 +264,8 @@
       }
       if (!any) return;
       var w = s.width, h = s.height;
-      if (!((w === 375 && h === 812) || (w === 812 && h === 375))) return;
+      var size = Math.min(w, h) + 'x' + Math.max(w, h);
+      if (size !== '375x812' && size !== '600x800') return;
       gtag('set', { traffic_type: 'bot' });
       window.omchaBotMark = 1;
     })();
