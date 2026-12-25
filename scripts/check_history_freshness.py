@@ -9,7 +9,7 @@
     ここは `data/analytics/history/` の外にあるため走査対象から漏れており、
     **止まっても検出できない状態が続いていた**。
   - `SINGLE_FILE_LANES` … `data/analytics/history/` の外にある単独ファイル
-    (現状は情報利得監査の1レーン。#4841 S3)。
+    (今は登録なし。情報利得監査は 2026-12-25 に定時を外したので監視対象から外した)。
   - `GLOB_LANES` … 追記ログを持たず、エンティティ単位の JSON の生成時刻だけが進む
     レーン (現状は体験談採掘の1レーン。#8425)。
 
@@ -178,15 +178,10 @@ class SingleFileLane:
 
 
 # data/analytics/history/ の外にある単独ファイルレーン (#4841 S3)。
-SINGLE_FILE_LANES: Sequence[SingleFileLane] = (
-    SingleFileLane(
-        "data/analytics/information_gain_history.jsonl", "weekly", 12,
-        "amazon-home-ops/46-information-gain-audit.yml (#4841 S3)",
-        "凡庸度監査の uniqueness_audit_history.jsonl は date フィールドが無く "
-        "UNMONITORED 行きで、止まっても気づけない設計だった (#3300)。同じ轍を踏まないよう "
-        "date フィールドを持たせた上で最初から登録する (#4841 実装依頼 S3)",
-    ),
-)
+# information_gain_history.jsonl (home-ops 46) は 2026-12-25 に定時起動を外して手動だけに
+# したので、登録も外した (残すと止まっているのが正常なのに毎日 stale で鳴る)。
+# 定時に戻すときは、ここにも戻す。
+SINGLE_FILE_LANES: Sequence[SingleFileLane] = ()
 
 
 class GlobLane:
