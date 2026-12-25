@@ -443,6 +443,16 @@ _EXCERPT_TIMEOUT = 6.0
 _EXCERPT_WORKERS = 6
 
 
+def _trial_book(asin):
+    """紙の絵本の試し (navi-brain#278) の本なら picture_book_trial、それ以外は None。"""
+    try:
+        import picture_book_trial
+        return picture_book_trial if picture_book_trial.is_trial(asin) else None
+    except Exception as e:  # noqa: BLE001 — 読めなければ試し無し
+        print(f"warning: picture book trial unavailable: {e}", file=sys.stderr)
+        return None
+
+
 def _fetch_excerpts(asin, urls, fetch=None):
     """候補ページを開いて {url: (状態, 抜粋, 本文に出た語, HTTP)} を返す (navi-brain#117 段階 3)。
 
@@ -459,10 +469,16 @@ def _fetch_excerpts(asin, urls, fetch=None):
         item = {}
     tokens = source_pages.identity_tokens(item.get("title") or "", (item.get("jan_code") or "",))
     out = {}
+    book = _trial_book(asin)
 
     def one(u):
         page = fetch(u, timeout=_EXCERPT_TIMEOUT)
-        snip, hits = source_pages.excerpt(page.text, tokens) if page.status == "ok" else ("", [])
+        if page.status != "ok":
+            snip, hits = "", []
+        elif book:
+            snip, hits = book.page_excerpt(asin, page.text)
+        else:
+            snip, hits = source_pages.excerpt(page.text, tokens)
         # navi-brain#170 E1: 一覧に無い通販・卸の商品ページは "shop" にして、引用可にしない
         status = "shop" if page.status == "ok" and getattr(page, "shop", False) else page.status
         return u, (status, snip, hits, page.http)
@@ -585,7 +601,7 @@ def _is_jan(token):
     return bool(source_pages._JAN_RE.fullmatch(token or ""))
 
 
-def _excerpt_line(res, strict=False):
+def _excerpt_line(res, strict=False, asin=None):
     """候補 1 件の下に付ける 1 行。開けなかった・語が無いときもそう書く (黙って外さない)。
 
     strict=True (Web を使えない書き手) では、商品を特定できる語が無い一致も「参考」にする。
@@ -607,6 +623,12 @@ def _excerpt_line(res, strict=False):
     import source_pages
     # 見せる語は強い順 (型番・JAN → 長い語)。「出版」のような短い語が先に並ぶと根拠が弱く見える
     shown = "」「".join(sorted(hits, key=lambda h: (not any(c.isdigit() for c in h), -len(h)))[:3])
+    book = _trial_book(asin)
+    if book:
+        if not book.is_about_book(asin, hits):
+            return (f"     参考 (本文に出たのは「{shown}」だけ。題と作者がそろわず、この本の話と確かめられないので、"
+                    f"出典にしない): {snip}")
+        return f"     抜粋 (システムが取得。本文に「{shown}」あり): {snip}"
     if not source_pages.strong_match(hits):
         # 分類語や語 1 つだけの一致は、別の商品のページでも起きる。採用の根拠にさせない
         return (f"     参考 (本文に出たのは「{shown}」だけ。別の商品の可能性があるので、"
@@ -799,6 +821,7 @@ def citable_urls(candidates, excerpts):
     import source_pages
     import source_sites
     out = []
+    book = _trial_book(candidates.get("asin"))
     for url in excerpt_targets(candidates):
         res = (excerpts or {}).get(url)
         if not res:
@@ -810,6 +833,10 @@ def citable_urls(candidates, excerpts):
         if not host or source_sites.is_retail(host) or source_sites.registered_domain(host).split(".")[0] == "amazon":
             continue
         status, snip, hits = res[0], res[1], res[2]
+        if book:
+            if status == "ok" and snip and book.is_about_book(candidates["asin"], hits):
+                out.append(url)
+            continue
         if status == "ok" and snip and source_pages.strong_match(hits) and identifies_product(hits):
             if _needs_rare_word(candidates, url) and not _rare_word_hit(candidates.get("asin"), hits):
                 continue
@@ -846,9 +873,9 @@ def _sources_note(asin, fetch_excerpts=False, fetch=None, no_web=False, excerpts
 
     def lines(url, title=""):
         out = [f"   - {url}" + (f" ({title[:60]})" if title else "")]
-        extra = _excerpt_line(excerpts.get(url), strict=no_web) if excerpts else None
+        extra = _excerpt_line(excerpts.get(url), strict=no_web, asin=asin) if excerpts else None
         res = excerpts.get(url) if excerpts else None
-        if (no_web and extra and _needs_rare_word(cand, url) and res and res[0] == "ok" and res[1]
+        if (no_web and extra and not _trial_book(asin) and _needs_rare_word(cand, url) and res and res[0] == "ok" and res[1]
                 and _strong(res[2]) and identifies_product(res[2])
                 and not _rare_word_hit(asin, res[2])):
             # citable_urls と同じ判定。本文に商品に固有の語が無いもの
@@ -1057,6 +1084,25 @@ def _verdict_note(asin, articles_dir="data/articles"):
 PICTURE_BOOK_TYPE = "picture_book"
 
 
+def _paper_book_note(asin):
+    """紙の絵本 (navi-brain#278 の試し) の書き分けの注記。一覧の本でなければ空文字。"""
+    if not _trial_book(asin):
+        return ""
+    return (
+        "【紙の絵本の書き方】\n"
+        "- この商品はおもちゃではなく紙の絵本。読む人は、わが子に合うか・贈って喜ばれるかを知りたい親や贈る人。"
+        "**同梱の材料 (amazon.json の title / features・出典) にあることだけ**を書き、無いことは推測で埋めない。\n"
+        "- いちばん先に答えること: 何歳ごろに合うか、読み聞かせでどこが楽しいか。"
+        "声の出し方・ページをめくる間・子どもの反応など、読む場面が目に浮かぶように書く\n"
+        "- 贈り物の目線: 出産祝い・誕生日で選ばれる理由、判型 (ボードブックか・大きさ・ページ数)、"
+        "長く読み継がれている本か (初版の年や発行部数は出典にあるときだけ)\n"
+        "- 選び分け: 同じ作者・同じシリーズの本や、同じ年ごろの絵本との違い\n"
+        "- **本文の文章をそのまま引用しない**。筋は触りだけにし、結末やしかけの答えを明かさない\n"
+        "- 電池・部品・対象年齢の安全基準など、おもちゃの項目は書かない。「知育玩具」「おもちゃ」と呼ばず「絵本」と書く。"
+        "tags に「絵本」を入れる"
+    )
+
+
 def _picture_book_note(amazon_item):
     """境界の知育絵本 (布絵本・しかけ・音の出る絵本。#3311 段階 2) の書き分けの注記。
 
@@ -1124,7 +1170,7 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
     series_note = _series_note(asin)
     age_note = _age_note(asin)
     verdict_note = _verdict_note(asin)
-    picture_book_note = _picture_book_note(amazon_item)
+    picture_book_note = _paper_book_note(asin) or _picture_book_note(amazon_item)
     if no_web:
         # Web 無しの書き手には出典の注記が要 (無ければ非販売の出典を選べない)。失敗は呼び出し側へ
         sources_note = _sources_note(asin, no_web=True, excerpts=excerpts, fetch=fetch)

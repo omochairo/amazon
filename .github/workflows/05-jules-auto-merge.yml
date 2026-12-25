@@ -102,7 +102,7 @@ jobs:
                     -- 'data/articles/*.json' \
                   | not_main_copy \
                   | grep -v '\.quality\.json$' \
-                  | grep -E 'data/articles/[0-9]{4}-[0-9]{2}-[0-9]{2}-B0[A-Z0-9]{8}\.json$' || true)
+                  | grep -E 'data/articles/[0-9]{4}-[0-9]{2}-[0-9]{2}-(B0[A-Z0-9]{8}|[0-9]{9}[0-9X])\.json$' || true)
           added_brand=$(git diff --name-only --diff-filter=AM "$BASE_SHA"..."$HEAD_SHA" \
                     -- 'hugo/content/brands/*/_index.md' | not_main_copy || true)
           # Safety: every changed file must be under data/articles/, data/raw/per_asin/,
@@ -355,7 +355,8 @@ jobs:
             added=$(printf '%s\n' "$added" | grep -vxF -f <(printf '%s\n' "$MAIN_COPIES" | sed '/^$/d') || true)
           fi
           for f in $added; do
-            asin=$(basename "$f" | grep -oE 'B0[A-Z0-9]{8}' | head -1 || true)
+            # 紙の絵本 (navi-brain#278) の ASIN は ISBN-10 (数字 10 桁、末尾は X もある)
+            asin=$(basename "$f" .json | grep -oE '(B0[A-Z0-9]{8}|[0-9]{9}[0-9X])$' | head -1 || true)
             [ -z "$asin" ] && continue
             if [ -f "data/raw/per_asin/${asin}/omcha_related.json" ]; then
               echo "skip $asin: cache already exists"
@@ -499,6 +500,10 @@ jobs:
           ASIN=$(echo "$PR_TITLE" | grep -oE 'B0[A-Z0-9]{8}' | head -1 || true)
           if [ -z "$ASIN" ]; then
             ASIN=$(echo "$HEAD_REF" | grep -oiE 'b0[a-z0-9]{8}' | head -1 | tr '[:lower:]' '[:upper:]' || true)
+          fi
+          if [ -z "$ASIN" ]; then
+            # 紙の絵本 (navi-brain#278) の ASIN は ISBN-10。ブランチ名 add-article-<ISBN>-k8w-... から取る
+            ASIN=$(echo "$HEAD_REF" | sed -nE 's/^add-article-([0-9]{9}[0-9X])-.*/\1/p')
           fi
           if [ -z "$ASIN" ]; then
             echo "No ASIN found in PR title or head ref; skipping lock release"

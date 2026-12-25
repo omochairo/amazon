@@ -105,9 +105,11 @@ CENSUS_URL_STATES_HISTORY_FILE = "census_url_states.jsonl"
 GROUP_DEMAND = "demand"
 GROUP_SUPPLY = "supply"
 GROUP_UNKNOWN = "unknown"
+GROUP_PICTURE_BOOK = "picture_book"  # 紙の絵本の試し (navi-brain#278)。おもちゃと登録率を比べる
 POOL_TO_GROUP: dict[str, str] = {
     "demand": GROUP_DEMAND,
     "supply-random": GROUP_SUPPLY,
+    "picture-book-trial": GROUP_PICTURE_BOOK,
 }
 
 # 記事本体ファイル名は YYYY-MM-DD-{ASIN}.json。sidecar (enrichment/quality/seo) の
@@ -306,12 +308,16 @@ def compute_by_group(
 
     group_of_asin = {asin: classify_group(asin_origin.get(asin)) for asin in existing_asins}
 
-    inspected = {GROUP_DEMAND: 0, GROUP_SUPPLY: 0, GROUP_UNKNOWN: 0}
+    # 紙の絵本 (navi-brain#278) は、その群の記事があるときだけ列を出す
+    groups = [GROUP_DEMAND, GROUP_SUPPLY, GROUP_UNKNOWN]
+    if GROUP_PICTURE_BOOK in group_of_asin.values():
+        groups.append(GROUP_PICTURE_BOOK)
+    inspected = dict.fromkeys(groups, 0)
     for group in group_of_asin.values():
         inspected[group] += 1
 
     def _tally(items: list[dict[str, Any]]) -> dict[str, int]:
-        counts = {GROUP_DEMAND: 0, GROUP_SUPPLY: 0, GROUP_UNKNOWN: 0}
+        counts = dict.fromkeys(groups, 0)
         for item in items:
             asin = _asin_from_url(item.get("url") or "")
             group = group_of_asin.get(asin, GROUP_UNKNOWN)
@@ -322,7 +328,7 @@ def compute_by_group(
     error_counts = _tally(errors or [])
 
     result: dict[str, dict[str, Any]] = {}
-    for group in (GROUP_DEMAND, GROUP_SUPPLY, GROUP_UNKNOWN):
+    for group in groups:
         insp = inspected[group]
         idx = max(insp - not_indexed_counts[group] - error_counts[group], 0)
         result[group] = {
