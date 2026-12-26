@@ -189,3 +189,16 @@ def test_built_page_keeps_the_writers_title(tmp_path):
     assert meta["title"] == title
     assert "seo_title" not in meta
     assert meta["toy_types"] == ["picture_book"]
+
+
+def test_prompt_does_not_offer_toys_to_compare_with():
+    # 『いないいないばあ』の選び方が「絵本か、丸洗いできる歯固めか」になった
+    book = "4494001015"
+    try:
+        prompt = bjp.build_prompt(book, today="2026-12-26", excerpts={})
+    except FileNotFoundError:
+        pytest.skip("jules/PROMPT_TEMPLATE.md が無い")
+    comp = json.loads((ROOT / f"data/raw/per_asin/{book}/competitors.json").read_text(encoding="utf-8"))
+    assert comp["competitors"], "候補が無いと何も確かめられない"
+    assert all(c["name"] not in prompt for c in comp["competitors"])
+    assert "おもちゃ・ベビー用品・キャラクターグッズとは比べない" in prompt

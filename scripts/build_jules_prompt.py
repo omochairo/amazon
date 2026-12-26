@@ -1096,7 +1096,9 @@ def _paper_book_note(asin):
         "声の出し方・ページをめくる間・子どもの反応など、読む場面が目に浮かぶように書く\n"
         "- 贈り物の目線: 出産祝い・誕生日で選ばれる理由、判型 (ボードブックか・大きさ・ページ数)、"
         "長く読み継がれている本か (初版の年や発行部数は出典にあるときだけ)\n"
-        "- 選び分け: 同じ作者・同じシリーズの本や、同じ年ごろの絵本との違い\n"
+        "- 選び分け (how_to_choose・closing・faq): 比べる相手は**出典に題が出ている絵本だけ** (同じ作者・同じシリーズ・"
+        "版違い・同じ年ごろの絵本)。出典に無ければ、年齢・長さ・判型・話の運びなどの選び方の軸で書く。"
+        "出典に題がある絵本に限り、「competitors.json に無い商品名は禁止」「competitors が空なら商品名を出さない」より**この行を優先する** (価格と ASIN は書かない)。**おもちゃ・ベビー用品・キャラクターグッズとは比べない・勧めない**\n"
         "- **本文の文章をそのまま引用しない**。筋は触りだけにし、結末やしかけの答えを明かさない\n"
         "- 電池・部品・対象年齢の安全基準など、おもちゃの項目は書かない。「知育玩具」「おもちゃ」と呼ばず「絵本」と書く。"
         "tags に「絵本」を入れる"
@@ -1158,6 +1160,9 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
             continue
         if base == "youtube.json":
             data = exclude_title_only(data)
+        if base == "competitors.json" and _trial_book(asin) and isinstance(data, dict):
+            # 候補は値段が近いだけのおもちゃ。渡すと「絵本か歯固めか」の選び分けを書く (navi-brain#278)
+            data = {**data, "competitors": []}
         per_asin[base] = data
 
     info_note = _info_note(asin)
