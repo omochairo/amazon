@@ -124,6 +124,10 @@ _UNRELATED_HOSTS = frozenset({
     "yelp.com", "mapquest.com", "jalan.net", "tabelog.com",
     "tradingkey.com", "finance.yahoo.com", "coingecko.com", "coinmarketcap.com",
     "weblio.jp", "play.google.com", "apps.apple.com",
+    # 通販の商品データ・価格・ランキングを機械で並べたページ (2026-12-26)。商品名と型番は
+    # 本文に出るので事前チェックを通るが、書かれているのは通販の写しだけ
+    "keenable.ai", "achikochi-data.com", "hobbyfun.asia", "mochosuke.com", "amazon-fans.com",
+    "n-generations.com", "wikinist.com", "dealseek.com", "smzdm.com",
 })
 
 
@@ -223,6 +227,9 @@ _CANDIDATE_SHOP_HOSTS = frozenset({
     # キナリノは読み物の kinarino.jp 本体は第三者なので、通販の mall. だけを入れる。
     # amazon.jp は amazon.co.jp の別ドメイン (欲しいものリスト等の商品ページ)
     "mall.kinarino.jp", "saiyasune.com", "amazon.jp",
+    # 2026-12-26: 玩具・模型の通販と卸、海外の通販 (本文に型番が出るので事前チェックを通っていた)
+    "horishoten.co.jp", "hobbyland-pochi.net", "assy-web.co.jp", "orange-book.com",
+    "pikot.com", "rosiejaneomaha.com", "chartbuy.com", "moyo.ua", "detmir.ru", "newell.pro",
 })
 # カラーミーショップのテンプレート (/view/item/<番号>・/view/category/<番号>)。店ごとに
 # ホスト名が違うので path で拾う。メーカー公式の商品ページはこの形をとらない。
