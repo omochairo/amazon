@@ -36,7 +36,7 @@
       pText: $("dx-persona-text"), ageTip: $("dx-age-tip"), chips: $("dx-chips"), chipsLabel: $("dx-chips-label"), note: $("dx-note"),
       pCatch: $("dx-persona-catch"), strengths: $("dx-persona-strengths"), strengthsLabel: $("dx-persona-strengths-label"), strengthsList: $("dx-persona-strengths-list"), pPair: $("dx-persona-pair"),
       compare: $("dx-compare"), compareStart: $("dx-compare-start"), types: $("dx-types"), typesList: $("dx-types-list"), shareLine: $("dx-share-line"), shareX: $("dx-share-x"),
-      lineSave: $("dx-line-save"), saveLine: $("dx-save-line"),
+      lineSave: $("dx-line-save"), saveLine: $("dx-save-line"), lineAdd: $("dx-line-add"), lineQr: $("dx-line-qr"), lineKeep: $("dx-line-keep"),
       error: $("dx-error"), errorRetry: $("dx-error-retry"),
       top: $("dx-top"), gridTitle: $("dx-grid-title"), grid: $("dx-grid"), more: $("dx-more"),
       share: $("dx-share"), shareMsg: $("dx-share-msg"), retry: $("dx-retry"), refine: $("dx-refine")
@@ -519,7 +519,7 @@
       if (els.shareX) els.shareX.setAttribute("href", "https://x.com/intent/tweet?text=" + encodeURIComponent(shareText) + "&url=" + encodeURIComponent(resultUrl));
       if (els.saveLine && els.lineSave) {
         els.saveLine.setAttribute("href", LINE_SAVE + encodeURIComponent(lineSaveText(p)));
-        els.lineSave.hidden = false;
+        showLineEntry();
       }
       renderCompare(p);
       renderTypes(p);
@@ -585,6 +585,40 @@
     // 目印はタイプと答えのクエリ (toQuery と同じ)。選択肢を変えたら LINE 側の NAVI_DX も変える
     function lineSaveText(p) {
       return "診断の結果を保存します\nおもちゃ診断：" + p.emoji + " " + p.title + "\n#omcha-navi-" + p.key + "?" + D.toQuery(answers);
+    }
+
+    // omcha-ops#1613: 友だち追加を主、保存を従にする。LINE の URL はパソコンでは動かず、保存の URL は
+    // line.me のトップへ飛ばされて終わるので、パソコンには QR だけを出す。タブレットは LINE が
+    // 入っていないことがあるので両方出す (iPadOS の Safari は Macintosh を名乗る)
+    function lineDevice() {
+      var nav = window.navigator || {};
+      var ua = nav.userAgent || "";
+      if (/iPhone|iPod/.test(ua) || (/Android/.test(ua) && /Mobile/.test(ua))) return "phone";
+      if (/iPad|Android/.test(ua) || (/Macintosh/.test(ua) && nav.maxTouchPoints > 1)) return "tablet";
+      return "pc";
+    }
+
+    var lineSeen = false;  // line_entry_view は枠が画面に半分入ったとき、1 ページ 1 回
+    var lineWatch = null;
+    function lineEntryView() {
+      if (lineSeen) return;
+      lineSeen = true;
+      track("line_entry_view", { slot: "navi-" + lineDevice() });
+    }
+    function showLineEntry() {
+      var device = lineDevice();
+      if (els.lineAdd) els.lineAdd.hidden = device === "pc";
+      if (els.lineKeep) els.lineKeep.hidden = device === "pc";
+      if (els.lineQr) els.lineQr.hidden = device === "phone";
+      els.lineSave.hidden = false;
+      if (lineSeen || lineWatch) return;
+      if (!window.IntersectionObserver) { lineEntryView(); return; }
+      lineWatch = new window.IntersectionObserver(function (entries) {
+        if (!entries.some(function (e) { return e.isIntersecting; })) return;
+        lineWatch.disconnect();
+        lineEntryView();
+      }, { threshold: 0.5 });
+      lineWatch.observe(els.lineSave);
     }
 
     function shareUrl() {
@@ -656,6 +690,7 @@
       els.shareMsg.textContent = url;
     });
 
+    if (els.lineAdd) els.lineAdd.addEventListener("click", function () { track("line_entry_click", { slot: "navi-" + lineDevice() }); });
     if (els.saveLine) els.saveLine.addEventListener("click", function () { track("diagnosis_save_line", { persona: D.persona(answers).key }); });
     [[els.shareLine, "line"], [els.shareX, "x"]].forEach(function (pair) {
       if (pair[0]) pair[0].addEventListener("click", function () { track("diagnosis_share", { method: pair[1], persona: D.persona(answers).key }); });

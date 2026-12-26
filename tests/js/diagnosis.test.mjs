@@ -64,7 +64,7 @@ const bodyOf = (pick) => pick.children.find((c) => c.className === "dx-pick-body
 const cardOf = (pick) => bodyOf(pick).children.find((c) => c.className === "product-card");
 const buyOf = (pick) => bodyOf(pick).children.find((c) => /(^| )dx-buy( |$)/.test(c.className));
 
-function boot({ fetchImpl, search = "", saved = null, compare, favorites, gtag, amazonTag = "test-tag", sessionData = {}, sessionThrows = false, noCard = false } = {}) {
+function boot({ fetchImpl, search = "", saved = null, compare, favorites, gtag, amazonTag = "test-tag", sessionData = {}, sessionThrows = false, noCard = false, userAgent = "", maxTouchPoints = 0, observer } = {}) {
   const byId = {};
   for (const id of IDS) byId[id] = new El("div", id);
   if (amazonTag) byId["dx-root"].setAttribute("data-amazon-tag", amazonTag);
@@ -90,7 +90,8 @@ function boot({ fetchImpl, search = "", saved = null, compare, favorites, gtag, 
     innerWidth: 1280,
     // reduce-motion 扱いにして演出の待ち時間を 0 にする
     matchMedia: () => ({ matches: true }),
-    navigator: {},
+    navigator: { userAgent, maxTouchPoints },
+    IntersectionObserver: observer,
     sessionStorage: sessionThrows ? {
       getItem: () => { throw new Error("SecurityError"); },
       setItem: () => { throw new Error("SecurityError"); },
@@ -509,7 +510,8 @@ test("「もっと見る」は描画済みのカードを作り直さずに足�
 
 test("GA4: 開始・完了 (回答の選択肢と経路)・順位つきクリック・答え直しを送る", async () => {
   const events = [];
-  const ui = boot({ gtag: (type, name, params) => events.push({ type, name, params }) });
+  // LINE の入口 (line_entry_view) は別のテストで見る
+  const ui = boot({ gtag: (type, name, params) => { if (!name.startsWith("line_entry_")) events.push({ type, name, params }); } });
   await answerChild3y(ui);
   ui.$("dx-multi-next").click();
   await tick(20);
@@ -631,7 +633,7 @@ test("F17: 年齢別ベスト10 ではタイプの飾り (得意なこと・相�
   // ここで hidden になっていれば showAgeBest が明示的に隠している
   const age = boot({ search: "?age=0-1" });
   await tick(20);
-  for (const id of ["dx-share-line", "dx-share-x", "dx-compare-start", "dx-compare", "dx-types", "dx-persona-strengths", "dx-persona-pair"]) {
+  for (const id of ["dx-share-line", "dx-share-x", "dx-compare-start", "dx-compare", "dx-types", "dx-persona-strengths", "dx-persona-pair", "dx-line-save"]) {
     assert.equal(age.$(id).hidden, true, id);
   }
   assert.equal(age.$("dx-persona-catch").textContent, "");
@@ -778,4 +780,67 @@ test("LINEに保存: 通信失敗のエラー表示では出さない", async ()
   await tick(20);
   assert.equal(ui.$("dx-error").hidden, false);
   assert.equal(ui.$("dx-line-save").hidden, true);
+});
+
+// omcha-ops#1613: 友だち追加を主に。保存の URL はパソコンだと line.me のトップで終わるので、パソコンには QR だけ
+const UAS = {
+  iphone: ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Safari/604.1", 5, "phone"],
+  android: ["Mozilla/5.0 (Linux; Android 15; Pixel 8) Chrome/143.0 Mobile Safari/537.36", 5, "phone"],
+  androidTablet: ["Mozilla/5.0 (Linux; Android 14; SM-X200) Chrome/143.0 Safari/537.36", 5, "tablet"],
+  ipad: ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1.15", 5, "tablet"],
+  mac: ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1.15", 0, "pc"],
+  windowsTouch: ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0 Safari/537.36", 10, "pc"],
+  chromebook: ["Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) Chrome/143.0 Safari/537.36", 10, "pc"],
+};
+for (const [name, [userAgent, maxTouchPoints, device]] of Object.entries(UAS)) {
+  test(`LINE の入口: ${name} は ${device} の出し方`, async () => {
+    const calls = [];
+    const ui = boot({ userAgent, maxTouchPoints, gtag: (...a) => calls.push(a) });
+    await answerChild3y(ui);
+    ui.$("dx-multi-next").click();
+    await tick(20);
+    assert.equal(ui.$("dx-line-save").hidden, false);
+    assert.equal(ui.$("dx-line-add").hidden, device === "pc", "友だち追加");
+    assert.equal(ui.$("dx-line-keep").hidden, device === "pc", "保存");
+    assert.equal(ui.$("dx-line-qr").hidden, device === "phone", "QR");
+    ui.$("dx-line-add").click();
+    const sent = (n) => calls.filter((c) => c[1] === n).map((c) => c[2].slot);
+    assert.deepEqual(sent("line_entry_view"), [`navi-${device}`], "1 ページ 1 回");
+    assert.deepEqual(sent("line_entry_click"), [`navi-${device}`]);
+  });
+}
+
+test("LINE の入口: 見えたの計測は枠が画面に入ってから 1 回だけ", async () => {
+  const calls = [];
+  const made = [];
+  class Observer {
+    constructor(fn) { this.fn = fn; this.on = true; made.push(this); }
+    observe(el) { this.el = el; }
+    disconnect() { this.on = false; }
+  }
+  const ui = boot({ observer: Observer, gtag: (...a) => calls.push(a) });
+  const views = () => calls.filter((c) => c[1] === "line_entry_view").length;
+  await answerChild3y(ui);
+  ui.$("dx-multi-next").click();
+  await tick(20);
+  assert.equal(made.length, 1);
+  assert.equal(made[0].el, ui.$("dx-line-save"));
+  made[0].fn([{ isIntersecting: false }]);
+  assert.equal(views(), 0, "結果が出ただけでは送らない");
+  made[0].fn([{ isIntersecting: true }]);
+  assert.equal(views(), 1);
+  assert.equal(made[0].on, false, "見えたら監視を外す");
+  ui.$("dx-chips").children.find((c) => c.textContent.includes("3,000円")).click();
+  await ui.pick("〜10,000円");
+  await tick(20);
+  assert.equal(made.length, 1, "結果を出し直しても数え直さない");
+  assert.equal(views(), 1);
+});
+
+test("LINE の入口: 友だち追加は公式アカウントの URL で、保存より先に並ぶ。QR の画像がある", () => {
+  assert.match(LAYOUT, /id="dx-line-add" href="https:\/\/line\.me\/R\/ti\/p\/%40502fuwxl"/);
+  assert.ok(LAYOUT.indexOf('id="dx-line-add"') < LAYOUT.indexOf('id="dx-save-line"'));
+  assert.match(LAYOUT, /id="dx-line-qr" hidden/);
+  const qr = readFileSync(path.resolve(here, "../../hugo/static/line-friend-qr.png"));
+  assert.equal(qr.subarray(1, 4).toString(), "PNG");
 });
