@@ -680,6 +680,7 @@ def source_candidates(asin, no_web=False):
     third = third[:8]
     news = set()
     first_party = set()
+    extra = set()
     if no_web:
         try:
             posts = list(sc.first_party_posts(asin))[:3]
@@ -701,12 +702,19 @@ def source_candidates(asin, no_web=False):
                 third.append((u, ("ニュース: " + t) if t else "ニュース"))
                 news.add(u)
                 listed_third.add(u)
+        # 記事レーンが別の検索で見つけ、事前チェックを通った URL (extra_source_search)。抜粋を
+        # 取る数の上限で切られないよう先頭に置く。環境変数が無ければ空 (今までどおり)
+        import extra_source_search
+        found = [(u, t) for u, t in extra_source_search.saved_sources(asin)
+                 if u not in listed_third and sc.host_kind(urlparse(u).netloc, u) == "third_party"]
+        extra.update(u for u, _ in found)
+        third = found + third
     # navi-brain#92: 書き直しでは、前の記事が見つけた非販売の出典も材料になる。
     # 前の記事は「本文から参照していない」だけで非販売を 2 サイト以上持っていることが多い
     listed = {u for u, _ in third} | dead  # リンク切れは前の記事の出典としても出さない
     prior = [u for u in sc.prior_article_urls(asin) if u not in listed][:8]
     return {"mall": mall, "third": third, "prior": prior, "dead": dead, "news": news,
-            "first_party": first_party, "asin": asin}
+            "first_party": first_party, "extra": extra, "asin": asin}
 
 
 _NEWS_MAX = 3  # ニュースの候補は 1 商品 3 件まで (抜粋の取得は合計 _EXCERPT_MAX_URLS 件で切る)
@@ -806,6 +814,24 @@ def _needs_rare_word(candidates, url):
     return url not in (candidates.get("first_party") or ())
 
 
+def _lacks_model_number(candidates, url, hits):
+    """別の検索で見つけた候補 (extra) で、商品名に型番があるのに本文に型番も JAN も無いか。
+
+    検索し直して見つかるページは、同じシリーズの別の商品やブランドの商品一覧が多い。商品名の語は
+    そこにも出るので、型番のある商品は型番か JAN が本文にあるページだけにする。事前収集の候補・
+    前の記事の出典には求めない (今までの合否を変えない)。
+    """
+    if url not in (candidates.get("extra") or ()):
+        return False
+    import source_pages
+    try:
+        title = _amazon_item(candidates.get("asin")).get("title") or ""
+    except (SystemExit, OSError, ValueError):
+        return False
+    return (any(_is_model_number(t) for t in source_pages.identity_tokens(title))
+            and not any(_is_model_number(h) for h in hits or []))
+
+
 def excerpt_targets(candidates):
     """抜粋を取りに行く URL (候補の順。_fetch_excerpts が先頭 _EXCERPT_MAX_URLS 件で切る)。"""
     return list(dict.fromkeys([u for u, _ in candidates["third"]] + list(candidates["prior"])))
@@ -839,6 +865,8 @@ def citable_urls(candidates, excerpts):
             continue
         if status == "ok" and snip and source_pages.strong_match(hits) and identifies_product(hits):
             if _needs_rare_word(candidates, url) and not _rare_word_hit(candidates.get("asin"), hits):
+                continue
+            if _lacks_model_number(candidates, url, hits):
                 continue
             out.append(url)
     return out
@@ -877,7 +905,7 @@ def _sources_note(asin, fetch_excerpts=False, fetch=None, no_web=False, excerpts
         res = excerpts.get(url) if excerpts else None
         if (no_web and extra and not _trial_book(asin) and _needs_rare_word(cand, url) and res and res[0] == "ok" and res[1]
                 and _strong(res[2]) and identifies_product(res[2])
-                and not _rare_word_hit(asin, res[2])):
+                and (not _rare_word_hit(asin, res[2]) or _lacks_model_number(cand, url, res[2]))):
             # citable_urls と同じ判定。本文に商品に固有の語が無いもの
             extra = ("     参考 (本文にこの商品に固有の名前・型番が無い。同じブランド・シリーズの別の商品や"
                      f"一覧のページの可能性が高いので、出典にしない): {res[1]}")

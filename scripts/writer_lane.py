@@ -69,6 +69,8 @@ DEFAULT_MODEL = "gemini-helium-high"
 LISTING_MODEL_FALLBACK = "gemini-helium-low"
 # 出典不足で外した ASIN を選び直さない日数。素材 (34 / 57 の事前収集) は日次で増えるので短めにする
 SKIP_SOURCES_DAYS = 3
+# 過去に出典不足で外した商品の探し直し (backfill_sources) に使う時間の上限 (分)
+BACKFILL_MINUTES = 20
 # 枠切れの待ちの上限 (Resets in が長くても、小さな依頼は通ることがある: agy MCP の 2026-10-16 実測)
 QUOTA_WAIT_DEFAULT_S = 6 * 3600
 QUOTA_WAIT_MAX_S = 24 * 3600
@@ -267,6 +269,8 @@ def recent_skips(rows, now, days=SKIP_SOURCES_DAYS):
     since = now - dt.timedelta(days=days)
     out = set()
     for r in rows:
+        if r.get("event") == "extra_search" and r.get("ok"):
+            out.discard(r.get("asin"))  # 外した後で、別の検索で出典が届いた
         if r.get("event") == "skip_sources" and r.get("asin"):
             t = parse_ts(r.get("ts"))
             if t and t >= since:
@@ -305,7 +309,7 @@ def not_due_asins(status, today, candidates_of=None):
         import build_jules_prompt as bjp
 
         def candidates_of(asin):
-            return bjp.excerpt_targets(bjp.source_candidates(asin, no_web=True))
+            return known_targets(bjp.source_candidates(asin, no_web=True))
     out = set()
     for asin, e in status.items():
         if not isinstance(e, dict) or e.get("state") not in source_status.WAIT_STATES:
@@ -405,7 +409,7 @@ def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=N
         ex, cap, blocked=article_pick.load_blocklist() | article_pick.load_quarantine(),
         genre_flagged=genre_flagged, scorer=scorer, same_product=same_product,
         checked=set(status or ()) | {r["asin"] for r in rows if r.get("asin")}, prefer=prefer,
-        named=sourced_backlog.named_sites)
+        named=sourced_backlog.named_sites, ready=extra_ready(status))
     # cluster: どの予定から出た記事かを出自台帳に残す (pool は sourced-backlog のまま)
     return [{"asin": a, "pool": sourced_backlog.POOL, "source_keyword": None,
              **({"cluster": cluster_of[a]} if a in cluster_of else {})} for a in asins]
@@ -422,6 +426,56 @@ def precheck(asin, fetch, cand=None):
     citable = bjp.citable_urls(cand, excerpts)
     sites = quality_gate._non_sales_sites([{"url": u} for u in citable])
     return cand, excerpts, citable, sites
+
+
+def known_targets(cand):
+    """出典の状態に記録・比較する候補 URL。別の検索で見つけた URL (extra) は入れない。
+
+    出典の状態は public のリポジトリに出るため。比較の側だけに残すと毎回「新しい候補が増えた」に
+    見えて見直しが止まらないので、記録と比較の両方でこれを使う。
+    """
+    import build_jules_prompt as bjp
+    extra = cand.get("extra") or ()
+    return [u for u in bjp.excerpt_targets(cand) if u not in extra]
+
+
+def extra_search(env, ledger, searcher, asin, checked, need, stats, new_product=False):
+    """出典が足りない商品を別の検索で探し直す。checked と戻り値は precheck の 4 つ組。
+
+    通った URL は state_dir に残り、source_candidates が候補に足す (プロンプトと URL の照合にも届く)。
+    失敗しても元の結果を返す。
+    """
+    import build_jules_prompt as bjp
+    import quality_gate
+    cand, excerpts, citable, sites = checked
+    if (searcher is None or len(sites) >= need or bjp._trial_book(asin)
+            or not searcher.engines_due(asin, new_product)):
+        return checked
+    opened = dict(excerpts)
+    good = list(citable)
+
+    def check(new):
+        urls = [u for u, _ in new]
+        opened.update(bjp._fetch_excerpts(asin, urls, fetch=env.fetch))
+        passed = bjp.citable_urls({"third": new, "prior": [], "extra": set(urls), "asin": asin}, opened)
+        good.extend(passed)
+        return set(passed), len(quality_gate._non_sales_sites([{"url": u} for u in good])) >= need
+
+    try:
+        res = searcher.search(asin, bjp.excerpt_targets(cand), check, new_product)
+        if res is None:
+            return checked
+        cand = bjp.source_candidates(asin, no_web=True)
+        citable = bjp.citable_urls(cand, opened)
+        sites = quality_gate._non_sales_sites([{"url": u} for u in citable])
+    except Exception as e:  # noqa: BLE001 — 探し直しが落ちても、足りない商品として今までどおり扱う
+        ledger.add("error", asin=asin, stage="extra_search", error=type(e).__name__)
+        return checked
+    ok = len(sites) >= need
+    stats["extra_searched"] = stats.get("extra_searched", 0) + 1
+    stats["extra_ok"] = stats.get("extra_ok", 0) + int(ok)
+    ledger.add("extra_search", asin=asin, ok=ok, sites=len(sites), need=need, **res)
+    return cand, opened, citable, sites
 
 
 # ---------------------------------------------------------------- ロック (03 と同じ)
@@ -939,8 +993,7 @@ def checked_urls(cand, excerpts=None):
     見直しのきっかけは「この一覧に無い URL が候補に増えたこと」なので、開かなかった分や
     リンク切れ (次の回も候補に残る) を外すと、毎回「増えた」に見えて見直しが止まらない。
     """
-    import build_jules_prompt as bjp
-    return list(bjp.excerpt_targets(cand))
+    return known_targets(cand)
 
 
 def recheck_articles(env, ledger, args, status, today, stats):
@@ -958,7 +1011,7 @@ def recheck_articles(env, ledger, args, status, today, stats):
         if not isinstance(e, dict) or e.get("state") != "article_short":
             continue
         cand = bjp.source_candidates(asin, no_web=True)
-        if not source_status.due(e, bjp.excerpt_targets(cand), today_d)[0]:
+        if not source_status.due(e, known_targets(cand), today_d)[0]:
             continue
         n += 1
         stats["prechecked"] += 1
@@ -968,6 +1021,54 @@ def recheck_articles(env, ledger, args, status, today, stats):
                                    checked_urls=checked_urls(cand, excerpts), today=today_d,
                                    new_product=need < 2, has_article=True)
         ledger.add("article_recheck", asin=asin, sites=len(sites), need=need, state=row["state"])
+
+
+def backfill_sources(env, ledger, searcher, status, today, stats, minutes=BACKFILL_MINUTES):
+    """過去に出典不足で外した商品を、余った回数で別の検索に掛ける。
+
+    届いた商品は状態が writable (記事があれば writable_article) になり、次の回の候補に戻る
+    (backlog_origins の ready)。新発売 → 新しく調べた未記事 → 出典の足りない記事の順。
+    """
+    import article_pick
+    import sourced_backlog
+    if searcher is None:
+        return
+    today_d = dt.date.fromisoformat(today)
+    order = {"waiting_new": 0, "insufficient": 1, "article_short": 2}
+    rows = [(a, e) for a, e in status.items() if isinstance(e, dict) and e.get("state") in order]
+    rows.sort(key=lambda x: x[1].get("checked_at") or "", reverse=True)
+    rows.sort(key=lambda x: order[x[1]["state"]])
+    blocked = article_pick.load_blocklist() | article_pick.load_quarantine()
+    end = env.now() + dt.timedelta(minutes=minutes)
+    for asin, e in rows:
+        if searcher.left <= 0 or env.now() >= end or not searcher.engines():
+            break
+        has_article = e["state"] == "article_short"
+        new = e["state"] == "waiting_new"
+        if asin in blocked or not searcher.engines_due(asin, new):
+            continue
+        if not has_article and sourced_backlog._fetched_at("data/raw/per_asin", asin) is None:
+            continue  # 商品データが無い・出品終了。出典が届いても書けない
+        try:
+            need = required_non_sales_sites(asin)
+            before = precheck(asin, env.fetch)
+            after = extra_search(env, ledger, searcher, asin, before, need, stats, new)
+        except Exception as ex:  # noqa: BLE001 — 1 商品の失敗で残りを止めない
+            ledger.add("error", asin=asin, stage="backfill", error=type(ex).__name__)
+            continue
+        if after is before and len(before[3]) < need:
+            continue  # 引けなかった。状態 (見直しの期限) は動かさない
+        source_status.record(status, asin, sites=len(after[3]), need=need,
+                             checked_urls=checked_urls(after[0], after[1]), today=today_d,
+                             new_product=need < 2, has_article=has_article)
+
+
+def extra_ready(status):
+    """別の検索で出典が届いた、まだ記事の無い ASIN。"""
+    import extra_source_search
+    store = extra_source_search.load(os.environ.get(extra_source_search.SOURCES_ENV))
+    return {a for a, r in store.items() if isinstance(r, dict) and r.get("sources")
+            and isinstance((status or {}).get(a), dict) and status[a].get("state") == "writable"}
 
 
 # ---------------------------------------------------------------- 体験談素材 (#4841)
@@ -1066,7 +1167,7 @@ def material_origins(status, today_d, origins, busy, per_dir="data/raw/per_asin"
 
 
 def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, prs, status=None,
-            check_due=True):
+            check_due=True, searcher=None):
     """候補 1 件を書いて検査し、合格なら PR。戻り値 "stop" ならその回をやめる。
 
     status (source_status の dict) を渡すと、今は見直さない商品は開かずに飛ばし、事前チェックの
@@ -1085,14 +1186,15 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
         return ""
     cand = bjp.source_candidates(asin, no_web=True)
     if status is not None and check_due:
-        ok, why = source_status.due(status.get(asin), bjp.excerpt_targets(cand), today_d)
+        ok, why = source_status.due(status.get(asin), known_targets(cand), today_d)
         if not ok:
             stats["skip_status"] = stats.get("skip_status", 0) + 1
             ledger.add("skip_status", asin=asin, state=why)
             return ""
     stats["prechecked"] += 1
-    cand, excerpts, citable, sites = precheck(asin, env.fetch, cand)
     need = required_non_sales_sites(asin)
+    cand, excerpts, citable, sites = extra_search(
+        env, ledger, searcher, asin, precheck(asin, env.fetch, cand), need, stats, new_product=need < 2)
     if status is not None:
         source_status.record(status, asin, sites=len(sites), need=need,
                              checked_urls=checked_urls(cand, excerpts),
@@ -1257,6 +1359,11 @@ def cmd_run(args, env):
     code = 0
     status_path = state / source_status.FILE_NAME
     status = None
+    import extra_source_search
+    # プロンプトを組む側 (build_jules_prompt) も、別の検索で見つけた URL をここから読む
+    os.environ[extra_source_search.SOURCES_ENV] = str(state / extra_source_search.SOURCES_NAME)
+    searcher = None if args.dry_run else extra_source_search.searcher_from_env(
+        state, args.max_extra_searches, now.astimezone(JST))
     try:
         if (args.max_listings > 0 and not args.dry_run and not args.asin and args.backend == "agy"
                 and not quota_gate(state, args.model, now)
@@ -1336,7 +1443,7 @@ def cmd_run(args, env):
                     break
                 seen.add(origin["asin"])
                 if process(env, ledger, locks, args, state, run_dir, origin, today, stats, prs,
-                           status=status, check_due=not args.asin) == "stop":
+                           status=status, check_due=not args.asin, searcher=searcher) == "stop":
                     stopped = True
                     break
             # 2 段目 (候補供給 P1b, §4.7 M4): 新規の候補を見終わって本数に届かなければ、
@@ -1351,11 +1458,17 @@ def cmd_run(args, env):
                         break
                     seen.add(origin["asin"])
                     if process(env, ledger, locks, args, state, run_dir, origin, today, stats, prs,
-                               status=status) == "stop":
+                               status=status, searcher=searcher) == "stop":
                         stopped = True
                         break
             if not stopped and not args.asin:
                 recheck_articles(env, ledger, args, status, today, stats)
+                try:
+                    backfill_sources(env, ledger, searcher, status, today, stats)
+                except Exception as e:  # noqa: BLE001 — 探し直しが落ちても、書いた記事の後始末はする
+                    ledger.add("error", stage="backfill", error=type(e).__name__)
+            if searcher is not None and searcher.off:
+                ledger.add("extra_search_off", engines=searcher.off)
             if prs and not args.dry_run:
                 try:
                     url = record_origin(env, prs, run_id, state)
@@ -1512,6 +1625,11 @@ def build_report(rows, pr_states, now, days=7, other_quota_days=()):
         f"不合格 {last_end.get('failed', 0)}・エラー {last_end.get('errors', 0)}・枠切れ {'あり' if last_end.get('quota_stop') else 'なし'}",
         f"- 所要 {round((last_end.get('secs') or 0) / 60, 1)} 分（書き手の時間の合計）・トークン {round((last_end.get('tokens') or 0) / 10000, 1)} 万",
     ]
+    if last_end.get("extra_searched"):
+        off = next((r.get("engines") for r in last_rows if r.get("event") == "extra_search_off"), None)
+        lines.append(f"- 出典の探し直し（別の検索）: {last_end['extra_searched']} 商品・"
+                     f"届いた {last_end.get('extra_ok', 0)}"
+                     + ("・使えなかった検索: " + "、".join(f"{k} ({v})" for k, v in off.items()) if off else ""))
     if gate:
         lines.append(f"- 書かずに終えた理由: {gate}")
     seen = next((r for r in reversed(rows) if r.get("event") == "listing_review" and r.get("pending")), None)
@@ -1611,6 +1729,8 @@ def main(argv=None):
                    help="体験談素材が無い商品を 1 回だけ見送って待つ日数 (#4841 B。0 で待たない)")
     r.add_argument("--material-wait-max", type=int, default=MATERIAL_WAIT_MAX,
                    help="1 回の実行で見送る上限 (#4841 B)")
+    r.add_argument("--max-extra-searches", type=int, default=0,
+                   help="出典が足りない商品を別の検索 (Exa → Keenable) で探し直す上限 (商品数)。0 なら探さない")
     r.add_argument("--max-listings", type=int, default=100,
                    help="商品名だけで照合した楽天・Yahoo の出品を 1 回で見比べる組の上限。0 なら見比べない")
     r.add_argument("--listing-model", default=None,
