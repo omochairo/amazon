@@ -102,6 +102,7 @@
   function boot() {
     try {
       if (_q(".score-explain-cta")) return; // 二重 mount 防止
+      if (_q(".book-guide")) return; // 紙の絵本は点を付けていない (navi-brain#291)
       var anchor = _q(".score-breakdown-doc") || _q(".hero-score");
       if (!anchor) return; // 商品ページ以外 / スコア無し記事は no-op
       var pathKey = global.location.pathname || "/";

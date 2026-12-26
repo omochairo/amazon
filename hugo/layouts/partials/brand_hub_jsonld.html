@@ -16,7 +16,11 @@
     {{- $entry := index .brands $.Title -}}
     {{- $threshold := int (.narrative_min_count | default 3) -}}
     {{- if and $entry (ge (int (index $entry "count")) $threshold) -}}
-      {{- $pages := ($.Pages.ByParam "ivs_score_100").Reverse -}}
+      {{- /* 点の無い紙の絵本は後ろ (term_list_pages.html と同じ。件数の上限はかけない) */ -}}
+      {{- $pages := ((where $.Pages "Params.ivs_score_100" "!=" nil).ByParam "ivs_score_100").Reverse -}}
+      {{- if lt (len $pages) (len $.Pages) -}}
+        {{- $pages = $pages | append (where $.Pages "Params.ivs_score_100" "==" nil) -}}
+      {{- end -}}
       {{- $items := slice -}}
       {{- range $i, $p := $pages -}}
         {{- $item := dict

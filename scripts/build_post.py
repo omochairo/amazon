@@ -57,6 +57,7 @@ from brand_normalizer import name_variants as brand_name_variants
 from brand_normalizer import normalize as normalize_brand
 from brand_normalizer import display_name as brand_display_name
 import page_scores
+import picture_book_guide
 import score_claims
 import release_tense
 from buy_offer_rules import (
@@ -1146,7 +1147,9 @@ def _build_article_index(
         ivs_score: float | None = None
         raw_brand = product.get("brand")
         nb = normalize_brand(raw_brand) if raw_brand else None
-        if nb is not None:
+        # navi-brain#291: 紙の絵本には点を付けない (古い記事の ivs_detail にも戻さない)
+        book_guide = picture_book_guide.view(asin, product.get("target_age"))
+        if nb is not None and book_guide is None:
             try:
                 score_src = meta
                 if prepare_prices is not None:
@@ -1172,7 +1175,7 @@ def _build_article_index(
                 # Fall through to JSON-cached value below if recompute fails.
                 ivs_score_100 = None
                 ivs_score = None
-        if ivs_score_100 is None:
+        if ivs_score_100 is None and book_guide is None:
             ivs_detail = product.get("ivs_detail") if isinstance(product.get("ivs_detail"), dict) else {}
             cached_100 = ivs_detail.get("total_100")
             if isinstance(cached_100, (int, float)) and cached_100 > 0:
@@ -1189,6 +1192,7 @@ def _build_article_index(
             "slug": slug,
             "ivs_score_100": ivs_score_100,
             "ivs_score": ivs_score,
+            "book_guide": book_guide,
             "name": product.get("name") or "",
             # #2812: 関連商品・比較カードも記事ページと同じ amazon.json の画像に揃える
             # (記事ページ自身は _enforce_amazon_image で上書き済みだが、この索引は生 JSON)。
@@ -1701,6 +1705,51 @@ def _recommend_nearby_competitors(
         })
 
 
+_RELATED_BOOKS_MAX = 4
+_RELATED_BOOKS_AGE_GAP = 12
+
+
+def _recommend_related_books(
+    data: dict[str, Any],
+    article_index: dict[str, dict[str, Any]],
+    site_base_path: str,
+    amazon_partner_tag: str,
+    limit: int = _RELATED_BOOKS_MAX,
+) -> None:
+    """紙の絵本の 🆚 に、楽しみ方の近い絵本を最大 ``limit`` 件入れる (navi-brain#291)。
+
+    候補は記事のある絵本だけ。年齢の下限の差が ``_RELATED_BOOKS_AGE_GAP`` か月以内で、
+    楽しみ方が同じ数の多い順 → 年齢の近い順。楽しみ方が違う本は、年齢が同じときだけ足す。
+    """
+    profile = _rel_self_profile(data, article_index)
+    if profile["age"] is None:
+        return
+    fun = [f["key"] for f in data["book_guide"]["fun"]]
+    picked = []
+    for asin, meta in article_index.items():
+        guide = meta.get("book_guide")
+        age = meta.get("age_min_months")
+        if asin == profile["asin"] or not guide or age is None:
+            continue
+        shared = [f for f in guide["fun"] if f["key"] in fun]
+        gap = abs(age - profile["age"])
+        if gap > (_RELATED_BOOKS_AGE_GAP if shared else 0):
+            continue
+        picked.append((-len(shared), gap, asin, meta, shared, guide))
+    picked.sort(key=lambda c: c[:3])
+    data["competitive_analysis"] = [{
+        "asin": asin,
+        "name": _shrink_competitor_name(meta.get("name") or ""),
+        "image": meta.get("image") or "",
+        "url": f"https://www.amazon.co.jp/dp/{asin}/?tag={amazon_partner_tag}",
+        "internal_url": f"{site_base_path}/products/{asin.lower()}/",
+        "related_label": (f'{shared[0]["icon"]} 同じ「{shared[0]["label"]}」の絵本' if shared
+                          else "👶 同じ年齢から楽しめる絵本"),
+        "feature_comparison": [f'{r["label"]}：{r["text"]}' for r in guide["rows"]
+                               if r["key"] in ("play", "age")],
+    } for _n, _gap, asin, meta, shared, guide in picked[:limit]]
+
+
 # compare.js の MAX と同じ (本品 + 似た商品 3 件)。
 _COMPARE_LINK_MAX = 4
 
@@ -2182,10 +2231,11 @@ def _recommend_future_age(
     if self_age is None or self_age >= ADULT_AGE_MONTHS:
         return
     self_series = set(profile["series"])
+    is_book = toy_type.is_trial_book(profile["asin"])  # 紙の絵本の次は紙の絵本だけ (navi-brain#291)
 
     candidates: list[tuple[int, Any, str, dict[str, Any]]] = []
     for asin, meta in article_index.items():
-        if asin == profile["asin"]:
+        if asin == profile["asin"] or (is_book and not meta.get("book_guide")):
             continue
         cand_age = meta.get("age_min_months")
         if cand_age is None or cand_age >= ADULT_AGE_MONTHS:
@@ -2328,6 +2378,11 @@ def _override_competitive_analysis(
         return
     asin = product.get("asin")
     if not asin:
+        return
+    if toy_type.is_trial_book(asin):
+        # navi-brain#291: 紙の絵本の競合は、題の文字が似たグッズや同じ本の割高な出品が混ざる。
+        # 似た商品は記事のある絵本だけから選ぶ (_recommend_related_books)
+        data["competitive_analysis"] = []
         return
     # navi-brain#220: 外したページ (data/asin_redirects.json の from) は、同じ商品の
     # 別出品や付属品なので比較相手に出さない。competitors.json は取得し直すたびに
@@ -4635,12 +4690,16 @@ def _fill_jsonld(data: dict[str, Any]) -> None:
     # 独自スコア評価として reviewCount: "1" に固定し、descriptionを付与する。
     review_count = "1"
         
-    product_ld["aggregateRating"] = {
-        "@type": "AggregateRating",
-        "ratingValue": str(avg_rating),
-        "reviewCount": str(review_count),
-        "description": "おもちゃロボによる知育スコア評価",
-    }
+    if toy_type.is_trial_book(product_data.get("asin")):
+        # navi-brain#291: 紙の絵本には点を付けていないので、評価も出さない
+        product_ld.pop("aggregateRating", None)
+    else:
+        product_ld["aggregateRating"] = {
+            "@type": "AggregateRating",
+            "ratingValue": str(avg_rating),
+            "reviewCount": str(review_count),
+            "description": "おもちゃロボによる知育スコア評価",
+        }
 
     # 2. 価格帯 (AggregateOffer) の更新
     prices = product_data.get("prices")
@@ -5049,7 +5108,17 @@ def _frontmatter_meta(
     # #1124: Jules 側の ivs_score / ivs_detail 生成は廃止。スコアは
     # brand_tier(25) + safety(10) + age(10) + edu(15) + media(15) + market(10) + price(15)
     # を score_calculator で算出する一本化された source-of-truth に揃える。
-    if raw_brand:
+    is_book = toy_type.is_trial_book(asin)
+    if is_book:
+        # navi-brain#291: 紙の絵本は点の代わりに「楽しみ方」をカードに出す
+        meta["picture_book"] = True
+        fun = (picture_book_guide.view(asin) or {}).get("fun") or []
+        if fun:
+            meta["book_fun"] = f'{fun[0]["icon"]} {fun[0]["label"]}'
+        reason = card_reason(data)
+        if reason is not None:
+            meta["card_reason"] = reason
+    elif raw_brand:
         # #1107: 同記事の ScoreResult が事前計算済 (main loop が enrichment 後に算出) なら
         # それを再利用し、calculate_score の重複呼出を避ける。
         sr = score_result if score_result is not None else calculate_score(
@@ -5096,7 +5165,8 @@ def _frontmatter_meta(
 
         # Issue #1301 B5: 個別 Review JSON-LD。Product.aggregateRating とは別に
         # おもちゃロボの独自レビュー 1 件を Review として emit。
-        review_body = _extract_review_body(data)
+        # 点を付けない紙の絵本には出さない (reviewRating が要るため。navi-brain#291)
+        review_body = "" if is_book else _extract_review_body(data)
         if review_body:
             avg_for_review: Any = 4.0
             if product.get("ivs_score") is not None:
@@ -5125,7 +5195,8 @@ def _frontmatter_meta(
         # Issue #1301 B6: HowTo JSON-LD (「選び方」確認ステップ)。
         # narrative の why_this_product / daily_use / safety_note / gift_appeal を
         # 4-5 ステップに programmatic に組み立てる。
-        howto_ld = _build_howto_jsonld(product=product, data=data, asin=str(asin))
+        # 「何が伸びるか」「安全性」を確かめるおもちゃ用の手順なので、紙の絵本には出さない
+        howto_ld = None if is_book else _build_howto_jsonld(product=product, data=data, asin=str(asin))
         if howto_ld:
             s = json.dumps(howto_ld, ensure_ascii=False)
             s = s.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
@@ -5470,6 +5541,10 @@ def main() -> None:
             _backfill_product_images(data, raw_amazon_index, per_asin_root)
             if _attach_amazon_specs(data, raw_amazon_index, per_asin_root):
                 amazon_spec_added += 1
+            # navi-brain#291: 紙の絵本は点を付けず「この絵本の選びどころ」を出す
+            _book_product = data.get("product") if isinstance(data.get("product"), dict) else {}
+            data["book_guide"] = picture_book_guide.view(
+                _book_product.get("asin"), _book_product.get("target_age"))
             _override_competitive_analysis(data, per_asin_root, retired_asins)
             _fallback_news_books(data, per_asin_root)
             _fallback_youtube_embeds(data, per_asin_root)
@@ -5570,7 +5645,7 @@ def main() -> None:
             product_obj = data.get("product")
             if isinstance(product_obj, dict):
                 raw_brand_for_score = product_obj.get("brand")
-                if raw_brand_for_score:
+                if raw_brand_for_score and data["book_guide"] is None:
                     try:
                         fresh_sr = calculate_score(
                             data,
@@ -5595,8 +5670,9 @@ def main() -> None:
             # #1124: product.ivs_score の上書きも廃止 (frontmatter は
             # _frontmatter_meta が fresh_sr を直接参照する)。残る副作用は
             # レビュー CTA URL の付与のみ。
-            if fresh_sr is not None:
-                data["score"] = _build_score_context(fresh_sr)
+            if fresh_sr is not None or data["book_guide"] is not None:
+                if fresh_sr is not None:
+                    data["score"] = _build_score_context(fresh_sr)
                 if isinstance(product_obj, dict):
                     asin_for_review = product_obj.get("asin")
                     # 取り扱い終了 (snapshot status=gone) の dp ページは 404 なので
@@ -5612,8 +5688,11 @@ def main() -> None:
                 data, article_index, site_base_path, amazon_partner_tag,
                 self_score=fresh_sr.total_100 if fresh_sr is not None else None,
             )
-            _attach_compare_url(data, site_base_path)
-            _recommend_same_price_band(data, article_index, site_base_path)
+            if data["book_guide"] is None:
+                _attach_compare_url(data, site_base_path)
+                _recommend_same_price_band(data, article_index, site_base_path)
+            else:  # 紙の絵本は点数の比較表・同じ価格帯のおもちゃの代わりに、近い絵本を出す
+                _recommend_related_books(data, article_index, site_base_path, amazon_partner_tag)
             _recommend_next_steps(data, article_index, site_base_path)
             _recommend_alternatives(
                 data, article_index, site_base_path,
@@ -5640,7 +5719,9 @@ def main() -> None:
             override = override_age_months(data)
             if override is not None:
                 age_months = override
-            development_stage = _get_development_stage(age_months, stages_data)
+            # おもちゃの遊び方 (ベッドメリー等) の目安なので、紙の絵本には出さない (navi-brain#291)
+            development_stage = (None if data["book_guide"] is not None
+                                 else _get_development_stage(age_months, stages_data))
             if development_stage:
                 data["development_stage"] = development_stage
 

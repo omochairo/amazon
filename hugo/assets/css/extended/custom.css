@@ -9171,3 +9171,37 @@ a.sale-notice-main::after {
 .post-content details.yt-source-player { margin: .5em 0 .3em; }
 .post-content details.yt-source-player > summary { cursor: pointer; font-size: .85rem; color: var(--secondary); }
 .post-content details.yt-source-player .yt-embed.yt-inline { margin: .4em 0 0; }
+
+/* ========== navi-brain#291: 紙の絵本の「この絵本の選びどころ」(.book-guide)。知育スコアの代わり ========== */
+.post-content .book-guide {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid #fed7aa;
+  border-radius: var(--radius-sm);
+  background: #fffaf3;
+}
+.post-content .book-guide-title { margin: 0 0 8px; font-weight: 800; font-size: 1.05rem; color: #9a3412; }
+.post-content .book-guide-fun { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.post-content .book-guide-fun span {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #ffedd5;
+  color: #7c2d12;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+/* PaperMod は .post-content dl を横並び (dt 25% / dd 75%) にするので戻す */
+.post-content .book-guide dl { display: block; margin: 0; }
+.post-content .book-guide dl > div { padding: 8px 0; border-top: 1px dashed #fed7aa; }
+.post-content .book-guide dt { width: auto; margin: 0; font-size: 0.82rem; font-weight: 700; color: #9a3412; }
+.post-content .book-guide dd { width: auto; margin: 2px 0 0; padding: 0; font-size: 0.95rem; line-height: 1.65; }
+@media (min-width: 600px) {
+  .post-content .book-guide dl > div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); align-items: baseline; }
+  .post-content .book-guide dd { margin: 0; }
+}
+.product-card-score.score-book { background: #ffedd5; color: #7c2d12; font-weight: 700; }
+[data-theme="dark"] .post-content .book-guide { background: #2a2119; border-color: #7c4a1e; }
+[data-theme="dark"] .post-content .book-guide dl > div { border-top-color: #7c4a1e; }
+[data-theme="dark"] .post-content .book-guide-title,
+[data-theme="dark"] .post-content .book-guide dt { color: #fdba74; }
+[data-theme="dark"] .post-content .book-guide-fun span { background: #7c2d12; color: #ffedd5; }

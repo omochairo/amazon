@@ -68,6 +68,7 @@ from pathlib import Path
 # import 失敗時 (依存欠落) は date FIFO に degrade して配信を止めない。
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
+    import picture_book_trial
     from brand_normalizer import normalize as normalize_brand
     from score_calculator import calculate as calculate_score, compute_ivs_axes
     _SCORING_OK = True
@@ -255,7 +256,10 @@ def _education_axis(article: dict, asin: str) -> float | None:
 
     build_post._build_article_index と同じく score_calculator で再計算し、
     失敗時は旧 Jules 記事に残る product.ivs_detail.education を再利用する。
+    紙の絵本は点を付けないので None (navi-brain#291)。
     """
+    if _SCORING_OK and picture_book_trial.is_trial(asin):
+        return None
     product = article.get("product") if isinstance(article.get("product"), dict) else {}
     if _SCORING_OK:
         raw_brand = product.get("brand")
