@@ -55,6 +55,7 @@ from brand_normalizer import is_non_brand_raw, normalize as normalize_brand  # n
 from score_calculator import calculate as calculate_score, compute_ivs_axes  # noqa: E402
 from card_reason import card_reason  # noqa: E402
 import page_scores  # noqa: E402
+import picture_book_trial  # noqa: E402
 
 logger = logging.getLogger("build_feature_lists")
 
@@ -219,6 +220,8 @@ def load_articles(
         # 全件が asin/best_price を保有していた。除外 1113 件を calculate_score
         # に通すと全件成功し (例外 0)、ivs_score の分布 (median 4.00) も現行
         # プール (4.15) とほぼ同じで、--min-ivs 4.0 を 569 件が通過した。
+        if picture_book_trial.is_trial(asin):
+            continue  # 紙の絵本は点を付けないので、点数順の一覧におもちゃと混ぜない (navi-brain#291)
         if not asin or best_price is None:
             logger.debug("skip article missing required fields: %s", path.name)
             continue

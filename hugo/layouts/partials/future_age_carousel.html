@@ -29,7 +29,7 @@
       <button class="carousel-arrow next" aria-label="右にスクロール">›</button>
     </div>
   </header>
-  <p class="future-age-lead">お子さまの成長に合わせた「次のステップ」。今より対象年齢が少し上のおもちゃをまとめました。</p>
+  <p class="future-age-lead">お子さまの成長に合わせた「次のステップ」。今より対象年齢が少し上の{{ if $.Params.picture_book }}絵本{{ else }}おもちゃ{{ end }}をまとめました。</p>
   <div class="carousel-wrapper">
     <div class="carousel-track">
       {{- range $top }}
@@ -45,6 +45,8 @@
             {{- end }}
             {{- if $p.Params.ivs_score_100 }}
               <span class="carousel-card-score">🏆 {{ $p.Params.ivs_score_100 }}点</span>
+            {{- else if $p.Params.book_fun }}
+              <span class="carousel-card-score">{{ $p.Params.book_fun }}</span>
             {{- end }}
             {{- /* #3563 フィードバックB: related_carousel.html と同じ OFF% バッジを表示し、
                    記事内の商品カード面 (関連レビュー/成長先取り/同価格帯) 間で

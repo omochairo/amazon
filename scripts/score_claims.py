@@ -35,6 +35,7 @@ import re
 from dataclasses import dataclass
 from typing import Iterator, Optional
 
+import picture_book_trial
 from brand_normalizer import normalize as normalize_brand
 from score_calculator import ScoreResult, calculate, compute_ivs_axes
 
@@ -149,8 +150,8 @@ def compute_view(article: dict, repo_root: Optional[pathlib.Path] = None) -> Opt
     if not isinstance(product, dict):
         return None
     raw_brand = product.get("brand")
-    if not raw_brand:
-        return None
+    if not raw_brand or picture_book_trial.is_trial(product.get("asin")):
+        return None  # 紙の絵本は点を付けない (navi-brain#291)
     sr = calculate(article, normalize_brand(raw_brand), asin=product.get("asin"),
                    repo_root=repo_root)
     return view_from_result(sr)
