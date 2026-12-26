@@ -151,3 +151,9 @@ def test_looks_like_shop_edge_cases_from_review():
     # og:type が products など別の値なら商品ページにしない
     assert not sp.looks_like_shop('<meta property="og:type" content="products.list">'
                                   '<script>{"@type": "Offer"}</script>', "一覧")
+
+
+def test_html_to_text_drops_control_characters():
+    # NUL が 1 つあると、書き手がプロンプト全体をバイナリと見なして読めない
+    from source_pages import html_to_text
+    assert html_to_text("<p>も\x00ちっこ&#1;\x08\n\t日常</p>") == "も ちっこ 日常"

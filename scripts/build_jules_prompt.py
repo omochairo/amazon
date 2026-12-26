@@ -1271,7 +1271,9 @@ product.name の通称ルール (最大 40 字) と機械検査項目は、下�
     if required_non_sales_sites(asin) == 1:
         prompt = (prompt.replace("非販売の 2 サイト", "非販売の 1 サイト")
                   .replace("別々のサイトで 2 件以上必須", "別々のサイトで 1 件以上必須 (新発売のため)"))
-    return prompt
+    # 検索結果の題名などにも制御文字が混ざりうるので、出口でも消す (source_pages.CTRL_RE の理由)
+    import source_pages
+    return source_pages.CTRL_RE.sub(" ", prompt)
 
 
 def main():

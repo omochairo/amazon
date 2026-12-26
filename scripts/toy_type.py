@@ -139,9 +139,24 @@ def classify(
     return [k for k in rules.keys if k in found], source
 
 
+def _is_trial_book(asin: Any) -> bool:
+    """紙の絵本の試し (navi-brain#278) の本か。
+
+    本のカテゴリ名には種類の語が無く「不明」になる (題「くっついた」は工作に当たる)。不明のままだと
+    値段が近いだけのおもちゃ (0 歳の絵本に 8 歳からのナーフ) が比較カードに並ぶ。
+    """
+    try:
+        import picture_book_trial
+        return picture_book_trial.is_trial(asin)
+    except Exception:  # noqa: BLE001 — 一覧が読めなければふつうの判定
+        return False
+
+
 def classify_article(data: dict[str, Any], amazon_item: dict[str, Any] | None) -> list[str]:
     """記事 JSON と amazon.json の item から種類を判定する。"""
     product = data.get("product") if isinstance(data.get("product"), dict) else {}
+    if _is_trial_book(product.get("asin")):
+        return ["picture_book"]
     tags = [t for t in (data.get("tags") or []) if isinstance(t, str)]
     types, _ = classify(browse_node_names(amazon_item), tags, str(product.get("name") or ""))
     return types
