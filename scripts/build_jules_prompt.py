@@ -441,6 +441,12 @@ def _unwrap_affiliate(url):
 _EXCERPT_MAX_URLS = 12
 _EXCERPT_TIMEOUT = 6.0
 _EXCERPT_WORKERS = 6
+# 書き手に渡す本文の抜き出し (navi-brain#287)。引用可の出典だけ。字数は 1 出典・1 記事の上限
+_MATERIAL_PER_SOURCE = 1200
+_MATERIAL_PER_ARTICLE = 3000
+# 価格比較の一覧は通販の説明文の寄せ集めで、繰り返しと別の商品が混ざる。後回しにして短く取る
+_MATERIAL_AGGREGATORS = ("kakaku.com", "aucfan.com")
+_MATERIAL_AGGREGATOR_LIMIT = 600
 
 
 def _trial_book(asin):
@@ -453,12 +459,13 @@ def _trial_book(asin):
         return None
 
 
-def _fetch_excerpts(asin, urls, fetch=None):
+def _fetch_excerpts(asin, urls, fetch=None, page_blocks=None):
     """候補ページを開いて {url: (状態, 抜粋, 本文に出た語, HTTP)} を返す (navi-brain#117 段階 3)。
 
     Jules は閲覧ツールで本文を確かめられない候補を捨てる (不合格の型 B: 良い候補が
     あるのに非販売 0 サイトで出す)。システム側で開けたページは、商品名・型番の周りを
     短く切り出して渡す。抜粋はプロンプトにだけ入れ、repo には残さない。
+    page_blocks に dict を渡すと、開けたページの段落を {url: 段落} で入れる (_materials の材料)。
     """
     import concurrent.futures as cf
     import source_pages
@@ -481,6 +488,8 @@ def _fetch_excerpts(asin, urls, fetch=None):
             snip, hits = source_pages.excerpt(page.text, tokens)
         # navi-brain#170 E1: 一覧に無い通販・卸の商品ページは "shop" にして、引用可にしない
         status = "shop" if page.status == "ok" and getattr(page, "shop", False) else page.status
+        if page_blocks is not None and status == "ok":
+            page_blocks[u] = getattr(page, "blocks", ())
         return u, (status, snip, hits, page.http)
 
     with cf.ThreadPoolExecutor(max_workers=_EXCERPT_WORKERS) as ex:
@@ -872,7 +881,63 @@ def citable_urls(candidates, excerpts):
     return out
 
 
-def _sources_note(asin, fetch_excerpts=False, fetch=None, no_web=False, excerpts=None):
+def _material_anchors(hits, rare, all_hits=()):
+    """本文の抜き出しの起点にする語: 型番と、固有の名前のうちカタログでいちばん珍しいもの。
+
+    シリーズ名 (インセクトワールド) は同じシリーズの別の商品のページにも出るので、
+    商品の名前 (キングビートル) があるときはそちらを起点にする。
+    """
+    # 「2in1」「Step1」のような仕様の語は型番にしない (カタログで珍しい語か JAN だけ)
+    codes = [h for h in hits if not _is_year(h) and any(c.isdigit() for c in h) and (h in rare or _is_jan(h))]
+    words = [h for h in hits if h in rare and h not in codes]
+    if words:
+        df = _catalog_token_df()
+        # ほかの出典に出た語も含めて比べる (シリーズ名しか無いページは、別の商品のページのことがある)
+        least = min(df.get(h, 0) for h in [*words, *(h for h in all_hits if h in rare and h not in codes)])
+        words = [h for h in words if df.get(h, 0) == least]
+    return codes + words
+
+
+def _materials(candidates, excerpts, page_blocks):
+    """引用可の出典ごとの本文の抜き出し {url: 文}。取れない出典は入らない (短い抜粋のまま)。
+
+    引用可かどうかの判定 (citable_urls) は短い抜粋のときと同じで、ここは量だけを足す。
+    紙の絵本 (試し) は対象外。
+    """
+    import source_pages
+    asin = candidates.get("asin")
+    if not page_blocks or _trial_book(asin):
+        return {}
+    rare = rare_tokens(asin)
+    out, seen, left = {}, set(), _MATERIAL_PER_ARTICLE
+    citable = citable_urls(candidates, excerpts)
+    all_hits = [h for url in citable for h in excerpts[url][2]]
+    try:
+        title = _amazon_item(asin).get("title") or ""
+    except (SystemExit, OSError, ValueError):
+        title = ""
+    model_tokens = source_pages.identity_tokens(title)  # 別の型番を見分ける (本文に自分の型番が無いページもある)
+
+    def aggregator(url):
+        host = urlparse(url).netloc.lower()
+        return any(host == a or host.endswith("." + a) for a in _MATERIAL_AGGREGATORS)
+
+    for url in sorted(citable, key=aggregator):  # 安定ソート: 候補の順のまま、一覧だけ後ろ
+        hits = excerpts[url][2]
+        cap = _MATERIAL_AGGREGATOR_LIMIT if aggregator(url) else _MATERIAL_PER_SOURCE
+        used = set(seen)  # 採らなかった出典の文は、後の出典で使えるようにしておく
+        text = source_pages.material(page_blocks.get(url), [*model_tokens, *hits],
+                                     _material_anchors(hits, rare, all_hits), min(cap, left), used)
+        # 短い抜粋より少ないなら足しにならない
+        if len(text) <= len(excerpts[url][1]):
+            continue
+        out[url] = text
+        seen = used
+        left -= len(text)
+    return out
+
+
+def _sources_note(asin, fetch_excerpts=False, fetch=None, no_web=False, excerpts=None, page_blocks=None):
     """sources_v5 を満たす組み立て方の注記 (#9239 → navi-brain#92 案 C)。
 
     gate の条件は「本文 (claims / review_signals) の supporting_source_ids から参照された
@@ -886,18 +951,22 @@ def _sources_note(asin, fetch_excerpts=False, fetch=None, no_web=False, excerpts
 
     no_web=True (navi-brain#170: Web を使えない書き手) では、非販売の出典を「抜粋」付きの
     候補からだけ選ばせる文面にする。excerpts を渡されたら取得し直さずにそれを使う
-    (記事レーンが出典の事前確認で取得した結果を使い回す)。
+    (記事レーンが出典の事前確認で取得した結果を使い回す)。page_blocks はそのとき集めた段落で、
+    引用可の出典には短い抜粋の代わりに本文の抜き出しを付ける (_materials)。
     """
     cand = source_candidates(asin, no_web=no_web)
     mall = [f"- {label}: {url}" for label, url in cand["mall"]]
     third, prior = cand["third"], cand["prior"]
     if excerpts is None:
         excerpts = {}
+        page_blocks = {}
         if (fetch_excerpts or no_web) and (third or prior):
             try:
-                excerpts = _fetch_excerpts(asin, excerpt_targets(cand), fetch=fetch)
+                excerpts = _fetch_excerpts(asin, excerpt_targets(cand), fetch=fetch, page_blocks=page_blocks)
             except Exception as e:  # noqa: BLE001 — 抜粋は補助。取れなくても注記は出す
                 print(f"warning: excerpt fetch failed, listing URLs only: {e}", file=sys.stderr)
+
+    materials = _materials(cand, excerpts, page_blocks) if no_web and excerpts else {}
 
     def lines(url, title=""):
         out = [f"   - {url}" + (f" ({title[:60]})" if title else "")]
@@ -909,6 +978,8 @@ def _sources_note(asin, fetch_excerpts=False, fetch=None, no_web=False, excerpts
             # citable_urls と同じ判定。本文に商品に固有の語が無いもの
             extra = ("     参考 (本文にこの商品に固有の名前・型番が無い。同じブランド・シリーズの別の商品や"
                      f"一覧のページの可能性が高いので、出典にしない): {res[1]}")
+        if url in materials and extra and extra.lstrip().startswith("抜粋"):
+            extra = extra[: -len(res[1])] + materials[url]
         if extra:
             out.append(extra)
         return out
@@ -940,6 +1011,9 @@ def _sources_note(asin, fetch_excerpts=False, fetch=None, no_web=False, excerpts
             "   **「抜粋」が付いた候補は、システムが本文を取得して商品名・型番の語を確かめたもの。**"
             "notes と本文は抜粋に書かれている範囲で書き、抜粋に無いことは書かない。同じブランドの"
             "別の商品の話なら採用しない。")
+        if materials:
+            blocks.append("   長い抜粋はページの段落をそのまま並べたもの。この商品の話だけを使い、混ざった別の商品の話や"
+                           "サイトの案内は使わない。文をそのまま写さない。")
     elif excerpts:
         blocks.append(
             "   **「抜粋」が付いた候補は、システムが本文を取得して商品名・型番の語を確かめたもの。**"
@@ -1162,7 +1236,7 @@ def _picture_book_note(amazon_item):
     )
 
 
-def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
+def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None, page_blocks=None):
     """自己完結のプロンプトを返す。
 
     no_web=True は navi-brain#170 の記事レーン用: 出典の注記を抜粋付き・Web 無しの文面にし、
@@ -1206,7 +1280,7 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None):
     picture_book_note = _paper_book_note(asin) or _picture_book_note(amazon_item)
     if no_web:
         # Web 無しの書き手には出典の注記が要 (無ければ非販売の出典を選べない)。失敗は呼び出し側へ
-        sources_note = _sources_note(asin, no_web=True, excerpts=excerpts, fetch=fetch)
+        sources_note = _sources_note(asin, no_web=True, excerpts=excerpts, fetch=fetch, page_blocks=page_blocks)
     else:
         try:
             sources_note = _sources_note(asin)

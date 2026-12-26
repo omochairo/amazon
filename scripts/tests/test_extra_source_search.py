@@ -101,6 +101,21 @@ def test_exa_enough_does_not_call_keenable_and_url_reaches_candidates(repo):
     assert bjp.source_candidates(ASIN)["third"] == []
 
 
+def test_page_paragraphs_reach_the_writer(repo, monkeypatch):
+    """探し直しで開いたページも、短い抜粋でなく本文の段落が書き手に渡る。"""
+    monkeypatch.setattr(bjp, "_catalog_token_df", lambda: {})
+    para = "ブリオ レールウェイ 33506 トンネルは、線路の途中に置いて汽車をくぐらせて遊びます。" + "山の形の部品は木でできています。" * 2
+    p = page(GOOD)
+    p.blocks = (("ブリオ レールウェイ 33506 トンネル", 1), (para, 0))
+    blocks = {}
+    env = SimpleNamespace(fetch=lambda u, timeout=0: p, now=lambda: JST_NOW)
+    checked = (bjp.source_candidates(ASIN, no_web=True), {}, [], set())
+    _, excerpts, citable, _ = wl.extra_search(env, wl.Ledger(repo / "state", "r", env), searcher(repo, Post(exa=[E1, E2])),
+                                              ASIN, checked, 2, {}, page_blocks=blocks)
+    assert set(blocks) == {E1, E2} == set(citable)
+    assert "汽車をくぐらせて遊びます" in bjp._sources_note(ASIN, no_web=True, excerpts=excerpts, page_blocks=blocks)
+
+
 def test_keenable_fills_the_rest(repo):
     post = Post(exa=[E1], keenable=[E1, K1])
     (_, _, citable, sites), _ = run_search(repo, searcher(repo, post))
@@ -276,7 +291,7 @@ def slane(lane, monkeypatch):  # noqa: F811
     monkeypatch.setattr(wl, "backlog_origins", lambda *a, **k: [])
     seen = []
 
-    def fake(env, ledger, s, asin, checked, need, stats, new_product=False):
+    def fake(env, ledger, s, asin, checked, need, stats, new_product=False, page_blocks=None):
         if s is None or len(checked[3]) >= need or not s.engines_due(asin):
             return checked
         s.left -= 1

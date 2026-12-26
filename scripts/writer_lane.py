@@ -417,12 +417,12 @@ def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=N
 
 # ---------------------------------------------------------------- 出典の事前確認 (A4)
 
-def precheck(asin, fetch, cand=None):
+def precheck(asin, fetch, cand=None, page_blocks=None):
     import build_jules_prompt as bjp
     import quality_gate
     cand = cand if cand is not None else bjp.source_candidates(asin, no_web=True)
     targets = bjp.excerpt_targets(cand)
-    excerpts = bjp._fetch_excerpts(asin, targets, fetch=fetch) if targets else {}
+    excerpts = bjp._fetch_excerpts(asin, targets, fetch=fetch, page_blocks=page_blocks) if targets else {}
     citable = bjp.citable_urls(cand, excerpts)
     sites = quality_gate._non_sales_sites([{"url": u} for u in citable])
     return cand, excerpts, citable, sites
@@ -439,7 +439,7 @@ def known_targets(cand):
     return [u for u in bjp.excerpt_targets(cand) if u not in extra]
 
 
-def extra_search(env, ledger, searcher, asin, checked, need, stats, new_product=False):
+def extra_search(env, ledger, searcher, asin, checked, need, stats, new_product=False, page_blocks=None):
     """出典が足りない商品を別の検索で探し直す。checked と戻り値は precheck の 4 つ組。
 
     通った URL は state_dir に残り、source_candidates が候補に足す (プロンプトと URL の照合にも届く)。
@@ -456,7 +456,7 @@ def extra_search(env, ledger, searcher, asin, checked, need, stats, new_product=
 
     def check(new):
         urls = [u for u, _ in new]
-        opened.update(bjp._fetch_excerpts(asin, urls, fetch=env.fetch))
+        opened.update(bjp._fetch_excerpts(asin, urls, fetch=env.fetch, page_blocks=page_blocks))
         passed = bjp.citable_urls({"third": new, "prior": [], "extra": set(urls), "asin": asin}, opened)
         good.extend(passed)
         return set(passed), len(quality_gate._non_sales_sites([{"url": u} for u in good])) >= need
@@ -1195,9 +1195,11 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
             ledger.add("skip_status", asin=asin, state=why)
             return ""
     stats["prechecked"] += 1
+    page_blocks = {}  # 開いたページの段落。書き手に渡す本文の抜き出しに使う
     need = required_non_sales_sites(asin)
     cand, excerpts, citable, sites = extra_search(
-        env, ledger, searcher, asin, precheck(asin, env.fetch, cand), need, stats, new_product=need < 2)
+        env, ledger, searcher, asin, precheck(asin, env.fetch, cand, page_blocks=page_blocks), need, stats,
+        new_product=need < 2, page_blocks=page_blocks)
     if status is not None:
         source_status.record(status, asin, sites=len(sites), need=need,
                              checked_urls=checked_urls(cand, excerpts),
@@ -1236,7 +1238,7 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
         # マイニングにも頼み続けない)
         for k in source_status.MATERIAL_KEYS:
             entry.pop(k, None)
-    prompt = bjp.build_prompt(asin, today=today, no_web=True, excerpts=excerpts)
+    prompt = bjp.build_prompt(asin, today=today, no_web=True, excerpts=excerpts, page_blocks=page_blocks)
     # #4841 A: プロンプトに体験談素材を入れたかを記録する (情報量監査の群分けに使う)
     exp_in_prompt = EXPERIENCE_MARK in prompt
     exp_generated_at = experience_info(asin)[1] if exp_in_prompt else None
