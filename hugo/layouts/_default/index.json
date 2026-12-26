@@ -25,6 +25,8 @@
         "ivs_score"    (.Params.ivs_score | default 0)
         "ivs_score_100" (.Params.ivs_score_100 | default 0)
         "ivs_axes"     (.Params.ivs_axes | default dict)
+        "no_score"     (.Params.no_score | default false)
+        "safety_marks" (.Params.safety_marks | default slice)
         "book_fun"     (.Params.book_fun | default "")
         "price_amazon" (.Params.price_amazon | default 0)
         "price_rakuten" (.Params.price_rakuten | default 0)

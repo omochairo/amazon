@@ -2,7 +2,7 @@
   #588 比較モード専用レイアウト。compare.js が以下の流れで hydrate する:
     1. URL の ?asins=A,B,C を読む (無ければ localStorage から復元)
     2. /index.json を fetch して ASIN マッチ
-    3. #compare-root にテーブルを描画 (画像 / 名前 / スコア / 4 軸 / 価格 / 年齢)
+    3. #compare-root にテーブルを描画 (画像 / 名前 / スコア / 3 軸 / 価格 / 年齢)
   サーバ側で描画しないのは、選択状態がユーザーローカル (localStorage) で
   検索インデックスにも公開不要なため。空状態ヘルプ + ヘッダのみ SSR する。
 */ -}}

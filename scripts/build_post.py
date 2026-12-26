@@ -57,7 +57,9 @@ from brand_normalizer import name_variants as brand_name_variants
 from brand_normalizer import normalize as normalize_brand
 from brand_normalizer import display_name as brand_display_name
 import page_scores
+import no_score_items
 import picture_book_guide
+import safety_words
 import score_claims
 import release_tense
 from buy_offer_rules import (
@@ -314,17 +316,17 @@ def _build_score_context(sr: ScoreResult) -> dict[str, Any]:
     the legacy ``_sync_ivs_for_render`` which mutated ``product.ivs_detail`` in
     place (#1111 / Phase 2/3 of #1107).
 
-    Coordinate convention: viewBox 400x280, center (200,140), radius cap 90.
-    Order = top (cost) / right (safety) / bottom (longevity) / left (education).
+    Coordinate convention: viewBox 400x264, center (200,150), radius cap 100.
+    Order = top (cost) / bottom right (longevity) / bottom left (education).
+    安全性は点で出さず言葉で出す (navi-brain#291・safety_words.py)。
     """
     bd = sr.breakdown
     axes = compute_ivs_axes(bd)
-    cx, cy, rmax = 200.0, 140.0, 90.0
+    cx, cy, rmax = 200.0, 150.0, 100.0  # 半径の終点は post.md.j2 の radar-grid と同じ
     radar = [
         ("cost", axes["cost_performance"], cx, cy - rmax),     # 上
-        ("safety", axes["safety"], cx + rmax, cy),             # 右
-        ("longevity", axes["longevity"], cx, cy + rmax),       # 下
-        ("education", axes["education"], cx - rmax, cy),       # 左
+        ("longevity", axes["longevity"], cx + rmax * 0.866, cy + rmax / 2),  # 右下
+        ("education", axes["education"], cx - rmax * 0.866, cy + rmax / 2),  # 左下
     ]
     points = []
     for _key, val, ex, ey in radar:
@@ -336,12 +338,11 @@ def _build_score_context(sr: ScoreResult) -> dict[str, Any]:
         "total_100": sr.total_100,
         "education": axes["education"],
         "longevity": axes["longevity"],
-        "safety": axes["safety"],
         "cost_performance": axes["cost_performance"],
         "radar_points": " ".join(points),
         "score_rationale": [
             {"factor": "ブランド信頼度", "delta": f"+{bd['brand_tier']}/25", "reason": sr.rationale[0]},
-            {"factor": "安全認証", "delta": f"+{bd['safety_cert']}/10", "reason": sr.rationale[1]},
+            {"factor": "メーカーの格付け・認証の記載", "delta": f"+{bd['safety_cert']}/10", "reason": sr.rationale[1]},
             {"factor": "対象年齢", "delta": f"+{bd['age_fit']}/10", "reason": sr.rationale[2]},
             {"factor": "知育価値", "delta": f"+{bd['edu_value']}/15", "reason": sr.rationale[3]},
             {"factor": "メディア露出", "delta": f"+{bd['media_exposure']}/15", "reason": sr.rationale[4]},
@@ -690,7 +691,7 @@ PERSON_OMOCHAIRO_BOT: dict[str, Any] = {
     "description": (
         "Amazon・楽天・Yahoo! ショッピングの市場データを集約し、"
         "記事下書きとスコア計算を担当する AI 編集システム。"
-        "本サイトの全レビューは おもちゃロボ の独自スコア (知育価値 / 長寿命性 / 安全性 / コスパ) に基づく。"
+        "本サイトの全レビューは おもちゃロボ の独自スコア (知育価値 / 長寿命性 / コスパ) に基づく。"
     ),
 }
 
@@ -1149,7 +1150,8 @@ def _build_article_index(
         nb = normalize_brand(raw_brand) if raw_brand else None
         # navi-brain#291: 紙の絵本には点を付けない (古い記事の ivs_detail にも戻さない)
         book_guide = picture_book_guide.view(asin, product.get("target_age"))
-        if nb is not None and book_guide is None:
+        no_score = no_score_items.is_no_score(asin)
+        if nb is not None and not no_score:
             try:
                 score_src = meta
                 if prepare_prices is not None:
@@ -1175,7 +1177,7 @@ def _build_article_index(
                 # Fall through to JSON-cached value below if recompute fails.
                 ivs_score_100 = None
                 ivs_score = None
-        if ivs_score_100 is None and book_guide is None:
+        if ivs_score_100 is None and not no_score:
             ivs_detail = product.get("ivs_detail") if isinstance(product.get("ivs_detail"), dict) else {}
             cached_100 = ivs_detail.get("total_100")
             if isinstance(cached_100, (int, float)) and cached_100 > 0:
@@ -1193,6 +1195,7 @@ def _build_article_index(
             "ivs_score_100": ivs_score_100,
             "ivs_score": ivs_score,
             "book_guide": book_guide,
+            "no_score": no_score,
             "name": product.get("name") or "",
             # #2812: 関連商品・比較カードも記事ページと同じ amazon.json の画像に揃える
             # (記事ページ自身は _enforce_amazon_image で上書き済みだが、この索引は生 JSON)。
@@ -4690,8 +4693,8 @@ def _fill_jsonld(data: dict[str, Any]) -> None:
     # 独自スコア評価として reviewCount: "1" に固定し、descriptionを付与する。
     review_count = "1"
         
-    if toy_type.is_trial_book(product_data.get("asin")):
-        # navi-brain#291: 紙の絵本には点を付けていないので、評価も出さない
+    if no_score_items.is_no_score(product_data.get("asin")):
+        # navi-brain#291: 紙の絵本・おもちゃではない品には点を付けていないので、評価も出さない
         product_ld.pop("aggregateRating", None)
     else:
         product_ld["aggregateRating"] = {
@@ -5109,12 +5112,20 @@ def _frontmatter_meta(
     # brand_tier(25) + safety(10) + age(10) + edu(15) + media(15) + market(10) + price(15)
     # を score_calculator で算出する一本化された source-of-truth に揃える。
     is_book = toy_type.is_trial_book(asin)
+    no_score = no_score_items.is_no_score(asin)
+    if not no_score and (marks := safety_words.mark_names(data)):
+        meta["safety_marks"] = marks  # 診断の「安全・安心」が読む
     if is_book:
         # navi-brain#291: 紙の絵本は点の代わりに「楽しみ方」をカードに出す
         meta["picture_book"] = True
         fun = (picture_book_guide.view(asin) or {}).get("fun") or []
         if fun:
             meta["book_fun"] = f'{fun[0]["icon"]} {fun[0]["label"]}'
+        reason = card_reason(data)
+        if reason is not None:
+            meta["card_reason"] = reason
+    elif no_score:
+        meta["no_score"] = True
         reason = card_reason(data)
         if reason is not None:
             meta["card_reason"] = reason
@@ -5130,7 +5141,7 @@ def _frontmatter_meta(
         if reason is not None:
             meta["card_reason"] = reason
         meta["score_breakdown"] = sr.breakdown
-        # 4 軸 (#589) — カード一覧で簡易バーを描くために frontmatter に持たせる。
+        # 3 軸 (#589・navi-brain#291) — カード一覧で簡易バーを描くために frontmatter に持たせる。
         # index.json / Hugo partial がここを読む。スケール定義は score_calculator 一元管理。
         meta["ivs_axes"] = compute_ivs_axes(sr.breakdown)
     # Issue #1297: Hugo の .Params map はキーを小文字化するため、JSON-LD を
@@ -5165,8 +5176,8 @@ def _frontmatter_meta(
 
         # Issue #1301 B5: 個別 Review JSON-LD。Product.aggregateRating とは別に
         # おもちゃロボの独自レビュー 1 件を Review として emit。
-        # 点を付けない紙の絵本には出さない (reviewRating が要るため。navi-brain#291)
-        review_body = "" if is_book else _extract_review_body(data)
+        # 点を付けない品には出さない (reviewRating が要るため。navi-brain#291)
+        review_body = "" if no_score else _extract_review_body(data)
         if review_body:
             avg_for_review: Any = 4.0
             if product.get("ivs_score") is not None:
@@ -5195,8 +5206,8 @@ def _frontmatter_meta(
         # Issue #1301 B6: HowTo JSON-LD (「選び方」確認ステップ)。
         # narrative の why_this_product / daily_use / safety_note / gift_appeal を
         # 4-5 ステップに programmatic に組み立てる。
-        # 「何が伸びるか」「安全性」を確かめるおもちゃ用の手順なので、紙の絵本には出さない
-        howto_ld = None if is_book else _build_howto_jsonld(product=product, data=data, asin=str(asin))
+        # 「何が伸びるか」「安全性」を確かめるおもちゃ用の手順なので、点を付けない品には出さない
+        howto_ld = None if no_score else _build_howto_jsonld(product=product, data=data, asin=str(asin))
         if howto_ld:
             s = json.dumps(howto_ld, ensure_ascii=False)
             s = s.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
@@ -5545,6 +5556,8 @@ def main() -> None:
             _book_product = data.get("product") if isinstance(data.get("product"), dict) else {}
             data["book_guide"] = picture_book_guide.view(
                 _book_product.get("asin"), _book_product.get("target_age"))
+            data["no_score"] = no_score_items.is_no_score(_book_product.get("asin"))
+            data["safety_words"] = None if data["no_score"] else safety_words.view(data)
             _override_competitive_analysis(data, per_asin_root, retired_asins)
             _fallback_news_books(data, per_asin_root)
             _fallback_youtube_embeds(data, per_asin_root)
@@ -5645,7 +5658,7 @@ def main() -> None:
             product_obj = data.get("product")
             if isinstance(product_obj, dict):
                 raw_brand_for_score = product_obj.get("brand")
-                if raw_brand_for_score and data["book_guide"] is None:
+                if raw_brand_for_score and not data["no_score"]:
                     try:
                         fresh_sr = calculate_score(
                             data,
@@ -5670,7 +5683,7 @@ def main() -> None:
             # #1124: product.ivs_score の上書きも廃止 (frontmatter は
             # _frontmatter_meta が fresh_sr を直接参照する)。残る副作用は
             # レビュー CTA URL の付与のみ。
-            if fresh_sr is not None or data["book_guide"] is not None:
+            if fresh_sr is not None or data["no_score"]:
                 if fresh_sr is not None:
                     data["score"] = _build_score_context(fresh_sr)
                 if isinstance(product_obj, dict):
@@ -5688,10 +5701,10 @@ def main() -> None:
                 data, article_index, site_base_path, amazon_partner_tag,
                 self_score=fresh_sr.total_100 if fresh_sr is not None else None,
             )
-            if data["book_guide"] is None:
+            if not data["no_score"]:
                 _attach_compare_url(data, site_base_path)
                 _recommend_same_price_band(data, article_index, site_base_path)
-            else:  # 紙の絵本は点数の比較表・同じ価格帯のおもちゃの代わりに、近い絵本を出す
+            elif data["book_guide"] is not None:  # 紙の絵本は点数の比較表・同じ価格帯のおもちゃの代わりに、近い絵本を出す
                 _recommend_related_books(data, article_index, site_base_path, amazon_partner_tag)
             _recommend_next_steps(data, article_index, site_base_path)
             _recommend_alternatives(
@@ -5700,7 +5713,8 @@ def main() -> None:
             )
             _recommend_in_stock_alternatives(data, article_index, site_base_path,
                                              watch_buyable, semantic_neighbors, watch_states)
-            _recommend_future_age(data, article_index)
+            if data["book_guide"] is not None or not data["no_score"]:
+                _recommend_future_age(data, article_index)  # おもちゃではない品に「次のおもちゃ」は出さない
             _recommend_series_siblings(data, article_index, site_base_path,
                                        self_score=fresh_sr.total_100 if fresh_sr is not None else None)
             # front matter の toy_types (📚 関連の種類の条件)。索引と同じ判定
@@ -5719,8 +5733,8 @@ def main() -> None:
             override = override_age_months(data)
             if override is not None:
                 age_months = override
-            # おもちゃの遊び方 (ベッドメリー等) の目安なので、紙の絵本には出さない (navi-brain#291)
-            development_stage = (None if data["book_guide"] is not None
+            # おもちゃの遊び方 (ベッドメリー等) の目安なので、点を付けない品には出さない (navi-brain#291)
+            development_stage = (None if data["no_score"]
                                  else _get_development_stage(age_months, stages_data))
             if development_stage:
                 data["development_stage"] = development_stage

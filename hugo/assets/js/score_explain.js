@@ -8,7 +8,7 @@
 //      → localStorage に記録 (per-path) + GA4 イベント score_feedback を送出
 //        (KPI: 「役立った」フィードバック率の計測)
 //
-// hero の 4 軸レーダー / rationale 自体は post.md.j2 が描画済みのため、ここでは
+// hero の 3 軸レーダー / rationale 自体は post.md.j2 が描画済みのため、ここでは
 // 既存記事 600+ にも次の Hugo build で即反映される導線のみを足す。
 (function (global) {
   var FB_KEY = "omcha_score_feedback";
@@ -102,7 +102,7 @@
   function boot() {
     try {
       if (_q(".score-explain-cta")) return; // 二重 mount 防止
-      if (_q(".book-guide")) return; // 紙の絵本は点を付けていない (navi-brain#291)
+      if (_q(".book-guide, .no-score-item")) return; // 点を付けていない品 (navi-brain#291)
       var anchor = _q(".score-breakdown-doc") || _q(".hero-score");
       if (!anchor) return; // 商品ページ以外 / スコア無し記事は no-op
       var pathKey = global.location.pathname || "/";

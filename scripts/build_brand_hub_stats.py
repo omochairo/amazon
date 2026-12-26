@@ -46,7 +46,7 @@ from build_feature_lists import age_min_months_from_article, parse_min_months
 from product_image import resolve_product_image
 from score_calculator import calculate as calculate_score
 import page_scores
-import picture_book_trial
+import no_score_items
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 _DEFAULT_ARTICLES = _REPO_ROOT / "data" / "articles"
@@ -218,7 +218,7 @@ def build_seo_description(brand: str, entry: dict) -> str:
 
     if n >= TITLE_COUNT_MIN:
         head = f"{brand}の知育玩具{n}件を口コミ・価格つきで横断比較。"
-        tail = "教育性・安全性・コスパの知育スコアで並べ替えて選べます。"
+        tail = "知育効果・長く遊べる・コスパの知育スコアで並べ替えて選べます。"
         body = f"{detail}の商品を掲載しています。" if detail else ""
     elif n >= 10:
         head = f"{brand}の知育玩具{n}件を口コミつきでレビュー。"
@@ -226,7 +226,7 @@ def build_seo_description(brand: str, entry: dict) -> str:
         body = f"{detail}の商品が中心です。" if detail else ""
     else:
         head = f"{brand}の知育玩具{n}件を1点ずつ、口コミつきでレビュー。"
-        tail = "教育性・安全性・コスパを独自スコアで採点しています。"
+        tail = "知育効果・長く遊べる・コスパを独自スコアで採点しています。"
         body = f"{detail}の商品を掲載。" if detail else ""
 
     return f"{head}{body}{tail}"
@@ -306,7 +306,7 @@ def _calc_total_100(article: dict, norm, asin: str | None,
                     page_score_map: dict | None = None) -> int | None:
     """記事ページに出した総合点 (0-100、page_scores.py)。無い ASIN は記事 JSON から
     build_post と同じ式で計算する。計算できなければ None。紙の絵本は点を付けない (navi-brain#291)。"""
-    if picture_book_trial.is_trial(asin):
+    if no_score_items.is_no_score(asin):
         return None
     try:
         return int(page_scores.score_for(

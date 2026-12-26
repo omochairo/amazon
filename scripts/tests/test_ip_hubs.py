@@ -273,7 +273,7 @@ ANPAN = iph.IP_HUBS["ip-anpanman"]
 
 
 def _axes(r, **axes):
-    return dataclasses.replace(r, ivs_axes={"education": 3.0, "longevity": 3.0, "safety": 5.0,
+    return dataclasses.replace(r, ivs_axes={"education": 3.0, "longevity": 3.0,
                                             "cost_performance": 5.0, **axes})
 
 
@@ -283,7 +283,7 @@ def test_axis_best_skips_axes_with_many_ties_and_breaks_ties_by_rank():
     good[1] = _axes(good[1], longevity=4.4)
     good[4] = _axes(good[4], longevity=4.4)
     best = {b["axis"]: b for b in iph.axis_best(good)}
-    # 安全性・コスパは 6 件とも満点で並ぶので出さない
+    # コスパは 6 件とも満点で並ぶので出さない
     assert set(best) == {"education", "longevity"}
     assert best["education"]["asin"] == "B03"
     # 同点は総合の順 (スコアの高い B01) が先

@@ -67,7 +67,8 @@
 
     {{- /* navi-brain#291: 紙の絵本は点を付けず、楽しみ方を出す */ -}}
     {{- $bookFun := .Params.book_fun -}}
-    {{- if or $score100 $score $bookFun (ne $discountBadge "") }}
+    {{- $priceOnly := and .Params.no_score (gt $minPrice 0) -}}{{- /* おもちゃではない品は最安値だけ */ -}}
+    {{- if or $score100 $score $bookFun $priceOnly (ne $discountBadge "") }}
       <div class="product-card-badges">
         {{- if ne $discountBadge "" }}{{ $discountBadge }}{{ end -}}
         {{- if $score100 }}
@@ -85,6 +86,8 @@
           {{ $bookFun }}
           {{- if gt $minPrice 0 }}<span class="product-card-score-price">最安 &yen;{{ lang.FormatNumber 0 $minPrice }}</span>{{ end -}}
         </span>
+        {{- else if $priceOnly }}
+        <span class="product-card-score score-book"><span class="product-card-score-price">最安 &yen;{{ lang.FormatNumber 0 $minPrice }}</span></span>
         {{- end }}
       </div>
     {{- end }}
