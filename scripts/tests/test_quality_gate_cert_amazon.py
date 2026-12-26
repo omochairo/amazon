@@ -167,3 +167,46 @@ def test_load_base(tmp_path):
 def test_workflow_passes_base_versions():
     wf = (ROOT.parent / ".github/workflows/04-validate-article-pr.yml").read_text(encoding="utf-8")
     assert '--base-src "$tmp_base/"' in wf
+
+
+# --- ST 以外 (2026-12-27)。特長の文に合格・取得と書いてあるときだけ ---
+
+@pytest.mark.parametrize("cert,feature", [
+    ("CE", "安全基準：CEマーク"),
+    ("CE", "EUの安全性能基準CEを取得し、宮崎県で作る"),
+    ("CE", "【安全基準】ヨーロッパの安全基準EN71「CE」および日本の食品衛生法合格"),
+    ("食品衛生法", "日本の食品衛生法の試験に合格し、安全基準を満たしております"),
+    ("食品衛生法", "食品衛生法クリア済"),
+    ("ASTM", "安全基準 :CE ASTMアメリカ EN71ヨーロッパ"),
+])
+def test_feature_backs_other_certs(tmp_path, cert, feature):
+    _raw(tmp_path, "つみき", [feature])
+    assert cert in qg._amazon_feature_certs(_article(), tmp_path)
+
+
+@pytest.mark.parametrize("cert,feature", [
+    ("食品衛生法", "食品衛生法に準じた安全な塗料を使用しています"),
+    ("食品衛生法", "食品衛生法の検査には合格していません"),
+    ("CE", "CEマークは未取得です"),
+    ("CE", "SPACE ロケットの適合パーツ"),
+    ("EN71", "EN71相当の検査に合格"),
+    ("食品衛生法", "【安全基準】食品衛生法に準じた塗料・STマーク取得済み"),
+    ("CE", "CEと違い、日本のSTマーク合格品"),
+    ("CE", "CE認証なし"),
+    ("EN71", "EN71は未記載だが、STマークを取得済み"),
+    ("ASTM", "ASTMではなく、欧州EN71認証を取得"),
+])
+def test_feature_without_clear_pass_is_not_evidence(tmp_path, cert, feature):
+    _raw(tmp_path, "つみき", [feature])
+    assert cert not in qg._amazon_feature_certs(_article(), tmp_path)
+
+
+def test_other_certs_in_title_are_not_evidence(tmp_path):
+    _raw(tmp_path, "知育玩具 CE EN71 ASTM 食品衛生法合格")
+    assert qg._amazon_feature_certs(_article(), tmp_path) == set()
+
+
+def test_other_certs_do_not_relax_sales_only_rule(tmp_path):
+    """特長の明記は、非販売の出典を 1 件は挙げる決まり (#313) の代わりにはならない。"""
+    _raw(tmp_path, "つみき", ["安全基準：CEマーク"])
+    assert "CE" not in qg._amazon_stated_certs(_article(), tmp_path)

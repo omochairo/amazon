@@ -135,6 +135,41 @@ class MissingLinesTest(unittest.TestCase):
         self.assertEqual(amazon_specs.missing_spec_lines(_data(), None), [])
 
 
+class BodySizeTest(unittest.TestCase):
+    """本体の大きさ・重さ (2026-12-27)。本体と分かる値が 1 通りのときだけ、記事に無ければ足す。"""
+
+    def _lines(self, *features, **kw):
+        return amazon_specs.missing_spec_lines(_data(**kw), _item("ぬいぐるみ", features, nodes=DOLLS))
+
+    def test_labelled_values(self):
+        self.assertEqual(self._lines("●商品サイズ：約20×15×5cm"), ["本体サイズ: 約20×15×5cm"])
+        self.assertEqual(self._lines("本体サイズ(約):幅30cm x 奥行20cm"), ["本体サイズ: 幅30cm×奥行20cm(約)"])
+        self.assertEqual(self._lines("ジグソーパズル 完成サイズ26×37.5cm 5歳以上"), ["完成サイズ: 26×37.5cm"])
+        self.assertEqual(self._lines("サイズ – （約）高さ11cm ｘ 長さ22cm ｘ 幅7cm／ピース数：22"),
+                         ["サイズ: 高さ11cm×長さ22cm×幅7cm(約)"])
+        self.assertEqual(self._lines("【本体重量】約450g"), ["本体の重さ: 約450g"])
+
+    def test_not_the_body(self):
+        for f in ("パッケージサイズ:14×13.5×6.6cm", "梱包サイズ:14×13×6cm", "サイズ:18×8×8cm", "カードサイズ:9×6cm",
+                  "サイズ – ヒマワリ:（約）高さ54cm × 幅41cm × 奥行5cm", "製品サイズ:W525×D690~990×H680mm",
+                  "本体サイズ:20×15×5", "梱包重量:450g", "耐荷重量:30kg", "本体サイズ:20×15×5cm(パッケージ)", "外箱・商品サイズ:25×20×8cm",
+                  "付属品: サイコロ(本体サイズ: 2×2×2cm)", "本体サイズ:20×15×5cm、30×20×8cm", "本体サイズ: 20×15×5cm / w30×d20×h8cm",
+                  "本体サイズ: 10×10cm×2個", "本体重量: 500g-800g", "本体重量: 500g/箱", "サイズ - 63×88mm"):
+            self.assertEqual(self._lines(f), [], f)
+
+    def test_two_values_is_none(self):
+        self.assertEqual(self._lines("本体サイズ:20×15×5cm", "本体サイズ:30×15×5cm"), [])
+        self.assertEqual(self._lines("本体サイズ:20×15×5cm", "本体サイズ:約20×15×5cm"), ["本体サイズ: 20×15×5cm"])
+
+    def test_already_written(self):
+        f = "本体サイズ:20×15×5cm"
+        self.assertEqual(self._lines(f, specs={"dimensions": "20×15×5cm"}), [])
+        self.assertEqual(self._lines(f, specs={"other": ["高さ: 約20cm"]}), [])
+        d = _data()
+        d["faq"] = [{"question": "大きさは？", "answer": "20×15×5cmです。"}]
+        self.assertEqual(amazon_specs.missing_spec_lines(d, _item("x", [f], nodes=DOLLS)), [])
+
+
 class AttachTest(unittest.TestCase):
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp())

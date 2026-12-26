@@ -33,6 +33,7 @@ import json
 import pathlib
 import re
 import sys
+import unicodedata
 import urllib.parse
 from dataclasses import dataclass, field
 from typing import Any, Optional
@@ -1556,7 +1557,8 @@ def _fetch_url_text(url: str, *, cache: dict[str, str | None], timeout: float = 
 
 
 # 取得済みの Amazon の商品データ (商品名・特長) に明記があれば裏付けとして認める認証。
-# ST だけにする。海外の無名ブランドが商品名に並べがちな CE / EN71 / ASTM 等は認めない。
+# ST だけにする。海外の無名ブランドが商品名に並べがちな CE / EN71 / ASTM 等は認めない
+# (特長の文で合格・取得と書いてあるものは、下の _amazon_feature_certs が別の条件で見る)。
 # 語は「STマーク」等の直接のものだけ。「日本玩具協会」「玩具安全基準」だけでは取得と言えない。
 _AMAZON_EVIDENCE_TOKENS = {"ST": ("STマーク", "ST基準", "ST規格", "ST認証")}
 # 語にすぐ続く否定・「相当」。離れた否定 (「STマーク取得 電池なし」) は ST の否定と読まない。
@@ -1564,6 +1566,49 @@ _AMAZON_CERT_NEGATION_RE = re.compile(
     r"(?:認証|取得|適合|合格|表示|記載|表記|確認|付き|付|の|は|が|を|に|も|\s)*"
     r"(?:なし|無し|ない|無い|なく|無く|ありません|ございません|未|不|非|対象外|相当|準拠|同等|"
     r"でき(?:ません|ない|ず)|(?:して|いて|受けて)(?:い|お)?(?:ません|ない|らず|りません))")
+
+
+# ST 以外の認証 (2026-12-27)。出典のページを開けず「未検証」のまま合格していた記事を、手持ちの
+# Amazon の商品データで確かめるために使う。ST より条件を厳しくする:
+#   - 商品名は見ない (海外の無名ブランドが認証の名前を並べるのは商品名なので)。特長の文だけ
+#   - 語があるだけでは認めない。すぐ後ろの「合格・適合・取得」か、直前の「安全基準」の見出しが要る
+#     (「食品衛生法に準じた塗料」は合格ではないので認めない)
+#   - 使うのは check_cert_sources_content だけ。非販売の出典を 1 件は挙げる決まり (#313) は緩めない
+_AMAZON_FEATURE_CERT_RES = {
+    "CE": re.compile(r"(?<![A-Za-z])CE(?![A-Za-z])"),
+    "EN71": re.compile(r"(?<![A-Za-z])EN[ -]?71(?!\d)"),
+    "ASTM": re.compile(r"(?<![A-Za-z])ASTM(?![A-Za-z])"),
+    "食品衛生法": re.compile(r"食品衛生法"),
+}
+_AMAZON_CERT_POSITIVE_RE = re.compile(r"合格|適合|取得|クリア|認証|検査済")
+_AMAZON_CERT_DENIED_RE = re.compile(
+    r"ません|ない|無い|なし|無し|なく|無く|ておらず|未|不適合|不合格|非対応|対象外|相当|同等|予定|申請中|準備中|準じ|準拠")
+# 合格・否定の語は、次に別の認証の名前が出るまでの間だけを見る (「CEと違い、STマークに合格」を CE の合格と読まない)
+_ANY_CERT_NAME_RE = re.compile(r"(?<![A-Za-z])(?:CE|EN[ -]?71|ASTM|PSC|FSC|KC|ST(?=マーク|基準|規格|認証))(?![A-Za-z])|食品衛生")
+
+
+def _amazon_feature_certs(data: dict, per_asin_root: pathlib.Path | str | None = None) -> set[str]:
+    """Amazon の商品データの特長に、合格・取得と書いてある ST 以外の認証。"""
+    product = data.get("product")
+    asin = product.get("asin") if isinstance(product, dict) else None
+    item = product_image.load_amazon_item(per_asin_root, asin) or {}
+    features = item.get("features")
+    stated = set()
+    for text in features if isinstance(features, list) else []:
+        if not isinstance(text, str):
+            continue
+        for part in re.split(r"[。\n]", unicodedata.normalize("NFKC", text)):
+            for cert, pattern in _AMAZON_FEATURE_CERT_RES.items():
+                for m in pattern.finditer(part):
+                    before, after = part[max(0, m.start() - 25):m.start()], part[m.end():]
+                    other = _ANY_CERT_NAME_RE.search(after)
+                    after = after[:other.start()] if other else after
+                    if _AMAZON_CERT_DENIED_RE.search(after) or re.search(r"(?:非|未)(?:対応|取得)?[の: ]*$", before):
+                        continue
+                    if (_AMAZON_CERT_POSITIVE_RE.search(after[:30])
+                            or re.search(r"安全基準\s*[】\]:]", before)):
+                        stated.add(cert)
+    return stated
 
 
 def _amazon_stated_certs(data: dict, per_asin_root: pathlib.Path | str | None = None) -> set[str]:
@@ -1648,7 +1693,7 @@ def check_cert_sources_content(
     - fetch_enabled=False → skip (local dryrun 用)
     - base (変更前の同じ記事) があり、認証の記述が変わっていない → skip。
       出典のページは後から変わるので、価格の追記のような無関係な PR を止めない
-    - Amazon の商品データに明記されている cert (_amazon_stated_certs) → OK
+    - Amazon の商品データに明記されている cert (_amazon_stated_certs・_amazon_feature_certs) → OK
     - cert ごとに claim を抽出 → 非販売 supporting source HTML を順次 fetch
     - 1 source でも cert token を含めば、その cert は OK
     - 全 fetch 成功かつ cert token 0 件 → fail
@@ -1664,7 +1709,7 @@ def check_cert_sources_content(
         return CheckResult("cert_sources_content", True, 1.0, "network disabled (skipped)")
     if isinstance(base, dict) and _cert_statements(base) == _cert_statements(data):
         return CheckResult("cert_sources_content", True, 1.0, "認証の記述に変更なし (skipped)")
-    amazon_stated = _amazon_stated_certs(data, per_asin_root)
+    amazon_stated = _amazon_stated_certs(data, per_asin_root) | _amazon_feature_certs(data, per_asin_root)
 
     claims = data.get("claims") or []
     sources_by_id = {
