@@ -2414,8 +2414,8 @@ html[data-theme="dark"] .post-content .price-cta-grid .price-search-fallback a:h
 /* ========== β v5.0 score rationale & review signals ========== */
 .post-content .score-recap {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)); /* 3 軸 (navi-brain#291) */
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
   margin: 16px 0 6px;
 }
 .post-content .score-recap-card {
@@ -5520,6 +5520,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 .score-minichart-row[data-axis="education"] .score-minichart-bar-fill { background: linear-gradient(90deg, #60a5fa, #2563eb); }
 .score-minichart-row[data-axis="longevity"] .score-minichart-bar-fill { background: linear-gradient(90deg, #c084fc, #7c3aed); }
 .score-minichart-row[data-axis="cost"]      .score-minichart-bar-fill { background: linear-gradient(90deg, #34d399, #059669); }
+.score-minichart-row[data-axis="safety"]    .score-minichart-bar-fill { background: linear-gradient(90deg, #fbbf24, #d97706); }
 .score-minichart-value { font-variant-numeric: tabular-nums; text-align: right; color: #1f2937; font-weight: 600; }
 
 /* feature-item (/cospa/ /deals/) は横幅が広いので 4 軸を 1 行にしない、
@@ -9205,7 +9206,7 @@ a.sale-notice-main::after {
 [data-theme="dark"] .post-content .book-guide dt { color: #fdba74; }
 [data-theme="dark"] .post-content .book-guide-fun span { background: #7c2d12; color: #ffedd5; }
 
-/* ========== navi-brain#291: 安全の認証 (点数でなく言葉で出す) ========== */
+/* ========== navi-brain#291: 安全の認証 (出典で確かめたことを言葉で出す) ========== */
 .post-content .safety-words {
   margin: 16px 0;
   padding: 10px 14px;
@@ -9217,9 +9218,4 @@ a.sale-notice-main::after {
 }
 .post-content .safety-words > strong { display: block; }
 .post-content .safety-words-mark { display: block; }
-@media (max-width: 480px) {
-  .post-content .score-recap-card { padding: 10px 4px; }
-  .post-content .score-recap-axis { font-size: 0.78rem; white-space: nowrap; }
-  .post-content .score-recap-value { font-size: 1.3rem; }
-}
 [data-theme="dark"] .post-content .safety-words { background: #1f2937; border-color: #374151; }

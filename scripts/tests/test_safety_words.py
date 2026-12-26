@@ -96,7 +96,7 @@ def test_front_matter_has_no_score_for_listed_items():
     assert "aggregateRating" not in str(m["jsonld"]) and "review" not in m["jsonld"]
     assert score_claims.compute_view(data) is None
     _, toy = meta("B0TESTSAFE")
-    assert toy["ivs_score_100"] and "safety" not in toy["ivs_axes"] and toy["safety_marks"] == ["STマーク"]
+    assert toy["ivs_score_100"] and "safety" in toy["ivs_axes"] and toy["safety_marks"] == ["STマーク"]
 
 
 def test_search_index_has_keys_the_diagnosis_reads():

@@ -8,7 +8,7 @@
 //      → localStorage に記録 (per-path) + GA4 イベント score_feedback を送出
 //        (KPI: 「役立った」フィードバック率の計測)
 //
-// hero の 3 軸レーダー / rationale 自体は post.md.j2 が描画済みのため、ここでは
+// hero の 4 軸レーダー / rationale 自体は post.md.j2 が描画済みのため、ここでは
 // 既存記事 600+ にも次の Hugo build で即反映される導線のみを足す。
 (function (global) {
   var FB_KEY = "omcha_score_feedback";

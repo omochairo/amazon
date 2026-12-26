@@ -316,17 +316,17 @@ def _build_score_context(sr: ScoreResult) -> dict[str, Any]:
     the legacy ``_sync_ivs_for_render`` which mutated ``product.ivs_detail`` in
     place (#1111 / Phase 2/3 of #1107).
 
-    Coordinate convention: viewBox 400x264, center (200,150), radius cap 100.
-    Order = top (cost) / bottom right (longevity) / bottom left (education).
-    安全性は点で出さず言葉で出す (navi-brain#291・safety_words.py)。
+    Coordinate convention: viewBox 400x280, center (200,140), radius cap 90.
+    Order = top (cost) / right (safety) / bottom (longevity) / left (education).
     """
     bd = sr.breakdown
     axes = compute_ivs_axes(bd)
-    cx, cy, rmax = 200.0, 150.0, 100.0  # 半径の終点は post.md.j2 の radar-grid と同じ
+    cx, cy, rmax = 200.0, 140.0, 90.0
     radar = [
         ("cost", axes["cost_performance"], cx, cy - rmax),     # 上
-        ("longevity", axes["longevity"], cx + rmax * 0.866, cy + rmax / 2),  # 右下
-        ("education", axes["education"], cx - rmax * 0.866, cy + rmax / 2),  # 左下
+        ("safety", axes["safety"], cx + rmax, cy),             # 右
+        ("longevity", axes["longevity"], cx, cy + rmax),       # 下
+        ("education", axes["education"], cx - rmax, cy),       # 左
     ]
     points = []
     for _key, val, ex, ey in radar:
@@ -338,11 +338,12 @@ def _build_score_context(sr: ScoreResult) -> dict[str, Any]:
         "total_100": sr.total_100,
         "education": axes["education"],
         "longevity": axes["longevity"],
+        "safety": axes["safety"],
         "cost_performance": axes["cost_performance"],
         "radar_points": " ".join(points),
         "score_rationale": [
             {"factor": "ブランド信頼度", "delta": f"+{bd['brand_tier']}/25", "reason": sr.rationale[0]},
-            {"factor": "メーカーの格付け・認証の記載", "delta": f"+{bd['safety_cert']}/10", "reason": sr.rationale[1]},
+            {"factor": "安全性（メーカーの格付け・認証の記載）", "delta": f"+{bd['safety_cert']}/10", "reason": sr.rationale[1]},
             {"factor": "対象年齢", "delta": f"+{bd['age_fit']}/10", "reason": sr.rationale[2]},
             {"factor": "知育価値", "delta": f"+{bd['edu_value']}/15", "reason": sr.rationale[3]},
             {"factor": "メディア露出", "delta": f"+{bd['media_exposure']}/15", "reason": sr.rationale[4]},
@@ -691,7 +692,7 @@ PERSON_OMOCHAIRO_BOT: dict[str, Any] = {
     "description": (
         "Amazon・楽天・Yahoo! ショッピングの市場データを集約し、"
         "記事下書きとスコア計算を担当する AI 編集システム。"
-        "本サイトの全レビューは おもちゃロボ の独自スコア (知育価値 / 長寿命性 / コスパ) に基づく。"
+        "本サイトの全レビューは おもちゃロボ の独自スコア (知育価値 / 長寿命性 / 安全性 / コスパ) に基づく。"
     ),
 }
 
@@ -5114,7 +5115,7 @@ def _frontmatter_meta(
     is_book = toy_type.is_trial_book(asin)
     no_score = no_score_items.is_no_score(asin)
     if not no_score and (marks := safety_words.mark_names(data)):
-        meta["safety_marks"] = marks  # 診断の「安全・安心」が読む
+        meta["safety_marks"] = marks
     if is_book:
         # navi-brain#291: 紙の絵本は点の代わりに「楽しみ方」をカードに出す
         meta["picture_book"] = True
@@ -5141,7 +5142,7 @@ def _frontmatter_meta(
         if reason is not None:
             meta["card_reason"] = reason
         meta["score_breakdown"] = sr.breakdown
-        # 3 軸 (#589・navi-brain#291) — カード一覧で簡易バーを描くために frontmatter に持たせる。
+        # 4 軸 (#589) — カード一覧で簡易バーを描くために frontmatter に持たせる。
         # index.json / Hugo partial がここを読む。スケール定義は score_calculator 一元管理。
         meta["ivs_axes"] = compute_ivs_axes(sr.breakdown)
     # Issue #1297: Hugo の .Params map はキーを小文字化するため、JSON-LD を

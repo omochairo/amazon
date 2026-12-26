@@ -371,7 +371,7 @@ def _score_note(asin):
 
     サイトの点数は build 時に score_calculator が計算し、product.ivs_detail は表示に
     使わない。生成 AI が主観の点を前提に「安全性の高さも魅力」「自信を持って推せる」と
-    書くと、表示 (例: 59 点・「認証は確認していません」) と食い違うので、生成前に build の点を渡す。
+    書くと、表示 (例: 59 点・安全性 2.0) と食い違うので、生成前に build の点を渡す。
     03-invoke-jules.yml は --print-note score で同じ文面を受け取る。
     """
     import score_claims
@@ -388,7 +388,7 @@ def _score_note(asin):
 
     def fmt(v):
         a = v.axes
-        return (f"総合 {v.total_100} 点 / 知育 {a['education']} / "
+        return (f"総合 {v.total_100} 点 / 安全性 {a['safety']} / 知育 {a['education']} / "
                 f"長く遊べる {a['longevity']} / コスパ {a['cost_performance']} (各 5 点満点)")
 
     lines = ["【この商品のサイト表示の点数 (システムが計算する。product.ivs_detail はサイトに表示されない)】"]

@@ -9,7 +9,7 @@
 
 (a) safety_claim — 安全性の軸が ``SAFETY_CLAIM_MAX_AXIS`` (2.6) 以下なのに、本文が
     安全性を強く言い切っている。2.6 は「tier D で認証も無い」(2.0) から
-    「tier D + ST/CE 等の認証」(2.6) まで。この軸はページには出ない (navi-brain#291)。
+    「tier D + ST/CE 等の認証」(2.6) まで。ページの安全性バーが最低帯に見える範囲。
 (b) recommend_claim — 総合が ``LOW_TOTAL_MAX`` (60) 以下なのに、本文が強い推奨の
     定型句を使っている。
 
@@ -37,7 +37,7 @@ from typing import Iterator, Optional
 
 import no_score_items
 from brand_normalizer import normalize as normalize_brand
-from score_calculator import ScoreResult, calculate, compute_ivs_axes, safety_axis
+from score_calculator import ScoreResult, calculate, compute_ivs_axes
 
 # score_calculator が data/raw を読む既定の場所 (calculate の repo_root 既定と同じ)
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -117,7 +117,7 @@ _SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?])")
 
 @dataclass(frozen=True)
 class ScoreView:
-    """総合点と軸の点。安全性の軸はページには出ない (navi-brain#291)。言い切りの検査だけに使う。"""
+    """ページに出る点 (総合と 4 軸)。"""
     total_100: int
     axes: dict
 
@@ -136,8 +136,7 @@ class ClaimHit:
 
 
 def view_from_result(sr: ScoreResult) -> ScoreView:
-    return ScoreView(total_100=int(sr.total_100), axes={
-        **compute_ivs_axes(sr.breakdown), "safety": safety_axis(sr.breakdown)})
+    return ScoreView(total_100=int(sr.total_100), axes=compute_ivs_axes(sr.breakdown))
 
 
 def compute_view(article: dict, repo_root: Optional[pathlib.Path] = None) -> Optional[ScoreView]:

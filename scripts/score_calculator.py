@@ -667,16 +667,11 @@ def _scale(raw: float, max_v: float) -> float:
     return round(2.0 + (raw / max_v) * 3.0, 1)
 
 
-def safety_axis(breakdown: dict) -> float:
-    """安全性の内部の値 (2.0-5.0)。ページには出さない。score_claims の検査だけが使う。"""
-    return _scale(breakdown["safety_cert"], 10)
-
-
 def compute_ivs_axes(breakdown: dict) -> dict:
-    """Project a 7-element ``breakdown`` to the 3 axes shown in /5 score UI.
+    """Project a 7-element ``breakdown`` to the 4 axes shown in /5 score UI.
 
-    安全性は点で出さない (navi-brain#291。言葉で出すのは safety_words.py)。総合点の中には
-    ``safety_cert`` の 10 点が残っていて、本文の言い切りの検査だけが ``safety_axis`` を使う。
+    安全性の軸は主にメーカーの格付けで決まる。3 軸にすると安い無格付けの品が高い大手の品より
+    良く見えるため、点数を見直すまで残す (navi-brain#293)。認証の有無は safety_words.py が言葉で出す。
 
     Mirrors the scaling used in ``build_post._sync_ivs_for_render`` so the
     article detail page, list cards (#589), and feature pages all agree.
@@ -686,6 +681,7 @@ def compute_ivs_axes(breakdown: dict) -> dict:
     longevity_norm = (breakdown["brand_tier"] / 25 + breakdown["media_exposure"] / 15) / 2
     return {
         "education": _scale(breakdown["edu_value"], 15),
+        "safety": _scale(breakdown["safety_cert"], 10),
         "cost_performance": _scale(breakdown["price_value"], 15),
         "longevity": round(2.0 + longevity_norm * 3.0, 1),
     }

@@ -257,20 +257,20 @@
 
 ## <small>{{ product.name }}の</small>🌟 知育スコアの内訳
 
-{# navi-brain#165 T4: 総合スコアの棒グラフと 3 軸レーダーは冒頭の決める箱から
+{# navi-brain#165 T4: 総合スコアの棒グラフと 4 軸レーダーは冒頭の決める箱から
     この節へ移した (details の外に出して、開かなくても見えるようにする)。 -#}
 {% if score %}
 <div class="hero-score score-visual">
 <div class="hero-total-bar" aria-label="知育スコア（総合）の棒グラフ">
 <div class="hero-total-bar-track"><div class="hero-total-bar-fill" style="--bar-w:{{ score.total_100 }}%"><span class="hero-total-bar-value">{{ score.total_100 }} / 100 点</span></div></div>
-<p class="hero-total-bar-caption">メーカー・対象年齢・知育の幅・価格など 7 つの要素の合計を 100 点満点にした、おもちゃロボ独自の総合スコアです。下のレーダーは、そのうち 3 軸（📚 知育効果 / 🕰️ 長く遊べる / 💰 コスパ）を取り出したものです。</p>
+<p class="hero-total-bar-caption">メーカー・対象年齢・知育の幅・価格など 7 つの要素の合計を 100 点満点にした、おもちゃロボ独自の総合スコアです。下のレーダーは、そのうち 4 軸（📚 知育効果 / 🕰️ 長く遊べる / 🛡️ 安全性 / 💰 コスパ）を取り出したものです。</p>
 </div>
-<div class="hero-radar" aria-label="3軸スコアのレーダーチャート（上=コスパ・右下=長く遊べる・左下=知育効果）">
-<svg viewBox="0 0 400 264" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="false">
-<g class="radar-grid"><polygon points="200,50 286.6,200 113.4,200"/><polygon points="200,83.3 257.7,183.3 142.3,183.3"/><polygon points="200,116.7 228.9,166.7 171.1,166.7"/></g>
-<g class="radar-axes"><line x1="200" y1="150" x2="200" y2="50"/><line x1="200" y1="150" x2="286.6" y2="200"/><line x1="200" y1="150" x2="113.4" y2="200"/></g>
+<div class="hero-radar" aria-label="4軸スコアのレーダーチャート（上=コスパ・下=長く遊べる・左=知育効果・右=安全性）">
+<svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="false">
+<g class="radar-grid"><polygon points="200,50 290,140 200,230 110,140"/><polygon points="200,80 260,140 200,200 140,140"/><polygon points="200,110 230,140 200,170 170,140"/></g>
+<g class="radar-axes"><line x1="200" y1="50" x2="200" y2="230"/><line x1="110" y1="140" x2="290" y2="140"/></g>
 <polygon class="radar-shape" points="{{ score.radar_points }}"/>
-<g class="radar-labels" font-size="14"><text x="200" y="22" text-anchor="middle">💰 コスパ<tspan x="200" dy="1.25em">{{ "%.1f"|format(score.cost_performance) }}/5.0</tspan></text><text x="300" y="222" text-anchor="middle">🕰️ 長く遊べる<tspan x="300" dy="1.25em">{{ "%.1f"|format(score.longevity) }}/5.0</tspan></text><text x="100" y="222" text-anchor="middle">📚 知育効果<tspan x="100" dy="1.25em">{{ "%.1f"|format(score.education) }}/5.0</tspan></text></g>
+<g class="radar-labels" font-size="14"><text x="200" y="22" text-anchor="middle">💰 コスパ<tspan x="200" dy="1.25em">{{ "%.1f"|format(score.cost_performance) }}/5.0</tspan></text><text x="298" y="136" text-anchor="start">🛡️ 安全性<tspan x="298" dy="1.25em">{{ "%.1f"|format(score.safety) }}/5.0</tspan></text><text x="200" y="246" text-anchor="middle">🕰️ 長く遊べる<tspan x="200" dy="1.25em">{{ "%.1f"|format(score.longevity) }}/5.0</tspan></text><text x="102" y="136" text-anchor="end">📚 知育効果<tspan x="102" dy="1.25em">{{ "%.1f"|format(score.education) }}/5.0</tspan></text></g>
 </svg>
 </div>
 </div>
@@ -278,19 +278,20 @@
 
 {% if safety_words %}<p class="safety-words" data-wiki-skip><strong>🛡️ 安全の認証</strong>{% if safety_words.marks %}{% for m in safety_words.marks %}<span class="safety-words-mark">{{ m.label }}あり（{{ evidence_link(m) }}）</span>{% endfor %}{% else %}{% if safety_words.food %}<span>{{ safety_words.food.label }}に適合した素材の記載あり（{{ evidence_link(safety_words.food) }}）。</span>{% endif %}<span>{{ safety_words.none_text }}</span>{% endif %}</p>
 
-{% endif %}<details class="score-breakdown-doc"><summary>3 軸の内訳と加減点根拠を見る</summary><div>
-<p>冒頭で示した知育スコア（おもちゃロボの知育評価スコア）の内訳を、まず 3 軸のスコアでおさらいしてから、寄与の大きい順に <strong>加減点根拠</strong> を並べました。</p>
-<div class="score-recap" aria-label="3 軸スコアのおさらい">
+{% endif %}<details class="score-breakdown-doc"><summary>4 軸の内訳と加減点根拠を見る</summary><div>
+<p>冒頭で示した知育スコア（おもちゃロボの知育評価スコア）の内訳を、まず 4 軸のスコアでおさらいしてから、寄与の大きい順に <strong>加減点根拠</strong> を並べました。</p>
+<div class="score-recap" aria-label="4 軸スコアのおさらい">
 <div class="score-recap-card" style="--axis-w:{{ (score.education / 5 * 100)|round(1) }}%"><span class="score-recap-axis">📚 知育効果</span><span class="score-recap-value">{{ "%.1f"|format(score.education) }}<small>/5.0</small></span><span class="score-recap-bar" aria-hidden="true"><span class="score-recap-bar-fill"></span></span></div>
 <div class="score-recap-card" style="--axis-w:{{ (score.longevity / 5 * 100)|round(1) }}%"><span class="score-recap-axis">🕰️ 長く遊べる</span><span class="score-recap-value">{{ "%.1f"|format(score.longevity) }}<small>/5.0</small></span><span class="score-recap-bar" aria-hidden="true"><span class="score-recap-bar-fill"></span></span></div>
+<div class="score-recap-card" style="--axis-w:{{ (score.safety / 5 * 100)|round(1) }}%"><span class="score-recap-axis">🛡️ 安全性</span><span class="score-recap-value">{{ "%.1f"|format(score.safety) }}<small>/5.0</small></span><span class="score-recap-bar" aria-hidden="true"><span class="score-recap-bar-fill"></span></span></div>
 <div class="score-recap-card" style="--axis-w:{{ (score.cost_performance / 5 * 100)|round(1) }}%"><span class="score-recap-axis">💰 コスパ</span><span class="score-recap-value">{{ "%.1f"|format(score.cost_performance) }}<small>/5.0</small></span><span class="score-recap-bar" aria-hidden="true"><span class="score-recap-bar-fill"></span></span></div>
 </div>
-<p class="score-recap-note">各軸 5.0 点満点。下の <strong>📖 3 軸の説明</strong> に評価基準の詳細をまとめています。</p>
+<p class="score-recap-note">各軸 5.0 点満点。下の <strong>📖 4 軸の説明</strong> に評価基準の詳細をまとめています。</p>
 {% if score.score_rationale %}
 <p class="score-rationale-intro">総合スコアは、以下の要素を足して算出しています。</p>
 <ul class="score-rationale-list">{% for r in score.score_rationale %}<li><strong>{{ r.factor }}<span class="score-delta">（{{ r.delta }}）</span></strong>：{{ r.reason }}</li>{% endfor %}</ul>
 {% endif %}
-<details class="score-axes-doc"><summary>📖 知育スコアの 3 軸（評価軸の説明を見る）</summary><div><p><strong>知育スコア（おもちゃロボの知育評価スコア）</strong>は、おもちゃロボが7 つの要素を合計して 100 点満点にした独自スコアです。そのうち次の 3 つを 5 点満点で表示しています。</p><ul><li><strong>📚 知育効果 (5点満点)</strong>：年齢に応じた学びや、思考力・想像力・手先の発達への刺激度を評価。</li><li><strong>🕰️ 長く遊べる (5点満点)</strong>：遊び方の幅、年齢を超えた長期的な遊び寿命を評価。</li><li><strong>💰 コスパ (5点満点)</strong>：価格に対する品質・遊び寿命・教育効果のバランスを評価。</li></ul><p class="score-axes-note">※ スコアは執筆時点の市場データ・レビュー・公式情報をもとに付与しています。実際の感じ方には個人差があります。</p></div></details>
+<details class="score-axes-doc"><summary>📖 知育スコアの 4 軸（評価軸の説明を見る）</summary><div><p><strong>知育スコア（おもちゃロボの知育評価スコア）</strong>は、おもちゃロボが7 つの要素を合計して 100 点満点にした独自スコアです。そのうち次の 4 つを 5 点満点で表示しています。</p><ul><li><strong>📚 知育効果 (5点満点)</strong>：年齢に応じた学びや、思考力・想像力・手先の発達への刺激度を評価。</li><li><strong>🕰️ 長く遊べる (5点満点)</strong>：遊び方の幅、年齢を超えた長期的な遊び寿命を評価。</li><li><strong>🛡️ 安全性 (5点満点)</strong>：主にメーカーの格付けから付け、認証の記載があれば加点した目安です。商品を検査した点ではありません。</li><li><strong>💰 コスパ (5点満点)</strong>：価格に対する品質・遊び寿命・教育効果のバランスを評価。</li></ul><p class="score-axes-note">※ スコアは執筆時点の市場データ・レビュー・公式情報をもとに付与しています。実際の感じ方には個人差があります。</p></div></details>
 </div></details>
 {%- endif %}
 

@@ -282,8 +282,8 @@ NARRATIVE_DIR = Path("data/hub_narratives")
 
 # 観点別の「いちばん」(仕様 v2 §13.9 部品 1)。表示名は score_minichart.html と同じ。
 AXES = (("education", "知育"), ("longevity", "長く遊べる"),
-        ("cost_performance", "コスパ"))
-# 1 位の値を持つ商品がこれより多い観点は出さない。コスパは満点が数十〜百数十件並び
+        ("safety", "安全性"), ("cost_performance", "コスパ"))
+# 1 位の値を持つ商品がこれより多い観点は出さない。安全性・コスパは満点が数十〜百数十件並び
 # (アンパンマン 58 / 175 件、2026-11-25)、「いちばん」と呼べないため
 AXIS_BEST_MAX_TIES = 3
 AXIS_BEST_MIN_POOL = 5
@@ -1007,7 +1007,7 @@ def build_prompt(key: str, records, raw_index, mm_index, *, per_asin_dir: Path, 
             "target_age": p.get("target_age"),
             "types": [toy_type.label(t) for t in toy_type.classify_article(raw, _amazon_item(per_asin_dir, r.asin))],
             "score_100": r.ivs_100,
-            "score_axes": {k: axes.get(k) for k in ("education", "longevity", "cost_performance")},
+            "score_axes": {k: axes.get(k) for k in ("education", "longevity", "safety", "cost_performance")},
             "price_band": _price_band(r.best_price),
             "pros": list(p.get("pros") or [])[:4],
             "cons": list(p.get("cons") or [])[:3],
