@@ -26,7 +26,13 @@ JSON-LD + 本文の FAQ セクションへ、``meta_description_optimized`` を 
      両方が既にある記事はスキップ (冪等・日次で少しずつ backfill する設計)
   4. --limit (既定 30) 件で打ち切り
 
-生成は gemma4:26b-a4b-it-qat (Ollama /api/generate) へ記事 1 本につき 1 リクエスト。
+書き手 (--writer):
+  - kilo (CLI の既定): Kilo が書き、gemma が読者役で感想を返し、Kilo が直す
+    (scripts/faq_kilo_writer.py)。外部サービスなので GSC の検索語・回答性監査は渡さない。
+    失敗した記事は gemma だけの作り方に戻す。続けて失敗したとき・時間を使い切ったときは
+    残りの記事を全部 gemma で作る。
+  - gemma: gemma4:26b-a4b-it-qat (Ollama /api/generate) へ記事 1 本につき 1 リクエスト。
+
 記事本文には scripts.audit_query_entailment.build_judge_text をそのまま流用する
 (再実装しない)。
 
@@ -51,7 +57,7 @@ from typing import Any
 
 import requests
 
-from scripts import official_howto
+from scripts import faq_kilo_writer, official_howto
 from scripts.faq_merge import (  # noqa: F401  動的事実の禁止語は build_post の faq_merge と共有する
     DYNAMIC_FACT_WORDS,
     contains_dynamic_fact as _contains_dynamic_fact,
@@ -87,6 +93,13 @@ MAX_DEMAND_QUERIES = 15
 REQUEST_TIMEOUT = 180
 _MAX_EXTRA_RETRIES = 2  # 初回 + 2 リトライ = 最大 3 回試行
 _RETRY_SLEEP_SECONDS = 2.0
+
+# Kilo を使う時間の上限。26-faq-seo-lane は job timeout 45 分で、内部リンク作り (約 2 分) が後に続く。
+# ふだんは 1 本 約 50 秒 (2026-12-26 の実測)。これを過ぎたら残りの記事は gemma (1 本 約 20 秒) で作る。
+# 期限の直前に始めた 1 本が最悪まで延びても、15 分 + 約 17 分 (Kilo 4 回 x 約 210 秒 + gemma の感想)
+# + 残り 14 本 x 20 秒 = 約 37 分。
+KILO_BUDGET_SECONDS = 900.0
+KILO_MAX_CONSECUTIVE_FAILURES = 2
 
 # --------------------------------------------------------------------------
 # validator の閾値 (動的事実 = 時間で変化する事実の禁止語)
@@ -338,23 +351,10 @@ def merge_demand_queries(
 # gemma 呼び出し
 # --------------------------------------------------------------------------
 
-def call_gemma_faq_seo(
-    article_text: str,
-    demand_queries: list[str],
-    existing_faq: list[dict[str, Any]],
-    ollama_url: str,
-    model: str,
-    session: requests.Session,
-    sleeper=time.sleep,
-    num_ctx: int = DEFAULT_NUM_CTX,
-) -> dict[str, Any]:
-    """gemma (`/api/generate`) に FAQ 拡張 + meta_description 刷新を問い合わせる。
-
-    HTTP エラー / 接続エラー / JSON パース失敗は最大 ``_MAX_EXTRA_RETRIES`` 回まで
-    再試行する。それでも失敗したら例外を送出せず、``error`` フィールド付きの
-    dict を返す (1 記事の失敗で他記事の処理を止めない)。
-    """
-    url = f"{ollama_url.rstrip('/')}/api/generate"
+def build_generation_prompt(
+    article_text: str, demand_queries: list[str], existing_faq: list[dict[str, Any]],
+) -> str:
+    """FAQ 生成の指示文を組み立てる (gemma・Kilo 共通)。"""
     demand_text = "\n".join(f"- {q}" for q in demand_queries) if demand_queries else "(なし)"
     existing_lines = [
         f"Q: {item.get('question')}\nA: {item.get('answer')}"
@@ -362,9 +362,26 @@ def call_gemma_faq_seo(
         if isinstance(item, dict) and isinstance(item.get("question"), str) and isinstance(item.get("answer"), str)
     ]
     existing_text = "\n".join(existing_lines) if existing_lines else "(なし)"
-    prompt = GENERATION_PROMPT_TEMPLATE.format(
+    return GENERATION_PROMPT_TEMPLATE.format(
         article_text=article_text, demand_queries=demand_text, existing_faq=existing_text,
     )
+
+
+def ask_gemma_json(
+    prompt: str,
+    ollama_url: str,
+    model: str,
+    session: requests.Session,
+    sleeper=time.sleep,
+    num_ctx: int = DEFAULT_NUM_CTX,
+    extra_retries: int = _MAX_EXTRA_RETRIES,
+) -> dict[str, Any]:
+    """gemma (`/api/generate`) に聞いて JSON オブジェクトを返す。
+
+    HTTP エラー / 接続エラー / JSON パース失敗は最大 ``extra_retries`` 回まで
+    再試行し、それでも失敗したら GenerationError を送出する。
+    """
+    url = f"{ollama_url.rstrip('/')}/api/generate"
     body = {
         "model": model,
         "prompt": prompt,
@@ -376,7 +393,7 @@ def call_gemma_faq_seo(
     }
 
     last_err: Exception | None = None
-    attempts = _MAX_EXTRA_RETRIES + 1
+    attempts = extra_retries + 1
     for attempt in range(1, attempts + 1):
         try:
             resp = session.post(url, json=body, timeout=REQUEST_TIMEOUT)
@@ -388,20 +405,89 @@ def call_gemma_faq_seo(
             parsed = json.loads(raw)
             if not isinstance(parsed, dict):
                 raise GenerationError("generation response is not a JSON object")
-            return {
-                "faq": parsed.get("faq") if isinstance(parsed.get("faq"), list) else [],
-                "meta_description": parsed.get("meta_description"),
-                "error": None,
-            }
-        except (requests.RequestException, GenerationError, ValueError, json.JSONDecodeError) as e:
+            return parsed
+        except (requests.RequestException, GenerationError, ValueError) as e:
             last_err = e
             if attempt < attempts:
                 logger.warning("generation call failed (attempt %d/%d): %s", attempt, attempts, e)
                 sleeper(_RETRY_SLEEP_SECONDS)
             else:
                 logger.error("generation call failed after %d attempt(s): %s", attempts, e)
+    raise GenerationError(str(last_err))
 
-    return {"faq": [], "meta_description": None, "error": str(last_err)}
+
+def call_gemma_faq_seo(
+    article_text: str,
+    demand_queries: list[str],
+    existing_faq: list[dict[str, Any]],
+    ollama_url: str,
+    model: str,
+    session: requests.Session,
+    sleeper=time.sleep,
+    num_ctx: int = DEFAULT_NUM_CTX,
+) -> dict[str, Any]:
+    """gemma に FAQ 拡張 + meta_description 刷新を問い合わせる。
+
+    失敗したら例外を送出せず、``error`` フィールド付きの dict を返す
+    (1 記事の失敗で他記事の処理を止めない)。
+    """
+    prompt = build_generation_prompt(article_text, demand_queries, existing_faq)
+    try:
+        parsed = ask_gemma_json(prompt, ollama_url, model, session, sleeper, num_ctx)
+    except GenerationError as e:
+        return {"faq": [], "meta_description": None, "error": str(e)}
+    return {
+        "faq": parsed.get("faq") if isinstance(parsed.get("faq"), list) else [],
+        "meta_description": parsed.get("meta_description"),
+        "error": None,
+    }
+
+
+def call_kilo_faq_seo(
+    asin: str,
+    article_text: str,
+    public_queries: list[str],
+    existing_faq: list[dict[str, Any]],
+    ollama_url: str,
+    model: str,
+    session: requests.Session,
+    kilo_session: requests.Session,
+    sleeper=time.sleep,
+    num_ctx: int = DEFAULT_NUM_CTX,
+) -> dict[str, Any]:
+    """Kilo が書き、gemma が読者役になる作り方。使える案が無ければ KiloError。
+
+    ``public_queries`` には公開の検索候補だけを渡すこと (GSC の検索語を外に出さない)。
+    """
+    base = build_generation_prompt(article_text, public_queries, existing_faq)
+    # 既存 FAQ は build_judge_text が文字数の上限で切ることがあるので、別に足す
+    source = "\n".join([article_text, *public_queries] + [
+        str(item.get(key) or "") for item in existing_faq if isinstance(item, dict) for key in ("question", "answer")
+    ])
+
+    def accept(parsed: dict[str, Any]) -> dict[str, Any] | None:
+        raw = parsed.get("faq")
+        if not isinstance(raw, list):
+            return None
+        # 落とした分を後ろの問いで補えるよう、6 問で切るのは最後
+        faq = faq_kilo_writer.clean_faq(validate_faq(raw, max_items=len(raw)), source)
+        faq, _ = official_howto.filter_howto_faq(faq, official_howto.load(asin))
+        faq = faq[:MAX_FAQ_ITEMS]
+        if len(faq) < faq_kilo_writer.MIN_FAQ_ITEMS:
+            return None
+        meta = validate_meta_description(parsed.get("meta_description"))
+        if meta and not faq_kilo_writer.is_clean_text(meta, source):
+            meta = None
+        return {"faq": faq, "meta_description": meta, "dropped": max(0, len(raw) - len(faq))}
+
+    result = faq_kilo_writer.write_with_reader(
+        base, article_text, public_queries,
+        ask=lambda p: faq_kilo_writer.ask_kilo(p, kilo_session, sleeper),
+        # 感想は無くても最初の案で続けられるので、やり直さない
+        review=lambda p: ask_gemma_json(p, ollama_url, model, session, sleeper, num_ctx, extra_retries=0),
+        accept=accept,
+    )
+    return {**result, "error": None}
 
 
 # --------------------------------------------------------------------------
@@ -423,10 +509,14 @@ def run(
     session: requests.Session | None = None,
     sleeper=time.sleep,
     num_ctx: int = DEFAULT_NUM_CTX,
+    writer: str = "gemma",
+    kilo_session: requests.Session | None = None,
+    clock=time.monotonic,
 ) -> dict[str, Any]:
     """全記事を走査し、対象を選定して sidecar を書く (テスト・main 双方から呼べるように分離)。"""
     summary: dict[str, Any] = {
         "processed": 0, "faq_written": 0, "meta_written": 0, "faq_dropped": 0, "errors": 0,
+        "writers": {},
     }
 
     article_index = discover_articles(articles_dir)
@@ -455,6 +545,10 @@ def run(
         return summary
 
     session = session or requests.Session()
+    use_kilo = writer == "kilo"
+    kilo_session = kilo_session or (requests.Session() if use_kilo else None)
+    kilo_deadline = clock() + KILO_BUDGET_SECONDS
+    kilo_failures = 0  # 続けて失敗した数
     dry_run_results: list[dict[str, Any]] = []
 
     for asin, article_path, sc_path in targets:
@@ -473,7 +567,25 @@ def run(
         demand_queries = merge_demand_queries(suggest_queries, gsc_queries, missing_aspects)
         existing_faq = article.get("faq") if isinstance(article.get("faq"), list) else []
 
-        result = call_gemma_faq_seo(article_text, demand_queries, existing_faq, ollama_url, model, session, sleeper, num_ctx)
+        if use_kilo and clock() > kilo_deadline:
+            logger.warning("kilo time budget used up; the rest goes to gemma")
+            use_kilo = False
+        result = None
+        if use_kilo:
+            try:
+                result = call_kilo_faq_seo(
+                    asin, article_text, merge_demand_queries(suggest_queries, [], []), existing_faq,
+                    ollama_url, model, session, kilo_session, sleeper, num_ctx,
+                )
+                kilo_failures = 0
+            except Exception as e:  # noqa: BLE001  外部サービスの都合で FAQ 作りを止めない
+                kilo_failures += 1
+                logger.warning("kilo failed for %s, falling back to gemma: %s", article_path.stem, e)
+                if kilo_failures >= KILO_MAX_CONSECUTIVE_FAILURES:
+                    logger.warning("kilo failed %d times in a row; the rest goes to gemma", kilo_failures)
+                    use_kilo = False
+        if result is None:
+            result = call_gemma_faq_seo(article_text, demand_queries, existing_faq, ollama_url, model, session, sleeper, num_ctx)
         summary["processed"] += 1
 
         if result.get("error"):
@@ -486,12 +598,16 @@ def run(
         # #7957 (#7955 A-4): 公式の手順 (reviewed steps) が無いページでは、
         # 遊び方・使い方を問う FAQ を作らない。build_post もビルド時に同じ条件で落とす。
         validated_faq, _ = official_howto.filter_howto_faq(validated_faq, official_howto.load(asin))
-        summary["faq_dropped"] += max(0, len(raw_faq) - len(validated_faq))
+        summary["faq_dropped"] += max(0, len(raw_faq) - len(validated_faq)) + result.get("dropped", 0)
+        used_writer = result.get("writer", "gemma")
+        summary["writers"][used_writer] = summary["writers"].get(used_writer, 0) + 1
         validated_meta = validate_meta_description(result.get("meta_description"))
 
         updates: dict[str, Any] = {}
         if validated_faq:
             updates["faq_extended"] = validated_faq
+            # 後で書き手ごとに効果を比べるための印。build_post は読まない (SEO_KEYS に無い)
+            updates["faq_writer"] = used_writer
             summary["faq_written"] += 1
         if validated_meta:
             updates["meta_description_optimized"] = validated_meta
@@ -511,6 +627,9 @@ def run(
         summary["processed"], summary["faq_written"], summary["meta_written"],
         summary["faq_dropped"], summary["errors"],
     )
+    if writer == "kilo" and summary["processed"] and not any(w.startswith("kilo") for w in summary["writers"]):
+        # gemma に戻って緑で終わるので、Kilo が使えていないことを見えるようにする
+        print("::warning::Kilo が 1 本も書けず、全部 gemma で作りました")
     print(json.dumps(summary, ensure_ascii=False))
     if dry_run:
         print(json.dumps(dry_run_results, ensure_ascii=False, indent=2))
@@ -532,6 +651,8 @@ def main() -> int:
     ap.add_argument("--num-ctx", type=int,
                      default=int(os.environ.get("OLLAMA_NUM_CTX", DEFAULT_NUM_CTX)),
                      help="amazon-navi-brain#39 Step 0-c: ollama num_ctx (未設定時は超過分を無言で切り詰める罠がある)")
+    ap.add_argument("--writer", choices=("kilo", "gemma"), default=os.environ.get("FAQ_WRITER") or "kilo",
+                    help="FAQ の書き手。kilo は失敗した記事を gemma で作る")
     args = ap.parse_args()
 
     run(
@@ -546,6 +667,7 @@ def main() -> int:
         force=args.force,
         dry_run=args.dry_run,
         num_ctx=args.num_ctx,
+        writer=args.writer,
     )
     return 0
 

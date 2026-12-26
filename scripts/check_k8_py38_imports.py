@@ -40,6 +40,7 @@ K8_MODULES = (
     "scripts.compute_semantic_related",
     "scripts.crawl_yahoo_reviews",
     "scripts.detect_demand_gaps",
+    "scripts.faq_kilo_writer",
     "scripts.fetch_google_suggest",
     "scripts.fetch_price_watch",
     "scripts.fetch_suggest_info",
