@@ -428,12 +428,12 @@ def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=N
 
 # ---------------------------------------------------------------- 出典の事前確認 (A4)
 
-def precheck(asin, fetch, cand=None):
+def precheck(asin, fetch, cand=None, page_blocks=None):
     import build_jules_prompt as bjp
     import quality_gate
     cand = cand if cand is not None else bjp.source_candidates(asin, no_web=True)
     targets = bjp.excerpt_targets(cand)
-    excerpts = bjp._fetch_excerpts(asin, targets, fetch=fetch) if targets else {}
+    excerpts = bjp._fetch_excerpts(asin, targets, fetch=fetch, page_blocks=page_blocks) if targets else {}
     citable = bjp.citable_urls(cand, excerpts)
     sites = quality_gate._non_sales_sites([{"url": u} for u in citable])
     return cand, excerpts, citable, sites
@@ -1109,7 +1109,8 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
             ledger.add("skip_status", asin=asin, state=why)
             return ""
     stats["prechecked"] += 1
-    cand, excerpts, citable, sites = precheck(asin, env.fetch, cand)
+    page_blocks = {}  # 開いたページの段落。書き手に渡す本文の抜き出しに使う
+    cand, excerpts, citable, sites = precheck(asin, env.fetch, cand, page_blocks=page_blocks)
     need = required_non_sales_sites(asin)
     if status is not None:
         source_status.record(status, asin, sites=len(sites), need=need,
@@ -1152,7 +1153,8 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
     # navi-brain#287: 商品写真を書き手に直接見せる (ollama の予備は写真なし)
     photos = (env.photos(asin, Path(state_dir) / "ws" / "photos", args.max_photos)
               if args.backend == "agy" and args.max_photos > 0 else [])
-    prompt = bjp.build_prompt(asin, today=today, no_web=True, excerpts=excerpts, photos=len(photos))
+    prompt = bjp.build_prompt(asin, today=today, no_web=True, excerpts=excerpts, page_blocks=page_blocks,
+                              photos=len(photos))
     # #4841 A: プロンプトに体験談素材を入れたかを記録する (情報量監査の群分けに使う)
     exp_in_prompt = EXPERIENCE_MARK in prompt
     exp_generated_at = experience_info(asin)[1] if exp_in_prompt else None

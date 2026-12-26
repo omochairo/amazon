@@ -137,7 +137,7 @@ def lane(tmp_path, monkeypatch):
     world = FakeWorld()
     sites = {A1: 2, A2: 2, A3: 2}
 
-    def fake_precheck(asin, fetch, cand=None):
+    def fake_precheck(asin, fetch, cand=None, page_blocks=None):
         n = sites.get(asin, 2)
         cit = CITABLE[:n]
         return {"third": [], "prior": []}, {u: ("ok", "x", ["33506"], 200) for u in cit}, cit, \
