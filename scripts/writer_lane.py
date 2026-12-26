@@ -391,6 +391,9 @@ def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=N
           | recent_skips(rows, env.now()) | set(exclude) | {o["asin"] for o in origins})
     # #9239 の冷却。closed_path は pick が write_closed_rows で書いたファイル
     ex = article_pick.exclude_recently_failed(ex, path=str(closed_path) if closed_path else None)
+    # navi-brain#287: 先に素材を頼んだ在庫。届いた商品を先頭に、まだの商品は枠を使わせずに外す
+    got, waiting = ahead_split(status, dt.date.fromisoformat(jst_day(env.now())))
+    ex |= waiting
     try:
         import genre_gate
 
@@ -420,11 +423,12 @@ def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=N
     # 予定の急ぐ順 (backlog_asins の並び)。集合で渡すと、出典の揃った商品の多い急がない予定が枠を取る
     order = {k: i for i, k in enumerate(dict.fromkeys(cluster_of.values()))}
     prefer = {a: order[k] for a, k in cluster_of.items()}
+    prefer.update(dict.fromkeys(got, -1))  # 素材が届いた在庫を、急ぐ予定よりも先に
     asins = sourced_backlog.candidates(
         ex, cap, blocked=article_pick.load_blocklist() | article_pick.load_quarantine(),
         genre_flagged=genre_flagged, scorer=scorer, same_product=same_product,
         checked=set(status or ()) | {r["asin"] for r in rows if r.get("asin")}, prefer=prefer,
-        named=sourced_backlog.named_sites, ready=extra_ready(status))
+        named=sourced_backlog.named_sites, ready=extra_ready(status) | got)
     # cluster: どの予定から出た記事かを出自台帳に残す (pool は sourced-backlog のまま)
     return [{"asin": a, "pool": sourced_backlog.POOL, "source_keyword": None,
              **({"cluster": cluster_of[a]} if a in cluster_of else {})} for a in asins]
@@ -1106,6 +1110,14 @@ MATERIAL_WAIT_MAX = 8
 # 素材無しで書いた 67 本のうち 47 本が、新発売扱いで待たせなかった商品で、その半分が在庫だった)
 MATERIAL_WAIT_POOLS = ("sourced-backlog", "cluster")
 
+# 在庫の素材を、書く順番が来る前に頼んでおく (navi-brain#287)。記事の約 6 割 (2026-12-14〜26 の 138 本中
+# 79 本) は在庫から書いている。頼んでまだ書いていない在庫が STOCK_AHEAD 件になるまで、1 回に
+# STOCK_AHEAD_CHECKS 件まで事前チェックする (1 件 約 2 秒・AI は使わない・通るのは約 3 割)
+STOCK_AHEAD = 60
+STOCK_AHEAD_CHECKS = 60
+STOCK_AHEAD_MINUTES = 6       # 03:30 に依頼を積む前に、状態の PR が main に入るように切り上げる
+STOCK_AHEAD_WAIT_DAYS = 14    # これを過ぎたら素材が無くても、在庫の順番が来たときに書く
+
 MAX_TOKENS = 1500000  # 1 日の上限 (run と due で同じ値を使う)
 # その日の全部の回 (候補選びから) を始める時刻 (JST)。最後の回は、素材のために空けた枠を放す。
 # 間の時刻は、素材が届いた商品だけを書く (cmd_due・navi-brain#287)
@@ -1149,6 +1161,7 @@ def material_arrived(status, today_d):
     out = []
     for asin, e in (status or {}).items():
         if (source_status.material_waiting(e, today_d) and e.get("state") in source_status.MATERIAL_STATES
+                and not e.get("material_ahead")
                 and has_writer_material(asin, today=today_d.isoformat())):
             out.append((str(e.get("material_requested")), asin))
     return [a for _, a in sorted(out)]
@@ -1159,8 +1172,73 @@ def material_held(status, today_d):
     today = today_d.isoformat()
     return sum(1 for asin, e in (status or {}).items()
                if source_status.material_waiting(e, today_d) and e.get("material_requested") == today
-               and e.get("state") in source_status.MATERIAL_STATES
+               and e.get("state") in source_status.MATERIAL_STATES and not e.get("material_ahead")
                and not has_writer_material(asin, today=today))
+
+
+def ahead_split(status, today_d):
+    """先に頼んだ在庫のうち (素材が届いた ASIN, まだ待っている ASIN)。待ちが明けた商品はどちらにも入れない。"""
+    got, waiting = set(), set()
+    for asin, e in (status or {}).items():
+        if (source_status.material_waiting(e, today_d) and e.get("material_ahead")
+                and e.get("state") in source_status.MATERIAL_STATES):
+            (got if has_writer_material(asin, today=today_d.isoformat()) else waiting).add(asin)
+    return got, waiting
+
+
+def ahead_wait_over(entry, asin, origin, today_d):
+    """先に頼んだ在庫が、在庫以外の候補 (ランキング・検索語など) に入ったとき、もう書いてよいか。
+
+    在庫の長い待ち (STOCK_AHEAD_WAIT_DAYS) は急がない商品のためのもの。通常の候補なら普通の待ちに
+    合わせる: 新発売 (need < 2) は待たない・ほかは頼んだ日から MATERIAL_WAIT_DAYS 日。
+    """
+    if not entry.get("material_ahead") or origin.get("pool") in MATERIAL_WAIT_POOLS:
+        return False
+    asked = dt.date.fromisoformat(entry["material_requested"])
+    return required_non_sales_sites(asin) < 2 or today_d >= asked + dt.timedelta(days=MATERIAL_WAIT_DAYS)
+
+
+def stock_ahead(env, ledger, args, rows, status, exclude, today, stats, closed_path=None, seen=()):
+    """これから書く在庫の出典を先に確かめ、通った商品の素材を頼んでおく (navi-brain#287)。
+
+    頼むのは記事レーンの素材待ちと同じ印 (source_status.request_material) なので、Muse への依頼と
+    マイニングはそのまま動く。書く順番 (backlog_origins) が来たときに素材が届いていれば待たずに書ける。
+    seen: この回に扱った商品。同じ商品の色違いに頼まない (記事はまだ main に無い)。
+    """
+    import build_jules_prompt as bjp
+    today_d = dt.date.fromisoformat(today)
+    got, waiting = ahead_split(status, today_d)
+    want = args.stock_ahead - len(got) - len(waiting)
+    if want <= 0:
+        return
+    end = env.now() + dt.timedelta(minutes=STOCK_AHEAD_MINUTES)
+    asked = {a for a, e in status.items() if isinstance(e, dict) and e.get("material_requested")}
+    checks = 0
+    for o in backlog_origins(env, rows, [{"asin": a} for a in sorted(seen)], set(exclude) | asked, STOCK_AHEAD_CHECKS, status,
+                             closed_path=closed_path):
+        if want <= 0 or checks >= STOCK_AHEAD_CHECKS or env.now() >= end:
+            break
+        asin = o["asin"]
+        if has_writer_material(asin, today=today):
+            continue  # もう素材がある。順番が来たら書ける
+        checks += 1
+        try:
+            cand, excerpts, _, sites = precheck(asin, env.fetch, bjp.source_candidates(asin, no_web=True))
+            need = required_non_sales_sites(asin)
+            entry = source_status.record(
+                status, asin, sites=len(sites), need=need, checked_urls=checked_urls(cand, excerpts),
+                today=today_d, new_product=need < 2,
+                first=source_status.first_seen(asin, cached=status.get(asin), use_git=need < 2))
+        except Exception as e:  # noqa: BLE001 — 1 商品の失敗で残りを止めない
+            ledger.add("error", asin=asin, stage="stock_ahead", error=type(e).__name__)
+            continue
+        if len(sites) < need:
+            continue
+        source_status.request_material(entry, today_d, STOCK_AHEAD_WAIT_DAYS, o.get("pool") or "", ahead=True)
+        want -= 1
+        stats["stock_ahead"] = stats.get("stock_ahead", 0) + 1
+    ledger.add("stock_ahead", checked=checks, asked=stats.get("stock_ahead", 0),
+               arrived=len(got), waiting=len(waiting) + stats.get("stock_ahead", 0))
 
 
 def _same_product_checker():
@@ -1234,7 +1312,8 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
     today_d = dt.date.fromisoformat(today)
     has_material = has_writer_material(asin, today=today)
     if (status is not None and check_due and not has_material
-            and source_status.material_waiting(status.get(asin), today_d)):
+            and source_status.material_waiting(status.get(asin), today_d)
+            and not ahead_wait_over(status.get(asin), asin, origin, today_d)):
         # #4841 B: 体験談素材を待っている。素材が先に届けば待ちの途中でも書く
         stats["skip_material_wait"] = stats.get("skip_material_wait", 0) + 1
         ledger.add("skip_material_wait", asin=asin,
@@ -1606,6 +1685,12 @@ def cmd_run(args, env):
                     backfill_sources(env, ledger, searcher, status, today, stats)
                 except Exception as e:  # noqa: BLE001 — 探し直しが落ちても、書いた記事の後始末はする
                     ledger.add("error", stage="backfill", error=type(e).__name__)
+                if args.stock_ahead > 0 and not args.dry_run:
+                    try:
+                        stock_ahead(env, ledger, args, rows, status, skip, today, stats,
+                                    closed_path=state / "closed_article_prs.json", seen=seen)
+                    except Exception as e:  # noqa: BLE001 — 先回りが落ちても、書いた記事の後始末はする
+                        ledger.add("error", stage="stock_ahead", error=type(e).__name__)
             if searcher is not None and searcher.off:
                 ledger.add("extra_search_off", engines=searcher.off)
             if prs and not args.dry_run:
@@ -1870,6 +1955,8 @@ def main(argv=None):
                    help="1 回の実行で見送る上限 (#4841 B)")
     r.add_argument("--hold-for-material", type=int, default=0,
                    help="今日見送った商品の素材が届いたら同じ日に書けるよう、空けておく枠の上限 (navi-brain#287)")
+    r.add_argument("--stock-ahead", type=int, default=STOCK_AHEAD,
+                   help="書く順番が来る前に素材を頼んでおく在庫の数 (navi-brain#287)。0 なら頼まない")
     r.add_argument("--arrived-only", action="store_true",
                    help="素材が届いた商品だけを書く (候補は選ばない)")
     r.add_argument("--max-extra-searches", type=int, default=0,
