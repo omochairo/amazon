@@ -193,6 +193,10 @@ def build_judge_text(article: dict[str, Any]) -> str:
         v = narrative.get(key)
         if isinstance(v, str) and v.strip():
             parts.append(v.strip())
+        elif isinstance(v, list):
+            joined = "\n".join(x.strip() for x in v if isinstance(x, str) and x.strip())
+            if joined:
+                parts.append(joined)
 
     product = article.get("product")
     product = product if isinstance(product, dict) else {}
