@@ -498,8 +498,9 @@ def writer_material_requests(path: pathlib.Path = DEFAULT_SOURCE_STATUS) -> list
         if (isinstance(asin, str) and _ASIN_RE.match(asin) and isinstance(e, dict)
                 and e.get("material_requested")
                 and e.get("state") in ("writable", "writable_article")):
-            out.append((str(e.get("material_wait_until") or ""), asin))
-    return [a for _, a in sorted(out)]
+            # 書く順番がまだ来ていない在庫 (material_ahead・navi-brain#287) は後ろ
+            out.append((bool(e.get("material_ahead")), str(e.get("material_wait_until") or ""), asin))
+    return [a for *_, a in sorted(out)]
 
 
 def select_targets(
