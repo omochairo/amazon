@@ -4,6 +4,7 @@ gh・git・agy・Web は一切呼ばない (Env に偽物を入れる)。
 """
 from __future__ import annotations
 
+import argparse
 import datetime as dt
 import json
 import subprocess
@@ -1298,3 +1299,106 @@ def test_max_photos_zero_and_ollama_do_not_fetch(lane, monkeypatch, extra):
     monkeypatch.setattr(wl.Env, "photos", boom)
     assert lane.run(Writer([wresult(article(A1))]), "--max-articles", "1", *extra) == 0
     assert events(lane, "write")[0]["photos"] == 0
+
+
+# ---------------------------------------------------------------- 在庫の素材を先に頼む (navi-brain#287)
+
+def _stock(monkeypatch, asins):
+    """在庫の候補を固定する (sourced_backlog の並びはそのテストで見る)。外すものは本物の判定に従う。"""
+    import sourced_backlog
+
+    def fake(exclude, cap, ready=(), **kw):
+        return sorted((a for a in asins if a not in exclude), key=lambda a: a not in set(ready))[:cap]
+    monkeypatch.setattr(sourced_backlog, "candidates", fake)
+
+
+def _run_ahead(lane, w, *extra):
+    lane.picked["origins"] = [{"asin": A1, "pool": "ranking", "source_keyword": None}]
+    return lane.run(w, "--max-articles", "1", "--stock-ahead", "2", *extra)
+
+
+def test_stock_ahead_asks_for_material_without_writing(lane, monkeypatch):
+    lane.sites["B0ASTOCK02"] = 1  # 出典が足りない在庫には頼まない
+    _stock(monkeypatch, ["B0ASTOCK01", "B0ASTOCK02", "B0ASTOCK03", "B0ASTOCK04"])
+    assert _run_ahead(lane, Writer([wresult(article(A1))])) == 0
+    st = _status(lane)
+    assert [r["asin"] for r in events(lane, "pr")] == [A1]
+    assert st["B0ASTOCK01"]["material_ahead"] and st["B0ASTOCK01"]["material_wait_until"] == "2026-11-29"
+    assert "material_requested" not in st["B0ASTOCK02"]
+    assert st["B0ASTOCK03"]["material_ahead"] and "B0ASTOCK04" not in st  # 2 件で止める
+    row = events(lane, "stock_ahead")[0]
+    assert (row["checked"], row["asked"]) == (3, 2)
+    # もう 2 件頼んであるので、次は候補も見ない
+    monkeypatch.setattr(wl, "backlog_origins", lambda *a, **k: pytest.fail("足りているのに候補を見た"))
+    wl.stock_ahead(None, None, argparse.Namespace(stock_ahead=2), [], st, set(), TODAY, {})
+
+
+def test_stock_ahead_failure_does_not_stop_the_run(lane, monkeypatch):
+    def boom(*a, **k):
+        raise OSError("disk")
+    monkeypatch.setattr(wl, "stock_ahead", boom)
+    assert _run_ahead(lane, Writer([wresult(article(A1))])) == 0
+    assert [r["asin"] for r in events(lane, "pr")] == [A1]
+    assert [e["stage"] for e in events(lane, "error")] == ["stock_ahead"]
+
+
+def test_stock_ahead_does_not_jump_the_queue_or_hold_slots(lane):
+    import source_status
+    today = dt.date.fromisoformat(TODAY)
+    status = {A1: _wait_row(material_ahead=True), A2: _wait_row("2026-11-01", "2026-11-15", material_ahead=True)}
+    _write_experience(lane, A1)
+    assert wl.material_arrived(status, today) == [] and wl.material_held(status, today) == 0
+    assert source_status.material_ready(status, today) == []
+    assert wl.ahead_split(status, today) == ({A1}, set())
+    # マイニングと Muse への依頼には載る。今日書きたい商品の待ちより後ろ
+    status[A3] = _wait_row()
+    assert source_status.material_requested_asins(status) == [A3, A2, A1]
+
+
+def test_ahead_stock_in_an_urgent_pool_waits_only_the_normal_days(monkeypatch):
+    day = dt.date(2026, 11, 15)
+    e = {"material_requested": "2026-11-14", "material_wait_until": "2026-11-28", "material_ahead": True}
+    monkeypatch.setattr(wl, "required_non_sales_sites", lambda a: 2)
+    ranking, stock = {"pool": "ranking-sniper"}, {"pool": "sourced-backlog"}
+    assert not wl.ahead_wait_over(e, A1, ranking, day)
+    assert wl.ahead_wait_over(e, A1, ranking, day + dt.timedelta(days=1))
+    assert not wl.ahead_wait_over(e, A1, stock, day + dt.timedelta(days=1))
+    assert not wl.ahead_wait_over({**e, "material_ahead": None}, A1, ranking, day + dt.timedelta(days=1))
+    monkeypatch.setattr(wl, "required_non_sales_sites", lambda a: 1)
+    assert wl.ahead_wait_over(e, A1, ranking, day)
+
+
+def test_expired_ahead_stock_is_written_without_material(lane, monkeypatch):
+    _stock(monkeypatch, [A2])
+    _save_status(lane, {A2: _wait_row("2026-11-01", "2026-11-15", material_ahead=True)})
+    lane.picked["origins"] = []
+    assert lane.run(Writer([wresult(article(A2))]), "--max-articles", "1", "--stock-ahead", "0") == 0
+    assert [r["asin"] for r in events(lane, "pr")] == [A2]
+    assert "material_requested" not in _status(lane)[A2]
+
+
+def test_backlog_puts_arrived_stock_first_and_skips_waiting(lane, monkeypatch):
+    _stock(monkeypatch, [A1, A2, A3])
+    status = {A2: _wait_row(material_ahead=True), A3: _wait_row(material_ahead=True)}
+    _write_experience(lane, A3)
+    env = wl.Env(runner=lane.world, writer=Writer([]), python="py", clock=lambda: NOW)
+    assert [o["asin"] for o in wl.backlog_origins(env, [], [], set(), 10, status)] == [A3, A1]
+
+
+def test_arrived_stock_is_written_and_marks_are_cleared(lane, monkeypatch):
+    _prompt_with_experience(monkeypatch)
+    _stock(monkeypatch, [A2, A3])
+    _save_status(lane, {A3: _wait_row(material_ahead=True)})
+    _write_experience(lane, A3)
+    lane.picked["origins"] = []
+    assert lane.run(Writer([wresult(article(A3))]), "--max-articles", "1", "--stock-ahead", "0") == 0
+    pr = events(lane, "pr")[0]
+    assert pr["asin"] == A3 and pr["experience_in_prompt"] is True and pr["pool"] == "sourced-backlog"
+    assert "material_ahead" not in _status(lane)[A3]
+
+
+def test_stock_ahead_is_off_for_dry_run_and_arrived_only(lane, monkeypatch):
+    _stock(monkeypatch, ["B0ASTOCK01"])
+    _run_ahead(lane, Writer([wresult(article(A1))]), "--dry-run")
+    _run_ahead(lane, Writer([]), "--arrived-only")
+    assert events(lane, "stock_ahead") == []
