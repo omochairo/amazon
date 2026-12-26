@@ -984,6 +984,7 @@ MATERIAL_WAIT_MAX = 8
 # 素材無しで書いた 67 本のうち 47 本が、新発売扱いで待たせなかった商品で、その半分が在庫だった)
 MATERIAL_WAIT_POOLS = ("sourced-backlog", "cluster")
 
+MAX_TOKENS = 1500000  # 1 日の上限 (run と due で同じ値を使う)
 # その日の全部の回 (候補選びから) を始める時刻 (JST)。最後の回は、素材のために空けた枠を放す。
 # 間の時刻は、素材が届いた商品だけを書く (cmd_due・navi-brain#287)
 FULL_SLOTS = ((2, 30), (10, 30))
@@ -1288,7 +1289,7 @@ def arrived_tried(rows, today):
     return out
 
 
-def due_kind(rows, status, now, max_articles, max_calls):
+def due_kind(rows, status, now, max_articles, max_calls, max_tokens=MAX_TOKENS):
     """今の時刻に記事レーンがすること。DUE_* のどれかと、画面に出す理由を返す (AI も通信も使わない)。
 
     全部の回は、直近の予定時刻 (FULL_SLOTS) の後にまだ始めていなければ始める (K8 が止まっていて
@@ -1305,8 +1306,8 @@ def due_kind(rows, status, now, max_articles, max_calls):
         last = (slot.hour, slot.minute) == FULL_SLOTS[-1]
         return (DUE_FULL if last else DUE_FULL_HOLD), f"full {slot:%H:%M}"
     today = jst_day(now)
-    calls, _, done = day_usage(rows, today, False)
-    if done >= max_articles or calls >= max_calls:
+    calls, tokens, done = day_usage(rows, today, False)
+    if done >= max_articles or calls >= max_calls or tokens >= max_tokens:
         return DUE_NOTHING, "daily cap"
     tried = arrived_tried(rows, today)
     arrived = [a for a in material_arrived(status, dt.date.fromisoformat(today)) if a not in tried]
@@ -1318,7 +1319,8 @@ def cmd_due(args, env):
     now = env.now()
     status = source_status.merge(source_status.load(source_status.REPO_PATH),
                                  source_status.load(state / source_status.FILE_NAME))
-    code, why = due_kind(read_ledger(state), status, now, args.max_articles, args.max_calls)
+    code, why = due_kind(read_ledger(state), status, now, args.max_articles, args.max_calls,
+                         args.max_tokens)
     if code == DUE_ARRIVED and quota_gate(state, args.model, now):
         code, why = DUE_NOTHING, "quota"
     print(why)
@@ -1341,6 +1343,7 @@ def cmd_run(args, env):
         pull_private_analytics(env, ledger)
     locks = LockSession(env)
     prs = []
+    current = None  # 今見ている商品。落ちたときに記録し、同じ商品で起き続けないようにする
     code = 0
     status_path = state / source_status.FILE_NAME
     status = None
@@ -1378,6 +1381,8 @@ def cmd_run(args, env):
                 tried = arrived_tried(rows, today)
                 arrived = [a for a in arrived if a not in tried]
                 origins = []
+                if arrived:
+                    write_closed_rows(env, rows, state)  # 閉じた PR の一覧は pick が書く。選ばない回はここで書く
             else:
                 origins = pick(env, rows, state, run_id, args.asin, args.max_rewrites, exclude=skip)
             if not args.asin and not args.arrived_only and args.max_backlog > 0:
@@ -1405,17 +1410,20 @@ def cmd_run(args, env):
                         busy, path=str(state / "closed_article_prs.json"))
                     origins = material_origins(status, today_d, origins, busy, arrived=arrived,
                                                arrived_only=args.arrived_only)
+                    for a in sorted(set(arrived) - {o["asin"] for o in origins}):
+                        # 記事ができていた・同じ商品の別の色ができた等で書かない。印が無いと due が起き続ける。
+                        # gh が落ちて判定できなかったときは印を付けない (次の回でやり直す)
+                        ledger.add("arrived_skip", asin=a)
                 except Exception as e:  # noqa: BLE001 — 戻せなくても通常の候補は書く
                     ledger.add("error", stage="material", error=type(e).__name__, detail=str(e)[:500])
-                for a in sorted(set(arrived) - {o["asin"] for o in origins}):
-                    # 記事ができていた・同じ商品の別の色ができた等で書かない。印が無いと due が起き続ける
-                    ledger.add("arrived_skip", asin=a)
             stats["candidates"] = len(origins)
             seen = set()
 
             def held():
                 """素材が届いた商品のために空けておく枠 (navi-brain#287)。"""
-                return min(args.hold_for_material, material_held(status, today_d)) if args.hold_for_material else 0
+                if not args.hold_for_material or args.dry_run:
+                    return 0
+                return min(args.hold_for_material, material_held(status, today_d))
 
             def room(hold=True):
                 if (done + stats["prs" if not args.dry_run else "passed"] + (held() if hold else 0)
@@ -1436,6 +1444,7 @@ def cmd_run(args, env):
             for origin in origins:
                 if not room(hold=origin["asin"] not in arrived):  # 届いた商品は先頭にあり、空けた枠を使う
                     break
+                current = origin["asin"]
                 seen.add(origin["asin"])
                 if process(env, ledger, locks, args, state, run_dir, origin, today, stats, prs,
                            status=status, check_due=not args.asin) == "stop":
@@ -1451,11 +1460,13 @@ def cmd_run(args, env):
                 for origin in more:
                     if not room():
                         break
+                    current = origin["asin"]
                     seen.add(origin["asin"])
                     if process(env, ledger, locks, args, state, run_dir, origin, today, stats, prs,
                                status=status) == "stop":
                         stopped = True
                         break
+            current = None
             if not stopped and not args.asin and not args.arrived_only:
                 recheck_articles(env, ledger, args, status, today, stats)
             if prs and not args.dry_run:
@@ -1478,7 +1489,7 @@ def cmd_run(args, env):
     except Exception as e:  # noqa: BLE001
         code = 1
         stats["errors"] += 1
-        ledger.add("error", stage="crash", error=type(e).__name__,
+        ledger.add("error", stage="crash", asin=current, error=type(e).__name__,
                    detail=traceback.format_exc()[-1500:])
     finally:
         locks.release_all()
@@ -1703,7 +1714,7 @@ def main(argv=None):
     r.add_argument("--state-dir", required=True)
     r.add_argument("--max-articles", type=int, default=5)
     r.add_argument("--max-calls", type=int, default=10)
-    r.add_argument("--max-tokens", type=int, default=1500000)
+    r.add_argument("--max-tokens", type=int, default=MAX_TOKENS)
     r.add_argument("--max-prechecks", type=int, default=40)
     r.add_argument("--max-rewrites", type=int, default=0,
                    help="書き直し待ち (rewrite_queue) から選ぶ上限 (本数に含む)。0 なら新記事だけ")
@@ -1732,6 +1743,7 @@ def main(argv=None):
     d.add_argument("--state-dir", required=True)
     d.add_argument("--max-articles", type=int, default=5)
     d.add_argument("--max-calls", type=int, default=10)
+    d.add_argument("--max-tokens", type=int, default=MAX_TOKENS)
     d.add_argument("--model", default=DEFAULT_MODEL)
     d.add_argument("--repo-slug", default="omochairo/amazon")
     p = sub.add_parser("report")

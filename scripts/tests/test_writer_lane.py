@@ -1238,9 +1238,38 @@ def test_due_command_uses_ledger_and_quota(lane, monkeypatch, capsys):
     _save_status(lane, {A1: _wait_row()})
     _write_experience(lane, A1)
     env = wl.Env(runner=lane.world, writer=Writer([]), python="py", clock=lambda: NOW + dt.timedelta(hours=2))
-    args = SimpleNamespace(state_dir=str(lane.state), max_articles=10, max_calls=20, model=wl.DEFAULT_MODEL)
+    args = SimpleNamespace(state_dir=str(lane.state), max_articles=10, max_calls=20, max_tokens=wl.MAX_TOKENS,
+                           model=wl.DEFAULT_MODEL)
     assert wl.cmd_due(args, env) == wl.DUE_FULL_HOLD
     (lane.state / "ledger.jsonl").write_text(json.dumps(_start(NOW)) + "\n", encoding="utf-8")
     assert wl.cmd_due(args, env) == wl.DUE_ARRIVED
     monkeypatch.setattr(wl, "quota_gate", lambda *a, **k: "wait")
     assert wl.cmd_due(args, env) == wl.DUE_NOTHING
+
+
+def test_due_stops_at_daily_tokens(lane):
+    _write_experience(lane, A1)
+    rows = [_start(_jst(2, 30)), {"event": "write", "jst_date": TODAY, "tokens": wl.MAX_TOKENS}]
+    assert wl.due_kind(rows, {A1: _wait_row()}, _jst(5, 0), 10, 20)[0] == wl.DUE_NOTHING
+
+
+def test_arrived_item_is_retried_when_github_fails(lane, monkeypatch):
+    _save_status(lane, {A2: _wait_row()})
+    _write_experience(lane, A2)
+
+    def boom(env):
+        raise RuntimeError("gh pr list failed")
+    monkeypatch.setattr(wl, "open_pr_asins", boom)
+    lane.run(Writer([]), "--max-articles", "3", "--arrived-only")
+    assert events(lane, "arrived_skip") == [] and wl.arrived_tried(ledger(lane), TODAY) == set()
+
+
+def test_crash_records_the_item_so_due_does_not_loop(lane, monkeypatch):
+    _save_status(lane, {A2: _wait_row()})
+    _write_experience(lane, A2)
+
+    def boom(*a, **k):
+        raise ValueError("bad page")
+    monkeypatch.setattr(wl, "precheck", boom)
+    assert lane.run(Writer([]), "--max-articles", "3", "--arrived-only") == 1
+    assert wl.arrived_tried(ledger(lane), TODAY) == {A2}
