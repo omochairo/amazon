@@ -65,6 +65,25 @@ def test_build_judge_text_includes_all_fields():
     assert "何歳から?" in text and "3歳からです" in text
 
 
+@pytest.mark.parametrize(
+    "key", ["why_this_product", "gift_appeal", "daily_use", "safety_note", "closing", "how_to_choose"],
+)
+def test_build_judge_text_reads_narrative_string_section(key):
+    assert build_judge_text({"narrative": {key: " 本文の一文。 "}}) == "本文の一文。"
+
+
+@pytest.mark.parametrize(
+    "key", ["why_this_product", "gift_appeal", "daily_use", "safety_note", "closing", "how_to_choose"],
+)
+def test_build_judge_text_reads_narrative_list_section(key):
+    article = {"narrative": {key: [" 一文目。 ", "", None, 3, "二文目。"]}}
+    assert build_judge_text(article) == "一文目。\n二文目。"
+
+
+def test_build_judge_text_skips_empty_narrative_list():
+    assert build_judge_text({"title": "だけ", "narrative": {"closing": [" ", None]}}) == "だけ"
+
+
 def test_build_judge_text_handles_missing_fields():
     assert build_judge_text({}) == ""
     assert build_judge_text({"title": "だけ"}) == "だけ"
