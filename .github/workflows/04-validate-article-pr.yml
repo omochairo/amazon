@@ -241,17 +241,35 @@ jobs:
 
       - name: Run quality gate (strict, changed only)
         if: steps.list.outputs.files != ''
+        env:
+          BASE: ${{ steps.range.outputs.base }}
+          HEAD: ${{ steps.range.outputs.head }}
         run: |
           set -e
           # quality_gate.py scans the full --src dir, so stage just the changed files
           tmp_src=$(mktemp -d)
+          # 変更前の版 (分岐点) も並べ、認証の記述に触れていない記事は出典の確かめ直しを省く。
+          # 取れなければ置かない = 省かずに検査する
+          tmp_base=$(mktemp -d)
+          mb=""
+          if [ -n "$BASE" ] && [ -n "$HEAD" ]; then
+            mb=$(git merge-base "$BASE" "$HEAD" || true)
+            # blob:none の clone なので、変更前の中身をここで 1 回にまとめて取る
+            # (取らないと下の git show が 1 本ずつ通信する)
+            git diff "$BASE...$HEAD" -- 'data/articles/*.json' > /dev/null || true
+          fi
           while IFS= read -r f; do
             [ -z "$f" ] && continue
             [ ! -f "$f" ] && continue
             cp "$f" "$tmp_src/"
+            if [ -n "$mb" ]; then
+              old="$tmp_base/$(basename "$f")"
+              git show "$mb:$f" > "$old" 2>/dev/null || rm -f "$old"
+            fi
           done <<< "${{ steps.list.outputs.files }}"
           python scripts/quality_gate.py \
             --src "$tmp_src/" \
+            --base-src "$tmp_base/" \
             --posts hugo/content/posts/ \
             --schema data/schema/article.schema.json \
             --strict
