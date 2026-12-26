@@ -341,6 +341,7 @@
       html += _axisBar("知育", "📚", Number(ax.education || 0));
       html += _axisBar("長く遊べる", "🧸", Number(ax.longevity || 0));
       html += _axisBar("コスパ", "💴", Number(ax.cost_performance || 0));
+      html += _axisBar("安全性", "🛡️", Number(ax.safety || 0));
       rows.push('<td><div class="score-minichart compare-axes">' + html + "</div></td>");
     });
     rows.push("</tr>");

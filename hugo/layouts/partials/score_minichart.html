@@ -1,20 +1,22 @@
 {{- /*
   #589: Score breakdown mini-chart shown on list cards.
-  Expects context = a dict map with float keys education /
+  Expects context = a dict map with float keys education / safety /
   cost_performance / longevity (each 2.0-5.0, scaled in
-  score_calculator.compute_ivs_axes). Renders only when all 3 are present;
+  score_calculator.compute_ivs_axes). Renders only when all 4 are present;
   otherwise nothing (so older articles without the field stay clean).
 */ -}}
 {{- $axes := . -}}
 {{- $edu := $axes.education -}}
+{{- $saf := $axes.safety -}}
 {{- $cost := $axes.cost_performance -}}
 {{- $long := $axes.longevity -}}
-{{- if and $edu $cost $long -}}
+{{- if and $edu $saf $cost $long -}}
 <div class="score-minichart" aria-label="知育スコア内訳">
   {{- range slice
     (dict "key" "education" "label" "知育"   "icon" "📚" "value" $edu)
     (dict "key" "longevity" "label" "長く遊べる" "wrap" "長く<wbr>遊べる" "icon" "🧸" "value" $long)
-    (dict "key" "cost"      "label" "コスパ" "icon" "💴" "value" $cost) -}}
+    (dict "key" "cost"      "label" "コスパ" "icon" "💴" "value" $cost)
+    (dict "key" "safety"    "label" "安全性" "icon" "🛡️" "value" $saf) -}}
     {{- $pct := mul (div .value 5.0) 100 -}}
     <div class="score-minichart-row" data-axis="{{ .key }}">
       {{- /* #9781: 狭いカードで「長く…」に切れていたので、切らずに 2 段にする。

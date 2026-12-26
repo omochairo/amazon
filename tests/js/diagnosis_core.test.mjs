@@ -100,14 +100,14 @@ test("持っているもの: 選んだ種類は下げる。ただし好きな遊
   assert.equal(same.picks[0].item.product_name, "blocks");
 });
 
-test("大事にしたいこと: 安全重視なら認証を確かめた商品が上に来て、理由にも出る", () => {
+test("大事にしたいこと: 安全重視なら安全性の軸が高い商品が上に来て、理由にも出る", () => {
   const items = [
-    { ...item({ name: "safe", score: 70, axes: { education: 3.0 } }), safety_marks: ["STマーク"] },
-    item({ name: "edu", score: 70, axes: { education: 4.8 } }),
+    item({ name: "safe", score: 70, axes: { safety: 4.8, education: 3.0 } }),
+    item({ name: "edu", score: 70, axes: { safety: 3.0, education: 4.8 } }),
   ];
   const s = D.recommend(items, answers({ priority: "safety" }));
   assert.equal(s.picks[0].item.product_name, "safe");
-  assert.ok(s.picks[0].reasons.some((x) => /STマークあり/.test(x.text)));
+  assert.ok(s.picks[0].reasons.some((x) => /安全性 4\.8/.test(x.text)));
   const e = D.recommend(items, answers({ priority: "education" }));
   assert.equal(e.picks[0].item.product_name, "edu");
 });
@@ -127,7 +127,7 @@ test("同じ商品の別出品はまとめ、同じブランドは 2 件まで�
 });
 
 test("理由は最大 4 つ、好きな遊び → 年齢 → 予算 → 大事にしたいことの順", () => {
-  const items = [{ ...item({ name: "x", tags: ["ブロック"], age: 36, price: 2500, score: 90 }), safety_marks: ["STマーク"] }];
+  const items = [item({ name: "x", tags: ["ブロック"], age: 36, price: 2500, score: 90, axes: { safety: 4.5 } })];
   const r = D.recommend(items, answers({ interest: "build", budget: "3000", priority: "safety" }));
   const kinds = r.picks[0].reasons.map((x) => x.kind);
   assert.deepEqual(plain(kinds), ["interest", "age", "price", "priority"]);

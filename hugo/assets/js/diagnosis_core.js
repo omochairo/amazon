@@ -77,7 +77,7 @@
 
   // 大事にしたいこと → ivs_axes (scripts/score_calculator.py compute_ivs_axes, 2.0〜5.0)。
   var PRIORITIES = [
-    { value: "safety", emoji: "🛡️", label: "安全・安心", sub: "安全の認証を確かめた商品を優先", axis: null, axisLabel: "" },
+    { value: "safety", emoji: "🛡️", label: "安全・安心", sub: "メーカーの信頼と認証を重視", axis: "safety", axisLabel: "安全性" },
     { value: "longevity", emoji: "⏳", label: "長く遊べる", sub: "成長しても飽きにくい", axis: "longevity", axisLabel: "長く遊べる度" },
     { value: "education", emoji: "📚", label: "知育効果", sub: "学びにつながる", axis: "education", axisLabel: "知育効果" },
     { value: "cost", emoji: "💰", label: "コスパ", sub: "価格以上の満足度", axis: "cost_performance", axisLabel: "コスパ" },
@@ -290,12 +290,6 @@
         score += Math.max(0, v - 2) / 3 * 24;
         if (v >= 4) reasons.push({ kind: "priority", text: pr.axisLabel + " " + v.toFixed(1) + " / 5" });
       }
-    }
-    // navi-brain#291: 安全性は点を付けていない。出典で確かめた認証 (build_post の safety_marks) を優先する
-    var marks = item.safety_marks || [];
-    if (pr && pr.value === "safety" && marks.length) {
-      score += 24;
-      reasons.push({ kind: "priority", text: marks[0] + "あり" });
     }
     var s100 = Number(item.ivs_score_100) || 0;
     score += s100 * (pr && pr.value === "balance" ? 0.45 : 0.25);

@@ -37,9 +37,9 @@ def _bd(**kwargs):
 
 
 class ComputeIvsAxesTest(unittest.TestCase):
-    def test_returns_three_axes_without_safety(self):
+    def test_returns_all_four_axes(self):
         axes = compute_ivs_axes(_bd())
-        self.assertEqual(set(axes), {"education", "cost_performance", "longevity"})
+        self.assertEqual(set(axes), {"education", "safety", "cost_performance", "longevity"})
 
     def test_zero_breakdown_floor_2(self):
         # 玩具は 0/5 にならない設計: raw 0 -> 2.0 floor
@@ -53,6 +53,7 @@ class ComputeIvsAxesTest(unittest.TestCase):
             media_exposure=15, price_value=15,
         ))
         self.assertEqual(axes["education"], 5.0)
+        self.assertEqual(axes["safety"], 5.0)
         self.assertEqual(axes["cost_performance"], 5.0)
         self.assertEqual(axes["longevity"], 5.0)
 
@@ -60,10 +61,12 @@ class ComputeIvsAxesTest(unittest.TestCase):
         # raw が max の半分 -> 中央 3.5
         axes = compute_ivs_axes(_bd(
             edu_value=7,           # 約 7/15 = 0.47 → 2 + 0.47*3 = 3.4
+            safety_cert=5,         # 5/10 = 0.5 → 3.5
             price_value=7,         # 同上 3.4
             brand_tier=12,         # 12/25 = 0.48
             media_exposure=7,      # 7/15 = 0.47 → longevity ~ 3.42
         ))
+        self.assertAlmostEqual(axes["safety"], 3.5, places=1)
         # longevity = 2 + ((12/25 + 7/15) / 2) * 3
         # = 2 + ((0.48 + 0.4667) / 2) * 3 = 2 + 0.4733 * 3 = 3.42
         self.assertAlmostEqual(axes["longevity"], 3.4, places=1)
@@ -72,6 +75,7 @@ class ComputeIvsAxesTest(unittest.TestCase):
         # education だけ振り切る → ほかは floor 据え置き
         axes = compute_ivs_axes(_bd(edu_value=15))
         self.assertEqual(axes["education"], 5.0)
+        self.assertEqual(axes["safety"], 2.0)
         self.assertEqual(axes["longevity"], 2.0)
         self.assertEqual(axes["cost_performance"], 2.0)
 

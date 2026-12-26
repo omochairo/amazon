@@ -218,7 +218,7 @@ def build_seo_description(brand: str, entry: dict) -> str:
 
     if n >= TITLE_COUNT_MIN:
         head = f"{brand}の知育玩具{n}件を口コミ・価格つきで横断比較。"
-        tail = "知育効果・長く遊べる・コスパの知育スコアで並べ替えて選べます。"
+        tail = "教育性・安全性・コスパの知育スコアで並べ替えて選べます。"
         body = f"{detail}の商品を掲載しています。" if detail else ""
     elif n >= 10:
         head = f"{brand}の知育玩具{n}件を口コミつきでレビュー。"
@@ -226,7 +226,7 @@ def build_seo_description(brand: str, entry: dict) -> str:
         body = f"{detail}の商品が中心です。" if detail else ""
     else:
         head = f"{brand}の知育玩具{n}件を1点ずつ、口コミつきでレビュー。"
-        tail = "知育効果・長く遊べる・コスパを独自スコアで採点しています。"
+        tail = "教育性・安全性・コスパを独自スコアで採点しています。"
         body = f"{detail}の商品を掲載。" if detail else ""
 
     return f"{head}{body}{tail}"

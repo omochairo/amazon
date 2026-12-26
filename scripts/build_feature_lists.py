@@ -87,7 +87,7 @@ class ArticleRecord:
     # 記事に写された楽天/Yahoo のリンク。上の価格が照合と同じ出品のものかを見分ける
     url_rakuten: str | None = None
     url_yahoo: str | None = None
-    # 3 軸 0-5 (#589 — feature-item.html がカード上で簡易バーを描く)。
+    # 4 軸 0-5 (#589 — feature-item.html がカード上で簡易バーを描く)。
     ivs_axes: dict[str, float] | None = None
     # 対象年齢の最小月数 (#3563 カード情報統一 / cospa・deals・テーマ hub 全ての
     # feature JSON に伝播する)。ソース優先順は build_post.py L2668-2699 と同じ。
