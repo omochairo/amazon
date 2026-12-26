@@ -51,6 +51,11 @@
     purchase_unavailable の記事はアフィリエイトのボタンを出さず「類似のおすすめ ↓」だけ
     (#alternatives が無ければ箱ごと出さない)。Markdown の HTML ブロックが途中で切れないよう
     1 行で出す。 -#}
+{#- navi-brain#291: 安全の認証を確かめた出典。リンクの扱いは「第三者の記述」の節と同じ -#}
+{%- macro evidence_link(m) -%}
+{%- set _l = source_link(m.url) if source_link is defined else {"url": m.url, "affiliate": false} -%}
+確認した出典：{% if _l %}<a href="{{ affiliate_url(_l.url) if _l.affiliate else _l.url }}" target="_blank" rel="nofollow noopener noreferrer{% if _l.affiliate %} sponsored{% endif %}"{% if _l.affiliate %} data-cta-slot="source"{% endif %}>{{ m.host | e }}</a>{% else %}{{ m.host | e }}{% endif %}
+{%- endmacro -%}
 {%- macro buy_box(slot, variant='mid') -%}
 {%- if buy_offer -%}
 {%- if buy_offer.unavailable -%}
@@ -83,11 +88,16 @@
     在庫型 (#2686 / #4964) は最安値の一行の代わりに在庫の結論の一文を出す
     (quality_gate の「YYYY-MM-DD 時点」チェックはこの一文で満たす)。
     scroll_reveal.js はこの箱をアニメーションさせない。 -#}
-<section class="hero-score decide-box" aria-label="この商品の結論">
+<section class="hero-score decide-box{% if no_score %} no-score-item{% endif %}" aria-label="この商品の結論">
 <div class="decide-box-main">{% if product.image %}<figure class="product-hero-image decide-box-image"><img src="{{ product.image }}" alt="{{ product.name }}の商品画像"{% if product.image_width and product.image_height %} width="{{ product.image_width }}" height="{{ product.image_height }}"{% endif %} fetchpriority="high" decoding="async"><figcaption>出典：Amazon商品ページ</figcaption></figure>{% endif %}<div class="hero-total-row">{% if score %}<div class="hero-total-badge"><span class="hero-total-label">🌟 知育スコア</span><span class="hero-total-value">{{ score.total_100 }}<small>/100</small></span></div>{% endif %}{% if verdict and verdict.headline %}<p class="hero-verdict">「{{ verdict.headline }}」</p>{% endif %}</div></div>
 {% if stock_where_to_buy %}<p class="where-to-buy-conclusion">{{ stock_where_to_buy.conclusion }}</p>{% elif buy_offer and not buy_offer.unavailable and buy_offer.primary and buy_offer.primary.kind == 'cheapest' %}<p class="decide-box-price">🏷️ 最安値 <strong>￥{{ "{:,}".format(buy_offer.primary.price) }}</strong>（{{ buy_offer.primary.label }}{% if buy_offer.primary.checked_at %}・{{ buy_offer.primary.checked_at }} 時点{% endif %}）</p>{% endif %}
 {{ buy_box('buy-top', 'top') }}
 </section>
+{%- if book_guide and book_guide.rows %}
+
+{# navi-brain#291: 紙の絵本。知育スコアの代わりに、確かめた事実だけの 5 項目を出す (点は付けない)。 -#}
+<section class="book-guide" data-wiki-skip aria-label="この絵本の選びどころ"><p class="book-guide-title">この絵本の選びどころ</p>{% if book_guide.fun %}<p class="book-guide-fun">{% for f in book_guide.fun %}<span>{{ f.icon }} {{ f.label }}</span>{% endfor %}</p>{% endif %}<dl>{% for r in book_guide.rows %}<div><dt>{{ r.icon }} {{ r.label }}</dt><dd>{{ r.text | e }}</dd></div>{% endfor %}</dl></section>
+{%- endif %}
 
 {% if persona_fit %}{# persona_age_text は build_post._persona_age_text (商品カードと同じ下限にそろえた年齢)。未定義なら書き手の値 #}{% set persona_age_text = persona_age_text if persona_age_text is defined else persona_fit.age_range %}
 <aside class="persona-fit"><strong>この記事はこんな方へ</strong>{% if age_override_label %}<span class="persona-fit__age">対象年齢：<strong>{{ age_override_label }}</strong>（{{ age_override_source or "メーカー公表" }}）</span>{% elif persona_age_text %}<span class="persona-fit__age">{% if age_is_estimate %}対象年齢（目安）：{% else %}対象年齢：{% endif %}<strong>{{ persona_age_text }}</strong></span>{% endif %}<ul>{% for r in persona_fit.recommended_for %}<li>{{ r }}</li>{% endfor %}</ul>{% if persona_fit.not_recommended_for %}<div class="persona-fit__caution"><strong>🤔 逆に、こんな方は別の商品も検討を</strong><ul>{% for n in persona_fit.not_recommended_for %}<li>{{ n }}</li>{% endfor %}</ul></div>{% endif %}</aside>
@@ -243,6 +253,7 @@
 
 {{ story_rest_md }}
 {%- endif %}
+{%- if not no_score %}
 
 ## <small>{{ product.name }}の</small>🌟 知育スコアの内訳
 
@@ -252,7 +263,7 @@
 <div class="hero-score score-visual">
 <div class="hero-total-bar" aria-label="知育スコア（総合）の棒グラフ">
 <div class="hero-total-bar-track"><div class="hero-total-bar-fill" style="--bar-w:{{ score.total_100 }}%"><span class="hero-total-bar-value">{{ score.total_100 }} / 100 点</span></div></div>
-<p class="hero-total-bar-caption">下のレーダー 4 軸（📚 知育効果 / 🕰️ 長く遊べる / 🛡️ 安全性 / 💰 コスパ）を加重平均し、100 点満点に換算したおもちゃロボ独自の総合スコアです。</p>
+<p class="hero-total-bar-caption">メーカー・対象年齢・知育の幅・価格など 7 つの要素の合計を 100 点満点にした、おもちゃロボ独自の総合スコアです。下のレーダーは、そのうち 4 軸（📚 知育効果 / 🕰️ 長く遊べる / 🛡️ 安全性 / 💰 コスパ）を取り出したものです。</p>
 </div>
 <div class="hero-radar" aria-label="4軸スコアのレーダーチャート（上=コスパ・下=長く遊べる・左=知育効果・右=安全性）">
 <svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="false">
@@ -265,7 +276,9 @@
 </div>
 {% endif %}
 
-<details class="score-breakdown-doc"><summary>4 軸の内訳と加減点根拠を見る</summary><div>
+{% if safety_words %}<p class="safety-words" data-wiki-skip><strong>🛡️ 安全の認証</strong>{% if safety_words.marks %}{% for m in safety_words.marks %}<span class="safety-words-mark">{{ m.label }}あり（{{ evidence_link(m) }}）</span>{% endfor %}{% else %}{% if safety_words.food %}<span>{{ safety_words.food.label }}に適合した素材の記載あり（{{ evidence_link(safety_words.food) }}）。</span>{% endif %}<span>{{ safety_words.none_text }}</span>{% endif %}</p>
+
+{% endif %}<details class="score-breakdown-doc"><summary>4 軸の内訳と加減点根拠を見る</summary><div>
 <p>冒頭で示した知育スコア（おもちゃロボの知育評価スコア）の内訳を、まず 4 軸のスコアでおさらいしてから、寄与の大きい順に <strong>加減点根拠</strong> を並べました。</p>
 <div class="score-recap" aria-label="4 軸スコアのおさらい">
 <div class="score-recap-card" style="--axis-w:{{ (score.education / 5 * 100)|round(1) }}%"><span class="score-recap-axis">📚 知育効果</span><span class="score-recap-value">{{ "%.1f"|format(score.education) }}<small>/5.0</small></span><span class="score-recap-bar" aria-hidden="true"><span class="score-recap-bar-fill"></span></span></div>
@@ -275,11 +288,12 @@
 </div>
 <p class="score-recap-note">各軸 5.0 点満点。下の <strong>📖 4 軸の説明</strong> に評価基準の詳細をまとめています。</p>
 {% if score.score_rationale %}
-<p class="score-rationale-intro">この 4 軸スコアは、以下の要素を加減点して算出しています。</p>
+<p class="score-rationale-intro">総合スコアは、以下の要素を足して算出しています。</p>
 <ul class="score-rationale-list">{% for r in score.score_rationale %}<li><strong>{{ r.factor }}<span class="score-delta">（{{ r.delta }}）</span></strong>：{{ r.reason }}</li>{% endfor %}</ul>
 {% endif %}
-<details class="score-axes-doc"><summary>📖 知育スコアの 4 軸（評価軸の説明を見る）</summary><div><p><strong>知育スコア（おもちゃロボの知育評価スコア）</strong>は、おもちゃロボが知育玩具を 4 つの観点から 5 点満点で評価し、加重平均で 100 点満点に換算した独自スコアです。</p><ul><li><strong>📚 知育効果 (5点満点)</strong>：年齢に応じた学びや、思考力・想像力・手先の発達への刺激度を評価。</li><li><strong>🕰️ 長く遊べる (5点満点)</strong>：遊び方の幅、年齢を超えた長期的な遊び寿命を評価。</li><li><strong>🛡️ 安全性 (5点満点)</strong>：対象年齢の妥当性、素材・形状・誤飲リスク等の安全配慮を評価。</li><li><strong>💰 コスパ (5点満点)</strong>：価格に対する品質・遊び寿命・教育効果のバランスを評価。</li></ul><p class="score-axes-note">※ スコアは執筆時点の市場データ・レビュー・公式情報をもとに付与しています。実際の感じ方には個人差があります。</p></div></details>
+<details class="score-axes-doc"><summary>📖 知育スコアの 4 軸（評価軸の説明を見る）</summary><div><p><strong>知育スコア（おもちゃロボの知育評価スコア）</strong>は、おもちゃロボが7 つの要素を合計して 100 点満点にした独自スコアです。そのうち次の 4 つを 5 点満点で表示しています。</p><ul><li><strong>📚 知育効果 (5点満点)</strong>：年齢に応じた学びや、思考力・想像力・手先の発達への刺激度を評価。</li><li><strong>🕰️ 長く遊べる (5点満点)</strong>：遊び方の幅、年齢を超えた長期的な遊び寿命を評価。</li><li><strong>🛡️ 安全性 (5点満点)</strong>：主にメーカーの格付けから付け、認証の記載があれば加点した目安です。商品を検査した点ではありません。</li><li><strong>💰 コスパ (5点満点)</strong>：価格に対する品質・遊び寿命・教育効果のバランスを評価。</li></ul><p class="score-axes-note">※ スコアは執筆時点の市場データ・レビュー・公式情報をもとに付与しています。実際の感じ方には個人差があります。</p></div></details>
 </div></details>
+{%- endif %}
 
 {% if alternatives %}
 ## 🔁 代わりに選ぶなら
@@ -336,12 +350,12 @@
 {% if competitive_analysis %}
 ## <small>{{ product.name }}と</small>🆚 似た商品との比較
 
-近い価格帯・コンセプトの競合商品と並べて、{{ product.name }}を選ぶ判断材料を整理しました。
+{% if book_guide %}楽しみ方や合う年齢が近い絵本です。迷ったら読みくらべてみてください。{% else %}近い価格帯・コンセプトの競合商品と並べて、{{ product.name }}を選ぶ判断材料を整理しました。{% endif %}
 
 <section id="alternatives" class="related-carousel-section competitor-carousel-section">
 <header class="home-section-header"><div class="carousel-nav-arrows"><button class="carousel-arrow prev" aria-label="左にスクロール" disabled>‹</button><button class="carousel-arrow next" aria-label="右にスクロール">›</button></div></header>
 <div class="carousel-wrapper"><div class="carousel-track competitor-grid">
-{% for c in competitive_analysis %}{% set score100 = c.internal_ivs_score_100 %}{% set tier = "score-gold" if score100 and score100 >= 90 else ("score-silver" if score100 and score100 >= 75 else "score-bronze") %}<div class="competitor-card{% if c.recommended_by_score %} competitor-card--similar{% endif %}">{% if c.asin and (c.image or c.internal_url) %}<div class="competitor-card-image"><img src="{{ c.image or ('https://images-na.ssl-images-amazon.com/images/P/' ~ c.asin ~ '.09.LZZZZZZZ.jpg') }}" alt="{{ c.name }}" loading="lazy" onload="if(this.naturalWidth<=1)this.style.display='none'" onerror="this.style.display='none'">{% if score100 %}<span class="competitor-card-score {{ tier }}" title="本サイトの知育スコア (100点満点)">🏆 <strong>{{ score100 }}</strong><span class="competitor-card-score-suffix">点</span></span>{% endif %}</div>{% endif %}{% if c.recommended_by_score %}<div class="competitor-card-similar-label">💡 知育スコアが近い既存記事</div>{% endif %}<h3>{{ c.name }}</h3>{% if c.price_comparison %}<div class="competitor-price-tag">💴 {{ c.price_comparison }}</div>{% endif %}{% if c.feature_comparison %}<ul class="competitor-features">{% for fc in c.feature_comparison %}<li>{{ fc }}</li>{% endfor %}</ul>{% endif %}{% if c.differentiators %}<details><summary>選び方のポイント</summary><ul>{% for d in c.differentiators %}<li>{{ d }}</li>{% endfor %}</ul></details>{% endif %}{% if c.internal_url %}<div class="competitor-cta-wrap"><a href="{{ c.internal_url }}" class="competitor-cta competitor-cta--internal">📝 詳しいレビューを読む →</a></div>{% endif %}{% if c.asin and (c.image or c.internal_url) %}<div class="competitor-cta-wrap competitor-cta-wrap--amazon"><a href="{{ c.url or ('https://www.amazon.co.jp/dp/' ~ c.asin ~ '/?tag=' ~ amazon_partner_tag) }}" target="_blank" rel="noopener nofollow sponsored" data-cta-slot="competitor" class="competitor-cta competitor-cta--amazon">Amazonで見る →</a></div>{% endif %}</div>
+{% for c in competitive_analysis %}{% set score100 = c.internal_ivs_score_100 %}{% set tier = "score-gold" if score100 and score100 >= 90 else ("score-silver" if score100 and score100 >= 75 else "score-bronze") %}<div class="competitor-card{% if c.recommended_by_score %} competitor-card--similar{% endif %}">{% if c.asin and (c.image or c.internal_url) %}<div class="competitor-card-image"><img src="{{ c.image or ('https://images-na.ssl-images-amazon.com/images/P/' ~ c.asin ~ '.09.LZZZZZZZ.jpg') }}" alt="{{ c.name }}" loading="lazy" onload="if(this.naturalWidth<=1)this.style.display='none'" onerror="this.style.display='none'">{% if score100 %}<span class="competitor-card-score {{ tier }}" title="本サイトの知育スコア (100点満点)">🏆 <strong>{{ score100 }}</strong><span class="competitor-card-score-suffix">点</span></span>{% endif %}</div>{% endif %}{% if c.related_label %}<div class="competitor-card-similar-label">{{ c.related_label }}</div>{% elif c.recommended_by_score %}<div class="competitor-card-similar-label">💡 知育スコアが近い既存記事</div>{% endif %}<h3>{{ c.name }}</h3>{% if c.price_comparison %}<div class="competitor-price-tag">💴 {{ c.price_comparison }}</div>{% endif %}{% if c.feature_comparison %}<ul class="competitor-features">{% for fc in c.feature_comparison %}<li>{{ fc }}</li>{% endfor %}</ul>{% endif %}{% if c.differentiators %}<details><summary>選び方のポイント</summary><ul>{% for d in c.differentiators %}<li>{{ d }}</li>{% endfor %}</ul></details>{% endif %}{% if c.internal_url %}<div class="competitor-cta-wrap"><a href="{{ c.internal_url }}" class="competitor-cta competitor-cta--internal">📝 詳しいレビューを読む →</a></div>{% endif %}{% if c.asin and (c.image or c.internal_url) %}<div class="competitor-cta-wrap competitor-cta-wrap--amazon"><a href="{{ c.url or ('https://www.amazon.co.jp/dp/' ~ c.asin ~ '/?tag=' ~ amazon_partner_tag) }}" target="_blank" rel="noopener nofollow sponsored" data-cta-slot="competitor" class="competitor-cta competitor-cta--amazon">Amazonで見る →</a></div>{% endif %}</div>
 {% endfor %}</div></div>
 </section>
 {#- #2688: 似た商品をまとめて /compare/ で横並びにする入口 (build_post._attach_compare_url)。
@@ -565,7 +579,8 @@
 </details>
 {% endif %}
 
-{% if narrative.safety_note or magnet_toy %}
+{# 紙の絵本は「つくりと扱い方」に書いてあるので、おもちゃ用のこの節は出さない (navi-brain#291) -#}
+{% if (narrative.safety_note and not (book_guide and book_guide.has_make)) or magnet_toy %}
 ## <small>{{ product.name }}の</small>🛡️ 安全性で気になること
 
 {% if narrative.safety_note %}{{ narrative_section(narrative.safety_note) }}{% endif %}

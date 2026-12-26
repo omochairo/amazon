@@ -346,3 +346,10 @@ test("F17 persona metadata, pairing, and saved persona", () => {
   const a = answers({ interest: "build" });
   assert.deepEqual(plain(D.toSaved(a, []).persona), { key: "build", emoji: "🧱", title: D.PERSONAS.build.title });
 });
+
+test("おもちゃではない品 (no_score) は診断にも年齢別にも出さない", () => {
+  const items = [item({ name: "toy", age: 36, score: 60 }), { ...item({ name: "box", age: 36, score: 0 }), no_score: true }];
+  const names = D.recommend(items, answers({ interest: "any" })).picks.map((p) => p.item.product_name);
+  assert.deepEqual(plain(names), ["toy"]);
+  assert.ok(D.ageBest(items, "3", 10, () => 0).every((p) => p.item.product_name !== "box"));
+});

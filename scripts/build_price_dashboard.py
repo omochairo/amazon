@@ -55,6 +55,7 @@ from product_image import resolve_product_image  # noqa: E402
 from score_calculator import calculate as calculate_score, compute_ivs_axes  # noqa: E402
 from card_reason import card_reason  # noqa: E402
 import page_scores  # noqa: E402
+import no_score_items  # noqa: E402
 
 logger = logging.getLogger("build_price_dashboard")
 
@@ -349,6 +350,9 @@ def enrich_items(
         amazon_block = prices.get("amazon") or {}
         item["amazon_url"] = amazon_block.get("url")
 
+        if no_score_items.is_no_score(item["asin"]):  # 紙の絵本・おもちゃではない品は点を付けない (navi-brain#291)
+            item["reason"] = card_reason(raw)
+            continue
         try:
             brand = normalize_brand(product.get("brand") or "")
             sr = page_scores.score_for(

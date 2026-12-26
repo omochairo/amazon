@@ -46,6 +46,7 @@ from build_feature_lists import age_min_months_from_article, parse_min_months
 from product_image import resolve_product_image
 from score_calculator import calculate as calculate_score
 import page_scores
+import no_score_items
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 _DEFAULT_ARTICLES = _REPO_ROOT / "data" / "articles"
@@ -304,7 +305,9 @@ def build_related_brands(brands: dict[str, dict]) -> None:
 def _calc_total_100(article: dict, norm, asin: str | None,
                     page_score_map: dict | None = None) -> int | None:
     """記事ページに出した総合点 (0-100、page_scores.py)。無い ASIN は記事 JSON から
-    build_post と同じ式で計算する。計算できなければ None。"""
+    build_post と同じ式で計算する。計算できなければ None。紙の絵本は点を付けない (navi-brain#291)。"""
+    if no_score_items.is_no_score(asin):
+        return None
     try:
         return int(page_scores.score_for(
             page_score_map or {}, asin,

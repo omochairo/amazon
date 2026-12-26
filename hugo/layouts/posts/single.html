@@ -92,7 +92,8 @@
   {{- end }}
 
   {{- /* #1358 B-5: おもちゃの安全とリコール確認パネル (商品ページのみ) */ -}}
-  {{- if $asin }}
+  {{- /* 誤飲・ST マーク・玩具のリコールの欄なので、点を付けない品 (紙の絵本・おもちゃではない品) には出さない (navi-brain#291) */ -}}
+  {{- if and $asin (not .Params.picture_book) (not .Params.no_score) }}
     {{- partial "toy_safety_panel.html" . -}}
   {{- end }}
 

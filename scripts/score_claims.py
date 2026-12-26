@@ -9,7 +9,7 @@
 
 (a) safety_claim — 安全性の軸が ``SAFETY_CLAIM_MAX_AXIS`` (2.6) 以下なのに、本文が
     安全性を強く言い切っている。2.6 は「tier D で認証も無い」(2.0) から
-    「tier D + ST/CE 等の認証」(2.6) までで、ページの安全性バーが最低帯に見える範囲。
+    「tier D + ST/CE 等の認証」(2.6) まで。ページの安全性バーが最低帯に見える範囲。
 (b) recommend_claim — 総合が ``LOW_TOTAL_MAX`` (60) 以下なのに、本文が強い推奨の
     定型句を使っている。
 
@@ -35,6 +35,7 @@ import re
 from dataclasses import dataclass
 from typing import Iterator, Optional
 
+import no_score_items
 from brand_normalizer import normalize as normalize_brand
 from score_calculator import ScoreResult, calculate, compute_ivs_axes
 
@@ -149,8 +150,8 @@ def compute_view(article: dict, repo_root: Optional[pathlib.Path] = None) -> Opt
     if not isinstance(product, dict):
         return None
     raw_brand = product.get("brand")
-    if not raw_brand:
-        return None
+    if not raw_brand or no_score_items.is_no_score(product.get("asin")):
+        return None  # 紙の絵本・おもちゃではない品は点を付けない (navi-brain#291)
     sr = calculate(article, normalize_brand(raw_brand), asin=product.get("asin"),
                    repo_root=repo_root)
     return view_from_result(sr)

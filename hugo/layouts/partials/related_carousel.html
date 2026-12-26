@@ -69,6 +69,8 @@
       {{- end -}}
     {{- end -}}
   {{- end -}}
+  {{- /* navi-brain#291: 紙の絵本のページには紙の絵本だけを並べる */ -}}
+  {{- if and $.Params.picture_book (not .Params.picture_book) -}}{{- $ok = false -}}{{- end -}}
   {{- if $ok -}}
   {{- $s := 0 -}}
   {{- if and $selfBrand .Params.brand (eq .Params.brand $selfBrand) -}}{{- $s = add $s 100 -}}{{- end -}}
@@ -180,10 +182,10 @@
   <a class="hub-banner-link" href="{{ $brandTerm.RelPermalink }}">
     <span class="hub-banner-icon" aria-hidden="true">📘</span>
     <span class="hub-banner-text">
-      <span class="hub-banner-title">「{{ $selfBrand }}」のおもちゃ完全ガイド</span>
+      <span class="hub-banner-title">{{ if .Params.picture_book }}「{{ $selfBrand }}」の本とおもちゃの一覧{{ else if .Params.no_score }}「{{ $selfBrand }}」の商品一覧{{ else }}「{{ $selfBrand }}」のおもちゃ完全ガイド{{ end }}</span>
       <span class="hub-banner-meta">
         全 {{ add (len $brandSiblings) 1 }} 件のレビュー
-        {{- if gt $brandMaxScore 0 }} ／ 最高スコア {{ $brandMaxScore }}点{{ end }}
+        {{- if and (gt $brandMaxScore 0) (not .Params.picture_book) (not .Params.no_score) }} ／ 最高スコア {{ $brandMaxScore }}点{{ end }}
       </span>
     </span>
     <span class="hub-banner-cta" aria-hidden="true">一覧を見る →</span>
@@ -360,7 +362,7 @@
     </div>
   </header>
   {{- if ne $ageText "" }}
-  <p class="related-carousel-lead">👶 <strong>この商品と同じ {{ $ageText }}〜向けのおもちゃはこちら。</strong>対象年齢が近い商品を中心に、ブランド・価格帯・遊びのタイプが似た比較レビューを自動でピックアップしました。</p>
+  <p class="related-carousel-lead">👶 <strong>この商品と同じ {{ $ageText }}〜向けの{{ if $.Params.picture_book }}絵本{{ else }}おもちゃ{{ end }}はこちら。</strong>対象年齢が近い商品を中心に、ブランド・価格帯・遊びのタイプが似た比較レビューを自動でピックアップしました。</p>
   {{- else }}
   <p class="related-carousel-lead">🔍 この商品とブランド・価格帯・遊びのタイプが近い比較レビューを自動でピックアップしました。</p>
   {{- end }}
@@ -379,6 +381,8 @@
             {{- end }}
             {{- if $p.Params.ivs_score_100 }}
               <span class="carousel-card-score">🏆 {{ $p.Params.ivs_score_100 }}点</span>
+            {{- else if $p.Params.book_fun }}
+              <span class="carousel-card-score">{{ $p.Params.book_fun }}</span>
             {{- end }}
             {{- /* #3332 割引バッジ: score は右上固定・carousel-card には compare-toggle /
                    fav-toggle が inject されない (compare.js / favorites.js の対象セレクタ外)

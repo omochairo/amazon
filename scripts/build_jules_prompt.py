@@ -408,17 +408,17 @@ def _score_note(asin):
     lines.append("- product.ivs_detail を出力する場合は、上の点 (見込みなら該当する側) と同じ値にする。本文に点数の数字は書かない")
     lines.append("")
     lines.append("【点数の帯ごとに本文 (narrative 全体) で書かない表現 (サイトの点数と矛盾するため)】")
-    lines.append(f"- 安全性が {score_claims.SAFETY_CLAIM_MAX_AXIS} 以下: "
+    lines.append("- 安全の認証 (STマーク・CE など) を出典で裏取りできない商品: "
                  f"安全性の言い切り ({score_claims.SAFETY_CLAIM_EXAMPLES} など)。"
-                 "素材・設計の事実 (「角が丸い」「水性塗料」) と"
+                 "ページには「認証は確認していません」と出る。素材・設計の事実 (「角が丸い」「水性塗料」) と"
                  "注意点は書いてよいが、安全性を高く評価する言い方にしない")
     lines.append(f"- 総合が {score_claims.LOW_TOTAL_MAX} 点以下: "
                  f"強い推奨の定型句 ({score_claims.RECOMMEND_CLAIM_EXAMPLES} など)。"
                  "closing は「どんな家庭に向くか・どんな家庭には向かないか」で締める")
     if hi_safety <= score_claims.SAFETY_CLAIM_MAX_AXIS:
-        lines.append(f"- この商品は安全性が {hi_safety} 以下になる → 安全性の言い切りは書かない")
+        lines.append(f"- この商品は認証があっても安全性の言い切りは書かない")
     elif lo_safety <= score_claims.SAFETY_CLAIM_MAX_AXIS:
-        lines.append(f"- この商品は認証を裏取りできなければ安全性が {lo_safety} になる → その場合は安全性の言い切りを書かない")
+        lines.append(f"- この商品は認証を裏取りできなければ、安全性の言い切りは書かない")
     if hi_total <= score_claims.LOW_TOTAL_MAX:
         lines.append(f"- この商品は総合が {hi_total} 点以下になる → 強い推奨の定型句は書かない")
     elif lo_total <= score_claims.LOW_TOTAL_MAX:

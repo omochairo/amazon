@@ -83,6 +83,19 @@
             priceSuffix +
           '</span>' +
         '</div>';
+    } else if (item.book_fun) {
+      // 紙の絵本は点を付けず、楽しみ方を出す (navi-brain#291)
+      scoreHtml =
+        '<div class="product-card-badges">' +
+          '<span class="product-card-score score-book" title="この絵本の楽しみ方">' +
+            escapeText(item.book_fun) +
+            priceSuffix +
+          '</span>' +
+        '</div>';
+    } else if (item.no_score && priceSuffix) {
+      // おもちゃではない品は最安値だけ (navi-brain#291)
+      scoreHtml = '<div class="product-card-badges"><span class="product-card-score score-book">' +
+        priceSuffix + '</span></div>';
     }
 
     var ageHtml = ageStr
