@@ -6015,7 +6015,7 @@ def main() -> None:
         f"({price_overlay_stats['body_stale']} flagged 本文価格乖離, "
         f"{price_overlay_stats['unpriced_cleared']} 凍結価格を無価格化)"
     )
-    print(f"amazon_specs: {amazon_spec_added} 記事の基本スペック表にピース数・人数・時間を補った")
+    print(f"amazon_specs: {amazon_spec_added} 記事の基本スペック表にピース数・人数・時間・大きさ・重さを補った")
     print(f"stock_title (#2686): {stock_title_applied} page(s) rendered with 「どこで買える」format")
     print(
         f"rewrite_identity (#165 T16): 元の題・商品名・date で出した記事 {rewrite_identity_applied} / "
