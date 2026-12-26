@@ -714,14 +714,16 @@ def source_candidates(asin, no_web=False):
         # 記事レーンが別の検索で見つけ、事前チェックを通った URL (extra_source_search)。抜粋を
         # 取る数の上限で切られないよう先頭に置く。環境変数が無ければ空 (今までどおり)
         import extra_source_search
+        # 前の記事の出典と同じページは、前の記事の側に残す (extra には型番の条件が付き、出典の記録からも外れる)
+        listed_keys = {_page_key(u) for u in [*listed_third, *sc.prior_article_urls(asin)]}
         found = [(u, t) for u, t in extra_source_search.saved_sources(asin)
-                 if u not in listed_third and sc.host_kind(urlparse(u).netloc, u) == "third_party"]
+                 if _page_key(u) not in listed_keys and sc.host_kind(urlparse(u).netloc, u) == "third_party"]
         extra.update(u for u, _ in found)
         third = found + third
     # navi-brain#92: 書き直しでは、前の記事が見つけた非販売の出典も材料になる。
     # 前の記事は「本文から参照していない」だけで非販売を 2 サイト以上持っていることが多い
-    listed = {u for u, _ in third} | dead  # リンク切れは前の記事の出典としても出さない
-    prior = [u for u in sc.prior_article_urls(asin) if u not in listed][:8]
+    listed = {_page_key(u) for u in [*(u for u, _ in third), *dead]}  # リンク切れは前の記事の出典としても出さない
+    prior = [u for u in sc.prior_article_urls(asin) if _page_key(u) not in listed][:8]
     return {"mall": mall, "third": third, "prior": prior, "dead": dead, "news": news,
             "first_party": first_party, "extra": extra, "asin": asin}
 
@@ -841,6 +843,67 @@ def _lacks_model_number(candidates, url, hits):
             and not any(_is_model_number(h) for h in hits or []))
 
 
+def _compat_models(title):
+    """商品名の型番のうち、対応する機種として書かれたもの (「EK7000/Braveシリーズ対応」「対応 insta360」)。
+
+    取り付け具・ケースなどの商品名には相手の機種の型番が並ぶ。自分の型番として数えると、
+    相手の機種を紹介するページが、この商品のページとして通る (B0FQJCT4F2: 吸盤マウントにカメラの記事)。
+    """
+    import source_pages
+    out = set()
+    for t in source_pages.identity_tokens(title or ""):
+        if not _is_model_number(t) or _is_jan(t):
+            continue
+        x = r"(?<![A-Za-z0-9])" + re.escape(t) + r"(?![A-Za-z0-9])"
+        if (re.search(x + r"[^\s()（）\[\]【】]{0,15}(?:対応|専用|互換)", title)
+                or re.search(r"(?<!\S)(?:対応|互換)(?:機種)?[\s:：]*" + x, title)):
+            out.add(t)
+    return out
+
+
+def _coincidental_match(candidates, url, hits, snip=""):
+    """本文に出た語が、この商品を指すと言えないか。
+
+    - 対応する機種の型番 (_compat_models) を除くと、商品を特定できる語が残らない
+    - 出た語が型番 1 つだけ (JAN は除く) で、抜粋 (snip) にも URL にも商品名の語が無い。短い型番は
+      無関係な番号と重なる (B0C93F9B9M: シャボン玉の PS052 に海外のシール材の部品表、
+      B0D7P9VFQJ: ナーフの F8635 に飛行機の便名)
+    """
+    import source_pages
+    if not _needs_rare_word(candidates, url):
+        return False
+    asin = candidates.get("asin")
+    if not asin or _trial_book(asin):
+        return False
+    try:
+        title = _amazon_item(asin).get("title") or ""
+    except (SystemExit, OSError, ValueError):
+        return False
+    own = [h for h in hits or [] if h not in _compat_models(title)]
+    if len(own) < len(hits or []) and not (
+            source_pages.strong_match(own) and identifies_product(own) and _rare_word_hit(asin, own)):
+        return True
+    specific = [h for h in own if h not in source_pages._GENERIC_TOKENS]
+    # 「77842」「077842」は同じ型番の 2 通りの書き方
+    if (not specific or not all(_is_model_number(h) and not _is_jan(h) for h in specific)
+            or len({re.sub(r"\D", "", h).lstrip("0") for h in specific}) > 1):
+        return False
+    around = f"{snip} {url}".lower()
+    common = {w.lower() for w in source_pages._GENERIC_TOKENS | source_pages._STOP_TOKENS}
+    words = {w.lower() for w in source_pages._WORD_RE.findall(title)} - common
+    return not any(w in around for w in words)
+
+
+def _page_key(url):
+    """同じページかを見分ける鍵。http と https・末尾の / の違いは同じページとみなす。"""
+    return re.sub(r"^https?://", "", url or "").rstrip("/")
+
+
+def _is_japanese(text):
+    """日本語の文章か (かなが 5% 以上。型番・寸法・漢字の多い仕様の文も日本語に数える)。"""
+    return len(re.findall(r"[ぁ-ゖァ-ヺー]", text or "")) * 20 >= len(text or "") > 0
+
+
 def excerpt_targets(candidates):
     """抜粋を取りに行く URL (候補の順。_fetch_excerpts が先頭 _EXCERPT_MAX_URLS 件で切る)。"""
     return list(dict.fromkeys([u for u, _ in candidates["third"]] + list(candidates["prior"])))
@@ -875,7 +938,7 @@ def citable_urls(candidates, excerpts):
         if status == "ok" and snip and source_pages.strong_match(hits) and identifies_product(hits):
             if _needs_rare_word(candidates, url) and not _rare_word_hit(candidates.get("asin"), hits):
                 continue
-            if _lacks_model_number(candidates, url, hits):
+            if _lacks_model_number(candidates, url, hits) or _coincidental_match(candidates, url, hits, snip):
                 continue
             out.append(url)
     return out
@@ -928,6 +991,10 @@ def _materials(candidates, excerpts, page_blocks):
         used = set(seen)  # 採らなかった出典の文は、後の出典で使えるようにしておく
         text = source_pages.material(page_blocks.get(url), [*model_tokens, *hits],
                                      _material_anchors(hits, rare, all_hits), min(cap, left), used)
+        # 外国語のページは、出典には使えるが長い本文は渡さない (短い抜粋のまま)。書き手が訳して
+        # 使うと誤りに気付きにくく、相場の予想のような記事に要らない話も多い
+        if not _is_japanese(text):
+            continue
         # 短い抜粋より少ないなら足しにならない
         if len(text) <= len(excerpts[url][1]):
             continue
@@ -974,10 +1041,11 @@ def _sources_note(asin, fetch_excerpts=False, fetch=None, no_web=False, excerpts
         res = excerpts.get(url) if excerpts else None
         if (no_web and extra and not _trial_book(asin) and _needs_rare_word(cand, url) and res and res[0] == "ok" and res[1]
                 and _strong(res[2]) and identifies_product(res[2])
-                and (not _rare_word_hit(asin, res[2]) or _lacks_model_number(cand, url, res[2]))):
+                and (not _rare_word_hit(asin, res[2]) or _lacks_model_number(cand, url, res[2])
+                     or _coincidental_match(cand, url, res[2], res[1]))):
             # citable_urls と同じ判定。本文に商品に固有の語が無いもの
-            extra = ("     参考 (本文にこの商品に固有の名前・型番が無い。同じブランド・シリーズの別の商品や"
-                     f"一覧のページの可能性が高いので、出典にしない): {res[1]}")
+            extra = ("     参考 (本文にこの商品に固有の名前・型番が無いか、番号の一致だけ。同じブランド・シリーズの別の商品や"
+                     f"一覧・無関係なページの可能性が高いので、出典にしない): {res[1]}")
         if url in materials and extra and extra.lstrip().startswith("抜粋"):
             extra = extra[: -len(res[1])] + materials[url]
         if extra:

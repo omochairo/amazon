@@ -148,12 +148,14 @@ def query_for(asin):
 
 def pick_new(rows, known):
     """結果から開くページを選ぶ: 事前収集と同じ除外・1 サイト 1 件・今の候補に無いもの。"""
+    import build_jules_prompt as bjp
     import fetch_third_party_sources as ftp
+    known = {bjp._page_key(u) for u in known}
     hosts, out = set(), []
     for url, title in rows:
         try:
             host = ftp._host(url)
-            if not host or host in hosts or url in known or ftp._exclude_reason(url):
+            if not host or host in hosts or bjp._page_key(url) in known or ftp._exclude_reason(url):
                 continue
         except ValueError:  # 壊れた URL
             continue

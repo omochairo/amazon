@@ -247,6 +247,24 @@ def test_copied_catalogue_hosts_are_not_third_party(host):
     assert sc.host_kind(host, f"https://{host}/a") != "third_party"
 
 
+def test_same_page_with_or_without_slash_is_not_opened_twice(repo, monkeypatch):
+    assert es.pick_new([(E1 + "/", "題")], {E1}) == []
+    ex = {E1: ("ok", "Flight 33506 status", ["33506"], 200), E2: ("ok", "ブリオの 33506", ["33506"], 200)}
+    cand = {"third": [(E1, ""), (E2, "")], "prior": [], "asin": ASIN}
+    monkeypatch.setattr(bjp, "source_candidates", lambda *a, **k: dict(cand, mall=[], dead=set()))
+    assert bjp.citable_urls(cand, ex) == [E2]
+    note = bjp._sources_note(ASIN, no_web=True, excerpts=ex)
+    assert note.count("参考 (本文に") == 1  # 書き手への注記も同じ判定
+
+
+def test_prior_source_is_kept_as_prior(repo, monkeypatch):
+    monkeypatch.setattr(sc, "prior_article_urls", lambda asin, *a, **k: (E1 + "/",))
+    monkeypatch.setattr(es, "saved_sources", lambda asin, path=None: [(E1, "題")])
+    cand = bjp.source_candidates(ASIN, no_web=True)
+    assert bjp.excerpt_targets(cand) == [E1 + "/"] and not cand["extra"]
+    assert wl.known_targets(cand) == [E1 + "/"]
+
+
 def test_model_number_required_only_for_extra(repo):
     other = page("ブリオ レールウェイ トンネル 33999 の紹介です。別の商品")
     ex = bjp._fetch_excerpts(ASIN, [E1], fetch=lambda u, timeout=0: other)
