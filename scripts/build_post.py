@@ -4928,7 +4928,8 @@ def _frontmatter_meta(
     seo_title_value = seo_title.build_seo_title(
         seo_article, stored_title, where_to_buy=bool(stock_title_override)
     )
-    if seo_title_value:
+    # navi-brain#278: 紙の絵本は <title> も書き手の題のまま (口コミ・最安値の型にしない)
+    if seo_title_value and not toy_type.is_trial_book((data.get("product") or {}).get("asin")):
         meta["seo_title"] = seo_title_value
     # #1980: A-7 (GSC query intent 分類, data/analytics/query_intent.json) がこの
     # ページの主要検索意図を確定させている場合のみ CTA レイアウトを切替。未検出
@@ -5694,8 +5695,11 @@ def main() -> None:
                     sticky_meta=sticky_meta,
                     store_offers=store_offers_index.get(page_asin),
                 )
-                stock_title_override = where_to_buy_format.build_title(product_name, purchase_options)
-                stock_title_applied += 1
+                # navi-brain#278: 紙の絵本はどこでも買えるので、題は書き手のもの (何歳から・選び方)
+                # を使う。在庫と価格の欄はそのまま出す。
+                if not toy_type.is_trial_book(page_asin):
+                    stock_title_override = where_to_buy_format.build_title(product_name, purchase_options)
+                    stock_title_applied += 1
 
             # #7959 (#7955 C 改訂版): 「📘 公式の取扱説明書・遊び方」ブロック。
             # official_howto.json に url が無いページでは None のままなので、
