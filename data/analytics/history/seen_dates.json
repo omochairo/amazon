@@ -1,7 +1,7 @@
 {
   "_meta": {
     "crux_last_fetch_utc": "2026-08-06T11:33:30.712298+00:00",
-    "lighthouse_last_run_utc": "2026-12-25T01:57:54.910222+00:00",
+    "lighthouse_last_run_utc": "2026-12-26T01:59:15.307509+00:00",
     "lighthouse_missing_dates": [
       "2026-09-06",
       "2026-09-07",
@@ -257,6 +257,14 @@
           "median_ratio": 1.681,
           "over": 8,
           "samples": 9
+        }
+      },
+      "2026-12-25": {
+        "tbt": {
+          "fraction": 1.0,
+          "median_ratio": 2.122,
+          "over": 10,
+          "samples": 10
         }
       }
     }
@@ -931,6 +939,7 @@
     "2026-12-21": true,
     "2026-12-22": true,
     "2026-12-23": true,
-    "2026-12-24": true
+    "2026-12-24": true,
+    "2026-12-25": true
   }
 }
