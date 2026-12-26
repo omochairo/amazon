@@ -55,12 +55,32 @@ def jan_prefix(jan: Any) -> str | None:
     return j[:9] if j[:3] in ("456", "457", "458", "459") else j[:7]
 
 
+def check(data: Any) -> list[str]:
+    """台帳の形の間違い。無ければ空。"""
+    if not isinstance(data, dict):
+        return ["いちばん外が辞書でない"]
+    bad = [f"{k} が辞書でない" for k in ("jan_prefixes", "makers", "awards") if not isinstance(data.get(k) or {}, dict)]
+    if not isinstance(data.get("store_listed") or [], list):
+        bad.append("store_listed が並びでない")
+    if not bad:
+        bad = [f"makers の {k} の level が 1〜3 でない" for k, v in (data.get("makers") or {}).items()
+               if not isinstance(v, dict) or v.get("level") not in (1, 2, 3)]
+    return bad
+
+
 @functools.lru_cache(maxsize=4)
 def _load(path: str) -> dict[str, Any]:
+    """台帳が無いのは空と同じ (テスト・別のリポジトリ)。あるのに形が崩れているときは止める。
+    黙って空にすると、何百品もの点が一度に「会社を確かめられない」へ落ちる。"""
     try:
         data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except FileNotFoundError:
         data = {}
+    except (OSError, json.JSONDecodeError) as e:
+        raise RuntimeError(f"{path} を読めない: {e}") from e
+    problems = check(data)
+    if problems:
+        raise RuntimeError(f"{path} の形が違う: {'; '.join(problems[:3])}")
     out = {k: data.get(k) or {} for k in ("jan_prefixes", "makers", "awards")}
     out["store_listed"] = frozenset(data.get("store_listed") or ())
     names: dict[str, str] = {}
@@ -171,8 +191,7 @@ def refresh(repo_root: pathlib.Path | None = None) -> dict[str, int]:
 
 
 def write(data: dict[str, Any], path: pathlib.Path) -> None:
-    path.write_text(json.dumps(data, ensure_ascii=False, sort_keys=True, indent=1) + "\n",
-                    encoding="utf-8", newline="\n")
+    path.write_bytes((json.dumps(data, ensure_ascii=False, sort_keys=True, indent=1) + "\n").encode("utf-8"))
     _load.cache_clear()
 
 

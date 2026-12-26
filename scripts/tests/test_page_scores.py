@@ -67,7 +67,7 @@ class PageScoresTests(unittest.TestCase):
         bd_none = dict(BD, part=None)
         for bad in ({"total_100": True, "breakdown": dict(BD)},
                     {"total_100": 70, "breakdown": bd_none},
-                    {"total_100": 70, "breakdown": dict(BD, age_fit="10")}):
+                    {"total_100": 70, "breakdown": dict(BD, step="1")}):
             self.assertIs(page_scores.score_for({"B0AAAAAAA1": bad}, "B0AAAAAAA1", lambda: fb), fb)
 
     def test_production_build_only_for_default_dirs(self):

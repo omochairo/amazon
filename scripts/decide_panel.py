@@ -274,7 +274,7 @@ def fit_tiles(article: dict[str, Any], item: dict[str, Any], facts: dict[str, An
         n = _pieces(str(p.get("name") or ""), texts)
         tiles = [age, size_tile(texts, specs), battery_tile(texts),
                  _tile("🧩", "ピース数", f"{n:,}") if n else None]
-    if facts.get("unit") not in (None, play_facts.BODY):
+    if play_facts.unit_of(str(p.get("name") or ""), item.get("features") or []) != play_facts.BODY:
         tiles.insert(0, _tile("🧩", "使うには", "本体が別に必要"))
     return [t for t in tiles if t][:4]
 

@@ -733,6 +733,7 @@ def back_to_main(env, branch, paths=()):
 
 
 FACTS_ONE_S, FACTS_REST_S, FACTS_REST_LIMIT = 240, 900, 40
+FACTS_GLOB = ":(glob)data/raw/per_asin/*/play_facts.json"   # 同じフォルダのほかの取得物は触らない
 
 
 def read_play_facts(env, asin):
@@ -745,12 +746,14 @@ def read_play_facts(env, asin):
         return ""
     try:
         r = env.run([env.python, "scripts/play_facts.py", "fill", "--asin", asin], timeout=FACTS_ONE_S)
-        env.facts_off = r.returncode != 0
+        failed = r.returncode != 0
     except Exception as e:  # noqa: BLE001 — 時間切れなど
-        env.facts_off = True
+        failed = True
         print(f"play_facts failed: {type(e).__name__}", file=sys.stderr)
     rel = f"data/raw/per_asin/{asin}/play_facts.json"
-    return rel if os.path.exists(rel) else ""
+    made = os.path.exists(rel)
+    env.facts_off = failed or not made      # 答えが崩れて何も残らないときも、次の記事で待たない
+    return rel if made else ""
 
 
 def score_evidence(env):
@@ -761,13 +764,13 @@ def score_evidence(env):
     paths = []
     jobs = [("maker_evidence", "refresh", (), "data/maker_evidence.json", 120)]
     if not env.facts_off:
-        jobs.append(("play_facts", "fill", ("--limit", str(FACTS_REST_LIMIT)), "data/raw/per_asin", FACTS_REST_S))
+        jobs.append(("play_facts", "fill", ("--limit", str(FACTS_REST_LIMIT)), FACTS_GLOB, FACTS_REST_S))
     for name, cmd, extra, path, limit in jobs:
         try:
             env.run([env.python, f"scripts/{name}.py", cmd, *extra], timeout=limit)
         except Exception as e:  # noqa: BLE001 — 途中まで読めた分は 1 品 1 ファイルで残る
             print(f"{name} failed: {type(e).__name__}", file=sys.stderr)
-        if os.path.exists(path):
+        if git(env, "status", "--porcelain", "--", path).stdout.strip():
             paths.append(path)
     return paths
 
@@ -1035,7 +1038,7 @@ def publish_status(env, run_id, state_dir, status):
     finally:
         # 途中で落ちたときに、追跡外の印・初めての状態ファイルを作業ツリーに残さない
         # (残ると次の回の候補選びが読む)
-        back_to_main(env, branch, ("data/rewrite_queue", source_status.REPO_PATH, "data/raw/per_asin"))
+        back_to_main(env, branch, ("data/rewrite_queue", source_status.REPO_PATH, FACTS_GLOB))
 
 
 # ---------------------------------------------------------------- run

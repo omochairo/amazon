@@ -135,13 +135,10 @@ def calculate(
     root = repo_root or pathlib.Path(__file__).resolve().parent.parent
     item = _amazon_item(asin, root) if asin else {}
     features = item.get("features") if isinstance(item.get("features"), list) else []
-    facts = play_facts.load(asin, root)
-    if facts is None:       # まだ読んでいない記事。名前から分かる分だけを使い、残りは「記載なし」
-        name = str(product.get("name") or "")
-        facts = {"unit": play_facts.unit_of(name, features), "single_use": play_facts.is_single_use(name),
-                 "play": {}}
-    play = facts["play"]
-    unit = str(facts.get("unit") or play_facts.BODY)
+    facts = play_facts.load(asin, root) or {}       # まだ読んでいない記事は空。名前から分かる分だけで計算する
+    play = facts.get("play") or {}
+    name = str(product.get("name") or "")
+    unit = play_facts.unit_of(name, features)
     level = maker_evidence.level_of(asin, brand, str(product.get("brand") or ""), item.get("jan_code"), root)
     award = maker_evidence.award_of(asin, level, str(item.get("title") or ""), features, root)
     edu_raw = product.get("edu_domains")
@@ -149,7 +146,7 @@ def calculate(
     bd = {"maker_level": level, "award": int(bool(award)), "edu": len(edu),
           "split": int(bool(play.get("split"))), "vary": int(bool(play.get("vary"))),
           "step": int(bool(play.get("step"))),
-          "end": int(bool(play.get("end")) or bool(facts.get("single_use"))),
+          "end": int(bool(play.get("end")) or play_facts.is_single_use(name)),
           "part": int(unit != play_facts.BODY)}
     t = total(bd)
     return ScoreResult(total_100=t, ivs_score=round(t / 20.0, 2), breakdown=bd,
@@ -207,9 +204,8 @@ def explain(sr: ScoreResult) -> dict[str, Any]:
                     plus.append((icon["variety"], yes, STEP_POINTS))
                 else:
                     more.append(no)
-        if long_:
-            word = "難しさ・年齢の段階がある" if long_ == 2 else "くり返し遊べる"
-            plus.append((icon["longevity"], word, long_ * STEP_POINTS))
+        for word in ("くり返し遊べる", "難しさ・年齢の段階がある")[:long_]:
+            plus.append((icon["longevity"], word, STEP_POINTS))
         if is_trusted(bd):
             if long_ < 2:
                 more.append("難しさの段階")

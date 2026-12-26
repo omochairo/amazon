@@ -28,6 +28,9 @@ def test_unit_of(name, features, want):
 
 def test_single_use_and_kind():
     assert pf.is_single_use("アンパンマン シールブック") and not pf.is_single_use("積み木")
+    assert pf.is_single_use("仮面ライダー B5ぬりえ")
+    for again in ("スイスイおえかき 水ぬりえ", "BabyBus 水塗り絵図鑑", "トミカ 古河ロックドリル", "ピコトレ 暗算ドリル"):
+        assert not pf.is_single_use(again)
     assert pf.kind_of(["games", "puzzle"]) == "game"
     assert pf.kind_of(["puzzle"]) == "puzzle" and pf.kind_of(["puzzle", "blocks"]) == "toy"
     assert pf.kind_of(["figures"]) == "figure" and pf.kind_of(["figures", "vehicles"]) == "toy"

@@ -694,6 +694,51 @@ def test_article_pr_is_not_blocked_by_the_fact_reader(lane):
     assert adds[0][3:] == [f"data/articles/{TODAY}-{A1}.json"]
 
 
+def test_no_waiting_again_when_the_fact_reader_leaves_nothing(lane):
+    """AI の答えが崩れて 1 件も残らなかったとき (終了コードは 0) も、次の記事では呼ばない。"""
+    real = lane.world.__class__.__call__
+
+    def nothing(argv, input=None, **kw):
+        if "play_facts.py" in " ".join(argv):
+            lane.world.calls.append((list(argv), input))
+            return proc()
+        return real(lane.world, argv, input, **kw)
+    env = wl.Env(runner=nothing, python="py", clock=lambda: NOW)
+    assert wl.read_play_facts(env, A1) == "" and wl.read_play_facts(env, A2) == ""
+    assert len(_facts_calls(lane)) == 1
+
+
+def test_score_evidence_touches_only_its_own_files(tmp_path, monkeypatch):
+    """data/raw/per_asin にはほかの取得物もある。状態の PR に混ぜず、後片付けでも消さない。"""
+    import subprocess
+
+    def sh(*argv, **kw):
+        return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", **kw)
+    monkeypatch.chdir(tmp_path)
+    sh("git", "init", "-q")
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "maker_evidence.json").write_text("{}", encoding="utf-8")
+    sh("git", "add", "."), sh("git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
+    new = tmp_path / "data" / "raw" / "per_asin" / "B0NEW00001"
+
+    def runner(argv, input=None, timeout=None, **kw):
+        if argv[0] == "git":
+            return sh(*argv)
+        if "play_facts.py" in argv[1]:
+            new.mkdir(parents=True)
+            (new / "play_facts.json").write_text("{}", encoding="utf-8")
+            (new / "omcha_related.json").write_text("{}", encoding="utf-8")
+        return proc()
+    env = wl.Env(runner=runner, python="py", clock=lambda: NOW)
+    paths = wl.score_evidence(env)
+    assert paths == [wl.FACTS_GLOB]             # 変わっていない台帳は入れない
+    assert wl.git(env, "add", "--", *paths).returncode == 0
+    assert sh("git", "diff", "--cached", "--name-only").stdout.split() == ["data/raw/per_asin/B0NEW00001/play_facts.json"]
+    sh("git", "reset", "-q")
+    wl.git(env, "clean", "-fq", "--", wl.FACTS_GLOB)
+    assert not (new / "play_facts.json").exists() and (new / "omcha_related.json").exists()
+
+
 def test_publish_status_merges_marks_and_replaces_old_pr(tmp_path, monkeypatch):
     import source_status
     repo = tmp_path / "repo"

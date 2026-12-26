@@ -113,7 +113,7 @@ def _brand(tier):
 
 def test_calculate_from_files(tmp_path):
     asin = "B0TEST0001"
-    root = _repo(tmp_path, asin, {"v": 1, "src": "s", "unit": "本体", "single_use": False, "kind": "game",
+    root = _repo(tmp_path, asin, {"v": 1, "src": "s", "kind": "game",
                                   "play": {"split": 0, "vary": 1, "step": 1, "end": 0}})
     art = {"product": {"asin": asin, "name": "ゲーム", "edu_domains": ["math", "math", "unknown"]}}
     r = sc.calculate(art, _brand("A"), repo_root=root)
@@ -122,6 +122,15 @@ def test_calculate_from_files(tmp_path):
     assert r.breakdown["vary"] == r.breakdown["step"] == 1
     assert r.total_100 == sc.total(r.breakdown) and r.ivs_score == round(r.total_100 / 20, 2)
     assert sc.calculate(art, _brand("D"), repo_root=root).total_100 <= sc.UNVERIFIED_MAX
+
+
+def test_part_and_single_use_come_from_the_name_every_time(tmp_path):
+    """名前の決まりは保存しない。決まりを直せば、読み直さなくても点に入る。"""
+    asin = "B0TEST0003"
+    root = _repo(tmp_path, asin, {"v": 1, "src": "s", "kind": "toy", "unit": "本体", "single_use": False,
+                                  "play": {"split": 0, "vary": 0, "step": 0, "end": 0}})
+    r = sc.calculate({"product": {"asin": asin, "name": "追加パーツ シールブック"}}, _brand("A"), repo_root=root)
+    assert r.breakdown["part"] == 1 and r.breakdown["end"] == 1
 
 
 def test_calculate_without_facts_uses_only_the_name(tmp_path):

@@ -62,3 +62,17 @@ def test_refresh_refuses_a_broken_file(root):
     (root / "data" / "maker_evidence.json").write_text("{", encoding="utf-8")
     with pytest.raises(RuntimeError):
         me.refresh(root)
+
+
+@pytest.mark.parametrize("broken", ["{", "[]", '{"awards": ["x"]}', '{"makers": {"会社": {}}}',
+                                    '{"makers": {"会社": {"level": 4}}}', '{"store_listed": {"x": 1}}'])
+def test_a_broken_ledger_stops_instead_of_lowering_every_score(root, broken):
+    (root / "data" / "maker_evidence.json").write_text(broken, encoding="utf-8")
+    me._load.cache_clear()
+    with pytest.raises(RuntimeError):
+        me.load(root)
+
+
+def test_the_real_ledger_is_well_formed():
+    me._load.cache_clear()
+    assert len(me.load()["makers"]) > 0

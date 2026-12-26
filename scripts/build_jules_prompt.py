@@ -401,7 +401,7 @@ def _score_note(asin):
     lo_total = min(v.total_100 for v in views)
     hi_maker = max(v.maker for v in views)
     hi_total = max(v.total_100 for v in views)
-    lines.append("- product.ivs_detail を出力する場合は、上の点 (見込みなら該当する側) と同じ値にする。本文に点数の数字は書かない")
+    lines.append("- product.ivs_detail と product.ivs_score は書かない (省いてよい。どこにも使わない)。本文にも点数の数字は書かない")
     lines.append("")
     lines.append("【点数の帯ごとに本文 (narrative 全体) で書かない表現 (サイトの点数と矛盾するため)】")
     lines.append("- 安全の認証 (STマーク・CE など) を出典で裏取りできない商品: "

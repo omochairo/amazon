@@ -142,7 +142,7 @@ def compute_view(article: dict, repo_root: Optional[pathlib.Path] = None) -> Opt
     """build と同じ計算で点を出す。ブランドが無い記事は build も点を出さないので None。
 
     build はこのあと価格の日次観測で product の価格を上書きしてから計算するので、
-    生の記事 JSON から出す総合点はコスパの軸の分だけページとずれうる
+    生の記事 JSON から出す総合点はページとずれうる
     (安全性の軸はブランドと certifications だけで決まるのでずれない)。
     """
     product = article.get("product")

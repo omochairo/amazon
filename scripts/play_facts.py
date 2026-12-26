@@ -40,6 +40,8 @@ FILE_NAME = "play_facts.json"
 VERSION = 1
 MODEL = "gemma4:26b-a4b-it-qat"
 DEFAULT_OLLAMA_URL = os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434"
+if "://" not in DEFAULT_OLLAMA_URL:      # Ollama の設定は「host:port」の形でもよい
+    DEFAULT_OLLAMA_URL = "http://" + DEFAULT_OLLAMA_URL.replace("0.0.0.0", "127.0.0.1")
 PLAY_BATCH, KIND_BATCH = 8, 6
 PLAY_KEYS = ("split", "vary", "step", "end")
 
@@ -58,7 +60,7 @@ _UNIT_NEED = re.compile(
     r"|(本商品|本製品|この商品)(だけ|のみ)では(遊べ|使用でき|使え))[^。\n]{0,30})")
 _UNIT_NOT_NEED = re.compile(r"(電池|USB|スマートフォン|スマホ|タブレット)")
 _UNIT_BODY = re.compile(r"(本体セット|スターターセット|スターター・セット|本体と|本体付|本体1|本体×1)")
-_ONCE = re.compile(r"(シールブック|シールパズル|シール貼り|シールあそび|シール遊び|ぬりえ|塗り絵|ドリル|ワークブック|問題集|入浴剤|バスボール|スクラッチ|ペーパークラフト|フレークシール|しーる|シールセット|石けん|花火|ガム\b)")
+_ONCE = re.compile(r"(シールブック|シールパズル|シール貼り|シールあそび|シール遊び|(?<!水)(?:ぬりえ|塗り絵)|ワークブック|問題集|入浴剤|バスボール|スクラッチ|ペーパークラフト|フレークシール|しーる|シールセット|石けん|花火|ガム\b)")
 
 BODY = "本体"
 
@@ -114,7 +116,7 @@ def dump(facts: dict[str, Any]) -> str:
 def save(asin: str, facts: dict[str, Any], repo_root: pathlib.Path | None = None) -> pathlib.Path:
     p = path_of(asin, repo_root)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(dump(facts), encoding="utf-8", newline="\n")
+    p.write_bytes(dump(facts).encode("utf-8"))      # write_text の newline= は Python 3.10 から
     return p
 
 
@@ -304,12 +306,9 @@ def read_kind(kind: str, texts: list[str], ask: Callable[[str, int], str]) -> di
 # ---------------------------------------------------------------- 1 品ぶんをまとめる
 
 def rule_facts(article: dict[str, Any], item: dict[str, Any] | None, stem: str) -> dict[str, Any]:
-    """AI を使わずに分かる分。"""
-    p = article.get("product") or {}
-    name = str(p.get("name") or "")
-    return {"v": VERSION, "src": stem, "unit": unit_of(name, (item or {}).get("features") or []),
-            "single_use": is_single_use(name),
-            "kind": kind_of(toy_type.classify_article(article, item or {}))}
+    """AI を使わずに分かる分のうち、保存する物。種類は「どの質問をしたか」の記録として残す。
+    部品か・使い切りかは名前の決まりで分かるので保存せず、点を計算するたびに見る (決まりを直せばすぐ点に入る)。"""
+    return {"v": VERSION, "src": stem, "kind": kind_of(toy_type.classify_article(article, item or {}))}
 
 
 def read_many(rows: list[tuple[str, str, dict[str, Any], dict[str, Any] | None]],
