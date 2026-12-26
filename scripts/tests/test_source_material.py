@@ -102,3 +102,63 @@ def test_unclosed_link_in_nav_does_not_hide_the_body():
 def test_codes_match_on_word_boundary():
     assert not sp._has("SS-12", "SS-120 の話")
     assert sp._has("SS-12", "新作のss-12です")
+
+
+MOUNT = "AKASO 吸盤マウント カメラ用 スマホホルダー GoPro Hero 13/12、EK7000/Braveシリーズ対応"
+
+
+def test_compat_models():
+    assert bjp._compat_models(MOUNT) == {"EK7000"}
+    assert bjp._compat_models("クリップマウント 対応 insta360 x6") == {"insta360"}
+    # 自分の型番は、後ろに別の「対応」があっても対応機種にしない
+    assert bjp._compat_models("ナーフ N1ダーツ対応ブラスター G1120 正規品") == set()
+    assert bjp._compat_models("トイカメラ SDカード対応 AN-DC005 (ホワイト)") == set()
+
+
+def _match(monkeypatch, title, hits, rare, url="https://a.example/1", snip="", **cand):
+    monkeypatch.setattr(bjp, "_trial_book", lambda a: None)
+    monkeypatch.setattr(bjp, "_amazon_item", lambda a: {"title": title})
+    monkeypatch.setattr(bjp, "rare_tokens", lambda a: set(rare))
+    return bjp._coincidental_match({"asin": "B0TEST", **cand}, url, hits, snip)
+
+
+def test_compatible_device_page_is_not_this_product(monkeypatch):
+    assert _match(monkeypatch, MOUNT, ["EK7000", "AKASO"], ["EK7000"])
+
+
+def test_single_model_number_is_a_coincidence(monkeypatch):
+    title = "クツワ シャボン玉 にじゅうまるのしゃぼんだま PS052"
+    assert _match(monkeypatch, title, ["PS052"], ["PS052"])
+    assert not _match(monkeypatch, title, ["PS052", "クツワ"], ["PS052"])
+    # 語の一覧 (8 語まで) に入らなかった商品名の語が、抜粋か URL にあれば残す
+    nerf = "ハズブロ(HASBRO) ナーフ スーパーソーカー G0999"
+    assert not _match(monkeypatch, nerf, ["G0999"], ["G0999"], url="https://shop.example/hasbro-nerf-g0999")
+    # どの商品名にもある語 (おもちゃ・セット) があるだけでは残さない
+    assert _match(monkeypatch, "ナーフ おもちゃ セット F8635", ["F8635"], ["F8635"], snip="おもちゃ セット F8635 便")
+    assert not _match(monkeypatch, nerf, ["G0999"], ["G0999"], snip="ナーフの G0999 で遊ぶ")
+    assert not _match(monkeypatch, title, ["4901478000000"], ["4901478000000"])  # JAN は 1 つで足りる
+    assert _match(monkeypatch, "アーテック 77842 | 077842", ["77842", "077842"], ["77842"])
+    # ASIN で紐づいた omcha.jp の実使用記事には求めない
+    assert not _match(monkeypatch, title, ["PS052"], [], first_party={"https://a.example/1"})
+
+
+def test_foreign_page_stays_citable_but_gives_no_long_text(monkeypatch):
+    monkeypatch.setattr(bjp, "_trial_book", lambda a: None)
+    monkeypatch.setattr(bjp, "rare_tokens", lambda a: {"60447"})
+    monkeypatch.setattr(bjp, "_catalog_token_df", lambda: {"60447": 1})
+    urls = ["https://a.example/en", "https://b.example/ja"]
+    monkeypatch.setattr(bjp, "citable_urls", lambda c, e: urls)
+    ex = {u: ("ok", "短い", ["60447", "LEGO"], 200) for u in urls}
+    blocks = {urls[0]: sp.text_blocks("<p>The 60447 truck has a roof box and big tires, and the wheels turn well.</p>"),
+              urls[1]: sp.text_blocks("<p>60447のトラックは屋根に収納の箱があり、大きなタイヤで走ります。</p>")}
+    assert list(bjp._materials({"asin": "B0TEST"}, ex, blocks)) == [urls[1]]
+
+
+def test_is_japanese():
+    assert bjp._is_japanese("G1120 の電池規格は AA 単三 4 本、重量 520g、全長 45cm、対応年齢 8 歳以上です。")
+    assert not bjp._is_japanese("The truck has a roof box.") and not bjp._is_japanese("")
+
+
+def test_page_key():
+    assert bjp._page_key("https://a.example/x/") == bjp._page_key("http://a.example/x")
+    assert bjp._page_key("https://a.example/x?id=1") != bjp._page_key("https://a.example/x?id=2")
