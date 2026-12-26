@@ -315,7 +315,7 @@ GALLERY_MAX = 5
 OMCHA_MAX = 3
 OMCHA_FILL = 2
 IVS_AXES = (("education", "📚 知育効果"), ("longevity", "🕰️ 長く遊べる"),
-            ("safety", "🛡️ 安全性"), ("cost_performance", "💰 コスパ"))
+            ("cost_performance", "💰 コスパ"))
 # 良いところ・気になるところから外す語。価格・在庫は日によって変わり、価格はページの表とカードが出す
 _PROSCONS_DROP = re.compile(r"価格|円|高め|高価|安い|安価|在庫|品切|入手|Amazon|楽天|Yahoo|コスパ|最安|セール")
 _YT_ID = re.compile(r"(?:[?&]v=|youtu\.be/|/embed/)([A-Za-z0-9_-]{11})")
@@ -428,7 +428,7 @@ def _omcha(asins: list[str], per_asin_dir: Path, require: str) -> list[dict[str,
 
 
 def _score_bars(picked) -> tuple[list[dict[str, Any]], list[str]]:
-    """知育スコアの 4 軸のうち、型で値が違う軸だけ棒で並べる。同じ軸は名前だけ返す。"""
+    """知育スコアの 3 軸のうち、型で値が違う軸だけ棒で並べる。同じ軸は名前だけ返す。"""
     bars, same = [], []
     for k, label in IVS_AXES:
         vals = [(getattr(r, "ivs_axes", None) or {}).get(k) for _, r in picked]

@@ -371,7 +371,7 @@ def _score_note(asin):
 
     サイトの点数は build 時に score_calculator が計算し、product.ivs_detail は表示に
     使わない。生成 AI が主観の点を前提に「安全性の高さも魅力」「自信を持って推せる」と
-    書くと、表示 (例: 59 点・安全性 2.0) と食い違うので、生成前に build の点を渡す。
+    書くと、表示 (例: 59 点・「認証は確認していません」) と食い違うので、生成前に build の点を渡す。
     03-invoke-jules.yml は --print-note score で同じ文面を受け取る。
     """
     import score_claims
@@ -388,7 +388,7 @@ def _score_note(asin):
 
     def fmt(v):
         a = v.axes
-        return (f"総合 {v.total_100} 点 / 安全性 {a['safety']} / 知育 {a['education']} / "
+        return (f"総合 {v.total_100} 点 / 知育 {a['education']} / "
                 f"長く遊べる {a['longevity']} / コスパ {a['cost_performance']} (各 5 点満点)")
 
     lines = ["【この商品のサイト表示の点数 (システムが計算する。product.ivs_detail はサイトに表示されない)】"]
@@ -408,17 +408,17 @@ def _score_note(asin):
     lines.append("- product.ivs_detail を出力する場合は、上の点 (見込みなら該当する側) と同じ値にする。本文に点数の数字は書かない")
     lines.append("")
     lines.append("【点数の帯ごとに本文 (narrative 全体) で書かない表現 (サイトの点数と矛盾するため)】")
-    lines.append(f"- 安全性が {score_claims.SAFETY_CLAIM_MAX_AXIS} 以下: "
+    lines.append("- 安全の認証 (STマーク・CE など) を出典で裏取りできない商品: "
                  f"安全性の言い切り ({score_claims.SAFETY_CLAIM_EXAMPLES} など)。"
-                 "素材・設計の事実 (「角が丸い」「水性塗料」) と"
+                 "ページには「認証は確認していません」と出る。素材・設計の事実 (「角が丸い」「水性塗料」) と"
                  "注意点は書いてよいが、安全性を高く評価する言い方にしない")
     lines.append(f"- 総合が {score_claims.LOW_TOTAL_MAX} 点以下: "
                  f"強い推奨の定型句 ({score_claims.RECOMMEND_CLAIM_EXAMPLES} など)。"
                  "closing は「どんな家庭に向くか・どんな家庭には向かないか」で締める")
     if hi_safety <= score_claims.SAFETY_CLAIM_MAX_AXIS:
-        lines.append(f"- この商品は安全性が {hi_safety} 以下になる → 安全性の言い切りは書かない")
+        lines.append(f"- この商品は認証があっても安全性の言い切りは書かない")
     elif lo_safety <= score_claims.SAFETY_CLAIM_MAX_AXIS:
-        lines.append(f"- この商品は認証を裏取りできなければ安全性が {lo_safety} になる → その場合は安全性の言い切りを書かない")
+        lines.append(f"- この商品は認証を裏取りできなければ、安全性の言い切りは書かない")
     if hi_total <= score_claims.LOW_TOTAL_MAX:
         lines.append(f"- この商品は総合が {hi_total} 点以下になる → 強い推奨の定型句は書かない")
     elif lo_total <= score_claims.LOW_TOTAL_MAX:

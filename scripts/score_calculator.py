@@ -72,7 +72,7 @@ _VALID_EDU_DOMAINS = {"STEM", "言語", "運動", "想像"}
 # ブランド名 / 認証名 / 知育分野などの SEO 上意味のあるキーワードを含める。
 _BRAND_TIER_TEMPLATE = {
     "S": "{name}は知育玩具業界でトップクラスの信頼を得ているブランドで、設計品質と長年の実績に裏付けられた安心感があります。",
-    "A": "{name}は知育玩具メーカーとして広く知られたブランドで、商品の安全性と教育的配慮に定評があります。",
+    "A": "{name}は知育玩具メーカーとして広く知られたブランドです。",
     "B": "{name}は知育・玩具分野で確かな実績を持つブランドで、信頼できる商品設計が期待できる水準です。",
     "C": "{name}は玩具市場で着実に商品展開を続けるブランドで、基本的な品質基準を満たした製品づくりが行われています。",
     # D tier はブランド名を出さず「商品本来の特徴で評価する」スタンスに振る
@@ -113,23 +113,9 @@ def _safety_score(brand: NormalizedBrand, product: dict) -> tuple[int, str]:
         bonus = 1 if "ST" in up else (1 if up & {"CE", "EN71", "ASTM"} else 0)
         pts = min(10, floor + bonus)
 
-    if "ST" in up:
-        reason = "STマーク取得済みで、日本玩具協会の安全基準をクリアしています。お子さまが口に入れたり投げたりしても比較的安心して使える設計です。"
-    elif up & {"CE", "EN71", "ASTM"}:
-        cert_jp = ", ".join(sorted(up & {"CE", "EN71", "ASTM"}))
-        reason = f"{cert_jp} 認証を取得しており、海外の玩具安全基準に適合しています。素材や塗料の安全性が第三者検証されています。"
-    elif brand.tier in ("S", "A", "B"):
-        reason = f"{brand.canonical or 'メーカー'}は玩具安全規格に準拠した製造体制を持つブランドのため、商品の安全性は標準水準を満たしていると考えられます。"
-    elif brand.tier == "C":
-        reason = "玩具メーカー組合加入企業が手がける商品のため、出荷前の基本的な安全試験が前提となっています。"
-    elif field_driven and "食品衛生法" in {str(c) for c in pcerts_raw if c}:
-        # #11926 項目2: 食品衛生法だけでは玩具の安全認証の代わりにならない。
-        # 「確認できます」と書くと確かめ済みに読めるので、無いものは無いと書く
-        reason = "食品衛生法に適合した素材の記載はありますが、STマーク等の玩具の安全認証は見つかっていません。購入前に商品ページやパッケージの表示で確かめてください。"
-    else:
-        # #11926 項目2: 認証もブランドの格付けも無い (= 安全性の点数が付かない) とき。
-        # 旧文「…で確認できます」は確かめ済みに読めたため、未確認であることをそのまま書く
-        reason = "STマーク等の玩具の安全認証は見つかっていません。購入前に商品ページやパッケージの表示で確かめてください。"
+    # navi-brain#291: この点はほとんどメーカーの格付けで決まる。安全を確かめた点に読める文は書かない
+    reason = ("主にメーカーの格付けから付けた点に、認証の記載があれば少し足したものです。"
+              "この商品の安全性を確かめた点ではありません。")
     return pts, reason
 
 
@@ -677,20 +663,29 @@ def calculate(
     )
 
 
+def _scale(raw: float, max_v: float) -> float:
+    return round(2.0 + (raw / max_v) * 3.0, 1)
+
+
+def safety_axis(breakdown: dict) -> float:
+    """安全性の内部の値 (2.0-5.0)。ページには出さない。score_claims の検査だけが使う。"""
+    return _scale(breakdown["safety_cert"], 10)
+
+
 def compute_ivs_axes(breakdown: dict) -> dict:
-    """Project a 7-element ``breakdown`` to the 4 axes shown in /5 score UI.
+    """Project a 7-element ``breakdown`` to the 3 axes shown in /5 score UI.
+
+    安全性は点で出さない (navi-brain#291。言葉で出すのは safety_words.py)。総合点の中には
+    ``safety_cert`` の 10 点が残っていて、本文の言い切りの検査だけが ``safety_axis`` を使う。
 
     Mirrors the scaling used in ``build_post._sync_ivs_for_render`` so the
     article detail page, list cards (#589), and feature pages all agree.
     Axes are clamped to 2.0-5.0 ("floor 2.0 because a real toy is never
     a 0/5 axis"). Shared so build_post / build_feature_lists don't drift.
     """
-    def _scale(raw: float, max_v: float) -> float:
-        return round(2.0 + (raw / max_v) * 3.0, 1)
     longevity_norm = (breakdown["brand_tier"] / 25 + breakdown["media_exposure"] / 15) / 2
     return {
         "education": _scale(breakdown["edu_value"], 15),
-        "safety": _scale(breakdown["safety_cert"], 10),
         "cost_performance": _scale(breakdown["price_value"], 15),
         "longevity": round(2.0 + longevity_norm * 3.0, 1),
     }

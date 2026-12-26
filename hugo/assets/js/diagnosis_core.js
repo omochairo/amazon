@@ -77,7 +77,7 @@
 
   // 大事にしたいこと → ivs_axes (scripts/score_calculator.py compute_ivs_axes, 2.0〜5.0)。
   var PRIORITIES = [
-    { value: "safety", emoji: "🛡️", label: "安全・安心", sub: "素材や安全基準を重視", axis: "safety", axisLabel: "安全性" },
+    { value: "safety", emoji: "🛡️", label: "安全・安心", sub: "安全の認証を確かめた商品を優先", axis: null, axisLabel: "" },
     { value: "longevity", emoji: "⏳", label: "長く遊べる", sub: "成長しても飽きにくい", axis: "longevity", axisLabel: "長く遊べる度" },
     { value: "education", emoji: "📚", label: "知育効果", sub: "学びにつながる", axis: "education", axisLabel: "知育効果" },
     { value: "cost", emoji: "💰", label: "コスパ", sub: "価格以上の満足度", axis: "cost_performance", axisLabel: "コスパ" },
@@ -218,6 +218,7 @@
   // 1 商品の採点。null は「出さない」。relax で段階的に条件を緩めるが、
   // 対象年齢の上限 (お子さんより上の対象年齢) だけは安全のため決して緩めない。
   function scoreItem(item, a, relax) {
+    if (item.no_score) return null; // おもちゃではない品 (収納・文房具など。navi-brain#291)
     relax = relax || {};
     var age = find(AGES, a.who === "birth" ? "0-5m" : a.age) || AGES[0];
     var ageMin = ageMinOf(item);
@@ -289,6 +290,12 @@
         score += Math.max(0, v - 2) / 3 * 24;
         if (v >= 4) reasons.push({ kind: "priority", text: pr.axisLabel + " " + v.toFixed(1) + " / 5" });
       }
+    }
+    // navi-brain#291: 安全性は点を付けていない。出典で確かめた認証 (build_post の safety_marks) を優先する
+    var marks = item.safety_marks || [];
+    if (pr && pr.value === "safety" && marks.length) {
+      score += 24;
+      reasons.push({ kind: "priority", text: marks[0] + "あり" });
     }
     var s100 = Number(item.ivs_score_100) || 0;
     score += s100 * (pr && pr.value === "balance" ? 0.45 : 0.25);
@@ -465,6 +472,7 @@
     // 上の帯に幼児向けの定番が居座るのを防ぐ。
     var near = b.lo - (b.lo < 24 ? 6 : 12);
     var all = items.filter(function (it) {
+      if (it.no_score) return false; // おもちゃではない品
       var m = ageMinOf(it);
       if (m === null) return false; // 対象年齢が不明な物は、どの帯にも入れない
       return m <= b.max && m >= b.min;

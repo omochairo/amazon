@@ -55,7 +55,7 @@ from brand_normalizer import is_non_brand_raw, normalize as normalize_brand  # n
 from score_calculator import calculate as calculate_score, compute_ivs_axes  # noqa: E402
 from card_reason import card_reason  # noqa: E402
 import page_scores  # noqa: E402
-import picture_book_trial  # noqa: E402
+import no_score_items  # noqa: E402
 
 logger = logging.getLogger("build_feature_lists")
 
@@ -87,7 +87,7 @@ class ArticleRecord:
     # 記事に写された楽天/Yahoo のリンク。上の価格が照合と同じ出品のものかを見分ける
     url_rakuten: str | None = None
     url_yahoo: str | None = None
-    # 4 軸 0-5 (#589 — feature-item.html がカード上で簡易バーを描く)。
+    # 3 軸 0-5 (#589 — feature-item.html がカード上で簡易バーを描く)。
     ivs_axes: dict[str, float] | None = None
     # 対象年齢の最小月数 (#3563 カード情報統一 / cospa・deals・テーマ hub 全ての
     # feature JSON に伝播する)。ソース優先順は build_post.py L2668-2699 と同じ。
@@ -220,8 +220,8 @@ def load_articles(
         # 全件が asin/best_price を保有していた。除外 1113 件を calculate_score
         # に通すと全件成功し (例外 0)、ivs_score の分布 (median 4.00) も現行
         # プール (4.15) とほぼ同じで、--min-ivs 4.0 を 569 件が通過した。
-        if picture_book_trial.is_trial(asin):
-            continue  # 紙の絵本は点を付けないので、点数順の一覧におもちゃと混ぜない (navi-brain#291)
+        if no_score_items.is_no_score(asin):
+            continue  # 紙の絵本・おもちゃではない品は点を付けないので、点数順の一覧におもちゃと混ぜない (navi-brain#291)
         if not asin or best_price is None:
             logger.debug("skip article missing required fields: %s", path.name)
             continue

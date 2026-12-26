@@ -333,7 +333,7 @@
     rows.push('<tr class="compare-row compare-row--axes"><th scope="row">スコア内訳</th>');
     items.forEach(function (it) {
       var ax = it.ivs_axes || {};
-      if (!Object.keys(ax).length) { // 点を付けない紙の絵本 (navi-brain#291)
+      if (!Object.keys(ax).length) { // 点を付けない品 (紙の絵本など。navi-brain#291)
         rows.push('<td><span class="compare-score-empty">—</span></td>');
         return;
       }
@@ -341,7 +341,6 @@
       html += _axisBar("知育", "📚", Number(ax.education || 0));
       html += _axisBar("長く遊べる", "🧸", Number(ax.longevity || 0));
       html += _axisBar("コスパ", "💴", Number(ax.cost_performance || 0));
-      html += _axisBar("安全性", "🛡️", Number(ax.safety || 0));
       rows.push('<td><div class="score-minichart compare-axes">' + html + "</div></td>");
     });
     rows.push("</tr>");

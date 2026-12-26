@@ -953,7 +953,7 @@ class RunEndToEndTest(unittest.TestCase):
 
 
 class IvsAxesPropagationTest(unittest.TestCase):
-    """#589: 4 軸 (education / safety / cost_performance / longevity) が
+    """#589: 3 軸 (education / cost_performance / longevity) が
     ArticleRecord → cospa.json / deals.json payload まで透過することを確認。"""
 
     def test_load_articles_attaches_ivs_axes(self):
@@ -964,7 +964,7 @@ class IvsAxesPropagationTest(unittest.TestCase):
         self.assertEqual(len(records), 1)
         axes = records[0].ivs_axes
         self.assertIsNotNone(axes)
-        self.assertEqual(set(axes), {"education", "safety", "cost_performance", "longevity"})
+        self.assertEqual(set(axes), {"education", "cost_performance", "longevity"})
         # stub の breakdown は全 0 なので axes は 2.0 floor
         for v in axes.values():
             self.assertEqual(v, 2.0)
@@ -974,7 +974,7 @@ class IvsAxesPropagationTest(unittest.TestCase):
             asin="B0AXIS0002", slug="2026-05-30-B0AXIS0002", name="x", image=None,
             ivs_score=4.5, ivs_100=90, best_price=2500,
             best_platform="Amazon", amazon_url=None,
-            ivs_axes={"education": 4.2, "safety": 5.0, "cost_performance": 3.8, "longevity": 4.5},
+            ivs_axes={"education": 4.2, "cost_performance": 3.8, "longevity": 4.5},
         )
         bands = [
             {"key": "2000-3000", "label": "¥2,000-¥3,000", "price_min": 2000,
@@ -985,7 +985,7 @@ class IvsAxesPropagationTest(unittest.TestCase):
         )
         entry = payload["bands"][0]["items"][0]
         self.assertEqual(entry["ivs_axes"], {
-            "education": 4.2, "safety": 5.0, "cost_performance": 3.8, "longevity": 4.5,
+            "education": 4.2, "cost_performance": 3.8, "longevity": 4.5,
         })
 
     def test_deals_payload_includes_ivs_axes(self):
@@ -994,14 +994,14 @@ class IvsAxesPropagationTest(unittest.TestCase):
             ivs_score=4.3, ivs_100=86, best_price=2000,
             best_platform="Amazon", amazon_url=None,
             savings_percentage=30, fetched_at="2026-05-29T10:00:00+00:00",
-            ivs_axes={"education": 4.0, "safety": 4.6, "cost_performance": 4.1, "longevity": 3.9},
+            ivs_axes={"education": 4.0, "cost_performance": 4.1, "longevity": 3.9},
         )
         payload = bfl.serialize_deals(
             [rec], filter_params={}, generated_at="2026-05-30T00:00:00Z"
         )
         entry = payload["items"][0]
         self.assertEqual(entry["ivs_axes"]["education"], 4.0)
-        self.assertEqual(entry["ivs_axes"]["safety"], 4.6)
+        self.assertEqual(entry["ivs_axes"]["education"], 4.0)
 
     def test_payload_omits_ivs_axes_when_absent(self):
         rec = bfl.ArticleRecord(

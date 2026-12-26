@@ -1,0 +1,123 @@
+# 知育スコアを付けない品 (navi-brain#291・K の決定 2026-12-26)。
+#
+# 知育スコアはおもちゃのための物差し (認証マーク・玩具メーカーの格付け・遊びの長さ) なので、
+# おもちゃではない品に当てると「安全性 2.0」のような意味の無い点が出る。ここにある品は、紙の絵本
+# (data/picture_book_trial.yaml) と同じく点を出さず、点数順の一覧にも混ぜない。記事と価格は残す。
+# 境目の品 (おもちゃとしても使うもの) は入れない。足すときは kind を決めて 1 行足す。
+# name は人が見分けるためのメモで、ページには出ない。
+items:
+  # 家具・家庭用品
+  - {asin: "B00SFI8KE2", kind: house, name: "ハマナカ ポーム 無垢綿 ニット"}
+  - {asin: "B01D5PDX6O", kind: house, name: "平安義正 極上陣羽織 黒×金"}
+  - {asin: "B06WLKCQGF", kind: house, name: "ミササ スヌーピー ひも通し"}
+  - {asin: "B07GNC3T3S", kind: house, name: "ピカチュウ LED ウォールライト"}
+  - {asin: "B07PXX1J6J", kind: house, name: "Just Baby ベビー 三角スタイ"}
+  - {asin: "B07Q5RL7P5", kind: house, name: "ゴーゴーてくてくイモムシ"}
+  - {asin: "B082F2PHL4", kind: house, name: "祝儀袋 げんきくんシリーズ/女の子向け"}
+  - {asin: "B084RYDWGY", kind: house, name: "ピジョン ベビー沐浴料 ももの葉"}
+  - {asin: "B086HF27ZF", kind: house, name: "SDGs バッジ 25mm銀色丸み仕上げ"}
+  - {asin: "B08929TBNR", kind: house, name: "アロベビー ベビーソープ"}
+  - {asin: "B08CY561Q3", kind: house, name: "Glow HOTARU Flex"}
+  - {asin: "B08FC9DGX3", kind: house, name: "ペンギン カップケーキトッパー 18個"}
+  - {asin: "B08TGR9YXH", kind: house, name: "ネオママイズム ベッドインベッド"}
+  - {asin: "B08VS1L3DN", kind: house, name: "ぷりふあ 弓太刀 -SEI-"}
+  - {asin: "B093LNHH28", kind: house, name: "吉利商事 鯉のぼり"}
+  - {asin: "B09BDQLJTL", kind: house, name: "パイレーツ ジョリー ロジャーフラッグ Tシャツ"}
+  - {asin: "B09CYQ7GKL", kind: house, name: "Asikkon クリスマス エルフ ニット帽"}
+  - {asin: "B0C5X4RFTP", kind: house, name: "ピカチュウ 着ぐるみキャップ"}
+  - {asin: "B0CJ24BX9Q", kind: house, name: "ポケモン アンブレラチャーム ピカチュウ"}
+  - {asin: "B0CSBWD3YQ", kind: house, name: "TraEn230 シリコンマット"}
+  - {asin: "B0D2CZ1W7V", kind: house, name: "赤弓 五月人形"}
+  - {asin: "B0DHG8R2BS", kind: house, name: "ミニこけし 小袖 オレンジ"}
+  - {asin: "B0DKX1Z9B9", kind: house, name: "飾りミニ羽子板 新助六"}
+  - {asin: "B0DMW21RC9", kind: house, name: "ユニック ポケモン コレクションポーチ2 ピカチュウ"}
+  - {asin: "B0DP6BJH4J", kind: house, name: "薬師窯 五月人形 端午の節句 錦彩 鯉のぼりセット(土鈴)"}
+  - {asin: "B0DPHB7DMT", kind: house, name: "ルナシェ フィジェットリング"}
+  - {asin: "B0F3DJQC78", kind: house, name: "室内用ミニこいのぼり(矢車・ポール付)"}
+  - {asin: "B0FFMWCD1T", kind: house, name: "スプランキーキーホルダー"}
+  - {asin: "B0FGHBQVK6", kind: house, name: "ケミカルライト ペンライト 30本"}
+  - {asin: "B0FHPN6RY3", kind: house, name: "Jinchuan パンチングボード 高級スチール 有孔ボード"}
+  - {asin: "B0FJFNR3KR", kind: house, name: "スプランキー 飾り 風船セット"}
+  - {asin: "B0FNJ8Q6ZR", kind: house, name: "ハーフバースデータペストリー飾り付け"}
+  - {asin: "B0FPWRJCD1", kind: house, name: "CREPHA(クレファー) キーホルダー時計"}
+  - {asin: "B0G3DXNS24", kind: house, name: "ジョリークリスマスエルフ"}
+  - {asin: "B0GC26M3D5", kind: house, name: "ポケモン 保冷保温エコバッグ ピカチュウ"}
+  - {asin: "B0GD64HNCS", kind: house, name: "現役医師推薦 かみかみグッズ"}
+  - {asin: "B0GVSS6BKH", kind: house, name: "Sivrusn フォーマルスーツ 130cm"}
+  - {asin: "B0H35P78M3", kind: house, name: "Buyiraスタンド付きマグネット掲示板"}
+  - {asin: "B0H395WRL1", kind: house, name: "ノッピー フラミンゴ 犬用"}
+  - {asin: "B0HKN9CWBM", kind: house, name: "しかまろくん ラバーマグネット"}
+  # 収納・ケースなどの周辺品
+  - {asin: "B07G369TSC", kind: accessory, name: "Punasi バンダイ用ACアダプター"}
+  - {asin: "B07JB122SN", kind: accessory, name: "Punasi バンダイ用のACアダプター"}
+  - {asin: "B08CZ77T6H", kind: accessory, name: "Pstyle. ミニカー 収納ケース"}
+  - {asin: "B0BSL64RDP", kind: accessory, name: "コレクションファイル ピカチュウ大集合"}
+  - {asin: "B0BTGJZHGN", kind: accessory, name: "Original Tamagotchi用保護フィルム"}
+  - {asin: "B0CMGYCQJV", kind: accessory, name: "キュートジャパン ミニカーケース 60台"}
+  - {asin: "B0CZ4G17KM", kind: accessory, name: "キュートジャパン トミカケース"}
+  - {asin: "B0DB5KQLPF", kind: accessory, name: "ミニカー用クリアケース"}
+  - {asin: "B0DQTG4RSC", kind: accessory, name: "LAMPTOP おもちゃ収納ボックス 3段"}
+  - {asin: "B0F59V411V", kind: accessory, name: "XT60 - 2ピン JST-PH2.0"}
+  - {asin: "B0F66XDL6Q", kind: accessory, name: "キュートジャパン 木製ミニカーケース"}
+  - {asin: "B0F8MX82FG", kind: accessory, name: "ポケモン ストラップホルダー"}
+  - {asin: "B0F9P2HPHZ", kind: accessory, name: "たまごっちパラダイス 黒影フィルム"}
+  - {asin: "B0F9P4S4WC", kind: accessory, name: "たまごっちパラダイス用 9H高硬度保護フィルム"}
+  - {asin: "B0F9P5K9VW", kind: accessory, name: "たまごっちパラダイス 保護フィルム"}
+  - {asin: "B0F9XQDVLQ", kind: accessory, name: "ミヤビックス保護フィルム"}
+  - {asin: "B0F9XSRDK5", kind: accessory, name: "たまごっちパラダイス 保護フィルム(光沢)"}
+  - {asin: "B0FPFSYZ3L", kind: accessory, name: "LOE たまごっち パラダイス 保護フィルム"}
+  - {asin: "B0G29K2XQF", kind: accessory, name: "ポケットモンスター リングストラップ２"}
+  - {asin: "B0G8ZTG6RN", kind: accessory, name: "QYONLINE おもちゃ収納ボックス"}
+  - {asin: "B0GCZSZTB5", kind: accessory, name: "GOKEI たまごっちパラダイス 保護ケース"}
+  - {asin: "B0GJZQLS8W", kind: accessory, name: "GOKEI 携帯用クリアハードケース"}
+  - {asin: "B0GMWSJGDQ", kind: accessory, name: "レゴ31214 アクリルケース"}
+  - {asin: "B0GPWNSS95", kind: accessory, name: "LAMPTOP おもちゃ 収納ボックス 2段"}
+  - {asin: "B0GVXK453K", kind: accessory, name: "ポケモンカードゲーム カードホルダー ピカチュウ"}
+  - {asin: "B0GWPZRBXD", kind: accessory, name: "GOKEI たまごっちパラダイス 専用ケース"}
+  - {asin: "B0GYJS1Y37", kind: accessory, name: "GOKEI たまごっちパラダイス 保護ケース 7点セット"}
+  - {asin: "B0H25W39LP", kind: accessory, name: "K&F CONCEPT ハンドルバーマウント"}
+  - {asin: "B0H86JNWT9", kind: accessory, name: "Xiraivke木製ミニカー収納ケース"}
+  - {asin: "B0HB61B2SQ", kind: accessory, name: "LightBeam クリアケース"}
+  - {asin: "B0HJG44GC8", kind: accessory, name: "たまごっちパラダイス 保護フィルム"}
+  # 印刷物
+  - {asin: "B01KSQMZ1C", kind: print, name: "クリフォード チャプターブック"}
+  - {asin: "B07B32P4ZQ", kind: print, name: "お風呂に貼れるみいちゃんママのフォニックス表"}
+  - {asin: "B0BBT6JVCQ", kind: print, name: "ルーティン博士の学習塾 お風呂ポスター 小学校受験"}
+  - {asin: "B0C9SG1KMY", kind: print, name: "ルーティン博士の学習塾 お風呂ポスター 4枚組"}
+  - {asin: "B0D9RSJ79R", kind: print, name: "お風呂ポスター 4枚セット"}
+  - {asin: "B0G65QB1PC", kind: print, name: "My First Bible Busy Book"}
+  - {asin: "B0GHCWZG87", kind: print, name: "お風呂ポスター(算数 数学)2枚セット"}
+  - {asin: "B0GJNFZYP6", kind: print, name: "3Dポップアップデザインの絵本"}
+  - {asin: "B0GLFKQDGT", kind: print, name: "おなまえ練習帳"}
+  - {asin: "B0GWCXK4CZ", kind: print, name: "ねずみスマイル おなまえ練習帳"}
+  - {asin: "B0GWSB32V2", kind: print, name: "子どもたちの100の言葉"}
+  # 大人向けの品
+  - {asin: "B01MRR8IJC", kind: adult, name: "ラブブ"}
+  - {asin: "B09RWQ5HKT", kind: adult, name: "ロイヤルモデル 1/72 RM895"}
+  - {asin: "B0BBPKXW3B", kind: adult, name: "SDGs バッジ(Green_Lifes)"}
+  - {asin: "B0BHNV84KT", kind: adult, name: "FUNPOLA 3D木製パズル"}
+  - {asin: "B0D6QN4YXV", kind: adult, name: "宝物発見 オーシャンディスカバリー"}
+  - {asin: "B0DYCNL9B5", kind: adult, name: "XT30 JST-PH2.0 変換アダプター"}
+  - {asin: "B0FXLWNWCQ", kind: adult, name: "かんたんおうちでクレープ屋さん"}
+  - {asin: "B0GQGRPD7K", kind: adult, name: "MISITU パズル モネ 昼食"}
+  - {asin: "B0GVYVNJD8", kind: adult, name: "記憶無くしちゃダメですか 第1弾"}
+  - {asin: "B0H6NV7JWN", kind: adult, name: "たまごっち ハンディファン"}
+  # 文房具・画材
+  - {asin: "B0054IP4YA", kind: stationery, name: "クレサン Aライン ロールキャンバス"}
+  - {asin: "B0765TLT5R", kind: stationery, name: "ミーティングボード 発泡美人"}
+  - {asin: "B09JRX8WY2", kind: stationery, name: "白い絵本 手作りキット"}
+  - {asin: "B09V3GBS98", kind: stationery, name: "UCHIDA 蓄光デコファブリックマーカー"}
+  - {asin: "B0CG3WY1QY", kind: stationery, name: "カインズ(CAINZ) 両面使えるホワイトボード 60×90cm スチール製"}
+  - {asin: "B0D9KQDH1Q", kind: stationery, name: "TikTrunk キャンバスボード"}
+  - {asin: "B0F8B6RJ8S", kind: stationery, name: "今日やることボード"}
+  - {asin: "B0G5H3TKDK", kind: stationery, name: "ミササ 竹ものさし 20cm"}
+  - {asin: "B0GCGT5ZDZ", kind: stationery, name: "猫ランプ お絵描きセット"}
+  # 電子機器・道具
+  - {asin: "B07FTPX71F", kind: device, name: "DJI Neo"}
+  - {asin: "B07KPY8FYY", kind: device, name: "スーパーシンプルソングス 2 赤ちゃんサメ"}
+  - {asin: "B07KQ8XTTP", kind: device, name: "スーパーシンプルソングス 1 きらきらぼし DVD"}
+  - {asin: "B0BL5QT2D1", kind: device, name: "Amazon Fire HD 10 キッズモデル"}
+  - {asin: "B0D93GZT3W", kind: device, name: "Astrumプロジェクター"}
+  - {asin: "B0F1TQBLLD", kind: device, name: "LumiLumi タイマー 子供"}
+  - {asin: "B0FNL8QHJJ", kind: device, name: "ラルミー ホワイトノイズマシン"}
+  - {asin: "B0GXY26RHR", kind: device, name: "Seestar S30 Pro"}

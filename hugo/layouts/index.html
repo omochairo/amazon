@@ -12,7 +12,7 @@
   {{- /* 運営者の経歴は最下部の .home-credit に任せる (navi-brain#213 R3)。
          「毎日チェック」は Amazon の価格だけ (fetch_price_watch.py が全公開商品を毎日観測)。 */}}
   <p class="home-hero-lead">
-    <strong>{{ len $allPosts }}</strong> 種類の知育おもちゃを、知育効果・長く遊べる・安全性・コスパの 4 軸で採点。Amazon の価格は毎日チェックしています。
+    <strong>{{ len $allPosts }}</strong> 種類の知育おもちゃを、知育効果・長く遊べる・コスパなどで採点。Amazon の価格は毎日チェックしています。
   </p>
   <div class="home-hero-cta">
     <a class="home-hero-btn primary" data-nav-slot="hero:diagnosis" href="{{ "diagnosis/" | relURL }}">🧸 1分でぴったり診断</a>
@@ -222,7 +222,7 @@
 <section class="home-section" data-nav-section="score">
   <header class="home-section-header">
     <h2>🏆 知育スコア上位ランキング</h2>
-    <span class="home-section-note">知育効果・長く遊べる・安全性・コスパを総合スコア化</span>
+    <span class="home-section-note">知育効果・長く遊べる・コスパを総合スコア化</span>
   </header>
   <div class="card-grid">
     {{- range $topScore }}

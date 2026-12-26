@@ -37,9 +37,9 @@ def _bd(**kwargs):
 
 
 class ComputeIvsAxesTest(unittest.TestCase):
-    def test_returns_all_four_axes(self):
+    def test_returns_three_axes_without_safety(self):
         axes = compute_ivs_axes(_bd())
-        self.assertEqual(set(axes), {"education", "safety", "cost_performance", "longevity"})
+        self.assertEqual(set(axes), {"education", "cost_performance", "longevity"})
 
     def test_zero_breakdown_floor_2(self):
         # 玩具は 0/5 にならない設計: raw 0 -> 2.0 floor
@@ -53,7 +53,6 @@ class ComputeIvsAxesTest(unittest.TestCase):
             media_exposure=15, price_value=15,
         ))
         self.assertEqual(axes["education"], 5.0)
-        self.assertEqual(axes["safety"], 5.0)
         self.assertEqual(axes["cost_performance"], 5.0)
         self.assertEqual(axes["longevity"], 5.0)
 
@@ -61,21 +60,19 @@ class ComputeIvsAxesTest(unittest.TestCase):
         # raw が max の半分 -> 中央 3.5
         axes = compute_ivs_axes(_bd(
             edu_value=7,           # 約 7/15 = 0.47 → 2 + 0.47*3 = 3.4
-            safety_cert=5,         # 5/10 = 0.5 → 3.5
             price_value=7,         # 同上 3.4
             brand_tier=12,         # 12/25 = 0.48
             media_exposure=7,      # 7/15 = 0.47 → longevity ~ 3.42
         ))
-        self.assertAlmostEqual(axes["safety"], 3.5, places=1)
         # longevity = 2 + ((12/25 + 7/15) / 2) * 3
         # = 2 + ((0.48 + 0.4667) / 2) * 3 = 2 + 0.4733 * 3 = 3.42
         self.assertAlmostEqual(axes["longevity"], 3.4, places=1)
 
     def test_independent_axes(self):
-        # education と safety を一方だけ振り切る → もう一方は floor 据え置き
+        # education だけ振り切る → ほかは floor 据え置き
         axes = compute_ivs_axes(_bd(edu_value=15))
         self.assertEqual(axes["education"], 5.0)
-        self.assertEqual(axes["safety"], 2.0)
+        self.assertEqual(axes["longevity"], 2.0)
         self.assertEqual(axes["cost_performance"], 2.0)
 
 
@@ -280,35 +277,29 @@ class TitleOnlyYoutubeExclusionTest(unittest.TestCase):
         self.assertEqual(res.breakdown["media_exposure"], 3)  # yt=1 -> 3点
 
 
-class SafetyReasonUnverifiedTest(unittest.TestCase):
-    """#11926 項目2: 認証が見つからないときに「確認できます」と書かない。"""
+class SafetyReasonTest(unittest.TestCase):
+    """navi-brain#291: 点は変えない。理由の文は、安全を確かめたようにも危ないようにも読ませない。
 
-    def _brand(self, tier="D"):
+    認証の有無は safety_words.py が言葉で出す (#11926 項目2 の「見つかっていない」はそちらで守る)。
+    """
+
+    def _score(self, product, tier="D"):
         from brand_normalizer import NormalizedBrand
-        return NormalizedBrand(canonical="", tier=tier, region="unknown")
+        return score_calculator._safety_score(
+            NormalizedBrand(canonical="", tier=tier, region="unknown"), product)
 
-    def test_no_cert_no_tier_says_not_found(self):
-        pts, reason = score_calculator._safety_score(self._brand(), {"certifications": []})
-        self.assertEqual(pts, 0)
-        self.assertIn("見つかっていません", reason)
-        self.assertNotIn("確認できます", reason)
+    def test_points_unchanged(self):
+        self.assertEqual(self._score({"certifications": []})[0], 0)
+        self.assertEqual(self._score({})[0], 0)
+        self.assertEqual(self._score({"certifications": ["食品衛生法"]})[0], 1)
+        self.assertEqual(self._score({"certifications": ["ST"]})[0], 2)
+        self.assertEqual(self._score({"certifications": ["ST"]}, tier="A")[0], 10)
 
-    def test_legacy_fallback_without_field(self):
-        pts, reason = score_calculator._safety_score(self._brand(), {})
-        self.assertEqual(pts, 0)
-        self.assertIn("見つかっていません", reason)
-
-    def test_food_sanitation_only(self):
-        pts, reason = score_calculator._safety_score(
-            self._brand(), {"certifications": ["食品衛生法"]})
-        self.assertEqual(pts, 1)
-        self.assertIn("食品衛生法", reason)
-        self.assertIn("見つかっていません", reason)
-        self.assertNotIn("確認できます", reason)
-
-    def test_st_cert_unchanged(self):
-        _, reason = score_calculator._safety_score(self._brand(), {"certifications": ["ST"]})
-        self.assertIn("STマーク取得済み", reason)
+    def test_reason_never_claims_safety(self):
+        for product in ({}, {"certifications": []}, {"certifications": ["ST"]}):
+            for tier in "SABCD":
+                reason = self._score(product, tier)[1]
+                self.assertIn("安全性を確かめた点ではありません", reason)
 
 
 if __name__ == "__main__":

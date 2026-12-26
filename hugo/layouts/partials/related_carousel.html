@@ -182,10 +182,10 @@
   <a class="hub-banner-link" href="{{ $brandTerm.RelPermalink }}">
     <span class="hub-banner-icon" aria-hidden="true">📘</span>
     <span class="hub-banner-text">
-      <span class="hub-banner-title">{{ if .Params.picture_book }}「{{ $selfBrand }}」の本とおもちゃの一覧{{ else }}「{{ $selfBrand }}」のおもちゃ完全ガイド{{ end }}</span>
+      <span class="hub-banner-title">{{ if .Params.picture_book }}「{{ $selfBrand }}」の本とおもちゃの一覧{{ else if .Params.no_score }}「{{ $selfBrand }}」の商品一覧{{ else }}「{{ $selfBrand }}」のおもちゃ完全ガイド{{ end }}</span>
       <span class="hub-banner-meta">
         全 {{ add (len $brandSiblings) 1 }} 件のレビュー
-        {{- if and (gt $brandMaxScore 0) (not .Params.picture_book) }} ／ 最高スコア {{ $brandMaxScore }}点{{ end }}
+        {{- if and (gt $brandMaxScore 0) (not .Params.picture_book) (not .Params.no_score) }} ／ 最高スコア {{ $brandMaxScore }}点{{ end }}
       </span>
     </span>
     <span class="hub-banner-cta" aria-hidden="true">一覧を見る →</span>
