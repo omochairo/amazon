@@ -1,4 +1,5 @@
 """紙の絵本の試し (navi-brain#278): 一覧の本だけが、必要な入口を通る。"""
+import json
 import pathlib
 import re
 import sys
@@ -170,3 +171,21 @@ def test_prompt_has_no_control_characters(monkeypatch):
     except FileNotFoundError:
         pytest.skip("jules/PROMPT_TEMPLATE.md が無い")
     assert "も ちっこ" in prompt and "\x00" not in prompt and "\x7f" not in prompt
+
+
+def test_built_page_keeps_the_writers_title(tmp_path):
+    # 「どこで買える？在庫と価格を…」「…の口コミ・最安値・対象年齢」の型にしない。おもちゃは変えない
+    import shutil
+    import subprocess
+    src = next((ROOT / "data/articles").glob("*-4893094319.json"))
+    title = json.loads(src.read_text(encoding="utf-8"))["title"]
+    (tmp_path / "src").mkdir()
+    shutil.copy(src, tmp_path / "src")
+    subprocess.run([sys.executable, "-X", "utf8", "scripts/build_post.py", "--src", str(tmp_path / "src"),
+                    "--dst", str(tmp_path / "out"), "--page-scores-out", str(tmp_path / "ps.json"),
+                    "--format-log", str(tmp_path / "fl.json")], cwd=ROOT, check=True, capture_output=True)
+    import yaml
+    meta = yaml.safe_load(next((tmp_path / "out").glob("*.md")).read_text(encoding="utf-8").split("---\n")[1])
+    assert meta["title"] == title
+    assert "seo_title" not in meta
+    assert meta["toy_types"] == ["picture_book"]
