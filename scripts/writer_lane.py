@@ -465,6 +465,9 @@ def extra_search(env, ledger, searcher, asin, checked, need, stats, new_product=
         res = searcher.search(asin, bjp.excerpt_targets(cand), check, new_product)
         if res is None:
             return checked
+        if not res["engines"]:  # どの検索も失敗した。調べたことにしない (次の回にまた引く)
+            ledger.add("extra_search", asin=asin, ok=False, sites=len(sites), need=need, **res)
+            return checked
         cand = bjp.source_candidates(asin, no_web=True)
         citable = bjp.citable_urls(cand, opened)
         sites = quality_gate._non_sales_sites([{"url": u} for u in citable])

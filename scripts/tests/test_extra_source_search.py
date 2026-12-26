@@ -152,6 +152,8 @@ def test_exa_month_cap_and_usage_counted_before_call(repo):
     assert s.engines() == ["keenable"] and s.off["exa"] == "month_cap"
     (repo / "state" / es.USAGE_NAME).write_text('{"2026-12": "x"}')
     assert searcher(repo, post).engines() == ["keenable"]  # 読めない数字なら使わない
+    (repo / "state" / es.USAGE_NAME).write_text('{"2026-1')
+    assert searcher(repo, post).engines() == ["keenable"]  # 壊れたファイルでも 0 回に戻さない
 
 
 @pytest.mark.parametrize("err,calls_exa", [
@@ -170,8 +172,10 @@ def test_failing_engine_is_turned_off_for_the_run(repo, monkeypatch, err, calls_
 def test_all_engines_failed_is_not_recorded_as_searched(repo):
     post = Post(exa=es.SearchError("http_500"), keenable=es.SearchError("http_500"))
     s = searcher(repo, post)
-    (_, _, citable, _), _ = run_search(repo, s)
-    assert citable == [] and ASIN not in s.store
+    checked = ({"third": [], "prior": []}, {}, [], set())
+    # 元の結果をそのまま返す (backfill_sources が見直しの期限を先へ延ばさないための目印)
+    got, stats = run_search(repo, s, checked=checked)
+    assert got is checked and stats == {} and ASIN not in s.store
     assert s.engines_due(ASIN) == ["exa", "keenable"]
 
 
@@ -189,6 +193,21 @@ def test_requests_and_key_not_in_errors(repo, monkeypatch, tmp_path):
     with pytest.raises(es.SearchError) as e:
         es.exa_search("q", "SECRET")
     assert e.value.fatal and str(e.value) == "http_402"
+
+
+def test_broken_response_is_a_search_error(monkeypatch):
+    def boom(req, timeout):
+        raise es.http.client.IncompleteRead(b"")
+    monkeypatch.setattr(es.urllib.request, "urlopen", boom)
+    with pytest.raises(es.SearchError):
+        es.keenable_search("q")
+
+
+def test_kept_urls_are_one_per_site():
+    sns = [{"url": f"https://{h}/p"} for h in ("youtube.com", "x.com", "instagram.com", "tiktok.com",
+                                               "www.youtube.com", "m.youtube.com")]
+    got = [s["url"] for s in es._one_per_site(sns + [{"url": E1}])]
+    assert got == ["https://youtube.com/p", E1]
 
 
 def test_read_key(tmp_path):

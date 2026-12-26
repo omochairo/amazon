@@ -18,6 +18,7 @@ K8 の記事レーン (writer_lane.py) が 1 回だけ検索し直す。先に E
 from __future__ import annotations
 
 import datetime as dt
+import http.client
 import json
 import os
 import time
@@ -75,7 +76,7 @@ def post_json(url, body, headers):
     except urllib.error.HTTPError as e:
         # 応答の本文は出さない (要求の内容が写っていることがある)
         raise SearchError(f"http_{e.code}", fatal=e.code in (401, 402, 403, 429)) from None
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:
         raise SearchError(type(e).__name__) from None
 
 
@@ -163,6 +164,18 @@ def pick_new(rows, known):
     return out
 
 
+def _one_per_site(sources):
+    """サイト (quality_gate と同じ数え方。SNS は全部で 1) ごとに先頭の 1 件、最大 KEEP_MAX 件。
+
+    件数だけで切ると、同じサイトに数えられるページが枠を埋めて、要るサイト数を割ることがある。
+    """
+    import source_sites
+    out = {}
+    for s in sources:
+        out.setdefault(source_sites.site_key(source_sites.host_of(s["url"])), s)
+    return list(out.values())[:KEEP_MAX]
+
+
 class Searcher:
     """1 回の実行の検索係。回数の上限・使えない社・検索済みの記録を持つ。"""
 
@@ -183,9 +196,11 @@ class Searcher:
 
     def exa_used(self):
         try:
-            return int(load(self.usage_path).get(self.month) or 0)
-        except (TypeError, ValueError):
-            return self.exa_month_max  # 読めない数字のときは使わない側に倒す
+            return int(json.loads(self.usage_path.read_text(encoding="utf-8")).get(self.month) or 0)
+        except FileNotFoundError:
+            return 0
+        except (OSError, TypeError, ValueError, AttributeError):
+            return self.exa_month_max  # 記録が読めないときは使わない側に倒す
 
     def engines(self):
         if "exa" not in self.off and self.exa_used() >= self.exa_month_max:
@@ -245,7 +260,7 @@ class Searcher:
             if enough:
                 break
         if done:
-            self.store[asin] = {"engines": dates, "sources": sources[-KEEP_MAX:]}
+            self.store[asin] = {"engines": dates, "sources": _one_per_site(sources)}
             _save(self.path, self.store)
         self.sleep(0.2)
         return {"engines": done, "found": found, "errors": errors}
