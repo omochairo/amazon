@@ -1124,6 +1124,157 @@ def test_expired_voices_are_not_material(lane):
     assert wl.has_writer_material(A1, today=TODAY) is True
 
 
+# ---------------------------------------------------------------- 素材が届いた商品を同じ日に書く (navi-brain#287)
+
+def _wait_row(requested=TODAY, until="2026-11-17", **kw):
+    return dict({"state": "writable", "checked_at": requested, "checked_urls": [],
+                 "material_requested": requested, "material_wait_until": until,
+                 "material_pool": "sourced-backlog"}, **kw)
+
+
+def _save_status(lane, rows):
+    import source_status
+    lane.state.mkdir(parents=True, exist_ok=True)
+    source_status.save(lane.state / "source_status.json", rows)
+    for asin in rows:
+        d = lane.repo / "data" / "raw" / "per_asin" / asin
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "amazon.json").write_text("{}", encoding="utf-8")
+
+
+def test_hold_leaves_room_for_items_deferred_today(lane):
+    """見送った 1 件の枠を空けて終える (上限 2: 1 本書く・1 件見送る・3 件目は書かない)。"""
+    w = Writer([wresult(article(A1))])
+    assert lane.run(w, "--max-articles", "2", "--material-wait-days", "2", "--hold-for-material", "5") == 0
+    assert [r["asin"] for r in events(lane, "pr")] == [A1]
+    assert [r["asin"] for r in events(lane, "material_wait")] == [A2]
+
+
+def test_arrived_only_writes_just_the_arrived_item_in_the_held_slot(lane, monkeypatch):
+    _prompt_with_experience(monkeypatch)
+    _save_status(lane, {A1: _wait_row(), A2: _wait_row(),
+                        # 待ちが明けただけの商品は、届いた商品だけの回では書かない
+                        A3: _wait_row("2026-11-12", "2026-11-14")})
+    _write_experience(lane, A2)
+    w = Writer([wresult(article(A2))])
+    # 上限 1・A1 のために 1 枠空いていても、届いた A2 はその枠で書く
+    assert lane.run(w, "--max-articles", "1", "--material-wait-days", "2", "--hold-for-material", "5",
+                    "--arrived-only") == 0
+    assert [r["asin"] for r in events(lane, "pr")] == [A2]
+    assert "existing" not in lane.seen  # 候補は選んでいない
+    assert events(lane, "listing_review") == [] and events(lane, "private_analytics") == []
+
+
+def test_arrived_item_comes_before_ordinary_candidates(lane, monkeypatch):
+    _prompt_with_experience(monkeypatch)
+    _save_status(lane, {A3: _wait_row("2026-11-14", "2026-11-16")})
+    _write_experience(lane, A3)
+    lane.picked["origins"] = [{"asin": A1, "pool": "ranking", "source_keyword": None}]
+    assert lane.run(Writer([wresult(article(A3))]), "--max-articles", "1", "--material-wait-days", "2") == 0
+    assert [r["asin"] for r in events(lane, "pr")] == [A3]
+
+
+def test_arrived_item_that_cannot_be_written_is_marked_once(lane, monkeypatch):
+    """別の PR が開いている商品は書かない。印が残り、due はもう起こさない。"""
+    _save_status(lane, {A2: _wait_row()})
+    _write_experience(lane, A2)
+    lane.world.open_titles = [f"[k8-writer] 記事生成: {A2}"]
+    assert lane.run(Writer([]), "--max-articles", "3", "--arrived-only") == 0
+    assert [r["asin"] for r in events(lane, "arrived_skip")] == [A2]
+    assert wl.arrived_tried(ledger(lane), TODAY) == {A2}
+
+
+def test_new_product_from_stock_waits_but_ranking_does_not(lane, monkeypatch):
+    monkeypatch.setattr(wl, "required_non_sales_sites", lambda asin: 1)
+    lane.picked["origins"] = [{"asin": A1, "pool": "ranking", "source_keyword": None},
+                              {"asin": A2, "pool": "ranking", "source_keyword": None},
+                              {"asin": A3, "pool": "sourced-backlog", "source_keyword": None}]
+    w = Writer([wresult(article(A1)), wresult(article(A2))])
+    assert lane.run(w, "--max-articles", "3", "--material-wait-days", "2") == 0
+    assert [r["asin"] for r in events(lane, "pr")] == [A1, A2]
+    assert [r["asin"] for r in events(lane, "material_wait")] == [A3]
+
+
+def _jst(h, m, day=15):
+    return dt.datetime(2026, 11, day, h, m, tzinfo=wl.JST)
+
+
+def _start(t, **kw):
+    return dict({"event": "run_start", "ts": wl.iso(t), "jst_date": wl.jst_day(t)}, **kw)
+
+
+def test_due_kind_slots(lane):
+    d = lambda rows, t: wl.due_kind(rows, {}, t, 10, 20)[0]  # noqa: E731
+    first = _start(_jst(2, 30))
+    assert d([], _jst(2, 30)) == wl.DUE_FULL_HOLD
+    assert d([first], _jst(3, 0)) == wl.DUE_NOTHING
+    assert d([first], _jst(10, 30)) == wl.DUE_FULL
+    assert d([first, _start(_jst(10, 30))], _jst(23, 30)) == wl.DUE_NOTHING
+    # 日付が変わっても、前の日の昼の回が済んでいれば 02:30 まで始めない
+    assert d([first, _start(_jst(10, 30))], _jst(1, 0, day=16)) == wl.DUE_NOTHING
+    # 予定の回を逃したら、起きた後に始める
+    assert d([], _jst(9, 0)) == wl.DUE_FULL_HOLD
+    # 届いた商品だけの回・試運転・商品を指定した回は、全部の回に数えない
+    for kw in ({"arrived_only": True}, {"dry_run": True}, {"forced": True}):
+        assert d([_start(_jst(2, 40), **kw)], _jst(3, 0)) == wl.DUE_FULL_HOLD
+
+
+def test_due_kind_arrived(lane):
+    status = {A1: _wait_row(), A2: _wait_row()}
+    rows = [_start(_jst(2, 30)), {"event": "material_wait", "asin": A1, "jst_date": TODAY}]
+    now = _jst(5, 0)
+    assert wl.due_kind(rows, status, now, 10, 20)[0] == wl.DUE_NOTHING
+    _write_experience(lane, A1)
+    assert wl.due_kind(rows, status, now, 10, 20) == (wl.DUE_ARRIVED, f"arrived {A1}")
+    # 今日もう試した・その日の本数か呼び出しが上限なら起こさない
+    assert wl.due_kind(rows + [{"event": "failed", "asin": A1, "jst_date": TODAY}], status, now, 10, 20)[0] \
+        == wl.DUE_NOTHING
+    prs = [{"event": "pr", "asin": "B0X", "jst_date": TODAY}] * 10
+    assert wl.due_kind(rows + prs, status, now, 10, 20)[0] == wl.DUE_NOTHING
+    assert wl.due_kind(rows + [{"event": "write", "jst_date": TODAY}] * 20, status, now, 10, 20)[0] == wl.DUE_NOTHING
+
+
+def test_due_command_uses_ledger_and_quota(lane, monkeypatch, capsys):
+    _save_status(lane, {A1: _wait_row()})
+    _write_experience(lane, A1)
+    env = wl.Env(runner=lane.world, writer=Writer([]), python="py", clock=lambda: NOW + dt.timedelta(hours=2))
+    args = SimpleNamespace(state_dir=str(lane.state), max_articles=10, max_calls=20, max_tokens=wl.MAX_TOKENS,
+                           model=wl.DEFAULT_MODEL)
+    assert wl.cmd_due(args, env) == wl.DUE_FULL_HOLD
+    (lane.state / "ledger.jsonl").write_text(json.dumps(_start(NOW)) + "\n", encoding="utf-8")
+    assert wl.cmd_due(args, env) == wl.DUE_ARRIVED
+    monkeypatch.setattr(wl, "quota_gate", lambda *a, **k: "wait")
+    assert wl.cmd_due(args, env) == wl.DUE_NOTHING
+
+
+def test_due_stops_at_daily_tokens(lane):
+    _write_experience(lane, A1)
+    rows = [_start(_jst(2, 30)), {"event": "write", "jst_date": TODAY, "tokens": wl.MAX_TOKENS}]
+    assert wl.due_kind(rows, {A1: _wait_row()}, _jst(5, 0), 10, 20)[0] == wl.DUE_NOTHING
+
+
+def test_arrived_item_is_retried_when_github_fails(lane, monkeypatch):
+    _save_status(lane, {A2: _wait_row()})
+    _write_experience(lane, A2)
+
+    def boom(env):
+        raise RuntimeError("gh pr list failed")
+    monkeypatch.setattr(wl, "open_pr_asins", boom)
+    lane.run(Writer([]), "--max-articles", "3", "--arrived-only")
+    assert events(lane, "arrived_skip") == [] and wl.arrived_tried(ledger(lane), TODAY) == set()
+
+
+def test_crash_records_the_item_so_due_does_not_loop(lane, monkeypatch):
+    _save_status(lane, {A2: _wait_row()})
+    _write_experience(lane, A2)
+
+    def boom(*a, **k):
+        raise ValueError("bad page")
+    monkeypatch.setattr(wl, "precheck", boom)
+    assert lane.run(Writer([]), "--max-articles", "3", "--arrived-only") == 1
+    assert wl.arrived_tried(ledger(lane), TODAY) == {A2}
+
+
 def test_photos_are_passed_to_writer_and_recorded(lane, monkeypatch):
     """navi-brain#287: 写真は書き直しにも渡す (渡さないと写真由来の事実を消してしまう)。"""
     got = []

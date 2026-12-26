@@ -1102,6 +1102,18 @@ MATERIAL_WAIT_DAYS = 2
 # 1 回の実行で見送る上限。入れた日に候補のほとんどが見送りになり、記事 PR が 48 時間
 # 出ない (63 の見張りが赤くなる) のを避ける。待ちが明けた商品は翌々日に先頭へ戻る
 MATERIAL_WAIT_MAX = 8
+# 在庫 (急がない商品) の pool。新発売扱い (need < 2) でも素材を待つ (navi-brain#287。2026-12-14〜26 に
+# 素材無しで書いた 67 本のうち 47 本が、新発売扱いで待たせなかった商品で、その半分が在庫だった)
+MATERIAL_WAIT_POOLS = ("sourced-backlog", "cluster")
+
+MAX_TOKENS = 1500000  # 1 日の上限 (run と due で同じ値を使う)
+# その日の全部の回 (候補選びから) を始める時刻 (JST)。最後の回は、素材のために空けた枠を放す。
+# 間の時刻は、素材が届いた商品だけを書く (cmd_due・navi-brain#287)
+FULL_SLOTS = ((2, 30), (10, 30))
+# 全部の回かどうかを due の終了コードで伝える (navi_writer.cmd が読む。0 は「全部の回・枠を空ける」)
+DUE_FULL_HOLD, DUE_NOTHING, DUE_ARRIVED, DUE_FULL = 0, 10, 11, 12
+# 素材が届いた商品を今日もう試した印。同じ商品で 30 分おきに起き続けないために見る
+ARRIVED_TRIED = ("lock_busy", "error", "failed", "skip_sources", "skip_status", "arrived_skip")
 
 
 def experience_info(asin, per_dir="data/raw/per_asin"):
@@ -1132,6 +1144,25 @@ def has_writer_material(asin, today=None):
     return experience_info(asin)[0] or voices_info(asin, today=today)
 
 
+def material_arrived(status, today_d):
+    """素材を待っている間に素材が届いた ASIN (頼んだ順)。待ちの期限を待たずに書く (navi-brain#287)。"""
+    out = []
+    for asin, e in (status or {}).items():
+        if (source_status.material_waiting(e, today_d) and e.get("state") in source_status.MATERIAL_STATES
+                and has_writer_material(asin, today=today_d.isoformat())):
+            out.append((str(e.get("material_requested")), asin))
+    return [a for _, a in sorted(out)]
+
+
+def material_held(status, today_d):
+    """今日見送って、まだ素材が届いていない商品の数。この数だけその日の枠を空けておく。"""
+    today = today_d.isoformat()
+    return sum(1 for asin, e in (status or {}).items()
+               if source_status.material_waiting(e, today_d) and e.get("material_requested") == today
+               and e.get("state") in source_status.MATERIAL_STATES
+               and not has_writer_material(asin, today=today))
+
+
 def _same_product_checker():
     """同じ商品の別出品を見分ける関数 (navi-brain#211 R0)。作れなければ None (外さない)。"""
     try:
@@ -1143,8 +1174,10 @@ def _same_product_checker():
 
 
 def material_origins(status, today_d, origins, busy, per_dir="data/raw/per_asin",
-                     checker=_same_product_checker):
-    """素材の待ちが明けた商品を候補の先頭に戻す (#4841 B)。
+                     checker=_same_product_checker, arrived=(), arrived_only=False):
+    """素材が届いた商品 (arrived) と、素材の待ちが明けた商品を候補の先頭に戻す (#4841 B)。
+
+    届いた商品が先。arrived_only なら、待ちが明けただけの商品は戻さない。
 
     既に候補にあればその候補を先頭へ移す。無ければ見送ったときの出自で候補を作る。
     busy (記事がある・open PR・ロック・出典の状態が待ち・直近の出典不足・blocklist/quarantine・
@@ -1155,7 +1188,9 @@ def material_origins(status, today_d, origins, busy, per_dir="data/raw/per_asin"
     待っている間に別の色の記事ができることがあり、pick を通らないここだけ素通りしていた。
     checker はその判定を作る関数 (戻す商品があるときだけ呼ぶ)。
     """
-    ready = source_status.material_ready(status or {}, today_d)
+    ready = list(arrived)
+    if not arrived_only:
+        ready += source_status.material_ready(status or {}, today_d)
     if not ready:
         return origins
     by_asin = {o["asin"]: o for o in origins}
@@ -1234,11 +1269,12 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
     wait_days = getattr(args, "material_wait_days", 0)
     entry = status.get(asin) if status is not None else None
     if (isinstance(entry, dict) and check_due and not args.dry_run and not has_material
-            and wait_days > 0 and need >= 2 and not entry.get("material_requested")
+            and wait_days > 0 and (need >= 2 or origin.get("pool") in MATERIAL_WAIT_POOLS)
+            and not entry.get("material_requested")
             and stats.get("material_requested", 0) < getattr(args, "material_wait_max", 0)
             and stats.get("material_requested", 0) < stats["prs"]):
         # #4841 B: 出典は届いたが体験談素材が無い。1 回だけ見送り、マイニングに先に掘らせる
-        # (新発売 = need < 2 は早く書く方が効くので待たせない)。見送るのはその回に書いた本数
+        # (新発売 = need < 2 は早く書く方が効くので、在庫から選んだもの以外は待たせない)。見送るのはその回に書いた本数
         # 未満まで (書く・見送るを交互に)。出典を通る商品が少ない日に全部を見送って、記事 PR が
         # 48 時間出ない (63 の見張りが赤くなる) のを避ける
         source_status.request_material(entry, today_d, wait_days, origin.get("pool") or "",
@@ -1368,6 +1404,57 @@ def pull_private_analytics(env, ledger):
     return False
 
 
+def arrived_tried(rows, today):
+    """素材が届いた商品のうち、素材を頼んだ後に今日もう試した ASIN。"""
+    out = set()
+    for r in rows:
+        if r.get("jst_date") != today or not r.get("asin"):
+            continue
+        if r.get("event") == "material_wait":
+            out.discard(r["asin"])
+        elif r.get("event") in ARRIVED_TRIED:
+            out.add(r["asin"])
+    return out
+
+
+def due_kind(rows, status, now, max_articles, max_calls, max_tokens=MAX_TOKENS):
+    """今の時刻に記事レーンがすること。DUE_* のどれかと、画面に出す理由を返す (AI も通信も使わない)。
+
+    全部の回は、直近の予定時刻 (FULL_SLOTS) の後にまだ始めていなければ始める (K8 が止まっていて
+    予定を逃したときも、起きた後に 1 回だけ走る)。それ以外は、素材が届いて書ける商品があるときだけ起きる。
+    """
+    local = now.astimezone(JST)
+    slots = [local.replace(hour=h, minute=m, second=0, microsecond=0) - dt.timedelta(days=d)
+             for d in (0, 1) for h, m in FULL_SLOTS]
+    slot = max(s for s in slots if s <= local)
+    ran = any(r.get("event") == "run_start" and not r.get("dry_run")
+              and not r.get("arrived_only") and not r.get("forced")
+              and (t := parse_ts(r.get("ts"))) and t >= slot for r in rows)
+    if not ran:
+        last = (slot.hour, slot.minute) == FULL_SLOTS[-1]
+        return (DUE_FULL if last else DUE_FULL_HOLD), f"full {slot:%H:%M}"
+    today = jst_day(now)
+    calls, tokens, done = day_usage(rows, today, False)
+    if done >= max_articles or calls >= max_calls or tokens >= max_tokens:
+        return DUE_NOTHING, "daily cap"
+    tried = arrived_tried(rows, today)
+    arrived = [a for a in material_arrived(status, dt.date.fromisoformat(today)) if a not in tried]
+    return (DUE_ARRIVED, "arrived " + " ".join(arrived)) if arrived else (DUE_NOTHING, "nothing arrived")
+
+
+def cmd_due(args, env):
+    state = Path(args.state_dir)
+    now = env.now()
+    status = source_status.merge(source_status.load(source_status.REPO_PATH),
+                                 source_status.load(state / source_status.FILE_NAME))
+    code, why = due_kind(read_ledger(state), status, now, args.max_articles, args.max_calls,
+                         args.max_tokens)
+    if code == DUE_ARRIVED and quota_gate(state, args.model, now):
+        code, why = DUE_NOTHING, "quota"
+    print(why)
+    return code
+
+
 def cmd_run(args, env):
     state = Path(args.state_dir)
     state.mkdir(parents=True, exist_ok=True)
@@ -1379,10 +1466,12 @@ def cmd_run(args, env):
              "tokens": 0, "secs": 0.0, "passed": 0, "prs": 0, "failed": 0, "errors": 0,
              "quota_stop": False, "gate": ""}
     ledger.add("run_start", dry_run=args.dry_run, backend=args.backend, model=args.model,
-               max_articles=args.max_articles)
-    pull_private_analytics(env, ledger)
+               max_articles=args.max_articles, arrived_only=args.arrived_only, forced=bool(args.asin))
+    if not args.arrived_only:  # 書き直しの選定が読むもの。届いた商品だけを書く回は選ばない
+        pull_private_analytics(env, ledger)
     locks = LockSession(env)
     prs = []
+    current = None  # 今見ている商品。落ちたときに記録し、同じ商品で起き続けないようにする
     code = 0
     status_path = state / source_status.FILE_NAME
     status = None
@@ -1392,7 +1481,7 @@ def cmd_run(args, env):
     searcher = None if args.dry_run else extra_source_search.searcher_from_env(
         state, args.max_extra_searches, now.astimezone(JST))
     try:
-        if (args.max_listings > 0 and not args.dry_run and not args.asin and args.backend == "agy"
+        if (args.max_listings > 0 and not args.dry_run and not args.asin and not args.arrived_only and args.backend == "agy"
                 and not quota_gate(state, args.model, now)
                 and not quota_gate(state, args.listing_model or LISTING_MODEL_FALLBACK, now)):
             try:
@@ -1420,8 +1509,16 @@ def cmd_run(args, env):
             run_dir = state / "runs" / run_id
             today_d = dt.date.fromisoformat(today)
             skip = set() if args.asin else not_due_asins(status, today_d)
-            origins = pick(env, rows, state, run_id, args.asin, args.max_rewrites, exclude=skip)
-            if not args.asin and args.max_backlog > 0:
+            arrived = [] if args.asin else material_arrived(status, today_d)
+            if args.arrived_only:
+                tried = arrived_tried(rows, today)
+                arrived = [a for a in arrived if a not in tried]
+                origins = []
+                if arrived:
+                    write_closed_rows(env, rows, state)  # 閉じた PR の一覧は pick が書く。選ばない回はここで書く
+            else:
+                origins = pick(env, rows, state, run_id, args.asin, args.max_rewrites, exclude=skip)
+            if not args.asin and not args.arrived_only and args.max_backlog > 0:
                 # D1: 出典が揃った未記事の商品を候補の後ろに足す (通常の候補を見終わってから見る)
                 # 事前チェックの上限は通常の候補・書き直し (2 段目)・記事の点検の分を残して使う
                 cap = min(args.max_backlog, args.max_prechecks - len(origins) - args.max_rewrites
@@ -1444,14 +1541,26 @@ def cmd_run(args, env):
                             | article_pick.load_blocklist() | article_pick.load_quarantine())
                     busy = article_pick.exclude_recently_failed(
                         busy, path=str(state / "closed_article_prs.json"))
-                    origins = material_origins(status, today_d, origins, busy)
+                    origins = material_origins(status, today_d, origins, busy, arrived=arrived,
+                                               arrived_only=args.arrived_only)
+                    for a in sorted(set(arrived) - {o["asin"] for o in origins}):
+                        # 記事ができていた・同じ商品の別の色ができた等で書かない。印が無いと due が起き続ける。
+                        # gh が落ちて判定できなかったときは印を付けない (次の回でやり直す)
+                        ledger.add("arrived_skip", asin=a)
                 except Exception as e:  # noqa: BLE001 — 戻せなくても通常の候補は書く
                     ledger.add("error", stage="material", error=type(e).__name__, detail=str(e)[:500])
             stats["candidates"] = len(origins)
             seen = set()
 
-            def room():
-                if done + stats["prs" if not args.dry_run else "passed"] >= args.max_articles:
+            def held():
+                """素材が届いた商品のために空けておく枠 (navi-brain#287)。"""
+                if not args.hold_for_material or args.dry_run:
+                    return 0
+                return min(args.hold_for_material, material_held(status, today_d))
+
+            def room(hold=True):
+                if (done + stats["prs" if not args.dry_run else "passed"] + (held() if hold else 0)
+                        >= args.max_articles):
                     return False
                 if calls + stats["calls"] >= args.max_calls or tokens + stats["tokens"] >= args.max_tokens:
                     ledger.add("gate", reason="daily cap reached during run")
@@ -1466,8 +1575,9 @@ def cmd_run(args, env):
 
             stopped = False
             for origin in origins:
-                if not room():
+                if not room(hold=origin["asin"] not in arrived):  # 届いた商品は先頭にあり、空けた枠を使う
                     break
+                current = origin["asin"]
                 seen.add(origin["asin"])
                 if process(env, ledger, locks, args, state, run_dir, origin, today, stats, prs,
                            status=status, check_due=not args.asin, searcher=searcher) == "stop":
@@ -1475,20 +1585,22 @@ def cmd_run(args, env):
                     break
             # 2 段目 (候補供給 P1b, §4.7 M4): 新規の候補を見終わって本数に届かなければ、
             # 同じ回の残りの枠で書き直し待ちから拾う
-            left = args.max_articles - done - stats["prs" if not args.dry_run else "passed"]
-            if not stopped and not args.asin and args.max_rewrites > 0 and left > 0 and room():
+            left = args.max_articles - done - stats["prs" if not args.dry_run else "passed"] - held()
+            if not stopped and not args.asin and not args.arrived_only and args.max_rewrites > 0 and left > 0 and room():
                 more = [o for o in pick(env, rows, state, run_id, None, left, exclude=skip | seen)
                         if o.get("pool") == "rewrite-queue" and o["asin"] not in seen]
                 stats["second_stage"] = len(more)
                 for origin in more:
                     if not room():
                         break
+                    current = origin["asin"]
                     seen.add(origin["asin"])
                     if process(env, ledger, locks, args, state, run_dir, origin, today, stats, prs,
                                status=status, searcher=searcher) == "stop":
                         stopped = True
                         break
-            if not stopped and not args.asin:
+            current = None
+            if not stopped and not args.asin and not args.arrived_only:
                 recheck_articles(env, ledger, args, status, today, stats)
                 try:
                     backfill_sources(env, ledger, searcher, status, today, stats)
@@ -1516,7 +1628,7 @@ def cmd_run(args, env):
     except Exception as e:  # noqa: BLE001
         code = 1
         stats["errors"] += 1
-        ledger.add("error", stage="crash", error=type(e).__name__,
+        ledger.add("error", stage="crash", asin=current, error=type(e).__name__,
                    detail=traceback.format_exc()[-1500:])
     finally:
         locks.release_all()
@@ -1746,7 +1858,7 @@ def main(argv=None):
     r.add_argument("--state-dir", required=True)
     r.add_argument("--max-articles", type=int, default=5)
     r.add_argument("--max-calls", type=int, default=10)
-    r.add_argument("--max-tokens", type=int, default=1500000)
+    r.add_argument("--max-tokens", type=int, default=MAX_TOKENS)
     r.add_argument("--max-prechecks", type=int, default=40)
     r.add_argument("--max-rewrites", type=int, default=0,
                    help="書き直し待ち (rewrite_queue) から選ぶ上限 (本数に含む)。0 なら新記事だけ")
@@ -1756,6 +1868,10 @@ def main(argv=None):
                    help="体験談素材が無い商品を 1 回だけ見送って待つ日数 (#4841 B。0 で待たない)")
     r.add_argument("--material-wait-max", type=int, default=MATERIAL_WAIT_MAX,
                    help="1 回の実行で見送る上限 (#4841 B)")
+    r.add_argument("--hold-for-material", type=int, default=0,
+                   help="今日見送った商品の素材が届いたら同じ日に書けるよう、空けておく枠の上限 (navi-brain#287)")
+    r.add_argument("--arrived-only", action="store_true",
+                   help="素材が届いた商品だけを書く (候補は選ばない)")
     r.add_argument("--max-extra-searches", type=int, default=0,
                    help="出典が足りない商品を別の検索 (Exa → Keenable) で探し直す上限 (商品数)。0 なら探さない")
     r.add_argument("--max-listings", type=int, default=100,
@@ -1771,6 +1887,13 @@ def main(argv=None):
     r.add_argument("--asin", nargs="*", default=None)
     r.add_argument("--repo-slug", default="omochairo/amazon")
     r.add_argument("--run-id", default="")
+    d = sub.add_parser("due", help="今、全部の回・届いた商品だけの回・何もしないのどれか (終了コード DUE_*)")
+    d.add_argument("--state-dir", required=True)
+    d.add_argument("--max-articles", type=int, default=5)
+    d.add_argument("--max-calls", type=int, default=10)
+    d.add_argument("--max-tokens", type=int, default=MAX_TOKENS)
+    d.add_argument("--model", default=DEFAULT_MODEL)
+    d.add_argument("--repo-slug", default="omochairo/amazon")
     p = sub.add_parser("report")
     p.add_argument("--state-dir", required=True)
     p.add_argument("--issue", type=int, required=True)
@@ -1787,6 +1910,8 @@ def main(argv=None):
             if bad:
                 ap.error(f"bad ASIN: {bad}")
         return cmd_run(args, Env(repo_slug=args.repo_slug))
+    if args.cmd == "due":
+        return cmd_due(args, Env(repo_slug=args.repo_slug))
     return cmd_report(args, Env(repo_slug=args.repo_slug))
 
 
