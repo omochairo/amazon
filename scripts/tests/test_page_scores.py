@@ -17,8 +17,7 @@ import page_scores  # noqa: E402
 from score_calculator import ScoreResult  # noqa: E402
 
 
-BD = {"brand_tier": 20, "safety_cert": 8, "age_fit": 10, "edu_value": 9,
-      "media_exposure": 5, "multi_market": 10, "price_value": 12}
+BD = {"maker_level": 3, "award": 0, "edu": 2, "split": 1, "vary": 0, "step": 0, "end": 0, "part": 0}
 
 
 def _e(total, ivs=None):
@@ -53,7 +52,7 @@ class PageScoresTests(unittest.TestCase):
         self.assertIs(page_scores.score_for({}, "B0AAAAAAA1", lambda: fb), fb)
         self.assertIs(page_scores.score_for({"B0OTHER0001": _e(1)}, "B0AAAAAAA1", lambda: fb), fb)
         # 内訳が欠けた値は使わない (compute_ivs_axes が落ちるため)
-        partial = {"B0AAAAAAA1": {"total_100": 70, "breakdown": {"price_value": 15}}}
+        partial = {"B0AAAAAAA1": {"total_100": 70, "breakdown": {"part": 15}}}
         self.assertIs(page_scores.score_for(partial, "B0AAAAAAA1", lambda: fb), fb)
 
     def test_load_missing_or_broken_is_empty(self):
@@ -65,7 +64,7 @@ class PageScoresTests(unittest.TestCase):
 
     def test_non_numeric_values_fall_back(self):
         fb = ScoreResult(total_100=50, ivs_score=2.5, breakdown={})
-        bd_none = dict(BD, price_value=None)
+        bd_none = dict(BD, part=None)
         for bad in ({"total_100": True, "breakdown": dict(BD)},
                     {"total_100": 70, "breakdown": bd_none},
                     {"total_100": 70, "breakdown": dict(BD, age_fit="10")}):

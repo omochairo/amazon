@@ -7,8 +7,8 @@ data/articles/ の未投稿 ASIN を「知育 × 価格」加重スコアでラ�
 スコア設計 (#1580 Part 1):
     score = EDU_WEIGHT * edu_norm + PRICE_WEIGHT * price_norm   (default 0.5 / 0.5)
 
-    edu_norm   : 知育 (education 軸 2.0-5.0) を 0-1 に正規化 = (edu - 2.0) / 3.0
-                 education 軸は score_calculator.compute_ivs_axes() で算出。
+    edu_norm   : 学べる (learn 軸 2-5) を 0-1 に正規化 = (edu - 2.0) / 3.0
+                 learn 軸は score_calculator.compute_ivs_axes() で算出。
                  旧 Jules パイプラインの product.ivs_detail.education は #1124 で
                  生成廃止されたため、build_post と同じく brand_normalizer +
                  score_calculator で on-the-fly 計算する。cache が残る旧記事は
@@ -94,7 +94,7 @@ PRICE_WEIGHT = float(os.environ.get("SNS_PRICE_WEIGHT", "0.5"))
 # max ¥28,050) を踏まえ 500-20000 で saturate。
 PRICE_MIN = 500.0
 PRICE_MAX = 20000.0
-_EDU_FLOOR = 2.0  # compute_ivs_axes は education を 2.0-5.0 に clamp
+_EDU_FLOOR = 2.0  # compute_ivs_axes の learn は 2〜5
 _EDU_CEIL = 5.0
 
 
@@ -252,7 +252,7 @@ class Candidate:
 
 
 def _education_axis(article: dict, asin: str) -> float | None:
-    """education 軸 (2.0-5.0) を返す。算出不能なら None。
+    """「学べる」の軸 (2〜5) を返す。算出不能なら None。
 
     build_post._build_article_index と同じく score_calculator で再計算し、
     失敗時は旧 Jules 記事に残る product.ivs_detail.education を再利用する。
@@ -266,7 +266,7 @@ def _education_axis(article: dict, asin: str) -> float | None:
         if raw_brand:
             try:
                 sr = calculate_score(article, normalize_brand(raw_brand), asin=asin)
-                e = compute_ivs_axes(sr.breakdown).get("education")
+                e = compute_ivs_axes(sr.breakdown).get("learn")
                 if isinstance(e, (int, float)):
                     return float(e)
             except Exception:

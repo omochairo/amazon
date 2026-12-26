@@ -52,7 +52,7 @@ from age_semantics import (  # noqa: E402
     seasonal_names,
 )
 from brand_normalizer import is_non_brand_raw, normalize as normalize_brand  # noqa: E402
-from score_calculator import calculate as calculate_score, compute_ivs_axes  # noqa: E402
+from score_calculator import TRUSTED_MIN_IVS, calculate as calculate_score, compute_ivs_axes  # noqa: E402
 from card_reason import card_reason  # noqa: E402
 import page_scores  # noqa: E402
 import no_score_items  # noqa: E402
@@ -593,7 +593,7 @@ COSPA_TOP_N = 40
 def build_cospa(
     records: Iterable[ArticleRecord],
     *,
-    min_ivs: float = 4.0,
+    min_ivs: float = TRUSTED_MIN_IVS,
     price_min: int = 500,
     price_max: int = 5000,
     top_n: int = COSPA_TOP_N,
@@ -664,7 +664,7 @@ def build_cospa(
 def build_cospa_bands(
     records: Iterable[ArticleRecord],
     *,
-    min_ivs: float = 4.0,
+    min_ivs: float = TRUSTED_MIN_IVS,
     top_n_per_band: int = COSPA_TOP_N,
 ) -> list[dict[str, Any]]:
     """Build per-price-band cospa lists.
@@ -718,7 +718,7 @@ DEALS_MIN_PRICE = 1000
 def build_deals(
     records: Iterable[ArticleRecord],
     *,
-    min_ivs: float = 4.0,
+    min_ivs: float = TRUSTED_MIN_IVS,
     min_savings: int = 20,
     stale_days: int = 3,
     top_n: int = 20,
@@ -806,7 +806,7 @@ _STALE_FALLBACK_LADDER_ANCHORS = (7, 14)
 def build_deals_with_stale_fallback(
     records: Iterable[ArticleRecord],
     *,
-    min_ivs: float = 4.0,
+    min_ivs: float = TRUSTED_MIN_IVS,
     min_savings: int = 20,
     stale_days: int = 3,
     stale_min_cards: int = 8,
@@ -990,7 +990,7 @@ def run(
     out_manifest: Path,
     top_n: int = COSPA_TOP_N,
     deals_top_n: int | None = None,
-    min_ivs: float = 4.0,
+    min_ivs: float = TRUSTED_MIN_IVS,
     price_min: int = 500,
     price_max: int = 5000,
     min_savings: int = 20,
@@ -1104,7 +1104,7 @@ def main(argv: list[str] | None = None) -> int:
         help="/deals/ の掲載数。/deals/ は予算・年齢で絞り込めるので --top-n "
              "(/cospa/ の価格帯ごとの件数) より多く載せる (amazon-navi-brain#94)。",
     )
-    parser.add_argument("--min-ivs", type=float, default=4.0)
+    parser.add_argument("--min-ivs", type=float, default=TRUSTED_MIN_IVS)
     parser.add_argument("--price-min", type=int, default=500)
     parser.add_argument("--price-max", type=int, default=5000)
     parser.add_argument("--min-savings", type=int, default=20)

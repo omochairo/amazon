@@ -80,7 +80,7 @@ def test_evaluate_thresholds_and_overlap():
         [("パズル", 3), ("けん玉", 2), ("クレヨン", 1), ("ピアノ", 1)], records, text, existing)}
     assert out["パズル"].passed and out["パズル"].articles == 20 and len(out["パズル"].top) == 20
     assert out["けん玉"].reasons == ["articles<15"]
-    assert out["クレヨン"].reasons == ["ivs3.8+<8"]
+    assert out["クレヨン"].reasons == ["ivs3.4+<8"]
     assert not out["ピアノ"].passed and out["ピアノ"].overlap_with == "theme:music"
 
 

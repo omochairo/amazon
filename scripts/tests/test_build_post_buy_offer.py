@@ -122,8 +122,7 @@ def _render(data: dict) -> str:
         "slug": f"2026-01-01-{_ASIN}", "amazon_partner_tag": "chk01-22",
         "narrative": {"closing": "買ってよい一品です。"},
         "faq": [{"question": "Q", "answer": "A"}],
-        "score": {"total_100": 80, "education": 4.0, "longevity": 4.0, "safety": 4.0,
-                  "cost_performance": 4.0, "radar_points": "200,50 290,140 200,230 110,140"},
+        "score": {"total_100": 80},
         "verdict": {"headline": "迷ったらこれ"},
         "price_checked_at": "2026-11-13",
     }

@@ -323,8 +323,8 @@ def _score_scenarios(asin):
     """build と同じ計算で、生成前に分かる範囲の点を出す。
 
     戻り値は (種類, [(説明, ScoreView), ...], ブランド名)。種類は
-    "prior" (書き直し: 前の記事の certifications / edu_domains / target_age で計算) か
-    "projected" (新規: 認証・知育分野・対象年齢が決まっていないので低い側と高い側)。
+    "prior" (書き直し: 前の記事の内容で計算) か
+    "projected" (新規: 知育分野と遊びの中身が決まっていないので低い側と高い側)。
     """
     import copy
     import score_claims
@@ -344,22 +344,18 @@ def _score_scenarios(asin):
         "product": {
             "asin": asin,
             "name": item.get("title") or "",
-            # 辞書に無いブランドとして計算する (tier D)。名前は表示に使わない
+            # 辞書に無いブランドとして計算する。名前は表示に使わない
             "brand": brand or "（辞書に無いブランド）",
             "best_price": item.get("price") or 0,
         },
     }
     low = copy.deepcopy(base)
-    low["product"].update({"certifications": [], "edu_domains": [], "target_age": ""})
+    low["product"].update({"edu_domains": []})
     high = copy.deepcopy(base)
-    high["product"].update({
-        "certifications": ["ST"],
-        "edu_domains": ["STEM", "言語", "運動", "想像"],
-        "target_age": "3歳以上",
-    })
+    high["product"].update({"edu_domains": ["STEM", "言語", "運動", "想像"]})
     out = []
-    for label, art in (("認証を裏取りできず・知育分野と対象年齢も不明のとき", low),
-                       ("ST 等の認証を非販売ページで裏取りでき・知育 4 分野・対象年齢が明確なとき", high)):
+    for label, art in (("知育分野を 1 つも裏取りできないとき", low),
+                       ("知育 3 分野以上を裏取りできたとき", high)):
         view = score_claims.compute_view(art)
         if view is not None:
             out.append((label, view))
@@ -371,10 +367,11 @@ def _score_note(asin):
 
     サイトの点数は build 時に score_calculator が計算し、product.ivs_detail は表示に
     使わない。生成 AI が主観の点を前提に「安全性の高さも魅力」「自信を持って推せる」と
-    書くと、表示 (例: 59 点・安全性 2.0) と食い違うので、生成前に build の点を渡す。
+    書くと、表示 (例: 58 点・作り手を確かめられない) と食い違うので、生成前に build の点を渡す。
     03-invoke-jules.yml は --print-note score で同じ文面を受け取る。
     """
     import score_claims
+    from score_calculator import AXES
 
     try:
         kind, scenarios, brand = _score_scenarios(asin)
@@ -388,22 +385,21 @@ def _score_note(asin):
 
     def fmt(v):
         a = v.axes
-        return (f"総合 {v.total_100} 点 / 安全性 {a['safety']} / 知育 {a['education']} / "
-                f"長く遊べる {a['longevity']} / コスパ {a['cost_performance']} (各 5 点満点)")
+        return f"総合 {v.total_100} 点 / " + " / ".join(f"{label} {a[k]}" for k, _, label in AXES) + " (各 5 点満点)"
 
     lines = ["【この商品のサイト表示の点数 (システムが計算する。product.ivs_detail はサイトに表示されない)】"]
     if kind == "prior":
         lines.append(f"- {scenarios[0][0]}: {fmt(scenarios[0][1])}")
-        lines.append("  (certifications / edu_domains / target_age を変えると点も変わる。認証は裏取りできたものだけ)")
+        lines.append("  (edu_domains を変えると点も変わる。出典で確かめられる分野だけを書く)")
     else:
-        who = f"ブランド「{brand}」" if brand else "ブランドが辞書に無い (tier D) 前提"
-        lines.append(f"- 見込み ({who}。価格は Amazon の現在値):")
+        who = f"ブランド「{brand}」" if brand else "ブランドが辞書に無い前提"
+        lines.append(f"- 見込み ({who}):")
         for label, v in scenarios:
             lines.append(f"  - {label}: {fmt(v)}")
     views = [v for _, v in scenarios]
-    lo_safety = min(v.safety for v in views)
+    lo_maker = min(v.maker for v in views)
     lo_total = min(v.total_100 for v in views)
-    hi_safety = max(v.safety for v in views)
+    hi_maker = max(v.maker for v in views)
     hi_total = max(v.total_100 for v in views)
     lines.append("- product.ivs_detail を出力する場合は、上の点 (見込みなら該当する側) と同じ値にする。本文に点数の数字は書かない")
     lines.append("")
@@ -415,14 +411,14 @@ def _score_note(asin):
     lines.append(f"- 総合が {score_claims.LOW_TOTAL_MAX} 点以下: "
                  f"強い推奨の定型句 ({score_claims.RECOMMEND_CLAIM_EXAMPLES} など)。"
                  "closing は「どんな家庭に向くか・どんな家庭には向かないか」で締める")
-    if hi_safety <= score_claims.SAFETY_CLAIM_MAX_AXIS:
-        lines.append(f"- この商品は認証があっても安全性の言い切りは書かない")
-    elif lo_safety <= score_claims.SAFETY_CLAIM_MAX_AXIS:
-        lines.append(f"- この商品は認証を裏取りできなければ、安全性の言い切りは書かない")
+    if hi_maker <= score_claims.SAFETY_CLAIM_MAX_AXIS:
+        lines.append("- この商品は作り手の裏付けが見つかっていないので、認証があっても安全性の言い切りは書かない")
+    elif lo_maker <= score_claims.SAFETY_CLAIM_MAX_AXIS:
+        lines.append("- この商品は認証を裏取りできなければ、安全性の言い切りは書かない")
     if hi_total <= score_claims.LOW_TOTAL_MAX:
         lines.append(f"- この商品は総合が {hi_total} 点以下になる → 強い推奨の定型句は書かない")
     elif lo_total <= score_claims.LOW_TOTAL_MAX:
-        lines.append(f"- この商品は条件次第で総合が {lo_total} 点まで下がる → 認証・知育分野・対象年齢を裏取りできないときは強い推奨の定型句を書かない")
+        lines.append(f"- この商品は条件次第で総合が {lo_total} 点まで下がる → 知育分野を裏取りできないときは強い推奨の定型句を書かない")
     return "\n".join(lines)
 
 

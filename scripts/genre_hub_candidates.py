@@ -43,9 +43,11 @@ from typing import Any, Iterable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from score_calculator import TRUSTED_MIN_IVS  # noqa: E402
+
 MIN_ARTICLES = 15
 MIN_ELIGIBLE = 8
-MIN_IVS = 3.8
+MIN_IVS = TRUSTED_MIN_IVS
 TOP_N = 24          # build_category_hubs の --top-n の既定 (特集に並ぶ件数)
 MAX_OVERLAP = 0.6
 

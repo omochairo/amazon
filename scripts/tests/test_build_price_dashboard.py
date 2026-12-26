@@ -382,7 +382,7 @@ class TestEnrichItems:
         assert item["amazon_url"] == f"https://amazon.example/dp/{asin}"
         assert isinstance(item["ivs_100"], int)
         assert set(item["ivs_axes"]) == {
-            "education", "safety", "cost_performance", "longevity",
+            "maker", "learn", "variety", "longevity",
         }
 
     def test_nil_guards_when_path_missing(self):

@@ -88,6 +88,8 @@ from candidate_priority import match_character
 from build_feature_lists import PRICE_BANDS, parse_min_months
 import amazon_specs
 import build_category_hubs
+import build_price_dashboard
+import decide_panel
 import family_games_page
 import indoor_play_page
 import magnet_blocks_page
@@ -99,8 +101,6 @@ from score_calculator import (
     ScoreResult,
     calculate as calculate_score,
     compute_ivs_axes,
-    get_media_exposure_metrics,
-    reset_media_exposure_metrics,
 )
 from term_slug import TermSlugMap
 
@@ -308,49 +308,6 @@ def _winning_stems(src_path: pathlib.Path) -> set[str]:
             newest[asin] = f.stem
     return set(newest.values()) | passthrough
 
-
-def _build_score_context(sr: ScoreResult) -> dict[str, Any]:
-    """Build the ``score`` dict consumed by ``post.md.j2`` (hero + recap blocks).
-
-    Pure: only reads ``sr`` and never mutates ``data`` / ``product``. Replaces
-    the legacy ``_sync_ivs_for_render`` which mutated ``product.ivs_detail`` in
-    place (#1111 / Phase 2/3 of #1107).
-
-    Coordinate convention: viewBox 400x280, center (200,140), radius cap 90.
-    Order = top (cost) / right (safety) / bottom (longevity) / left (education).
-    """
-    bd = sr.breakdown
-    axes = compute_ivs_axes(bd)
-    cx, cy, rmax = 200.0, 140.0, 90.0
-    radar = [
-        ("cost", axes["cost_performance"], cx, cy - rmax),     # 上
-        ("safety", axes["safety"], cx + rmax, cy),             # 右
-        ("longevity", axes["longevity"], cx, cy + rmax),       # 下
-        ("education", axes["education"], cx - rmax, cy),       # 左
-    ]
-    points = []
-    for _key, val, ex, ey in radar:
-        ratio = max(0.0, min(1.0, float(val) / 5.0))
-        px = round(cx + (ex - cx) * ratio, 1)
-        py = round(cy + (ey - cy) * ratio, 1)
-        points.append(f"{px},{py}")
-    return {
-        "total_100": sr.total_100,
-        "education": axes["education"],
-        "longevity": axes["longevity"],
-        "safety": axes["safety"],
-        "cost_performance": axes["cost_performance"],
-        "radar_points": " ".join(points),
-        "score_rationale": [
-            {"factor": "ブランド信頼度", "delta": f"+{bd['brand_tier']}/25", "reason": sr.rationale[0]},
-            {"factor": "安全性（メーカーの格付け・認証の記載）", "delta": f"+{bd['safety_cert']}/10", "reason": sr.rationale[1]},
-            {"factor": "対象年齢", "delta": f"+{bd['age_fit']}/10", "reason": sr.rationale[2]},
-            {"factor": "知育価値", "delta": f"+{bd['edu_value']}/15", "reason": sr.rationale[3]},
-            {"factor": "メディア露出", "delta": f"+{bd['media_exposure']}/15", "reason": sr.rationale[4]},
-            {"factor": "正規流通", "delta": f"+{bd['multi_market']}/10", "reason": sr.rationale[5]},
-            {"factor": "コスパ", "delta": f"+{bd['price_value']}/15", "reason": sr.rationale[6]},
-        ],
-    }
 
 BADGE_FIELDS = ("availability", "loyalty_points", "savings_percentage", "free_shipping")
 
@@ -1147,6 +1104,7 @@ def _build_article_index(
 
         ivs_score_100: int | None = None
         ivs_score: float | None = None
+        score_parts: tuple[str, dict[str, int]] | None = None  # (種類, 点の内訳)。「ふつう」の計算に使う
         raw_brand = product.get("brand")
         nb = normalize_brand(raw_brand) if raw_brand else None
         # navi-brain#291: 紙の絵本には点を付けない (古い記事の ivs_detail にも戻さない)
@@ -1174,6 +1132,7 @@ def _build_article_index(
                 sr = calculate_score(score_src, nb, asin=asin)
                 ivs_score_100 = int(sr.total_100)
                 ivs_score = float(sr.ivs_score)
+                score_parts = (sr.labels.get("kind") or "toy", sr.breakdown)
             except Exception:
                 # Fall through to JSON-cached value below if recompute fails.
                 ivs_score_100 = None
@@ -1195,6 +1154,7 @@ def _build_article_index(
             "slug": slug,
             "ivs_score_100": ivs_score_100,
             "ivs_score": ivs_score,
+            "score_parts": score_parts,
             "book_guide": book_guide,
             "no_score": no_score,
             "name": product.get("name") or "",
@@ -4538,6 +4498,29 @@ def _resolve_buy_offer(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _price_gauge(data: dict[str, Any], asin: str | None, price_watch_dir: pathlib.Path,
+                 price_history_dir: pathlib.Path) -> dict[str, Any] | None:
+    """買い時の目盛り (navi-brain#293)。Amazon で新品を今買える品だけ。それ以外は従来の 1 行のまま。"""
+    prices = (data.get("product") or {}).get("prices")
+    entry = prices.get("amazon") if isinstance(prices, dict) else None
+    if not asin or not isinstance(entry, dict) or (data.get("buy_offer") or {}).get("unavailable"):
+        return None
+    if not _buy_entry_is_direct(entry) or _buy_entry_out_of_stock("amazon", entry):
+        return None
+    gauge = decide_panel.price_gauge(
+        build_price_dashboard.load_merged_history(asin, price_watch_dir, price_history_dir),
+        _buy_entry_price(entry), _price_checked_on("amazon", entry))
+    if gauge is None:
+        return None
+    offer = data["buy_offer"]
+    primary = offer.get("primary") or {}
+    # 最安が Amazon でないとき (ボタンの行き先もその店) は、店と値段を目盛りの中で言う
+    gauge["cheapest"] = primary if primary.get("kind") == "cheapest" and primary.get("site") != "amazon" else None
+    gauge["shops"] = [{"rakuten": "楽天", "yahoo": "Yahoo!"}[o["site"]] for o in offer.get("others") or []
+                      if o["site"] in ("rakuten", "yahoo")]
+    return gauge
+
+
 def _enforce_amazon_image(
     data: dict[str, Any],
     raw_index: dict[str, dict[str, Any]],
@@ -5110,8 +5093,7 @@ def _frontmatter_meta(
         meta["magnet_blocks"] = magnet_kind.key
 
     # #1124: Jules 側の ivs_score / ivs_detail 生成は廃止。スコアは
-    # brand_tier(25) + safety(10) + age(10) + edu(15) + media(15) + market(10) + price(15)
-    # を score_calculator で算出する一本化された source-of-truth に揃える。
+    # score_calculator で算出する一本化された source-of-truth に揃える (navi-brain#293 案3)。
     is_book = toy_type.is_trial_book(asin)
     no_score = no_score_items.is_no_score(asin)
     if not no_score and (marks := safety_words.mark_names(data)):
@@ -5355,6 +5337,8 @@ def main() -> None:
 
     article_index = _build_article_index(src_path, per_asin_root, price_watch_index,
                                          prepare_prices=prepare_prices)
+    # navi-brain#293: レーダーの点線 (同じ種類のふつう) は、手で書かずに毎回全記事から出す
+    usual_scores = decide_panel.usual_by_kind(a["score_parts"] for a in article_index.values() if a.get("score_parts"))
     site_base_path = _site_base_path(pathlib.Path(args.hugo_config))
     git_history = _load_git_history(src_path)
     query_intent_map = _load_query_intent_map(pathlib.Path(args.query_intent))
@@ -5440,9 +5424,6 @@ def main() -> None:
     # records which path each media source took (primary / fallback_used / missing)
     # for drill-down beyond the aggregate summary.
     by_asin: dict[str, dict[str, Any]] = {}
-    # score_calculator の missing/empty counter は build_post 経由の calculate_score
-    # 呼出で蓄積されるため、明示的にリセットしてから loop を回す。
-    reset_media_exposure_metrics()
 
     # #7954: 記事型 (stock/legacy) + 公式手順の有無 + redated をページ単位で
     # 記録する追記型ログ。--format-log 指定時のみ準備する (通常ビルドへの
@@ -5686,7 +5667,7 @@ def main() -> None:
             # レビュー CTA URL の付与のみ。
             if fresh_sr is not None or data["no_score"]:
                 if fresh_sr is not None:
-                    data["score"] = _build_score_context(fresh_sr)
+                    data["score"] = {"total_100": fresh_sr.total_100}
                 if isinstance(product_obj, dict):
                     asin_for_review = product_obj.get("asin")
                     # 取り扱い終了 (snapshot status=gone) の dp ページは 404 なので
@@ -5844,6 +5825,11 @@ def main() -> None:
             data["age_override_source"] = override_age_source(data)
             # 確認済みの年齢が無いときの冒頭の年齢。商品カードと同じ下限にそろえる
             data["persona_age_text"] = _persona_age_text(data)
+            # navi-brain#293 案3: 冒頭の箱の図 (買い時・点のもと・わが家に合う？・絵本の帯)
+            data["panel"] = decide_panel.build(
+                data, fresh_sr, asin=page_asin or "", age_months=_resolve_age_min_months(data),
+                usual=usual_scores, book_guide=data.get("book_guide"), repo_root=raw_root.parent.parent)
+            data["panel"]["gauge"] = _price_gauge(data, page_asin, price_watch_history_root.parent, price_history_root)
             # #165 T16: 書き直しで消えた旧 slug の転送 (rewrite_ledger の old_slug すべてと台帳の slug)
             old_aliases = rewrite_identity.old_slug_aliases(page_asin, slug, rewrite_old_slugs, rewrite_ident)
             if old_aliases:
@@ -5926,9 +5912,6 @@ def main() -> None:
             "news": stats["news"],
             "books": stats["books"],
             "omcha": stats["omcha"],
-            # #677: score_calculator が記録した missing (file 不在) と empty
-            # (file 有り API 0 hit) を分離して可視化。
-            "media_exposure_metrics": get_media_exposure_metrics().as_dict(),
             # #3332 N3 消費側: internal_link_suggestions の注入/drop 集計。
             "internal_links": {
                 "injected": internal_links_injected_total,
@@ -5960,8 +5943,6 @@ def main() -> None:
         def _cov_pct(primary: int, fallback: int, total: int) -> str:
             return f"{(primary + fallback) / total * 100:.1f}%" if total > 0 else "0.0%"
 
-        me = get_media_exposure_metrics().as_dict()
-        me_total = me["total"] or rendered
         summary_md = f"""
 ## Build Manifest ({rendered} articles)
 
@@ -5971,16 +5952,6 @@ def main() -> None:
 | **News** | {_pct(stats['news']['primary'], rendered)} | {_pct(stats['news']['fallback'], rendered)} | {_pct(stats['news']['missing'], rendered)} | {_cov_pct(stats['news']['primary'], stats['news']['fallback'], rendered)} |
 | **Books** | {_pct(stats['books']['primary'], rendered)} | {_pct(stats['books']['fallback'], rendered)} | {_pct(stats['books']['missing'], rendered)} | {_cov_pct(stats['books']['primary'], stats['books']['fallback'], rendered)} |
 | **omcha** | {_pct(stats['omcha']['primary'], rendered)} | {_pct(stats['omcha']['fallback'], rendered)} | {_pct(stats['omcha']['missing'], rendered)} | {_cov_pct(stats['omcha']['primary'], stats['omcha']['fallback'], rendered)} |
-
-### Score calculator media-exposure ({me_total} ASIN)
-
-`missing` = per-ASIN cache file 不在 (fetch サイクル未到達) / `empty` = file 有り API 0 hit。Issue #677。
-
-| Source | missing | empty |
-| :--- | :---: | :---: |
-| YouTube | {_pct(me['yt_missing'], me_total)} | {_pct(me['yt_empty'], me_total)} |
-| News | {_pct(me['news_missing'], me_total)} | {_pct(me['news_empty'], me_total)} |
-| omcha | {_pct(me['omcha_missing'], me_total)} | {_pct(me['omcha_empty'], me_total)} |
 """
         try:
             with open(summary_env, "a", encoding="utf-8") as sf:

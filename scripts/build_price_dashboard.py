@@ -211,6 +211,42 @@ def load_merged_history(
 # 値下げ判定
 # ------------------------------------------------------------------------
 
+def usual_price(
+    window_points: list[tuple[datetime, int]],
+    window_start: datetime,
+    end_ts: datetime,
+) -> Optional[tuple[int, dict[int, float]]]:
+    """「ふだんの価格」と、価格ごとの保持日数。観測が足りなければ None。
+
+    値下げ一覧と、商品ページの買い時の目盛り (decide_panel.py) が同じ定義を使う。"""
+    # 各価格の保持時間を集計する。窓の開始前から続く価格も、窓内部分だけを
+    # 数える。長い観測空白は _MAX_GAP_DAYS で打ち切り、 stale な価格が
+    # 通常価格として過大評価されるのを防ぐ。
+    points = sorted(window_points, key=lambda p: p[0])
+    held_days: dict[int, float] = {}
+    for index, (ts, price) in enumerate(points):
+        next_ts = points[index + 1][0] if index + 1 < len(points) else end_ts
+        start = max(ts, window_start)
+        elapsed = max(0.0, (next_ts - start).total_seconds() / 86400)
+        held_days[price] = held_days.get(price, 0.0) + min(elapsed, _MAX_GAP_DAYS)
+
+    # 「ふだんの価格」= 保持日数で重み付けした中央値 (#166 F1)。
+    # 最高値を元値にすると、出品者の入れ替わりで 1〜2 週間だけ付いた高値
+    # (実例: 2,055 円の商品に 10/19〜11/02 だけ 10,287 円) が「以前の価格」に
+    # なり、偽の 80% OFF が先頭に並んだ。「7 日以上続いた価格の最高値」でも
+    # この 2 週間の高値は残ったため、中央値にする。値下がりが窓の半分を超えて
+    # 続いた価格は、もう「ふだんの価格」なので値下げとしては出さない。
+    total_days = sum(held_days.values())
+    if total_days < _USUAL_MIN_DAYS:
+        return None
+    acc = 0.0
+    for price in sorted(held_days):
+        acc += held_days[price]
+        if acc >= total_days / 2:
+            return price, held_days
+    return None
+
+
 def evaluate_drop(
     current_price: int,
     current_ts: datetime,
@@ -237,35 +273,11 @@ def evaluate_drop(
         # current 以外に窓内観測点が無い = 「以前の価格」と比較できない
         return None
 
-    # 各価格の保持時間を集計する。窓の開始前から続く価格も、窓内部分だけを
-    # 数える。長い観測空白は _MAX_GAP_DAYS で打ち切り、 stale な価格が
-    # 通常価格として過大評価されるのを防ぐ。
+    usual = usual_price(window_points, window_start, current_ts)
+    if usual is None:
+        return None
+    reference, held_days = usual
     window_points.sort(key=lambda p: p[0])
-    held_days: dict[int, float] = {}
-    for index, (ts, price) in enumerate(window_points):
-        next_ts = window_points[index + 1][0] if index + 1 < len(window_points) else current_ts
-        start = max(ts, window_start)
-        elapsed = max(0.0, (next_ts - start).total_seconds() / 86400)
-        held_days[price] = held_days.get(price, 0.0) + min(elapsed, _MAX_GAP_DAYS)
-
-    # 「ふだんの価格」= 保持日数で重み付けした中央値 (#166 F1)。
-    # 最高値を元値にすると、出品者の入れ替わりで 1〜2 週間だけ付いた高値
-    # (実例: 2,055 円の商品に 10/19〜11/02 だけ 10,287 円) が「以前の価格」に
-    # なり、偽の 80% OFF が先頭に並んだ。「7 日以上続いた価格の最高値」でも
-    # この 2 週間の高値は残ったため、中央値にする。値下がりが窓の半分を超えて
-    # 続いた価格は、もう「ふだんの価格」なので値下げとしては出さない。
-    total_days = sum(held_days.values())
-    if total_days < _USUAL_MIN_DAYS:
-        return None
-    reference = None
-    acc = 0.0
-    for price in sorted(held_days):
-        acc += held_days[price]
-        if acc >= total_days / 2:
-            reference = price
-            break
-    if reference is None:
-        return None
     reference_days = int(held_days[reference])
     drop_yen = reference - current_price
     drop_pct = (drop_yen / reference) if reference > 0 else 0.0

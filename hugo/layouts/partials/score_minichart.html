@@ -1,29 +1,25 @@
 {{- /*
   #589: Score breakdown mini-chart shown on list cards.
-  Expects context = a dict map with float keys education / safety /
-  cost_performance / longevity (each 2.0-5.0, scaled in
-  score_calculator.compute_ivs_axes). Renders only when all 4 are present;
-  otherwise nothing (so older articles without the field stay clean).
+  Expects context = a dict map with int keys maker / learn / variety / longevity
+  (each 1-5, score_calculator.compute_ivs_axes / AXES が正本。名前は
+  scripts/tests/test_score_axes_names.py がそろっているかを確かめる)。
+  Renders only when all 4 are present; otherwise nothing (点を付けない品)。
 */ -}}
 {{- $axes := . -}}
-{{- $edu := $axes.education -}}
-{{- $saf := $axes.safety -}}
-{{- $cost := $axes.cost_performance -}}
-{{- $long := $axes.longevity -}}
-{{- if and $edu $saf $cost $long -}}
+{{- if and $axes.maker $axes.learn $axes.variety $axes.longevity -}}
 <div class="score-minichart" aria-label="知育スコア内訳">
   {{- range slice
-    (dict "key" "education" "label" "知育"   "icon" "📚" "value" $edu)
-    (dict "key" "longevity" "label" "長く遊べる" "wrap" "長く<wbr>遊べる" "icon" "🧸" "value" $long)
-    (dict "key" "cost"      "label" "コスパ" "icon" "💴" "value" $cost)
-    (dict "key" "safety"    "label" "安全性" "icon" "🛡️" "value" $saf) -}}
-    {{- $pct := mul (div .value 5.0) 100 -}}
+    (dict "key" "maker"     "label" "作り手の確かさ" "wrap" "作り手の<wbr>確かさ" "icon" "🛡️" "value" $axes.maker)
+    (dict "key" "learn"     "label" "学べる" "icon" "📚" "value" $axes.learn)
+    (dict "key" "variety"   "label" "遊びの幅" "icon" "🎨" "value" $axes.variety)
+    (dict "key" "longevity" "label" "長く遊べる" "wrap" "長く<wbr>遊べる" "icon" "🕰️" "value" $axes.longevity) -}}
+    {{- $pct := mul (div (float .value) 5.0) 100 -}}
     <div class="score-minichart-row" data-axis="{{ .key }}">
       {{- /* #9781: 狭いカードで「長く…」に切れていたので、切らずに 2 段にする。
              折り返すのは wrap の <wbr> の位置だけ (アイコンの後ろは &nbsp;)。 */}}
       <span class="score-minichart-label">{{ .icon }}&nbsp;{{ with .wrap }}{{ . | safeHTML }}{{ else }}{{ .label }}{{ end }}</span>
-      <span class="score-minichart-bar" role="meter" aria-valuemin="0" aria-valuemax="5" aria-valuenow="{{ printf "%.1f" .value }}"><span class="score-minichart-bar-fill" style="width: {{ printf "%.0f" $pct }}%"></span></span>
-      <span class="score-minichart-value">{{ printf "%.1f" .value }}</span>
+      <span class="score-minichart-bar" role="meter" aria-valuemin="0" aria-valuemax="5" aria-valuenow="{{ .value }}"><span class="score-minichart-bar-fill" style="width: {{ printf "%.0f" $pct }}%"></span></span>
+      <span class="score-minichart-value">{{ .value }}</span>
     </div>
   {{- end }}
 </div>

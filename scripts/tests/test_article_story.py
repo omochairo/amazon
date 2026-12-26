@@ -73,7 +73,7 @@ def test_quality_gate_checks_story_only_when_present():
 
 
 def test_score_claims_reads_story():
-    view = score_claims.ScoreView(total_100=50, axes={"safety": 2.0})
+    view = score_claims.ScoreView(total_100=50, axes={"maker": 1})
     hits = score_claims.find_claims({"narrative": {}, "story": story(add="安全性が高いおもちゃです。")}, view)
     assert [h.section for h in hits] == ["story"]
 

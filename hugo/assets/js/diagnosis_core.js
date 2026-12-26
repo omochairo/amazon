@@ -75,12 +75,13 @@
     { value: "any", emoji: "👑", label: "こだわらない", sub: "良いものならOK", max: null }
   ];
 
-  // 大事にしたいこと → ivs_axes (scripts/score_calculator.py compute_ivs_axes, 2.0〜5.0)。
+  // 大事にしたいこと → ivs_axes (scripts/score_calculator.py compute_ivs_axes, 1〜5)。
+  // cost は軸ではなく値段で見る (知育スコアに値段は入っていない)。value は共有 URL と GA4 に残るので変えない。
   var PRIORITIES = [
-    { value: "safety", emoji: "🛡️", label: "安全・安心", sub: "メーカーの信頼と認証を重視", axis: "safety", axisLabel: "安全性" },
+    { value: "safety", emoji: "🛡️", label: "作り手の安心", sub: "メーカーを確かめられた物", axis: "maker", axisLabel: "作り手の確かさ" },
     { value: "longevity", emoji: "⏳", label: "長く遊べる", sub: "成長しても飽きにくい", axis: "longevity", axisLabel: "長く遊べる度" },
-    { value: "education", emoji: "📚", label: "知育効果", sub: "学びにつながる", axis: "education", axisLabel: "知育効果" },
-    { value: "cost", emoji: "💰", label: "コスパ", sub: "価格以上の満足度", axis: "cost_performance", axisLabel: "コスパ" },
+    { value: "education", emoji: "📚", label: "学べる", sub: "学びにつながる", axis: "learn", axisLabel: "学べる" },
+    { value: "cost", emoji: "💰", label: "お手ごろ", sub: "同じくらい良いなら安い方を", axis: null, axisLabel: "" },
     { value: "balance", emoji: "⚖️", label: "バランスよく", sub: "総合点の高いものを", axis: null, axisLabel: "" }
   ];
 
@@ -288,8 +289,12 @@
       var v = Number(axes[pr.axis]) || 0;
       if (v) {
         score += Math.max(0, v - 2) / 3 * 24;
-        if (v >= 4) reasons.push({ kind: "priority", text: pr.axisLabel + " " + v.toFixed(1) + " / 5" });
+        if (v >= 4) reasons.push({ kind: "priority", text: pr.axisLabel + " " + v + " / 5" });
       }
+    }
+    if (pr && pr.value === "cost" && price) {
+      // 予算の上限 (決めていなければ 1 万円) に対して安いほど足す。いちばん安くて軸と同じ 24 点
+      score += Math.max(0, 1 - price / ((budget && budget.max) || 10000)) * 24;
     }
     var s100 = Number(item.ivs_score_100) || 0;
     score += s100 * (pr && pr.value === "balance" ? 0.45 : 0.25);

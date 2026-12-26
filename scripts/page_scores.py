@@ -1,10 +1,12 @@
 """記事ページに出した知育スコアを ASIN ごとに書き出し・読み込む。
 
 記事ページの点数は build_post.py が価格の補完 (日次観測・楽天/Yahoo の価格・取り扱い
-終了) と FAQ サイドカーを当ててから計算する。特集・/price/・ブランドのページを作る
+終了) と FAQ サイドカーを当ててから計算していた。特集・/price/・ブランドのページを作る
 スクリプト (build_feature_lists / build_category_hubs / build_price_dashboard /
 build_brand_hub_stats) が記事 JSON から点数を計算し直すと、その補完が無いぶん
-記事ページと数点ずれる (2026-12-04 の実測で特集のカード 6,249 枚中 1,853 枚)。
+記事ページと数点ずれた (2026-12-04 の実測で特集のカード 6,249 枚中 1,853 枚)。
+navi-brain#293 で価格と FAQ を点に使わなくなったのでずれは起きないが、同じ値を
+1 回だけ計算する仕組みとして残している。
 
 そこで build_post.py が記事ページの front matter に書いたのと同じ値を
 ``hugo/data/page_scores.json`` に書き、後に走るスクリプトはこれを読む。
@@ -18,11 +20,7 @@ import json
 import pathlib
 from typing import Any, Callable
 
-from score_calculator import ScoreResult
-
-# score_calculator.calculate の breakdown の要素 (compute_ivs_axes が全部読む)
-BREAKDOWN_KEYS = frozenset({"brand_tier", "safety_cert", "age_fit", "edu_value",
-                            "media_exposure", "multi_market", "price_value"})
+from score_calculator import BREAKDOWN_KEYS, ScoreResult
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_PATH = REPO_ROOT / "hugo" / "data" / "page_scores.json"
@@ -93,7 +91,7 @@ def score_for(
 ) -> ScoreResult:
     """記事ページの点数があればそれを、無ければ ``fallback()`` の計算結果を返す。
 
-    rationale は記事ページ側にしか要らないので書き出さない (空のまま)。
+    labels (内訳の言葉) は記事ページ側にしか要らないので書き出さない (空のまま)。
     """
     e = scores.get(str(asin or "").upper()) if scores else None
     # 内訳が揃っていない・数でない値は使わない (compute_ivs_axes が全要素を数として読む)

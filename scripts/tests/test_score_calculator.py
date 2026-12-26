@@ -1,310 +1,173 @@
-"""Unit tests for score_calculator.compute_ivs_axes (#589).
-
-`compute_ivs_axes` projects the 7-element internal breakdown to the 4 axes
-shown in the /5 score UI (article page + list-card mini-chart).
-"""
+"""知育スコア (navi-brain#293): 事実 → 4 つの軸 → 点。決まりが全部の組み合わせで崩れないこと。"""
 from __future__ import annotations
 
-import os
+import itertools
+import json
+import pathlib
+import re
 import sys
-import unittest
 
-THIS_DIR = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS_DIR = os.path.dirname(THIS_DIR)
-if SCRIPTS_DIR not in sys.path:
-    sys.path.insert(0, SCRIPTS_DIR)
+import pytest
 
-import json  # noqa: E402
-import pathlib  # noqa: E402
-import tempfile  # noqa: E402
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
 
-import internal_links  # noqa: E402
-import score_calculator  # noqa: E402
-from brand_normalizer import normalize as normalize_brand  # noqa: E402
-from score_calculator import (  # noqa: E402
-    calculate as calculate_score,
-    compute_ivs_axes,
-    get_media_exposure_metrics,
-    reset_media_exposure_metrics,
-)
+import maker_evidence  # noqa: E402
+import play_facts  # noqa: E402
+import score_calculator as sc  # noqa: E402
+from brand_normalizer import NormalizedBrand  # noqa: E402
+
+FLAGS = ("award", "split", "vary", "step", "end", "part")
 
 
-def _bd(**kwargs):
-    base = {"brand_tier": 0, "safety_cert": 0, "age_fit": 0, "edu_value": 0,
-            "media_exposure": 0, "multi_market": 0, "price_value": 0}
-    base.update(kwargs)
-    return base
+def _all():
+    for level, edu in itertools.product((1, 2, 3), range(5)):
+        for on in itertools.product((0, 1), repeat=len(FLAGS)):
+            yield {"maker_level": level, "edu": edu, **dict(zip(FLAGS, on))}
 
 
-class ComputeIvsAxesTest(unittest.TestCase):
-    def test_returns_all_four_axes(self):
-        axes = compute_ivs_axes(_bd())
-        self.assertEqual(set(axes), {"education", "safety", "cost_performance", "longevity"})
-
-    def test_zero_breakdown_floor_2(self):
-        # 玩具は 0/5 にならない設計: raw 0 -> 2.0 floor
-        axes = compute_ivs_axes(_bd())
-        for v in axes.values():
-            self.assertEqual(v, 2.0)
-
-    def test_max_breakdown_returns_5(self):
-        axes = compute_ivs_axes(_bd(
-            brand_tier=25, safety_cert=10, edu_value=15,
-            media_exposure=15, price_value=15,
-        ))
-        self.assertEqual(axes["education"], 5.0)
-        self.assertEqual(axes["safety"], 5.0)
-        self.assertEqual(axes["cost_performance"], 5.0)
-        self.assertEqual(axes["longevity"], 5.0)
-
-    def test_mid_breakdown_returns_mid(self):
-        # raw が max の半分 -> 中央 3.5
-        axes = compute_ivs_axes(_bd(
-            edu_value=7,           # 約 7/15 = 0.47 → 2 + 0.47*3 = 3.4
-            safety_cert=5,         # 5/10 = 0.5 → 3.5
-            price_value=7,         # 同上 3.4
-            brand_tier=12,         # 12/25 = 0.48
-            media_exposure=7,      # 7/15 = 0.47 → longevity ~ 3.42
-        ))
-        self.assertAlmostEqual(axes["safety"], 3.5, places=1)
-        # longevity = 2 + ((12/25 + 7/15) / 2) * 3
-        # = 2 + ((0.48 + 0.4667) / 2) * 3 = 2 + 0.4733 * 3 = 3.42
-        self.assertAlmostEqual(axes["longevity"], 3.4, places=1)
-
-    def test_independent_axes(self):
-        # education だけ振り切る → ほかは floor 据え置き
-        axes = compute_ivs_axes(_bd(edu_value=15))
-        self.assertEqual(axes["education"], 5.0)
-        self.assertEqual(axes["safety"], 2.0)
-        self.assertEqual(axes["longevity"], 2.0)
-        self.assertEqual(axes["cost_performance"], 2.0)
+ALL = list(_all())
 
 
-class OmchaThresholdTest(unittest.TestCase):
-    """Issue #6103: iro/v2 の 0..100 スケールに引き直した閾値を固定する。
-
-    v1 の 30/15/10 を持ち込むと media_exposure の配点が変わる。実タグ
-    キーワード 250 件での分布合わせで 18/12 を選んだ。
-    """
-
-    def setUp(self):
-        reset_media_exposure_metrics()
-        self.tmp = tempfile.TemporaryDirectory()
-        self.repo_root = pathlib.Path(self.tmp.name)
-        self.asin_dir = self.repo_root / "data" / "raw" / "per_asin" / "B0TEST00001"
-        self.asin_dir.mkdir(parents=True)
-
-    def tearDown(self):
-        self.tmp.cleanup()
-        reset_media_exposure_metrics()
-
-    def _me(self, scores):
-        """omcha キャッシュだけ置いた状態の media_exposure 点を返す。"""
-        (self.asin_dir / "omcha_related.json").write_text(
-            json.dumps({"items": [{"score": s} for s in scores]}), encoding="utf-8"
-        )
-        article = {"product": {"brand": "Test", "asin": "B0TEST00001"}}
-        res = calculate_score(
-            article, normalize_brand("Test"), asin="B0TEST00001",
-            repo_root=self.repo_root,
-        )
-        return res.breakdown["media_exposure"]
-
-    def test_thresholds_are_v2_scale(self):
-        self.assertEqual(score_calculator._OM_TOP_STRONG, 18)
-        self.assertEqual(score_calculator._OM_TOP_MATCH,
-                         internal_links.DEFAULT_MIN_SCORE)
-
-    def test_strong_match_scores_4(self):
-        self.assertEqual(self._me([18, 12]), 4)
-        self.assertEqual(self._me([62]), 4)
-
-    def test_weak_match_scores_3(self):
-        self.assertEqual(self._me([12]), 3)
-        self.assertEqual(self._me([17, 12]), 3)
-
-    def test_below_min_score_scores_0(self):
-        # fetch 側が min_score=12 で足切りするのでこの状態は起きないが、
-        # 古いキャッシュが残っていても 0 点に倒れることを固定する。
-        self.assertEqual(self._me([11]), 0)
-        self.assertEqual(self._me([]), 0)
-
-    def test_v1_thresholds_would_have_differed(self):
-        # v1 の 30 をそのまま使っていたら 18..29 が 4 点にならなかった。
-        self.assertEqual(self._me([25]), 4)
+def _result(bd):
+    t = sc.total(bd)
+    return sc.ScoreResult(total_100=t, ivs_score=round(t / 20, 2), breakdown=bd,
+                          labels={"edu": ["組み立て・数", "ことば", "想像", "手と体"][:bd["edu"]],
+                                  "award": "賞" if bd["award"] else "", "unit": "部品" if bd["part"] else "本体"})
 
 
-class MediaExposureMetricsTest(unittest.TestCase):
-    """Issue #677: missing (file 不在) と empty (file 有り 0 hit) を分離記録。"""
-
-    def setUp(self):
-        reset_media_exposure_metrics()
-        self.tmp = tempfile.TemporaryDirectory()
-        self.repo_root = pathlib.Path(self.tmp.name)
-        self.asin_dir = self.repo_root / "data" / "raw" / "per_asin" / "B0TEST00001"
-        self.asin_dir.mkdir(parents=True)
-
-    def tearDown(self):
-        self.tmp.cleanup()
-        reset_media_exposure_metrics()
-
-    def _calc(self, asin="B0TEST00001"):
-        article = {"product": {"brand": "Test", "asin": asin}}
-        return calculate_score(
-            article, normalize_brand("Test"), asin=asin, repo_root=self.repo_root
-        )
-
-    def test_all_missing(self):
-        self._calc()
-        m = get_media_exposure_metrics()
-        self.assertEqual(m.total, 1)
-        self.assertEqual(m.yt_missing, 1)
-        self.assertEqual(m.news_missing, 1)
-        self.assertEqual(m.omcha_missing, 1)
-        self.assertEqual(m.yt_empty, 0)
-        self.assertEqual(m.news_empty, 0)
-        self.assertEqual(m.omcha_empty, 0)
-
-    def test_present_files_with_empty_items(self):
-        (self.asin_dir / "youtube.json").write_text('{"items": []}', encoding="utf-8")
-        (self.asin_dir / "news.json").write_text('{"items": []}', encoding="utf-8")
-        (self.asin_dir / "omcha_related.json").write_text('{"items": []}', encoding="utf-8")
-        self._calc()
-        m = get_media_exposure_metrics()
-        self.assertEqual(m.total, 1)
-        self.assertEqual(m.yt_empty, 1)
-        self.assertEqual(m.news_empty, 1)
-        self.assertEqual(m.omcha_empty, 1)
-        self.assertEqual(m.yt_missing, 0)
-        self.assertEqual(m.news_missing, 0)
-        self.assertEqual(m.omcha_missing, 0)
-
-    def test_present_files_with_items_neither_missing_nor_empty(self):
-        (self.asin_dir / "youtube.json").write_text(
-            json.dumps({"items": [{"url": "x", "title": "t"}]}), encoding="utf-8"
-        )
-        (self.asin_dir / "news.json").write_text(
-            json.dumps({"items": [{"title": "n"}]}), encoding="utf-8"
-        )
-        (self.asin_dir / "omcha_related.json").write_text(
-            json.dumps({"items": [{"score": 20}]}), encoding="utf-8"
-        )
-        self._calc()
-        m = get_media_exposure_metrics()
-        self.assertEqual(m.total, 1)
-        self.assertEqual(m.yt_missing + m.yt_empty, 0)
-        self.assertEqual(m.news_missing + m.news_empty, 0)
-        self.assertEqual(m.omcha_missing + m.omcha_empty, 0)
-
-    def test_metrics_accumulate_across_calls(self):
-        self._calc("B0TEST00001")
-        (self.repo_root / "data" / "raw" / "per_asin" / "B0TEST00002").mkdir()
-        self._calc("B0TEST00002")
-        m = get_media_exposure_metrics()
-        self.assertEqual(m.total, 2)
-
-    def test_reset_clears_counters(self):
-        self._calc()
-        reset_media_exposure_metrics()
-        m = get_media_exposure_metrics()
-        self.assertEqual(m.total, 0)
-        self.assertEqual(m.yt_missing, 0)
-
-    def test_as_dict_contains_all_keys(self):
-        d = get_media_exposure_metrics().as_dict()
-        expected = {
-            "total", "yt_missing", "yt_empty",
-            "news_missing", "news_empty",
-            "omcha_missing", "omcha_empty",
-        }
-        self.assertEqual(set(d), expected)
+def test_axes_are_1_to_5_and_total_stays_in_range():
+    for bd in ALL:
+        assert set(sc.compute_ivs_axes(bd)) == {k for k, _, _ in sc.AXES}
+        assert all(v in (1, 2, 3, 4, 5) for v in sc.compute_ivs_axes(bd).values())
+        low, top = sc.score_range(bd)
+        assert 50 <= low <= sc.total(bd) <= top <= 100
 
 
-class TitleOnlyYoutubeExclusionTest(unittest.TestCase):
-    """#8163 レビュー指摘: _match: "title_only" (#8162 案A) の項目は
-    メディア露出スコア・文言の根拠にしない。title_only しか無い ASIN は
-    youtube.json が空 (0件) なのと同じ扱いにする。"""
-
-    def setUp(self):
-        reset_media_exposure_metrics()
-        self.tmp = tempfile.TemporaryDirectory()
-        self.repo_root = pathlib.Path(self.tmp.name)
-        self.asin_dir = self.repo_root / "data" / "raw" / "per_asin" / "B0TEST00001"
-        self.asin_dir.mkdir(parents=True)
-
-    def tearDown(self):
-        self.tmp.cleanup()
-        reset_media_exposure_metrics()
-
-    def _calc(self):
-        article = {"product": {"brand": "Test", "asin": "B0TEST00001"}}
-        return calculate_score(
-            article, normalize_brand("Test"), asin="B0TEST00001",
-            repo_root=self.repo_root,
-        )
-
-    def test_title_only_only_counts_as_empty_not_present(self):
-        (self.asin_dir / "youtube.json").write_text(json.dumps({"items": [
-            {"url": "u1", "title": "一般語の別商品", "_match": "title_only"},
-            {"url": "u2", "title": "もう一件", "_match": "title_only"},
-            {"url": "u3", "title": "三件目", "_match": "title_only"},
-        ]}), encoding="utf-8")
-        self._calc()
-        m = get_media_exposure_metrics()
-        self.assertEqual(m.yt_empty, 1)
-        self.assertEqual(m.yt_missing, 0)
-
-    def test_title_only_items_do_not_add_media_exposure_points(self):
-        (self.asin_dir / "youtube.json").write_text(json.dumps({"items": [
-            {"url": "u1", "title": "一般語の別商品", "_match": "title_only"},
-            {"url": "u2", "title": "もう一件", "_match": "title_only"},
-            {"url": "u3", "title": "三件目", "_match": "title_only"},
-        ]}), encoding="utf-8")
-        res = self._calc()
-        self.assertEqual(res.breakdown["media_exposure"], 0)
-
-    def test_title_only_items_do_not_produce_youtube_reason_text(self):
-        # rationale[4] = media_exposure の reason (calculate() の並び順)
-        (self.asin_dir / "youtube.json").write_text(json.dumps({"items": [
-            {"url": "u1", "title": "一般語の別商品", "_match": "title_only"},
-        ]}), encoding="utf-8")
-        res = self._calc()
-        self.assertNotIn("YouTube", res.rationale[4])
-
-    def test_confirmed_item_alongside_title_only_still_counts(self):
-        (self.asin_dir / "youtube.json").write_text(json.dumps({"items": [
-            {"url": "u1", "title": "一般語の別商品", "_match": "title_only"},
-            {"url": "u2", "title": "確認済みの動画"},
-        ]}), encoding="utf-8")
-        res = self._calc()
-        self.assertIn("YouTube", res.rationale[4])
-        self.assertEqual(res.breakdown["media_exposure"], 3)  # yt=1 -> 3点
+def test_cutoff_means_verified_maker_and_whole_toy():
+    """一覧に載せる 68 点 (ivs 3.4) は、作り手を確かめられた本体とぴったり同じ集まり。"""
+    for bd in ALL:
+        t = sc.total(bd)
+        whole = bd["maker_level"] == 3 and not bd["part"]
+        assert (t >= sc.TRUSTED_MIN) == whole == sc.is_trusted(bd)
+        assert (round(t / 20, 2) >= sc.TRUSTED_MIN_IVS) == whole
 
 
-class SafetyReasonTest(unittest.TestCase):
-    """navi-brain#291: 点は変えない。理由の文は、安全を確かめたようにも危ないようにも読ませない。
-
-    認証の有無は safety_words.py が言葉で出す (#11926 項目2 の「見つかっていない」はそちらで守る)。
-    """
-
-    def _score(self, product, tier="D"):
-        from brand_normalizer import NormalizedBrand
-        return score_calculator._safety_score(
-            NormalizedBrand(canonical="", tier=tier, region="unknown"), product)
-
-    def test_points_unchanged(self):
-        self.assertEqual(self._score({"certifications": []})[0], 0)
-        self.assertEqual(self._score({})[0], 0)
-        self.assertEqual(self._score({"certifications": ["食品衛生法"]})[0], 1)
-        self.assertEqual(self._score({"certifications": ["ST"]})[0], 2)
-        self.assertEqual(self._score({"certifications": ["ST"]}, tier="A")[0], 10)
-
-    def test_reason_never_claims_safety(self):
-        for product in ({}, {"certifications": []}, {"certifications": ["ST"]}):
-            for tier in "SABCD":
-                reason = self._score(product, tier)[1]
-                self.assertIn("安全性を確かめた点ではありません", reason)
+def test_unknown_maker_never_beats_company_or_verified():
+    for a, b in ((1, 2), (2, 3)):
+        top = max(sc.total(bd) for bd in ALL if bd["maker_level"] == a)
+        bottom = min(sc.total(bd) for bd in ALL if bd["maker_level"] == b and not bd["part"])
+        assert top < bottom
+    assert max(sc.total(bd) for bd in ALL if bd["maker_level"] == 1) == sc.UNVERIFIED_MAX
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_one_more_good_fact_never_lowers_the_score():
+    for bd in ALL:
+        t = sc.total(bd)
+        for k in ("award", "split", "vary", "step"):
+            if not bd[k]:
+                assert sc.total({**bd, k: 1}) >= t, (bd, k)
+        if bd["edu"] < 4:
+            assert sc.total({**bd, "edu": bd["edu"] + 1}) >= t
+        if not bd["part"]:
+            assert sc.total({**bd, "part": 1}) <= t      # 部品は本体より上に出ない
+
+
+def test_breakdown_adds_up_to_the_score():
+    """「点の内訳」の帯: 出発点 + 足した点 = 総合点、総合点 + 残り = 上端。"""
+    for bd in ALL:
+        x = sc.explain(_result(bd))
+        t = sc.total(bd)
+        assert x["base"] + sum(p for _, _, p in x["plus"]) == t, bd
+        assert t + x["rest"] == x["top"], bd
+        assert all(p > 0 for _, _, p in x["plus"])
+        if x["rest"] and x["trusted"]:
+            assert x["more"], bd      # 残りの点があるなら、何が増えれば足すのかを言える
+        assert bool(x["cap"]) == (not x["trusted"])
+
+
+def test_low_reason_only_below_usual():
+    for bd in ALL:
+        r = _result(bd)
+        if sc.is_trusted(bd):
+            assert sc.low_reason(r, 0) == ""
+            if r.total_100 < 84:
+                assert sc.low_reason(r, 84).endswith("ため")
+        else:
+            assert sc.low_reason(r, 0)      # 上限が付く品には、必ず理由が付く
+
+
+def _repo(tmp_path, asin, facts=None, item=None, evidence=None):
+    d = tmp_path / "data" / "raw" / "per_asin" / asin
+    d.mkdir(parents=True)
+    (d / "amazon.json").write_text(json.dumps({"item": item or {}}), encoding="utf-8")
+    (tmp_path / "data" / "maker_evidence.json").write_text(json.dumps(evidence or {}), encoding="utf-8")
+    if facts:
+        play_facts.save(asin, facts, tmp_path)
+    return tmp_path
+
+
+def _brand(tier):
+    return NormalizedBrand(canonical="x", tier=tier, region="JP")
+
+
+def test_calculate_from_files(tmp_path):
+    asin = "B0TEST0001"
+    root = _repo(tmp_path, asin, {"v": 1, "src": "s", "unit": "本体", "single_use": False, "kind": "game",
+                                  "play": {"split": 0, "vary": 1, "step": 1, "end": 0}})
+    art = {"product": {"asin": asin, "name": "ゲーム", "edu_domains": ["math", "math", "unknown"]}}
+    r = sc.calculate(art, _brand("A"), repo_root=root)
+    known = [d for d in ["math"] if d in sc.EDU_LABELS]
+    assert r.breakdown["edu"] == len(known) and r.labels["kind"] == "game"
+    assert r.breakdown["vary"] == r.breakdown["step"] == 1
+    assert r.total_100 == sc.total(r.breakdown) and r.ivs_score == round(r.total_100 / 20, 2)
+    assert sc.calculate(art, _brand("D"), repo_root=root).total_100 <= sc.UNVERIFIED_MAX
+
+
+def test_calculate_without_facts_uses_only_the_name(tmp_path):
+    """記事の PR より先に事実を読めなかった日も、点は出る (書かれていないのと同じ扱い)。"""
+    asin = "B0TEST0002"
+    root = _repo(tmp_path, asin)
+    r = sc.calculate({"product": {"asin": asin, "name": "追加レール 直線レールセット"}}, _brand("A"), repo_root=root)
+    assert r.breakdown["part"] == 1 and not any(r.breakdown[k] for k in ("split", "vary", "step"))
+
+
+def test_price_reviews_and_media_do_not_move_the_score(tmp_path):
+    asin = "B0TEST0003"
+    root = _repo(tmp_path, asin)
+    base = {"product": {"asin": asin, "name": "積み木"}}
+    rich = {"product": {**base["product"], "best_price": 100, "prices": {"amazon": {"price": 100}},
+                        "certifications": ["STマーク"], "review_summary": "最高"},
+            "youtube_embeds": [1, 2], "news": [1], "books": [1]}
+    assert sc.calculate(base, _brand("B"), repo_root=root).total_100 == \
+        sc.calculate(rich, _brand("B"), repo_root=root).total_100
+
+
+@pytest.mark.parametrize("path", ["hugo/layouts/partials/score_minichart.html", "hugo/assets/js/compare.js"])
+def test_axis_names_match_everywhere(path):
+    """軸の名前・キーの正本は score_calculator.AXES。一覧のカードと比較表が同じ名前を使っていること。"""
+    text = (ROOT / path).read_text(encoding="utf-8")
+    for key, icon, label in sc.AXES:
+        assert f'"{label}"' in text and icon in text, label
+        assert re.search(rf"\b(axes|ax)\.{key}\b", text), key
+    assert not re.search(r"\b(axes|ax)\.(education|safety|cost_performance)\b", text)
+
+
+def test_axis_names_in_the_reader_page():
+    text = (ROOT / "hugo/content/about-score.md").read_text(encoding="utf-8")
+    for _, icon, label in sc.AXES:
+        assert f"{icon} {label}" in text
+    for n in (sc.TRUSTED_MIN, sc.UNVERIFIED_MAX):
+        assert str(n) in text
+
+
+def test_quiz_uses_existing_axes():
+    text = (ROOT / "hugo/assets/js/diagnosis_core.js").read_text(encoding="utf-8")
+    used = set(re.findall(r'axis: "(\w+)"', text))
+    assert used and used <= {k for k, _, _ in sc.AXES}
+
+
+def test_committed_evidence_is_readable():
+    ev = maker_evidence.load(ROOT)
+    assert ev["jan_prefixes"] and ev["makers"] and ev["awards"] and ev["store_listed"]
+    assert {e["level"] for e in ev["makers"].values()} <= {1, 2, 3}

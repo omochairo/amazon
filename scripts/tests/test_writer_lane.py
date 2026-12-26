@@ -44,6 +44,7 @@ class FakeWorld:
         self.closed = []
         self.open_titles = []
         self.private_rc = 0
+        self.facts_rc = 0
 
     def __call__(self, argv, input=None, **kw):
         self.calls.append((list(argv), input))
@@ -59,6 +60,14 @@ class FakeWorld:
             return proc()
         if "private_analytics.py" in " ".join(argv):
             return proc(self.private_rc, "", "clone failed")
+        if "play_facts.py" in " ".join(argv):
+            if self.facts_rc == 0 and "--asin" in argv:
+                p = Path("data/raw/per_asin") / argv[-1] / "play_facts.json"
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("{}", encoding="utf-8")
+            return proc(self.facts_rc, "", "AI が応答しません")
+        if "maker_evidence.py" in " ".join(argv):
+            return proc()
         raise AssertionError(f"unexpected command {argv}")
 
     def gh(self, a, input_text):
@@ -662,6 +671,27 @@ class StatusWorld(FakeWorld):
         if a[:2] == ["pr", "close"]:
             return proc(0)
         return super().gh(a, input_text)
+
+
+def _facts_calls(lane):
+    return [c for c, _ in lane.world.calls if "play_facts.py" in " ".join(c)]
+
+
+def test_article_pr_carries_the_score_facts(lane):
+    """navi-brain#293: 点に使う事実を、記事と同じコミットに入れる。"""
+    assert lane.run(Writer([wresult(article(A1))]), "--max-articles", "1") == 0
+    adds = [c for c, _ in lane.world.calls if c[:2] == ["git", "add"]]
+    assert adds[0][3:] == [f"data/articles/{TODAY}-{A1}.json", f"data/raw/per_asin/{A1}/play_facts.json"]
+    assert _facts_calls(lane)[0][-2:] == ["--asin", A1]
+
+
+def test_article_pr_is_not_blocked_by_the_fact_reader(lane):
+    """読めなかった回は記事だけで PR を出し、残りの記事では AI を呼ばない。"""
+    lane.world.facts_rc = 1
+    assert lane.run(Writer([wresult(article(A1)), wresult(article(A2))]), "--max-articles", "2") == 0
+    assert len(events(lane, "pr")) == 2 and len(_facts_calls(lane)) == 1
+    adds = [c for c, _ in lane.world.calls if c[:2] == ["git", "add"]]
+    assert adds[0][3:] == [f"data/articles/{TODAY}-{A1}.json"]
 
 
 def test_publish_status_merges_marks_and_replaces_old_pr(tmp_path, monkeypatch):
