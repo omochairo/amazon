@@ -28,6 +28,7 @@ import urllib.error
 import urllib.request
 import zlib
 from dataclasses import dataclass
+from html.parser import HTMLParser
 
 _UA = (
     "Mozilla/5.0 (compatible; omochairo-source-check/1.0; "
@@ -61,6 +62,7 @@ class Page:
     text: str = ""       # タグを剥がした本文 (ok のときだけ)
     reason: str = ""     # unknown / dead の理由 (例外名など)
     shop: bool = False   # 通販・卸の商品ページらしい (looks_like_shop。ok のときだけ)
+    blocks: tuple = ()   # 段落ごとの本文 (text_blocks。書き手の材料の切り出し用。ok のときだけ)
 
 
 # 通販・卸の商品ページらしさ (navi-brain#170 E1)。ホストの一覧 (score_per_asin_info の
@@ -120,6 +122,222 @@ def html_to_text(raw: str) -> str:
     return _WS_RE.sub(" ", CTRL_RE.sub(" ", html.unescape(text))).strip()
 
 
+# ---------------------------------------------------------------- 書き手の材料 (段落の切り出し)
+# excerpt() の 140 字は「その商品のページか」を確かめるためのもので、書き手の材料には短すぎる
+# (navi-brain#287)。こちらは HTML の段落を保ったまま読み、商品名・型番のある段落から続きを取る。
+_BLOCK_TAGS = {
+    "p", "div", "li", "ul", "ol", "dl", "dt", "dd", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "td",
+    "th", "table", "section", "article", "blockquote", "figure", "figcaption", "main", "body", "title",
+}
+# 中身ごと読まないタグ。form は入れない (ページ全体を form で囲むサイトがある)
+_SKIP_TAGS = {"script", "style", "noscript", "template", "nav", "footer", "aside", "select",
+              "button", "svg", "iframe", "title"}
+_MAX_LINK_SHARE = 0.5
+
+
+class _BlockParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.skip, self.buf, self.out = [], [], []
+        self.in_link = False
+        self.link_chars = self.level = 0
+
+    def flush(self):
+        text = _WS_RE.sub(" ", CTRL_RE.sub(" ", "".join(self.buf))).strip()
+        # 大半がリンクの段落はメニュー・関連記事の一覧。見出しは話の切れ目なのでリンクでも残す
+        if text and (self.level or self.link_chars <= len(text) * _MAX_LINK_SHARE):
+            self.out.append((text, self.level))
+        self.buf, self.link_chars = [], 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _SKIP_TAGS:
+            if not self.skip:
+                self.flush()
+            self.skip.append(tag)
+        if self.skip:  # 読み飛ばす中の閉じ忘れが本文に漏れないようにする
+            return
+        if tag == "a":
+            self.in_link = True
+        elif tag == "br":
+            self.buf.append(" ")
+        elif tag in _BLOCK_TAGS:
+            self.flush()
+            if len(tag) == 2 and tag[0] == "h" and tag[1].isdigit():
+                self.level = int(tag[1])
+
+    def handle_endtag(self, tag):
+        if self.skip:
+            if tag in self.skip:
+                while self.skip.pop() != tag:
+                    pass
+            return
+        if tag == "a":
+            self.in_link = False
+        elif tag in _BLOCK_TAGS:
+            self.flush()
+            if len(tag) == 2 and tag[0] == "h" and tag[1].isdigit():
+                self.level = 0
+
+    def handle_data(self, data):
+        if self.skip:
+            return
+        self.buf.append(data)
+        if self.in_link:
+            self.link_chars += len(data.strip())
+
+
+def text_blocks(raw_html: str) -> tuple:
+    """HTML を (段落の文, 見出しの深さ。見出しでなければ 0) の並びにする。メニュー類は落とす。"""
+    parser = _BlockParser()
+    try:
+        parser.feed(raw_html or "")
+        parser.close()
+        parser.flush()
+    except Exception:  # noqa: BLE001 — 壊れた HTML は材料無し (抜粋は別の経路で作る)
+        return ()
+    return _join_wrapped(parser.out)
+
+
+# 公式ページは 1 文を行ごとの <p> に折り返すことがある。ひらがな・読点で終わる段落は次とつなぐ
+_WRAPPED_RE = re.compile(r"(?<!です)(?<!ます)[ぁ-ん、]$")
+
+
+def _join_wrapped(blocks: list) -> tuple:
+    out: list = []
+    for text, level in blocks:
+        if (out and not level and not out[-1][1] and len(out[-1][0]) >= 10 and _WRAPPED_RE.search(out[-1][0])
+                and not _STOP_RE.search(out[-1][0])):
+            out[-1] = (out[-1][0] + text, 0)
+        else:
+            out.append((text, level))
+    return tuple(out)
+
+
+# ここから後ろは別の記事・別の商品の一覧
+_STOP_RE = re.compile(
+    r"関連(?:記事|商品|情報|サイト)|あわせて読みたい|合わせて読みたい|こちらもおすすめ|人気(?:記事|コンテンツ|商品)|"
+    r"最近の(?:投稿|記事|チェック)|この記事を書いた|ランキング|他の.{0,12}(?:商品|記事)|コメントを(?:残す|書く)|"
+    r"Related (?:Products|Posts|Articles)|Trend Ranking|Popular Items|You (?:may|might) also|Customers also", re.IGNORECASE)
+# 商品の話でない文 (注意書き・権利表記・サイトや店の案内)。取扱説明書の注意を増やさない
+_NOISE_RE = re.compile(
+    r"^[※＊*]|©|All Rights Reserved|Copyright|登録商標|アフィリエイト|Cookie|クッキー|プライバシー|利用規約|"
+    r"誤飲|窒息|おやめください|しないでください|ご注意ください|JavaScript|ご同意|任意のサービス|ウェブサイトの(?:安全|安定)|"
+    r"価格比較|ホーム\s?[>＞]|クリップ|この記事はどうだった", re.IGNORECASE)
+# 値段・在庫・通販の文。値段は凍った数字になるので材料にしない (出典の抜き出しは仕様と中身だけ)
+_COMMERCE_RE = re.compile(
+    r"[¥￥$€£]\s?\d|\d\s?円|送料|返品|お支払|代金引換|当店|ご注文|発送|在庫|クーポン|ポイント\d|お届け|"
+    r"ラッピング|抽選|予約受付|税込|買い物かご|会員|店頭|お問い合わせ|お気軽に|定休|pricing|worth|valued|forecast|retail price|market reading|shipping|deliver(?:y|ies)", re.IGNORECASE)
+_SENTENCE_RE = re.compile(r".+?(?:[。！？]+[」』）)]*|[.!?](?=\s|$)|$)")
+_SENTENCE_END_RE = re.compile(r"[。！？]|[.!?](?:\s|$)")
+# 型番 (AOTP-49・BX-55)。同じ頭で番号が違うものは同じシリーズの別の商品
+_CODE_RE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]{2,6})-?(\d{2,5})(?![0-9])")
+_SETNO_RE = re.compile(r"(?<![0-9,.¥￥$])(\d{5})(?![0-9,.]|\s?円)")
+_MATERIAL_MIN_BLOCK = 12  # 公式ページは 1 行ずつの <p> で文を折り返すことがある
+_MATERIAL_MAX_GAP = 6  # 文でない段落 (表・一覧) がこれだけ続いたら話の切れ目
+_MATERIAL_REACH = 15  # 商品名の段落からこれだけ読んでも文が無ければ、その起点は使わない
+_YEAR_TOKEN_RE = re.compile(r"(?:19|20)\d{2}年?")
+
+
+def _has(token: str, text: str) -> bool:
+    """段落に語があるか。英数字の型番は境界を見る (SS-12 は SS-120 に当てない)。"""
+    if token.isascii():
+        return bool(re.search(r"(?<![A-Za-z0-9])" + re.escape(token) + r"(?![A-Za-z0-9])", text, re.IGNORECASE))
+    return token in text
+
+
+def _other_model(text: str, tokens: list[str]) -> bool:
+    """この商品の型番が無く、同じ形の別の型番がある段落か。"""
+    codes = [t for t in tokens if any(c.isdigit() for c in t) and not _YEAR_TOKEN_RE.fullmatch(t)]
+    if any(_has(t, text) for t in codes):
+        return False
+    for t in codes:
+        m = _CODE_RE.fullmatch(t)
+        if m and any(x.group(1).upper() == m.group(1).upper() for x in _CODE_RE.finditer(text)):
+            return True
+        if t.isdigit() and len(t) == 5 and _SETNO_RE.search(text):
+            return True
+    return False
+
+
+def _sentences(text: str) -> list[tuple[str, str]]:
+    """段落を (文, 重複を見る鍵) にする。文でない段落・注意書き・通販の文は落とす。"""
+    if len(text) < _MATERIAL_MIN_BLOCK or not _SENTENCE_END_RE.search(text):
+        return []
+    out = []
+    for m in _SENTENCE_RE.finditer(text):
+        sentence = m.group(0).strip()
+        # 「...」で終わるのは一覧の切れ端
+        if (len(sentence) < 8 or sentence.endswith(("...", "…"))
+                or _NOISE_RE.search(sentence) or _COMMERCE_RE.search(sentence)):
+            continue
+        out.append((sentence, re.sub(r"\s+", "", sentence)))
+    return out
+
+
+def material(blocks, tokens: list[str], anchors, limit: int, seen: set | None = None) -> str:
+    """段落の並びから、この商品の話の部分を limit 字まで取り出す。無ければ ""。
+
+    anchors は商品に固有の語 (型番・固有の名前)。それが出る段落から下を読み、別の商品の型番・
+    固有の語の無い見出し・関連記事の一覧で止める。seen は取り終えた文で、同じ文 (公式説明の
+    転載・一覧の繰り返し) は 2 回渡さない。
+    """
+    blocks = list(blocks or ())
+    anchors = [a for a in anchors or () if a]
+    # 「AOTP」のように別の固有の語の一部でしかない語は、同じシリーズの別の商品にも当たる
+    anchors = [a for a in anchors if not any(a != b and a in b for b in anchors)]
+    if not anchors or limit < _MATERIAL_MIN_BLOCK:
+        return ""
+    seen = set() if seen is None else seen
+
+    def walk(start):
+        got, gap = [], 0
+        top = blocks[start][1]
+        for i in range(start, len(blocks)):
+            text, level = blocks[i]
+            named = any(_has(a, text) for a in anchors)
+            if i > start:
+                if not got and i - start >= _MATERIAL_REACH:
+                    break
+                if len(text) < 60 and _STOP_RE.search(text):
+                    break
+                # 別の型番の見出しは、まだ文を取れていなくてもそこで終わる
+                if level and not named and (_other_model(text, tokens) or (got and level <= max(top, 3))):
+                    break
+            if _other_model(text, tokens):
+                break
+            sentences = [] if level else _sentences(text)  # 見出しは切れ目で、材料にはしない
+            if not sentences:
+                gap += 1
+                if got and gap >= _MATERIAL_MAX_GAP:
+                    break
+                continue
+            gap = 0
+            got.extend((i, n, sentence, key, named) for n, (sentence, key) in enumerate(sentences))
+            if sum(len(g[2]) for g in got) >= limit:
+                break
+        return got
+
+    starts = [i for i, (t, _) in enumerate(blocks) if any(_has(a, t) for a in anchors)]
+    candidates = [walk(i) for i in starts[:_MAX_OCCURRENCES]]
+
+    def score(got):
+        chars = sum(len(g[2]) for g in got)
+        return (min(chars, limit) + 100 * sum(1 for g in got if g[4] and g[1] == 0), -got[0][0])
+
+    picked, keys, size = [], set(), 0
+    for got in sorted((c for c in candidates if c), key=score, reverse=True):
+        for i, n, sentence, key, _ in got:
+            if key in seen or key in keys:
+                continue
+            if size + len(sentence) > limit:
+                break  # 長い文を飛ばして後ろの短い文だけ拾うと意味が変わる
+            keys.add(key)
+            picked.append((i, n, sentence))
+            size += len(sentence) + 1
+    seen.update(keys)
+    return " ".join(g[2] for g in sorted(picked))
+
+
 def classify_exception(exc: BaseException) -> str:
     """取得の例外を dead / unknown に分ける。DNS で引けないときだけ dead。"""
     reason = getattr(exc, "reason", None)
@@ -166,7 +384,7 @@ def fetch_page(url: str, timeout: float = 8.0) -> Page:
                 raw = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(raw)
             body = _decode(raw, r.headers.get_content_charset())
             text = html_to_text(body)
-            return Page("ok", code, text, shop=looks_like_shop(body, text))
+            return Page("ok", code, text, shop=looks_like_shop(body, text), blocks=text_blocks(body))
     except urllib.error.HTTPError as e:
         return Page("dead" if e.code in DEAD_HTTP else "unknown", e.code)
     except Exception as e:  # noqa: BLE001 — 取得の失敗はすべて状態に倒す
