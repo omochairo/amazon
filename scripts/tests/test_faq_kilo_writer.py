@@ -32,6 +32,13 @@ class CleanTextTest(unittest.TestCase):
     def test_rejects_numbers_not_in_the_article(self):
         self.assertFalse(kw.is_clean_text("5歳から遊べます", SOURCE))
 
+    def test_kanji_counts_match_digits(self):
+        self.assertTrue(kw.is_clean_text("2人で3つの遊び", "二人で遊べて、遊び方は三つです"))
+        self.assertFalse(kw.is_clean_text("4人で遊べます", "十四人の仲間"))
+
+    def test_part_of_an_article_word_is_not_enough(self):
+        self.assertFalse(kw.is_clean_text("play する", "playset です"))
+
     def test_rejects_foreign_characters(self):
         for text in ("这个玩具", "장난감です", "игрушкаです"):
             self.assertFalse(kw.is_clean_text(text, SOURCE), text)
@@ -61,7 +68,7 @@ class _Stream:
 
     def raise_for_status(self):
         if self.status_code >= 400:
-            raise requests.HTTPError(f"status {self.status_code}")
+            raise requests.HTTPError(f"status {self.status_code}", response=self)
 
     def iter_content(self, chunk_size=None):
         return iter(self._chunks)
@@ -96,9 +103,15 @@ class AskKiloTest(unittest.TestCase):
         self.assertEqual(self._ask([requests.ConnectionError("x"), _kilo({"a": 1})]), {"a": 1})
 
     def test_gives_up(self):
-        for bad in (_Stream({}, status=429), _kilo(""), _kilo("cut {\"a\": 1}", finish="length"), _kilo("[1]"), _Stream({})):
+        for bad in (_Stream({}, status=500), _kilo(""), _kilo("cut {\"a\": 1}", finish="length"), _kilo("[1]"), _Stream({})):
             with self.assertRaises(kw.KiloError):
                 self._ask([bad, bad])
+
+    def test_does_not_retry_when_refused(self):
+        s = _KiloSession([_Stream({}, status=429)])
+        with self.assertRaises(kw.KiloError):
+            kw.ask_kilo("p", s, sleeper=lambda _: None)
+        self.assertEqual(len(s.prompts), 1)
 
     def test_total_time_is_limited_even_if_bytes_keep_coming(self):
         now = iter(range(0, 100000, 100))
@@ -201,6 +214,18 @@ class RunWithKiloTest(unittest.TestCase):
         bad = _kilo({"faq": [{"question": "遊び方は simultaneous？", "answer": "みんなで simultaneous に遊べるのでとても楽しいです。"}]})
         s = self._run(_KiloSession([bad, bad]), _Gemma())
         self.assertEqual(s["writers"], {"gemma": 1})
+
+    def test_draft_without_faq_goes_straight_to_gemma(self):
+        self._article("AAAAAAAAAA")
+        gemma = _Gemma()
+        s = self._run(_KiloSession([_kilo({"faq": None})]), gemma)
+        self.assertEqual((s["writers"], gemma.reviews, gemma.writes), ({"gemma": 1}, 0, 1))
+
+    def test_unclean_meta_is_not_written(self):
+        self._article("AAAAAAAAAA")
+        r = {"faq": _qa(3), "meta_description": "い" * 90 + " simultaneous"}
+        self._run(_KiloSession([_kilo(r), _kilo(r)]), _Gemma())
+        self.assertNotIn("meta_description_optimized", self._sidecar())
 
     def test_time_budget_hands_the_rest_to_gemma(self):
         self._article("AAAAAAAAAA")

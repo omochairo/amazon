@@ -95,9 +95,10 @@ _MAX_EXTRA_RETRIES = 2  # 初回 + 2 リトライ = 最大 3 回試行
 _RETRY_SLEEP_SECONDS = 2.0
 
 # Kilo を使う時間の上限。26-faq-seo-lane は job timeout 45 分で、内部リンク作り (約 2 分) が後に続く。
-# これを過ぎたら残りの記事は gemma (1 本 約 20 秒) で作る。途中の 1 本が最悪まで延びても
-# 20 分 + 約 14 分 (Kilo 4 回 x 150 秒 + gemma の感想) + 残り 14 本 x 20 秒 で収まる。
-KILO_BUDGET_SECONDS = 1200.0
+# ふだんは 1 本 約 50 秒 (2026-12-26 の実測)。これを過ぎたら残りの記事は gemma (1 本 約 20 秒) で作る。
+# 期限の直前に始めた 1 本が最悪まで延びても、15 分 + 約 17 分 (Kilo 4 回 x 約 210 秒 + gemma の感想)
+# + 残り 14 本 x 20 秒 = 約 37 分。
+KILO_BUDGET_SECONDS = 900.0
 KILO_MAX_CONSECUTIVE_FAILURES = 2
 
 # --------------------------------------------------------------------------
@@ -460,12 +461,18 @@ def call_kilo_faq_seo(
     """
     base = build_generation_prompt(article_text, public_queries, existing_faq)
     # 既存 FAQ は build_judge_text が文字数の上限で切ることがあるので、別に足す
-    source = "\n".join([article_text, *public_queries, json.dumps(existing_faq, ensure_ascii=False)])
+    source = "\n".join([article_text, *public_queries] + [
+        str(item.get(key) or "") for item in existing_faq if isinstance(item, dict) for key in ("question", "answer")
+    ])
 
     def accept(parsed: dict[str, Any]) -> dict[str, Any] | None:
         raw = parsed.get("faq")
-        faq = faq_kilo_writer.clean_faq(validate_faq(raw), source)
+        if not isinstance(raw, list):
+            return None
+        # 落とした分を後ろの問いで補えるよう、6 問で切るのは最後
+        faq = faq_kilo_writer.clean_faq(validate_faq(raw, max_items=len(raw)), source)
         faq, _ = official_howto.filter_howto_faq(faq, official_howto.load(asin))
+        faq = faq[:MAX_FAQ_ITEMS]
         if len(faq) < faq_kilo_writer.MIN_FAQ_ITEMS:
             return None
         meta = validate_meta_description(parsed.get("meta_description"))
@@ -644,7 +651,7 @@ def main() -> int:
     ap.add_argument("--num-ctx", type=int,
                      default=int(os.environ.get("OLLAMA_NUM_CTX", DEFAULT_NUM_CTX)),
                      help="amazon-navi-brain#39 Step 0-c: ollama num_ctx (未設定時は超過分を無言で切り詰める罠がある)")
-    ap.add_argument("--writer", choices=("kilo", "gemma"), default=os.environ.get("FAQ_WRITER", "kilo"),
+    ap.add_argument("--writer", choices=("kilo", "gemma"), default=os.environ.get("FAQ_WRITER") or "kilo",
                     help="FAQ の書き手。kilo は失敗した記事を gemma で作る")
     args = ap.parse_args()
 

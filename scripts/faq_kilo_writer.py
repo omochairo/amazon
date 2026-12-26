@@ -35,10 +35,12 @@ KILO_MAX_BYTES = 1_000_000
 
 # 検査で減った結果がこれ未満なら、その案は使わない
 MIN_FAQ_ITEMS = 3
+MAX_REVIEW_ITEMS = 8
+MAX_REVIEW_CHARS = 3000
 
 EXTRA_RULES = """
 追加の指示:
-- 取扱説明書の注意の写しや、どの商品にも当てはまる一般論は書かないでください。注意は、この商品ならではで、買うかどうかの判断が変わるものだけにしてください。
+- 取扱説明書の注意の写しや、どの商品にも当てはまる一般論は書かないでください。注意は、この商品ならではで、買うかどうかの判断が変わるものだけにし、「注意点は？」という質問は作らないでください。
 - 本文にある具体的な話 (遊ぶ場面・似た商品との違い・大きさや中身) を優先してください。
 - 自然な日本語だけで書いてください。本文に無い英単語や数字を入れないでください。
 """
@@ -88,6 +90,7 @@ class KiloError(Exception):
 
 _LATIN_RE = re.compile(r"[a-z]{3,}")
 _NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
+_KANJI_COUNT_RE = re.compile(r"(?<![一二三四五六七八九十百千])([一二三四五六七八九])(?=[人つ個種台本枚色回歳才])")
 _MARKUP_RE = re.compile(r"https?://|www\.|[<>`{}\\]")
 _OK_SYMBOLS = frozenset("～－–—㎝㎜髙")  # JIS の表に無いが、日本語の文でふつうに使う記号
 _WARNING_QUESTION_RE = re.compile(r"注意(?:点|事項|すべき|する|は)|気をつけ")
@@ -98,7 +101,10 @@ def _norm(text: str) -> str:
 
 
 def _numbers(text: str) -> set[str]:
-    return set(_NUMBER_RE.findall(re.sub(r"(?<=\d),(?=\d)", "", _norm(text))))
+    """数字の集合。桁区切りのカンマは外し、「二人」「三つ」は 2・3 とみなす。"""
+    t = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", _norm(text))
+    kanji = {str("一二三四五六七八九".index(k) + 1) for k in _KANJI_COUNT_RE.findall(t)}
+    return set(_NUMBER_RE.findall(t)) | kanji
 
 
 def _is_japanese_char(ch: str) -> bool:
@@ -117,7 +123,7 @@ def is_clean_text(text: str, source: str) -> bool:
     t, src = _norm(text), _norm(source)
     if _MARKUP_RE.search(t):
         return False
-    if any(word not in src for word in _LATIN_RE.findall(t)):
+    if set(_LATIN_RE.findall(t)) - set(_LATIN_RE.findall(src)):
         return False
     if _numbers(text) - _numbers(source) - {"1"}:  # 「1 つ」「1 人」は数え方なので見ない
         return False
@@ -197,6 +203,9 @@ def ask_kilo(
             return parse_json_object(_post_once(prompt, session, clock))
         except (requests.RequestException, KiloError, ValueError) as e:
             last = e
+            status = getattr(getattr(e, "response", None), "status_code", None)
+            if status is not None and 400 <= status < 500:
+                break  # 上限 (429) や受付拒否は、すぐ聞き直しても同じ
             logger.warning("kilo call failed (attempt %d/%d): %s", attempt, KILO_ATTEMPTS, e)
             if attempt < KILO_ATTEMPTS:
                 sleeper(KILO_RETRY_SLEEP)
@@ -223,10 +232,13 @@ def write_with_reader(
     """
     prompt = base_prompt + EXTRA_RULES
     raw_draft = ask(prompt)
+    if not isinstance(raw_draft.get("faq"), list) or not raw_draft["faq"]:
+        raise KiloError("no FAQ in the draft")
     draft = accept(raw_draft)
 
     revised = None
-    faq_text = json.dumps(raw_draft.get("faq"), ensure_ascii=False)
+    # 検査で落ちたものも、直せば使えるので読者に見せる。長すぎる案は切る (gemma は入り切らない分を黙って捨てる)
+    faq_text = json.dumps(raw_draft["faq"][:MAX_REVIEW_ITEMS], ensure_ascii=False)[:MAX_REVIEW_CHARS]
     try:
         comments = review(REVIEW_PROMPT_TEMPLATE.format(
             article_text=article_text,
