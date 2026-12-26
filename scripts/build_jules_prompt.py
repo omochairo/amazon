@@ -689,6 +689,7 @@ def source_candidates(asin, no_web=False):
     third = third[:8]
     news = set()
     first_party = set()
+    extra = set()
     if no_web:
         try:
             posts = list(sc.first_party_posts(asin))[:3]
@@ -710,12 +711,19 @@ def source_candidates(asin, no_web=False):
                 third.append((u, ("ニュース: " + t) if t else "ニュース"))
                 news.add(u)
                 listed_third.add(u)
+        # 記事レーンが別の検索で見つけ、事前チェックを通った URL (extra_source_search)。抜粋を
+        # 取る数の上限で切られないよう先頭に置く。環境変数が無ければ空 (今までどおり)
+        import extra_source_search
+        found = [(u, t) for u, t in extra_source_search.saved_sources(asin)
+                 if u not in listed_third and sc.host_kind(urlparse(u).netloc, u) == "third_party"]
+        extra.update(u for u, _ in found)
+        third = found + third
     # navi-brain#92: 書き直しでは、前の記事が見つけた非販売の出典も材料になる。
     # 前の記事は「本文から参照していない」だけで非販売を 2 サイト以上持っていることが多い
     listed = {u for u, _ in third} | dead  # リンク切れは前の記事の出典としても出さない
     prior = [u for u in sc.prior_article_urls(asin) if u not in listed][:8]
     return {"mall": mall, "third": third, "prior": prior, "dead": dead, "news": news,
-            "first_party": first_party, "asin": asin}
+            "first_party": first_party, "extra": extra, "asin": asin}
 
 
 _NEWS_MAX = 3  # ニュースの候補は 1 商品 3 件まで (抜粋の取得は合計 _EXCERPT_MAX_URLS 件で切る)
@@ -815,6 +823,24 @@ def _needs_rare_word(candidates, url):
     return url not in (candidates.get("first_party") or ())
 
 
+def _lacks_model_number(candidates, url, hits):
+    """別の検索で見つけた候補 (extra) で、商品名に型番があるのに本文に型番も JAN も無いか。
+
+    検索し直して見つかるページは、同じシリーズの別の商品やブランドの商品一覧が多い。商品名の語は
+    そこにも出るので、型番のある商品は型番か JAN が本文にあるページだけにする。事前収集の候補・
+    前の記事の出典には求めない (今までの合否を変えない)。
+    """
+    if url not in (candidates.get("extra") or ()):
+        return False
+    import source_pages
+    try:
+        title = _amazon_item(candidates.get("asin")).get("title") or ""
+    except (SystemExit, OSError, ValueError):
+        return False
+    return (any(_is_model_number(t) for t in source_pages.identity_tokens(title))
+            and not any(_is_model_number(h) for h in hits or []))
+
+
 def excerpt_targets(candidates):
     """抜粋を取りに行く URL (候補の順。_fetch_excerpts が先頭 _EXCERPT_MAX_URLS 件で切る)。"""
     return list(dict.fromkeys([u for u, _ in candidates["third"]] + list(candidates["prior"])))
@@ -848,6 +874,8 @@ def citable_urls(candidates, excerpts):
             continue
         if status == "ok" and snip and source_pages.strong_match(hits) and identifies_product(hits):
             if _needs_rare_word(candidates, url) and not _rare_word_hit(candidates.get("asin"), hits):
+                continue
+            if _lacks_model_number(candidates, url, hits):
                 continue
             out.append(url)
     return out
@@ -946,7 +974,7 @@ def _sources_note(asin, fetch_excerpts=False, fetch=None, no_web=False, excerpts
         res = excerpts.get(url) if excerpts else None
         if (no_web and extra and not _trial_book(asin) and _needs_rare_word(cand, url) and res and res[0] == "ok" and res[1]
                 and _strong(res[2]) and identifies_product(res[2])
-                and not _rare_word_hit(asin, res[2])):
+                and (not _rare_word_hit(asin, res[2]) or _lacks_model_number(cand, url, res[2]))):
             # citable_urls と同じ判定。本文に商品に固有の語が無いもの
             extra = ("     参考 (本文にこの商品に固有の名前・型番が無い。同じブランド・シリーズの別の商品や"
                      f"一覧のページの可能性が高いので、出典にしない): {res[1]}")
@@ -1068,12 +1096,8 @@ _SOURCES_RULES_END = "【品質ゲートで機械検査される項目】"
 # 非接続用の段落は「まず検索・URL 閲覧で裏取りを」と指示しているので、そのまま渡すと
 # 書き手は使えない道具を探し、プロンプトに無い URL を足しうる (11-14 の試験で 404 / 403 の URL が入った)。
 _SOURCES_RULES_NO_WEB = """【sources のルール (Web を使えない書き手向け・必読)】
-- あなたは Web 検索・URL 閲覧を使えません。使えるのは本プロンプトの中身だけです。
-- 非販売 (第三者) の出典は、上の【sources の組み立て】で「抜粋」が付いた候補からだけ選び、notes と本文は抜粋に書かれている範囲で書く。抜粋に無いことは書かない。
-- 「参考」「開けなかった」「リンク切れ」の候補と、本プロンプトに無い URL は sources に載せない (システムが検査し、載っていたら記事は公開されない)。
+- あなたは Web 検索・URL 閲覧を使えません。出典の選び方と必要なサイト数は、上の【sources の組み立て】が正です。
 - 同梱の per_asin の news.json / books.json / youtube.json の URL は、記事の news / books / youtube_embeds 欄にだけ使ってよい。sources には載せない。
-- 販売ページ (Amazon / 楽天 / Yahoo の対象商品ページ) は価格・仕様の出典にしてよい。ただし非販売の 2 サイトの代わりにはならない (上の【sources の組み立て】)。
-- **claims / review_signals の supporting_source_ids から参照された非販売の出典が、別々のサイトで 2 件以上必須** (品質ゲートで機械検査されます。合計件数の下限は無いので、参照しない出典で件数を埋めない)。
 
 """
 
@@ -1208,12 +1232,57 @@ def _picture_book_note(amazon_item):
     )
 
 
-def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None, page_blocks=None):
+PHOTOS_MARK = "【商品写真】"
+
+
+def _photos_note(photos):
+    """書き手に商品写真を直接見せるときの注記 (navi-brain#287)。photos は渡す枚数。0 なら空文字。"""
+    if not photos:
+        return ""
+    return f"""{PHOTOS_MARK} 商品ページに載っている写真 {photos} 枚 (ファイルの場所は呼び出しの指示にある)
+- 書き始める前に全部開いて見る。写真で見えることは商品データと同じ材料で、「抜粋に無いことは書かない」の例外として書いてよい。
+- 拾うもの: 子どもがどの部品をどう使っているか・部品の形と色・同梱品・印刷された説明。文字の材料に無い**この商品だけのしかけ**が見つかったら、`why_this_product` か `daily_use` で具体的に書く。
+- **写っていることだけを書く。** 写っていない動き・音・手ざわり・手順、子どもの気持ちを補わない。はっきり見えないもの・写真どうしで違うものは書かない。
+- **数・色・開閉などの状態は、書く前に写真で確かめ直す。** 部品ごとに別々に数える (ピースの色数を、かぎの色数として書かない)。
+- 小物・背景・別売りかもしれない物を同梱品と書かない。写っていない付属品 (収納トレー・袋など) を足さない。写っている人の見た目に触れない。印刷された効果の宣伝 (「脳の発達を促す」など) は写さない。
+- 「写真では」のように写真の説明をしない。写真で見つけた部品の注意点は、記事全体で 1 回だけ書く。
+- 写真の事実を `claims` に入れるときは、Amazon の商品ページを出典にする (非販売の出典には数えない)。認証マークは §6.4.2 に従い、写真だけでは申告しない。"""
+
+
+def _agents_sections(text, numbers):
+    """AGENTS.md から「## N.」の節だけを抜き出す。見出しが見つからなければ全文を返す。"""
+    out = []
+    for n in numbers:
+        m = re.search(rf"(?ms)^## {re.escape(n)}\. .*?(?=^## |\Z)", text)
+        if not m:
+            print(f"warning: AGENTS.md section {n} not found, using full text", file=sys.stderr)
+            return text
+        out.append(m.group(0).strip())
+    return "\n\n".join(out)
+
+
+_OUTPUT_RULES_REPOLESS = """このセッションはリポジトリ非接続 (repoless) です。必要な入力データは本プロンプト末尾に全て同梱しています。
+
+【最重要・成果物ルール (リポジトリ規定の置き換え)】
+- 後述の「業務規定 (AGENTS.md)」の §1 リポジトリ保護ルール・§2 入力データ・§5 提出フローは、リポジトリ非接続のため以下で置き換えます:
+  - 成果物はワークスペース直下に data/articles/{today}-{asin}.json の 1 ファイルのみ作成する
+  - git 操作・PR 作成・ブランチ作成・検証スクリプト実行は不要 (システム側で実施する)
+  - 入力データはファイルシステムではなく本プロンプト同梱の「入力データ」セクションを使う
+- 一時ファイルを作った場合は完了前に必ず削除し、最終的なファイル追加が上記 1 ファイルだけになるようにすること"""
+_OUTPUT_RULES_NO_WEB = """必要な入力データは本プロンプト末尾に全て同梱しています。
+
+【成果物】
+- 記事 JSON 1 つを、応答の ```json ブロック 1 個で出す。ファイル作成・git 操作・検証スクリプトの実行はしない (システム側で行う)"""
+
+
+def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None, page_blocks=None, photos=0):
     """自己完結のプロンプトを返す。
 
     no_web=True は navi-brain#170 の記事レーン用: 出典の注記を抜粋付き・Web 無しの文面にし、
     【sources のルール】段落を差し替える。excerpts は事前確認で取得した抜粋 (渡さなければ取得する)。
     no_web=False の出力は従来と同じ。
+    no_web では、書き手に実行できない規定 (リポジトリ操作・CI・提出フロー) と重複するデータを
+    渡さない (navi-brain#287)。photos は書き手に直接見せる商品写真の枚数。
     """
     today = today or datetime.now(JST).strftime("%Y-%m-%d")
     today_iso = f"{today}T10:00:00+09:00"
@@ -1237,6 +1306,9 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None, page
         if base == "competitors.json" and _trial_book(asin) and isinstance(data, dict):
             # 候補は値段が近いだけのおもちゃ。渡すと「絵本か歯固めか」の選び分けを書く (navi-brain#278)
             data = {**data, "competitors": []}
+        if no_web and base == "amazon.json" and isinstance(data, dict) and data.get("item") == amazon_item \
+                and set(data) <= {"asin", "fetched_at", "item"}:
+            continue  # 上の「amazon.json (対象 ASIN エントリ)」と同じ中身
         per_asin[base] = data
 
     info_note = _info_note(asin)
@@ -1260,15 +1332,18 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None, page
             print(f"warning: sources note failed: {e}", file=sys.stderr)
             sources_note = ""
 
-    prompt = f"""あなたは知育玩具メディア「おもちゃいろ」の記事生成エージェントです。
-このセッションはリポジトリ非接続 (repoless) です。必要な入力データは本プロンプト末尾に全て同梱しています。
+    if no_web:
+        output_rules = _OUTPUT_RULES_NO_WEB
+        # §0 文体だけ渡す。§1・2・4・5 はリポジトリの操作と CI の話、§3.5 はテンプレート §4 と同じ。
+        # §3 の点数の目安は、サイトの点数を示せなかったときだけ要る
+        agents_title = "業務規定 (AGENTS.md の抜粋)"
+        agents = _agents_sections(_read("AGENTS.md"), ["0"] if score_note else ["0", "3"])
+    else:
+        output_rules = _OUTPUT_RULES_REPOLESS.format(today=today, asin=asin)
+        agents_title, agents = "業務規定 (AGENTS.md 全文)", _read("AGENTS.md")
 
-【最重要・成果物ルール (リポジトリ規定の置き換え)】
-- 後述の「業務規定 (AGENTS.md)」の §1 リポジトリ保護ルール・§2 入力データ・§5 提出フローは、リポジトリ非接続のため以下で置き換えます:
-  - 成果物はワークスペース直下に data/articles/{today}-{asin}.json の 1 ファイルのみ作成する
-  - git 操作・PR 作成・ブランチ作成・検証スクリプト実行は不要 (システム側で実施する)
-  - 入力データはファイルシステムではなく本プロンプト同梱の「入力データ」セクションを使う
-- 一時ファイルを作った場合は完了前に必ず削除し、最終的なファイル追加が上記 1 ファイルだけになるようにすること
+    prompt = f"""あなたは知育玩具メディア「おもちゃいろ」の記事生成エージェントです。
+{output_rules}
 
 【今回生成する記事の対象 ASIN】: {asin}
 このセッションで生成する記事は必ずこの ASIN を対象としてください。
@@ -1321,8 +1396,8 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None, page
 【品質ゲートで機械検査される項目】
 product.name の通称ルール (最大 40 字) と機械検査項目は、下記テンプレート §4 / §4.5 に明文化されています (不合格になると公開されません・全項目厳守)。
 
-=== 業務規定 (AGENTS.md 全文) ===
-{_read("AGENTS.md")}
+=== {agents_title} ===
+{agents}
 
 === 記事生成プロンプト (jules/PROMPT_TEMPLATE.md 全文) ===
 {_read("jules/PROMPT_TEMPLATE.md")}
@@ -1345,6 +1420,11 @@ product.name の通称ルール (最大 40 字) と機械検査項目は、下�
         )
     if no_web:
         prompt = _swap_sources_rules_for_no_web(prompt)
+        prompt = prompt.replace(f"- 出力ファイル名: data/articles/{today}-{asin}.json\n", "", 1)
+        note = _photos_note(photos)
+        if note:
+            prompt = prompt.replace("【本日の日付 (必ず使用)】", note + "\n\n【本日の日付 (必ず使用)】", 1)
+        prompt = re.sub(r"\n{4,}", "\n\n\n", prompt)  # 空の注記が残す空行
     # navi-brain#165 (K の決定): 新発売の品は非販売の出典 1 サイトで足りる。本文の決まり文句の
     # 「2 サイト」「2 件以上必須」を、品質ゲートと同じ値 (source_rules) に揃える。
     if required_non_sales_sites(asin) == 1:

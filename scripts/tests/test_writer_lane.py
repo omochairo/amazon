@@ -1273,3 +1273,28 @@ def test_crash_records_the_item_so_due_does_not_loop(lane, monkeypatch):
     monkeypatch.setattr(wl, "precheck", boom)
     assert lane.run(Writer([]), "--max-articles", "3", "--arrived-only") == 1
     assert wl.arrived_tried(ledger(lane), TODAY) == {A2}
+
+
+def test_photos_are_passed_to_writer_and_recorded(lane, monkeypatch):
+    """navi-brain#287: 写真は書き直しにも渡す (渡さないと写真由来の事実を消してしまう)。"""
+    got = []
+
+    def writer(prompt, **kw):
+        got.append(kw.get("images"))
+        # 1 回目は対象と違う商品の記事を返して不合格にし、書き直しに進ませる
+        return wresult(article(A2 if len(got) == 1 else A1))
+
+    monkeypatch.setattr(wl.Env, "photos", lambda self, asin, dest, limit: [Path(dest) / "photo1.jpg"][:limit])
+    assert lane.run(writer, "--max-articles", "1") == 0
+    assert len(got) == 2 and all(len(g) == 1 and g[0].endswith("photo1.jpg") for g in got)
+    assert [e["photos"] for e in events(lane, "write")] == [1, 1]
+
+
+@pytest.mark.parametrize("extra", [("--max-photos", "0"), ("--backend", "ollama")])
+def test_max_photos_zero_and_ollama_do_not_fetch(lane, monkeypatch, extra):
+    def boom(*a, **k):
+        raise AssertionError("should not fetch photos")
+
+    monkeypatch.setattr(wl.Env, "photos", boom)
+    assert lane.run(Writer([wresult(article(A1))]), "--max-articles", "1", *extra) == 0
+    assert events(lane, "write")[0]["photos"] == 0
