@@ -142,9 +142,10 @@ def _audit(conversation_id, brain_dir=None):
 def write(prompt_text: str, *, workdir: str, backend: str = "agy", model: str | None = None,
           timeout_s: int = 900, previous_text: str | None = None, feedback: str | None = None,
           runner=None, brain_dir=None, sleep=None, instruction: str | None = None,
-          num_ctx: int | None = None) -> WriteResult:
+          num_ctx: int | None = None, images=()) -> WriteResult:
     """instruction: 「プロンプトを読んで…」の続きの文 (None なら記事 1 本を書かせる今の文)。
-    num_ctx: ollama の文脈長 (None なら 65536)。agy では使わない。"""
+    num_ctx: ollama の文脈長 (None なら 65536)。agy では使わない。
+    images: 書き手に直接見せる商品写真のパス (navi-brain#287)。agy だけ。ollama では使わない。"""
     started = time.monotonic()
     chosen_model = model or ("gemini-helium-high" if backend == "agy" else "gemma4:26b-a4b-it-qat")
     def result(ok=False, article=None, text="", error="", error_text="", usage=None, reset_s=None,
@@ -175,7 +176,7 @@ def write(prompt_text: str, *, workdir: str, backend: str = "agy", model: str | 
     wd = Path(workdir).resolve()
     agents = wd / ".agents/agents/navi-writer"
     agents.mkdir(parents=True, exist_ok=True)
-    (agents / "agent.md").write_text("---\nname: navi-writer\ndescription: Writes one article JSON from a prompt file using only the material in that file. No web access.\nmainAgent: true\nsubagent: false\ntools: [read_file]\n---\n# Navi writer\n\nYou write exactly what the prompt file asks, using only the material inside it. You have no web access and must not try to obtain any. Never invent URLs.\n", encoding="utf-8")
+    (agents / "agent.md").write_text("---\nname: navi-writer\ndescription: Writes one article JSON from a prompt file using only the material in that file. No web access.\nmainAgent: true\nsubagent: false\ntools: [read_file]\n---\n# Navi writer\n\nYou write exactly what the prompt file asks, using only the material inside it and any product photos you are told to open. You have no web access and must not try to obtain any. Never invent URLs.\n", encoding="utf-8")
     settings = wd / "settings.json"
     settings.write_text(json.dumps({"permissions": {"deny": ["read_url(*)", "command(*)", "write_file(*)"]}}), encoding="utf-8")
     prompt_file = wd / "prompt.txt"
@@ -196,6 +197,10 @@ def write(prompt_text: str, *, workdir: str, backend: str = "agy", model: str | 
         return result(error="not_found", error_text="agy executable not found")
     tail = instruction or "write exactly one article JSON. You cannot create files: output the article JSON as a single ```json code block and nothing else (no preface, no explanation). You have no web access. Use only the material in that file and never invent URLs."
     agy_instruction = "Read the file " + str(prompt_file) + " completely (it is long: keep reading until the end) and follow its instructions to " + tail
+    if images:
+        agy_instruction = agy_instruction.replace("Use only the material in that file and never", "Use only the material in that file and the product photos listed below, and never")
+        agy_instruction += (" The supplied material also includes these product photos: " + ", ".join(str(p) for p in images)
+                            + ". Open and look at every one of them with read_file before writing, and follow the photo rules in the prompt file.")
     if previous_text is not None and feedback is not None:
         what = "article JSON" if instruction is None else "JSON"
         agy_instruction += " Your previous attempt failed automated checks. Read " + str(previous_file) + " (your previous output) and " + str(feedback_file) + " (the failed checks), fix every problem, and output the complete corrected " + what + " in the same format."

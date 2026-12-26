@@ -83,12 +83,13 @@ class Env:
     """gh / git / python のサブプロセス・Web 取得・書き手・時計をまとめる。テストは偽物を渡す。"""
 
     def __init__(self, repo_slug="omochairo/amazon", runner=None, fetch=None, writer=None,
-                 clock=None, python=None, listing_screen=None):
+                 clock=None, python=None, listing_screen=None, photos=None):
         self.repo_slug = repo_slug
         self._listing_screen = listing_screen
         self._runner = runner or subprocess.run
         self.fetch = fetch  # None なら source_pages.fetch_page (build_jules_prompt の既定)
         self._writer = writer
+        self._photos = photos
         self._clock = clock
         self.python = python or sys.executable
 
@@ -123,6 +124,20 @@ class Env:
             return self._writer(prompt, **kw)
         import article_writer
         return article_writer.write(prompt, **kw)
+
+    def photos(self, asin, dest, limit):
+        """書き手に見せる商品写真を dest に置き、パスを返す。取れなければ空 (写真なしで書く)。"""
+        if self._photos:
+            return self._photos(asin, dest, limit)
+        if self._writer:
+            return []  # 偽の書き手を渡したテストでは Web に出ない
+        try:
+            import build_jules_prompt as bjp
+            import product_photos
+            return product_photos.fetch(bjp._amazon_item(asin), dest, limit)
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            print(f"warning: photos unavailable: {type(e).__name__}", file=sys.stderr)
+            return []
 
 
 # ---------------------------------------------------------------- 台帳
@@ -924,12 +939,15 @@ def save(dirpath, name, text):
     (dirpath / name).write_text(text, encoding="utf-8")
 
 
-def write_once(env, ledger, prompt, asin, attempt, args, state_dir, previous=None, feedback=None):
+def write_once(env, ledger, prompt, asin, attempt, args, state_dir, previous=None, feedback=None,
+               photos=()):
+    extra = {"images": [str(p) for p in photos]} if photos else {}
     wr = env.write(prompt, workdir=str(Path(state_dir) / "ws"), backend=args.backend,
-                   model=args.model, timeout_s=args.timeout, previous_text=previous, feedback=feedback)
+                   model=args.model, timeout_s=args.timeout, previous_text=previous, feedback=feedback,
+                   **extra)
     ledger.add("write", asin=asin, attempt=attempt, ok=wr.ok, error=wr.error,
                tokens=tokens_of(wr.usage), secs=round(wr.secs, 1), web_calls=wr.web_calls,
-               model=wr.model, conversation_id=wr.conversation_id)
+               model=wr.model, conversation_id=wr.conversation_id, photos=len(photos))
     return wr
 
 
@@ -1132,7 +1150,11 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
         # マイニングにも頼み続けない)
         for k in source_status.MATERIAL_KEYS:
             entry.pop(k, None)
-    prompt = bjp.build_prompt(asin, today=today, no_web=True, excerpts=excerpts, page_blocks=page_blocks)
+    # navi-brain#287: 商品写真を書き手に直接見せる (ollama の予備は写真なし)
+    photos = (env.photos(asin, Path(state_dir) / "ws" / "photos", args.max_photos)
+              if args.backend == "agy" and args.max_photos > 0 else [])
+    prompt = bjp.build_prompt(asin, today=today, no_web=True, excerpts=excerpts, page_blocks=page_blocks,
+                              photos=len(photos))
     # #4841 A: プロンプトに体験談素材を入れたかを記録する (情報量監査の群分けに使う)
     exp_in_prompt = EXPERIENCE_MARK in prompt
     exp_generated_at = experience_info(asin)[1] if exp_in_prompt else None
@@ -1146,7 +1168,7 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
     first_fails = []
     for attempt in (1, 2):
         stats["calls"] += 1
-        wr = write_once(env, ledger, prompt, asin, attempt, args, state_dir, previous, feedback)
+        wr = write_once(env, ledger, prompt, asin, attempt, args, state_dir, previous, feedback, photos)
         stats["tokens"] += tokens_of(wr.usage)
         stats["secs"] += wr.secs
         save(adir, f"response-{attempt}.txt", wr.text or "")
@@ -1619,6 +1641,8 @@ def main(argv=None):
     r.add_argument("--backend", choices=["agy", "ollama"], default="agy")
     r.add_argument("--model", default=DEFAULT_MODEL)
     r.add_argument("--timeout", type=int, default=900)
+    r.add_argument("--max-photos", type=int, default=5,
+                   help="書き手に直接見せる商品写真の枚数 (0 で見せない・navi-brain#287)")
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--asin", nargs="*", default=None)
     r.add_argument("--repo-slug", default="omochairo/amazon")
