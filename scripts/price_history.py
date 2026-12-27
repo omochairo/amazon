@@ -3,7 +3,7 @@
 背景: fetch_amazon.refresh_article_snapshots (2026-07-07〜) が既掲載 ASIN を
 週1周期で GetItems 巡回し per_asin/<ASIN>/amazon.json を "上書き" しているため、
 週1の価格観測点が発生しているのに履歴として残らない。Amazon の視覚的価格推移は
-Keepa 画像 (post.md.j2 の .keepa-graph) で提供済みだが画像なのでクロール可能な
+Keepa 画像 (templates/price_box.j2) で提供済みだが画像なのでクロール可能な
 テキストにならない。本モジュールは write_per_asin_snapshot の書き込み成功時に
 呼ばれ、価格変化があったときだけ ``data/price_history/<ASIN>.jsonl`` に1行追記する。
 追加 API 呼び出しはゼロ (既存巡回の書き込み点に hook するだけ)。

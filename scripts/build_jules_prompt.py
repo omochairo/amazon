@@ -406,7 +406,7 @@ def _score_note(asin):
     lines.append("【点数の帯ごとに本文 (narrative 全体) で書かない表現 (サイトの点数と矛盾するため)】")
     lines.append("- 安全の認証 (STマーク・CE など) を出典で裏取りできない商品: "
                  f"安全性の言い切り ({score_claims.SAFETY_CLAIM_EXAMPLES} など)。"
-                 "ページには「認証は確認していません」と出る。素材・設計の事実 (「角が丸い」「水性塗料」) と"
+                 "ページには認証の欄が出ない。素材・設計の事実 (「角が丸い」「水性塗料」) と"
                  "注意点は書いてよいが、安全性を高く評価する言い方にしない")
     lines.append(f"- 総合が {score_claims.LOW_TOTAL_MAX} 点以下: "
                  f"強い推奨の定型句 ({score_claims.RECOMMEND_CLAIM_EXAMPLES} など)。"

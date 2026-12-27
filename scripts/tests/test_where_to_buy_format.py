@@ -443,93 +443,15 @@ def test_price_history_note_works_when_watch_file_missing(tmp_path):
 # 5: 品薄サイン
 # ---------------------------------------------------------------------------
 
-def test_low_stock_note_with_remaining_count():
-    note = wtb.build_low_stock_note(_obs(ss.STATE_LOW_STOCK, remaining=2))
-    assert note is not None
-    assert "残り2点" in note
-
-
-def test_low_stock_note_out_of_stock():
-    note = wtb.build_low_stock_note(_obs(ss.STATE_OUT_OF_STOCK, price=None))
-    assert note is not None
-    assert "在庫切れ" in note
-
-
-def test_low_stock_note_none_for_in_stock():
-    note = wtb.build_low_stock_note(_obs(ss.STATE_IN_STOCK))
-    assert note is None
-
-
 # ---------------------------------------------------------------------------
 # 6: 実店舗注記 (#5011) — Google 検索リンクは完全撤廃、受け皿は
 #    在庫確認済みならテーブル導線、全滅ならトイザらス在庫検索のみ。
 #    断定表現は含めない・在庫データを持たない旨は両分岐で明記する。
 # ---------------------------------------------------------------------------
 
-def test_offline_note_never_links_to_google_search():
-    """回帰防止: どちらの分岐でも google.com/search は絶対に出ない。"""
-    for opts in (
-        _options(amazon=True, rakuten=False, yahoo=False),
-        _options(amazon=False, rakuten=False, yahoo=False),
-        None,
-    ):
-        note = wtb.build_offline_note("テスト商品", opts)
-        assert "google.com/search" not in note
-
-
-def test_offline_note_when_some_site_available_has_no_external_search_link():
-    """Amazon/楽天/Yahoo のいずれかで取扱ありなら、外部検索エンジンへのリンクを
-    置かず、既出の在庫・価格テーブルへ戻る案内にする。"""
-    note = wtb.build_offline_note("テスト商品", _options(amazon=True, rakuten=False, yahoo=False))
-    assert "<a href" not in note
-    assert "在庫・価格の一覧" in note
-    assert "オンラインストア" in note or "在庫のみを" in note
-
-
-def test_offline_note_when_all_sites_unavailable_links_to_toysrus_search():
-    """3サイトとも取扱不明のときだけ、消極的な受け皿としてトイザらスの
-    在庫検索へリンクする。アフィリエイトタグは付けない。"""
-    note = wtb.build_offline_note("テスト商品", _options(amazon=False, rakuten=False, yahoo=False))
-    assert "toysrus.co.jp/search" in note
-    assert "tag=" not in note
-    assert 'rel="noopener nofollow"' in note
-
-
-def test_offline_note_does_not_assert_physical_stock():
-    for opts in (
-        _options(amazon=True, rakuten=False, yahoo=False),
-        _options(amazon=False, rakuten=False, yahoo=False),
-    ):
-        note = wtb.build_offline_note("テスト商品", opts)
-        assert "在庫のみを" in note or "オンラインストア" in note
-        for forbidden in ("トイザらスで買えます", "に在庫あり", "で購入できます", "で買える"):
-            assert forbidden not in note
-
-
-def test_offline_note_passes_quality_gate_physical_store_check():
-    """quality_gate.check_no_physical_store_claims が、新しいトイザらス導線を
-    実店舗在庫の断定として誤検出しないこと。"""
-    import quality_gate as qg  # noqa: E402 (local import, avoids test-collection cost when unused)
-
-    for opts in (
-        _options(amazon=True, rakuten=False, yahoo=False),
-        _options(amazon=False, rakuten=False, yahoo=False),
-    ):
-        note = wtb.build_offline_note("テスト商品", opts)
-        assert qg.check_no_physical_store_claims(note) == []
-
-
 # ---------------------------------------------------------------------------
 # rows / build_stock_block の組立て
 # ---------------------------------------------------------------------------
-
-def test_build_rows_amazon_state_label_and_others():
-    rows = wtb.build_rows(_obs(ss.STATE_LOW_STOCK, remaining=1), _options(rakuten=True))
-    by_site = {r["site"]: r for r in rows}
-    assert by_site["Amazon"]["state_label"] == "残りわずか"
-    assert by_site["楽天"]["state_label"] == "取扱あり"
-    assert by_site["Yahoo!ショッピング"]["state_label"] == "取扱を確認できず"
-
 
 def test_build_stock_block_aggregates_all_fields(tmp_path):
     root = tmp_path / "price_history"
@@ -539,10 +461,7 @@ def test_build_stock_block_aggregates_all_fields(tmp_path):
         price_history_root=root, asin="B001", now=NOW,
     )
     assert block["conclusion"]
-    assert len(block["rows"]) == 3
     assert block["price_history_note"] is not None
-    assert block["low_stock_note"] is None
-    assert block["offline_note"]
 
 
 def test_build_stock_block_prefers_price_watch_root_when_given(tmp_path):
@@ -605,18 +524,6 @@ def test_conclusion_delayed_days_wording_is_unchanged():
     text = wtb.build_conclusion("テスト商品", obs, _po5483())
     assert "発送までお時間をいただく場合があります" in text
     assert "か月" not in text
-
-
-def test_row_label_for_delayed_reflects_lead_time():
-    rows_long = wtb.build_rows(_obs5483(ss.STATE_DELAYED, "通常1～2か月以内に発送します。"), _po5483())
-    assert rows_long[0]["state_label"] == "発送に1～2か月"
-    rows_days = wtb.build_rows(_obs5483(ss.STATE_DELAYED, "通常4～5日以内に発送します。"), _po5483())
-    assert rows_days[0]["state_label"] == "発送に数日"
-
-
-def test_row_label_for_preorder():
-    rows = wtb.build_rows(_obs5483(ss.STATE_PREORDER, "この商品の発売予定日は2026年9月19日です。"), _po5483())
-    assert rows[0]["state_label"] == "予約受付中"
 
 
 # ---------------------------------------------------------------------------
@@ -731,14 +638,6 @@ def test_conclusion_stale_drops_state_assertion_but_shows_price():
     # 現在形の在庫断定はしない (在庫あり/在庫切れの現在主張を避ける)。
     assert "Amazon に在庫あり" not in text
     assert "Amazon は在庫切れ" not in text
-
-
-def test_rows_stale_amazon_state_label_is_record_only():
-    obs = _obs(ss.STATE_IN_STOCK, observed_at="2026-07-01T00:00:00+00:00")
-    meta = {"sticky": True, "stale": True, "last_known_date": "2026-07-01"}
-    rows = wtb.build_rows(obs, _options(), sticky_meta=meta)
-    by_site = {r["site"]: r for r in rows}
-    assert by_site["Amazon"]["state_label"] == "2026-07-01時点の記録のみ"
 
 
 def test_title_keeps_amazon_when_out_of_stock():

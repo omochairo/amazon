@@ -6,7 +6,7 @@
   - Amazon の日付は _apply_price_overlay が採用した観測の時刻 (price_observed_at)
   - 冒頭の「最安値 ￥… (ショップ・日付 時点)」は、最安のショップ自身の日付を出す
     (以前は楽天が最安でも Amazon の日付を付けていた)
-  - 価格カードの下の「💹 価格情報」は、金額が出ていて日付が分かるショップだけをショップ名付きで並べる
+  - 価格カードには、金額が出ていて日付が分かるショップだけ「12/27 確認」を付ける (test_price_box.py)
   - front matter (= index.json) にはショップごとの price_<shop>_checked_at を載せる
 """
 from __future__ import annotations
@@ -93,45 +93,11 @@ class AttachMarketPricesTest(unittest.TestCase):
         self.assertIsNone(build_post._price_checked_on("yahoo", y))
 
 
-class PriceCheckedNoteTest(unittest.TestCase):
-    def test_lists_each_priced_shop_with_its_own_date(self):
-        note = build_post._price_checked_note(_data(_prices(AMZ, RKT, YHO)))
-        self.assertEqual(note, "Amazon 2026-11-26 時点・楽天市場 2026-08-14 時点・Yahoo!ショッピング 2026-11-02 時点")
-
-    def test_skips_shops_without_price_or_date(self):
-        unverified = {"price": 2700, "url": "https://store.shopping.yahoo.co.jp/s/z.html", "verified": False}
-        note = build_post._price_checked_note(_data(_prices(AMZ, {"price": 0, "url": ""}, unverified)))
-        self.assertEqual(note, "Amazon 2026-11-26 時点")
-
-    def test_discontinued_amazon_is_skipped(self):
-        note = build_post._price_checked_note(_data(_prices(dict(AMZ, discontinued=True), RKT, None)))
-        self.assertEqual(note, "楽天市場 2026-08-14 時点")
-
-    def test_none_when_no_date_known(self):
-        self.assertIsNone(build_post._price_checked_note(_data(_prices({"price": 3000, "url": "x"}))))
-
-
-class DiscontinuedAmazonTest(unittest.TestCase):
-    def test_no_note_when_only_discontinued_amazon_had_a_date(self):
-        # Amazon が取り扱い終了 (価格 0) になっても price_checked_at は残る。
-        # その日付を「💹 価格情報」に出さない (Codex・agy の指摘)
-        amz = dict(AMZ, price=0, discontinued=True)
-        data = _data(_prices(amz, {"price": 2700, "url": "https://item.rakuten.co.jp/s/z/",
-                                   "verified": False}, None))
-        data["price_checked_note"] = build_post._price_checked_note(data)
-        self.assertIsNone(data["price_checked_note"])
-        md = _render(data)  # _render は price_checked_at="2026-11-13" を渡す
-        self.assertNotIn("💹 価格情報", md)
-
-
 class RenderTest(unittest.TestCase):
     def test_cheapest_line_uses_cheapest_shops_date(self):
         data = _data(_prices(AMZ, RKT, YHO))
-        data["price_checked_note"] = build_post._price_checked_note(data)
         md = _render(data)
         self.assertIn("🏷️ 最安値 <strong>￥2,800</strong>（楽天市場・2026-08-14 時点）", md)
-        self.assertIn("💹 価格情報: Amazon 2026-11-26 時点・楽天市場 2026-08-14 時点・"
-                      "Yahoo!ショッピング 2026-11-02 時点", md)
 
     def test_cheapest_line_without_date_has_no_stamp(self):
         md = _render(_data(_prices(AMZ, dict(RKT, checked_at=None), YHO)))

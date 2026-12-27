@@ -24,7 +24,6 @@ from __future__ import annotations
 import json
 import pathlib
 import re
-import urllib.parse
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
@@ -46,20 +45,14 @@ STALE_AFTER_DAYS = 7
 # 本文に必ず含める目印。quality_gate.check_no_unknown_state_stock_title が
 # 「固定済みで dated な最終観測がある」ことを機械的に確認するために使う。
 STICKY_UNKNOWN_MARKER = "取得できていません"
+# 買い時の目盛りの書き方 (price_box.stock_note)。「在庫の確認は 12/24（残り9点）」のように、
+# 値段と別の日に見た在庫を日付つきで出す。結論の一文の代わりになる
+STICKY_LAST_SEEN = "在庫の確認は"
 
 _JST = timezone(timedelta(hours=9))
 
 _SITE_ORDER = ("amazon", "rakuten", "yahoo")
 _SITE_LABELS = {"amazon": "Amazon", "rakuten": "楽天", "yahoo": "Yahoo!ショッピング"}
-
-_STATE_LABELS = {
-    stock_status.STATE_IN_STOCK: "在庫あり",
-    stock_status.STATE_LOW_STOCK: "残りわずか",
-    stock_status.STATE_OUT_OF_STOCK: "在庫切れ",
-    stock_status.STATE_DELAYED: "発送に数日",
-    stock_status.STATE_PREORDER: "予約受付中",
-    stock_status.STATE_UNKNOWN: "確認できず",
-}
 
 # 「この商品の発売予定日は2026年9月19日です。」から発売予定日を抜く (#5483)。
 # 予約商品では「いつ届くか」が読者の判断材料そのものなので、状態だけでなく
@@ -283,13 +276,6 @@ def to_jst_date(ts: Optional[str]) -> Optional[str]:
     return dt.astimezone(_JST).strftime("%Y-%m-%d")
 
 
-def to_jst_datetime(ts: Optional[str]) -> Optional[str]:
-    dt = _parse_iso(ts)
-    if dt is None:
-        return None
-    return dt.astimezone(_JST).strftime("%Y-%m-%d %H:%M")
-
-
 # ---------------------------------------------------------------------------
 # 結論ブロック
 # ---------------------------------------------------------------------------
@@ -324,7 +310,7 @@ def _other_sites_tail(purchase_options: dict[str, dict]) -> str:
     「取扱が無い」とは書かない。照合できなかっただけで、セット品の ASIN に
     単品の出品が並んでいる場合などは実際に売られている
     (navi-brain#207: 3 個セットの記事で、楽天・Yahoo に単品の取扱があった)。
-    表の状態ラベル「検索で確認」(``_other_state_label``) と言い分を揃える。
+    価格カードの「検索で確認」と言い分を揃える。
     """
     available, searched, missing = [], [], []
     for site in ("rakuten", "yahoo"):
@@ -344,7 +330,7 @@ def _other_sites_tail(purchase_options: dict[str, dict]) -> str:
     if searched:
         parts.append(
             f"{'・'.join(searched)}では同じ商品の出品を特定できませんでした"
-            "（在庫の表の検索リンクから探せます）。"
+            "（価格カードの検索リンクから探せます）。"
         )
     return "".join(parts)
 
@@ -423,128 +409,6 @@ def build_conclusion(
         head += f"以降の在庫状況は{STICKY_UNKNOWN_MARKER}。"
 
     return (head + _other_sites_tail(purchase_options)).strip()
-
-
-# ---------------------------------------------------------------------------
-# 在庫・価格テーブル
-# ---------------------------------------------------------------------------
-
-def _amazon_state_label(state: str, raw_avail: Optional[str] = None) -> str:
-    if state == stock_status.STATE_DELAYED:
-        lead = _delayed_lead_label(raw_avail)
-        if lead:
-            return f"発送に{lead}"
-    return _STATE_LABELS.get(state, _STATE_LABELS[stock_status.STATE_UNKNOWN])
-
-
-def _other_state_label(opt: dict) -> str:
-    if opt.get("available"):
-        return "取扱あり"
-    if opt.get("is_search"):
-        return "検索で確認"
-    return "取扱を確認できず"
-
-
-def build_rows(
-    stock_obs: stock_status.StockObservation,
-    purchase_options: dict[str, dict],
-    *,
-    sticky_meta: dict[str, Any] | None = None,
-) -> list[dict[str, Any]]:
-    """#7953: ``sticky_meta`` が stale (最終観測が STALE_AFTER_DAYS 超) を
-    示すとき、Amazon 行の状態は断定せず「history 記録のみ」に留める
-    (build_conclusion の stale 分岐と表現を揃える)。
-    """
-    sticky_meta = sticky_meta or {}
-    is_stale = bool(sticky_meta.get("sticky")) and bool(sticky_meta.get("stale"))
-    observed_at_label = to_jst_datetime(stock_obs.observed_at) or "—"
-    rows: list[dict[str, Any]] = []
-    for site in _SITE_ORDER:
-        opt = purchase_options.get(site) or {}
-        if site == "amazon":
-            if is_stale:
-                last_date = sticky_meta.get("last_known_date") or "—"
-                state_label = f"{last_date}時点の記録のみ"
-            else:
-                state_label = _amazon_state_label(stock_obs.state, stock_obs.raw_avail)
-        else:
-            state_label = _other_state_label(opt)
-        rows.append({
-            "site": _SITE_LABELS[site],
-            "price": opt.get("price"),
-            "state_label": state_label,
-            "observed_at_label": observed_at_label,
-            "url": opt.get("url"),
-        })
-    return rows
-
-
-# ---------------------------------------------------------------------------
-# 店名の行 (トイザらスの楽天店・Yahoo 店。fetch_store_offers.py が確かめたもの)
-# ---------------------------------------------------------------------------
-
-# 店名で探しに来る人がいる店だけ。key は data/raw/store_offers.json の中の名前。
-_STORE_ROWS = (
-    ("toysrus_rakuten", "トイザらス（楽天市場店）", "item.rakuten.co.jp/toysrus/"),
-    ("toysrus_yahoo", "トイザらス（Yahoo!ショッピング店）", "store.shopping.yahoo.co.jp/toysrus-babierus/"),
-)
-# 確かめてからこの日数を超えた記録は出さない (#12305 の K の決定 A と同じ 14 日)
-STORE_OFFER_MAX_AGE_DAYS = 14
-
-
-def _unwrapped_url(url: str) -> str:
-    """楽天 hb.afl の pc=・VC の vc_url= の包みを外した URL (比較用)。"""
-    parsed = urllib.parse.urlparse(url or "")
-    key = {"hb.afl.rakuten.co.jp": "pc", "ck.jp.ap.valuecommerce.com": "vc_url"}.get(parsed.netloc.lower())
-    if key:
-        inner = urllib.parse.parse_qs(parsed.query).get(key)
-        if inner:
-            return inner[0]
-    return url or ""
-
-
-def build_store_rows(
-    offers: dict[str, dict] | None,
-    existing_rows: list[dict[str, Any]],
-    *,
-    now: Optional[datetime] = None,
-) -> list[dict[str, Any]]:
-    """在庫表に足す店名の行。見つかっていて、確かめてから 14 日以内のものだけ。
-
-    見つからなかった店は行を出さない (「取扱なし」とは書かない。JAN を商品ページに
-    書いていない出品は見つけられないため)。上の楽天・Yahoo の行がすでにその店の出品なら
-    同じ店の行を重ねない。
-    """
-    if not offers:
-        return []
-    now = now or datetime.now(timezone.utc)
-    if now.tzinfo is None:
-        now = now.replace(tzinfo=timezone.utc)
-    shown = [_unwrapped_url(r.get("url") or "") for r in existing_rows]
-    rows: list[dict[str, Any]] = []
-    for key, label, url_part in _STORE_ROWS:
-        rec = offers.get(key) or {}
-        if rec.get("status") != "found" or not rec.get("url"):
-            continue
-        try:
-            if int(rec.get("price") or 0) <= 0:
-                continue
-        except (TypeError, ValueError):
-            continue
-        checked = _parse_iso(rec.get("checked_at"))
-        if checked is None or now - checked > timedelta(days=STORE_OFFER_MAX_AGE_DAYS):
-            continue
-        if any(url_part in u for u in shown):
-            continue
-        in_stock = rec.get("availability") != "outofstock"
-        rows.append({
-            "site": label,
-            "price": rec.get("price"),
-            "state_label": "在庫あり" if in_stock else "在庫切れ",
-            "observed_at_label": to_jst_datetime(rec.get("checked_at")) or "—",
-            "url": rec["url"],
-        })
-    return rows
 
 
 # ---------------------------------------------------------------------------
@@ -765,65 +629,6 @@ def build_price_history_note(
 
 
 # ---------------------------------------------------------------------------
-# 品薄サイン
-# ---------------------------------------------------------------------------
-
-def build_low_stock_note(stock_obs: stock_status.StockObservation) -> Optional[str]:
-    if stock_obs.state == stock_status.STATE_LOW_STOCK:
-        if stock_obs.remaining:
-            return f"⚠️ Amazon の在庫は残り{stock_obs.remaining}点です。ご検討の際はお早めにご確認ください。"
-        return "⚠️ Amazon の在庫が少なくなっています。ご検討の際はお早めにご確認ください。"
-    if stock_obs.state == stock_status.STATE_OUT_OF_STOCK:
-        return "🔴 Amazon は現在在庫切れです。再入荷時期は不明です。"
-    return None
-
-
-# ---------------------------------------------------------------------------
-# 実店舗についての注記 (オンライン在庫しか確認していない、という限界表明)
-# ---------------------------------------------------------------------------
-
-# #5011 オーナー指摘: Google 検索への導線はアフィリエイトを産まず、検索から
-# 検索へ送り返すだけの無駄な導線になる。Amazon/楽天/Yahoo のいずれかで取扱が
-# 確認できていればテーブル (アフィリエイトリンク付き) に読者を戻し、外部
-# 検索エンジンへのリンクは一切置かない。3 サイトとも取扱が確認できないとき
-# だけ、消極的な受け皿としてトイザらスの在庫検索へリンクする
-# (https://www.toysrus.co.jp/search/?q=<keyword> — 到達確認済み。他チェーンは
-# URL を確認できていないため追加しない)。
-_TOYSRUS_SEARCH_URL = "https://www.toysrus.co.jp/search/?q={q}"
-
-
-def build_offline_note(product_name: str, purchase_options: dict[str, dict] | None = None) -> str:
-    """実店舗の在庫は確認していない旨を明記する。
-
-    - Amazon/楽天/Yahoo のいずれかで取扱が確認できている場合: 外部検索リンクは
-      置かず、上の在庫・価格テーブルに戻るよう案内する。
-    - 3 サイトとも取扱が確認できない場合のみ: 消極的な受け皿としてトイザらスの
-      在庫検索へリンクする (アフィリエイトタグなし、rel=noopener nofollow)。
-
-    どちらの分岐でも、特定チェーンの在庫を断定する文言 (「〜に在庫あり」等)
-    は絶対に含めない。
-    """
-    purchase_options = purchase_options or {}
-    any_available = any((purchase_options.get(site) or {}).get("available") for site in _SITE_ORDER)
-
-    base = (
-        "本サイトはオンラインストア（Amazon・楽天市場・Yahoo!ショッピング）の在庫のみを"
-        "確認しています。トイザらス・イオンなど実店舗の在庫データは持っていないため、"
-        "実店舗の在庫は各店舗へ直接お問い合わせください。"
-    )
-    if any_available:
-        return base + "オンラインでの購入は上記の在庫・価格の一覧からご確認いただけます。"
-
-    q = urllib.parse.quote(product_name or "")
-    url = _TOYSRUS_SEARCH_URL.format(q=q)
-    return (
-        base
-        + f"（<a href=\"{url}\" target=\"_blank\" rel=\"noopener nofollow\">"
-        "トイザらス オンラインストアで検索する →</a>）"
-    )
-
-
-# ---------------------------------------------------------------------------
 # まとめ
 # ---------------------------------------------------------------------------
 
@@ -837,12 +642,8 @@ def build_stock_block(
     asin: str = "",
     now: Optional[datetime] = None,
     sticky_meta: dict[str, Any] | None = None,
-    store_offers: dict[str, dict] | None = None,
 ) -> dict[str, Any]:
     """テンプレート ``stock_where_to_buy`` コンテキストを組み立てる。
-
-    ``store_offers`` は data/raw/store_offers.json のこの ASIN の記録。省略時は
-    店名の行を足さない (従来どおり)。
 
     ``price_watch_root`` (日次レーン) と ``price_history_root`` (週次レーン) は
     両方渡してよく、``build_price_history_note`` 側でマージされる。片方だけを
@@ -851,14 +652,9 @@ def build_stock_block(
     ``sticky_meta`` は ``resolve_effective_observation`` の戻り値をそのまま
     渡す (#7953)。省略時は従来どおり (sticky でない) 扱い。
     """
-    rows = build_rows(stock_obs, purchase_options, sticky_meta=sticky_meta)
-    rows += build_store_rows(store_offers, rows, now=now)
     block: dict[str, Any] = {
         "conclusion": build_conclusion(product_name, stock_obs, purchase_options, sticky_meta=sticky_meta),
-        "rows": rows,
         "price_history_note": None,
-        "low_stock_note": build_low_stock_note(stock_obs),
-        "offline_note": build_offline_note(product_name, purchase_options),
     }
     if (price_history_root is not None or price_watch_root is not None) and asin:
         block["price_history_note"] = build_price_history_note(

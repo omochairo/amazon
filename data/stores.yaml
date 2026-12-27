@@ -1,0 +1,33 @@
+# お店の表 (商品ページの「お店ごとの値段」) と、価格カードの「どこのお店の出品か」に出す店の一覧。
+#
+# 店を足すときは、ここに 1 件書くだけでよい。読む側は scripts/store_list.py。
+#   key    data/raw/store_offers.json の中の名前。あとから変えない (変えると記録を取り直す)
+#   name   表に出す店の名前。読者が検索で使う呼び方にする
+#   mall   rakuten / yahoo。モールの外の店は書かない (記録に url があれば、名前だけで表に出る)
+#   code   店のページの URL に入っている文字 (item.rakuten.co.jp/<code>/・store.shopping.yahoo.co.jp/<code>/)
+#   words  その店を探している検索語。検索語から足す店を選ぶとき・表の並びを決めるときに使う
+#   find   毎日の確かめ方 (scripts/fetch_store_offers.py)
+#            own  = その店だけに JAN で聞く。確実だが、店を 1 つ足すと問い合わせが 1 周ぶん増える
+#            jan  = JAN で楽天全体に 1 回聞き、返ってきた中からこの印の店を全部拾う。
+#                   店を足しても問い合わせは増えない (出品がとても多い品では拾いこぼすことがある)
+#            なし = 聞きに行かない。価格カードの出品がこの店のとき、名前だけ出す
+#
+# 店の名前とコードは 2026-12-27 に各店のページで確かめた。
+stores:
+  - {key: toysrus_rakuten, name: トイザらス, mall: rakuten, code: toysrus, find: own, words: [トイザらス, トイザラス, といざらす, ベビーザらス]}
+  - {key: toysrus_yahoo, name: トイザらス, mall: yahoo, code: toysrus-babierus, find: own, words: [トイザらス, トイザラス, といざらす, ベビーザらス]}
+  - {key: aeon_rakuten, name: イオンスタイル, mall: rakuten, code: aeonstyleonline, find: jan, words: [イオン, aeon]}
+  - {key: biccamera_rakuten, name: ビックカメラ, mall: rakuten, code: biccamera, find: jan, words: [ビックカメラ, 楽天ビック]}
+  - {key: akachanhonpo_rakuten, name: アカチャンホンポ, mall: rakuten, code: akachanhonpo-official, find: jan, words: [アカチャンホンポ, 赤ちゃん本舗]}
+  - {key: edion_rakuten, name: エディオン, mall: rakuten, code: edion, find: jan, words: [エディオン]}
+  - {key: joshin_rakuten, name: Joshin, mall: rakuten, code: jism, find: jan, words: [ジョーシン, joshin]}
+  - {key: yamada_rakuten, name: ヤマダデンキ, mall: rakuten, code: yamada-denki, find: jan, words: [ヤマダデンキ, ヤマダ電機]}
+  - {key: kojima_rakuten, name: コジマ, mall: rakuten, code: r-kojima, find: jan, words: [コジマ]}
+  - {key: gakkensf_rakuten, name: 学研ステイフル, mall: rakuten, code: gakkensf, words: [学研]}
+  - {key: joshin_yahoo, name: Joshin, mall: yahoo, code: joshin, words: [ジョーシン, joshin]}
+  - {key: kojima_yahoo, name: コジマ, mall: yahoo, code: y-kojima, words: [コジマ]}
+  - {key: yamada_yahoo, name: ヤマダデンキ, mall: yahoo, code: yamada-denki, words: [ヤマダデンキ, ヤマダ電機]}
+  - {key: takaratomymall_yahoo, name: タカラトミーモール, mall: yahoo, code: takaratomymall, words: [タカラトミーモール]}
+  - {key: happinet_yahoo, name: ハピネット・オンライン, mall: yahoo, code: esdigital, words: [ハピネット]}
+  - {key: hands_yahoo, name: ハンズ, mall: yahoo, code: hands-net, words: [ハンズ, 東急ハンズ]}
+  - {key: gakkensf_yahoo, name: 学研ステイフル, mall: yahoo, code: gakkensf, words: [学研]}

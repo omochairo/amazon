@@ -173,6 +173,18 @@ def test_resolve_stock_missing_avail_is_unknown_not_in_stock(tmp_path):
     assert obs.price == 3149  # 価格は別途 price_overlay 経由で取れる
 
 
+def test_resolve_stock_follows_the_newer_weekly_observation(tmp_path):
+    # 値段が週次の新しい方になる日は、在庫もそちらにそろえる (朝の「在庫切れ」を昼の値段に付けない)
+    latest = _write_latest(tmp_path / "price_watch" / "latest.json",
+                           {"B001": {"p": 2500, "avail": "現在在庫切れです。", "ts": _iso(NOW - timedelta(hours=8))}})
+    path = tmp_path / "per_asin" / "B001" / "amazon.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"fetched_at": _iso(NOW - timedelta(hours=1)),
+                                "item": {"price": 2600, "availability": "在庫あり。"}}), encoding="utf-8")
+    obs = ss.resolve_stock("B001", ss.load_stock_index(latest, now=NOW), per_asin_root=tmp_path / "per_asin", now=NOW)
+    assert (obs.state, obs.price, obs.observed_at) == (ss.STATE_IN_STOCK, 2600, _iso(NOW - timedelta(hours=1)))
+
+
 def test_resolve_stock_asin_not_in_price_watch_is_unknown(tmp_path):
     latest = _write_latest(tmp_path / "price_watch" / "latest.json", {})
     idx = ss.load_stock_index(latest, now=NOW)
