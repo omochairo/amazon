@@ -6936,6 +6936,21 @@ body:has(#compare-floating-bar) .favorites-wrapper {
   .mobile-sticky-cta { display: grid; }
 }
 
+/* カートが右へ走り抜けて左から戻る。冒頭の購入ボタンが画面から出た後に、3 回だけ (mobile_sticky_cta.js) */
+@media (prefers-reduced-motion: no-preference) {
+  .m-sticky-buy { overflow: hidden; }
+  .m-sticky-buy.is-nudge .m-sticky-icon { animation: mStickyCart 1.3s ease-in-out; }
+}
+@keyframes mStickyCart {
+  12%, 30% { opacity: 1; }
+  12% { transform: translateX(-7px) rotate(-6deg); }
+  42% { transform: translateX(90px) rotate(4deg); opacity: 0; }
+  42.1% { transform: translateX(-90px); opacity: 0; }
+  55% { opacity: 1; }
+  78% { transform: translateX(5px) rotate(8deg); }
+  90% { transform: translateX(0) rotate(-5deg); }
+}
+
 /* prefers-reduced-motion: アニメーション停止 */
 @media (prefers-reduced-motion: reduce) {
   .mobile-sticky-cta { transition: opacity 0.15s ease; }
@@ -8987,11 +9002,16 @@ a.sale-notice-main::after {
 .post-content .dp-pill { flex: none; border-radius: 99px; padding: 2px 11px; color: #fff; background: #6b7280; font-size: 0.84rem; white-space: nowrap; }
 .post-content .dp-gauge--low .dp-pill { background: #15803d; }
 .post-content .dp-gauge--high .dp-pill { background: #b45309; }
-.post-content .dp-scale { position: relative; display: flex; gap: 2px; height: 9px; margin-top: 10px; }
+.post-content .dp-scale { position: relative; display: flex; gap: 2px; height: 9px; margin: 14px 0 10px; }
 .post-content .dp-scale i { border-radius: 4px; width: 42%; background: #86c79a; }
 .post-content .dp-scale i:nth-of-type(2) { width: 16%; background: #c4bfb4; }
 .post-content .dp-scale i:nth-of-type(3) { background: #e9b872; }
-.post-content .dp-scale em { position: absolute; top: -4px; width: 17px; height: 17px; margin-left: -8px; border-radius: 50%; background: var(--dp-panel); border: 4px solid var(--dp-ink); }
+/* 目盛り・帯の目印は、白いふちのシール */
+.post-content .dp-scale em, .post-content .dp-track em {
+  position: absolute; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%;
+  display: grid; place-items: center; font-style: normal; font-size: 18px; line-height: 1;
+  background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.32);
+}
 .post-content .dp-scale-marks, .post-content .dp-marks { display: flex; justify-content: space-between; font-size: 0.72rem; line-height: 1.4; color: var(--dp-sub); margin-top: 5px; }
 
 .post-content .dp-panels { display: grid; gap: 10px; margin-top: 12px; color: var(--dp-ink); }
@@ -9023,10 +9043,12 @@ a.sale-notice-main::after {
 
 .post-content .dp-band { display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: baseline; margin: 9px 0 0; }
 .post-content .dp-band b { font-size: 0.84rem; }
-.post-content .dp-track { grid-column: 1 / 3; position: relative; height: 10px; border-radius: 5px; background: var(--dp-off); margin-top: 4px; }
+.post-content .dp-track { grid-column: 1 / 3; position: relative; height: 10px; border-radius: 5px; background: var(--dp-off); margin: 13px 14px 0; }
 .post-content .dp-track i { position: absolute; top: 0; height: 10px; border-radius: 5px; background: var(--dp-ac); }
-.post-content .dp-track em { position: absolute; top: -3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--dp-ac); border: 3px solid var(--dp-panel); box-shadow: 0 0 0 1px var(--dp-ac); }
-.post-content .dp-marks { grid-column: 1 / 3; }
+/* 1 回の長さ: ページが多いほど長いいもむし (i が胴、em が顔) */
+.post-content .dp-band--length .dp-track i { left: 0; top: -4px; height: 18px; border-radius: 0; background: radial-gradient(circle, var(--dp-ac2) 7px, transparent 7.6px) 0 0 / 15px 18px round no-repeat; }
+.post-content .dp-band--length .dp-track em::before { content: ""; position: absolute; top: -6px; width: 10px; height: 8px; border: solid var(--dp-ac); border-width: 0 2px; transform: perspective(12px) rotateX(-24deg); }
+.post-content .dp-marks { grid-column: 1 / 3; margin-top: 11px; }
 
 .post-content .dp-sum { background: var(--dp-tile); border: 1px solid var(--dp-line); border-radius: 14px; padding: 14px 16px; margin: 0 0 18px; color: var(--dp-ink); }
 .post-content .dp-sum-bar { display: flex; height: 30px; gap: 2px; border-radius: 8px; overflow: hidden; }
@@ -9060,6 +9082,8 @@ a.sale-notice-main::after {
   .post-content .dp-wait .dp-dots i.on { background: var(--dp-off); }
   .post-content .dp-wait .dp-sum-bar i { transform: scaleX(0); }
   .post-content .dp-gauge.dp-wait .dp-scale em { left: 50% !important; }
+  .post-content .dp-wait .dp-track em { left: 0 !important; }
+  .post-content .dp-wait .dp-track i { width: 0 !important; }
 
   .post-content .dp-play .dp-radar .w { animation: dpSweep 1.3s linear both; }
   .post-content .dp-play .dp-radar .s { animation: dpGrow 0.8s cubic-bezier(0.34, 1.5, 0.64, 1) 0.6s both; }
@@ -9072,10 +9096,18 @@ a.sale-notice-main::after {
   .post-content .dp-play .dp-sum-bar i:nth-child(4) { animation-delay: 0.75s; }
   .post-content .dp-play .dp-sum-bar i:nth-child(n + 5) { animation-delay: 0.95s; }
   .post-content .dp-gauge.dp-play .dp-scale em { animation: dpNeedle 0.9s cubic-bezier(0.34, 1.5, 0.64, 1) both; }
+  /* 絵本の帯: 目印が左から歩いて来て、着いたら 1 回はねる。いもむしは胴ものびる */
+  .post-content .dp-play .dp-track em { animation: dpWalk 1.1s ease-in-out var(--dp-t, 0s) both, dpHop 0.4s ease-out calc(1.1s + var(--dp-t, 0s)); }
+  .post-content .dp-play .dp-track i { animation: dpStretch 1.1s ease-in-out var(--dp-t, 0s) both; }
+  .post-content .dp-band:nth-of-type(2) { --dp-t: 0.2s; }
+  .post-content .dp-band:nth-of-type(3) { --dp-t: 0.4s; }
+  .post-content .dp-band:nth-of-type(4) { --dp-t: 0.6s; }
 }
 @keyframes dpSweep { 0% { transform: rotate(0); opacity: 0; } 12%, 80% { opacity: 0.5; } 100% { transform: rotate(360deg); opacity: 0; } }
 @keyframes dpGrow { from { transform: scale(0); } to { transform: scale(1); } }
 @keyframes dpPop { 0% { opacity: 0; transform: scale(0); } 60% { opacity: 1; transform: scale(1.9); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes dpWalk { from { left: 0; } }
+@keyframes dpStretch { from { left: 0; width: 0; } }
 @keyframes dpHop { 40% { transform: scale(1.45); } }
 @keyframes dpLight { 0% { background: var(--dp-off); } 50% { background: var(--dp-ac); transform: scale(1.6); } 100% { background: var(--dp-ac); } }
 @keyframes dpBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }

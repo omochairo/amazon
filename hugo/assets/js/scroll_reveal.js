@@ -54,7 +54,7 @@
     });
   }
 
-  // navi-brain#293: 冒頭の箱の図 (分析結果・買い時の目盛り) と点の内訳の帯を、画面に入ったときに
+  // navi-brain#293: 冒頭の箱の図 (分析結果・絵本の帯・買い時の目盛り) と点の内訳の帯を、画面に入ったときに
   // 1 回動かす。動きの中身は custom.css の .dp-play。
   function playPanel(el) {
     el.classList.remove('dp-wait', 'dp-play');
@@ -64,7 +64,7 @@
 
   function initPanels() {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var panels = document.querySelectorAll('.dp-axes, .dp-gauge, .dp-sum');
+    var panels = document.querySelectorAll('.dp-axes, .dp-book, .dp-gauge, .dp-sum');
     if (!panels.length) return;
     var observer = new IntersectionObserver(function(entries) {
       entries.forEach(function(entry) {
