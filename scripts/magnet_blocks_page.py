@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hub_order  # noqa: E402
 import table_labels  # noqa: E402
 import xmas_page  # noqa: E402
 from brand_normalizer import normalize as normalize_brand  # noqa: E402
@@ -159,7 +160,7 @@ def select(records, raw_index: dict[str, dict[str, Any]], amazon_item_of) -> dic
     from build_category_hubs import _name_key
     pool: dict[str, list] = {k: [] for k in KIND_ORDER}
     seen: set[str] = set()
-    for rec in sorted(records, key=lambda r: (-(r.ivs_100 or 0), r.best_price or 10**9, r.asin)):
+    for rec in sorted(records, key=lambda r: (hub_order.rank_key(r), r.asin)):
         price = rec.best_price
         if rec.ivs_100 is None or not isinstance(price, (int, float)) or price <= 0:
             continue

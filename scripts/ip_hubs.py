@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hub_order  # noqa: E402
 import price_overlay  # noqa: E402
 import toy_type  # noqa: E402
 import xmas_page  # noqa: E402
@@ -339,8 +340,7 @@ def _amazon_item(per_asin_dir: Path, asin: str) -> dict[str, Any] | None:
     return item if isinstance(item, dict) else None
 
 
-def _rank_key(rec):
-    return (-(rec.ivs_100 or 0), rec.best_price or 10**9)
+_rank_key = hub_order.rank_key
 
 
 def _bucket(mm: int | None) -> str | None:
@@ -1054,6 +1054,7 @@ def _load_context(articles_dir: Path, per_asin_dir: Path, raw_root: Path):
     from build_feature_lists import _dedupe_by_asin, load_articles, overlay_current_prices
     records = _dedupe_by_asin(load_articles(articles_dir))
     overlay_current_prices(records, per_asin_dir, raw_root=raw_root)
+    hub_order.annotate(records, articles_dir)
     return records, load_raw_articles(articles_dir), bch.build_min_months_index(articles_dir)
 
 
