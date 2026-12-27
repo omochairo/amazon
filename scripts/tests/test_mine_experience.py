@@ -1414,7 +1414,7 @@ def test_run_records_every_attempt_in_ledger_and_job_summary(tmp_path, monkeypat
 
     def fake_gather_antigravity(product_name, brand, **kw):
         kw["breaker"].record_ok()
-        return []
+        return [{"text": "素材", "source_type": "antigravity"}]
 
     def fake_mine_asin(asin, **kw):
         kw["agy_fallback"]()  # 他のソースは 0 件だった
@@ -2270,3 +2270,111 @@ def test_selection_report_eta_counts_the_retry_cap(tmp_path, monkeypatch):
     text = summary.read_text(encoding="utf-8")
     assert "最短 **7 run**" in text
     assert "対象 **40** 件のうち今回 **5** 件" in text
+
+
+# --------------------------------------------------------------------------
+# agy の出典のページを商品と突き合わせる
+# --------------------------------------------------------------------------
+
+class _PageSession:
+    """URL -> 本文 (または例外・ステータス) の対応表で GET を模す。"""
+
+    def __init__(self, pages):
+        self.pages = pages
+
+    def get(self, url, timeout=None, allow_redirects=None, headers=None):
+        page = self.pages[url]
+        if isinstance(page, Exception):
+            raise page
+        resp = requests.Response()
+        resp.url = url
+        resp.status_code = page if isinstance(page, int) else 200
+        resp.headers["Content-Type"] = "text/html; charset=utf-8"
+        resp._content = b"" if isinstance(page, int) else f"<title>{page}</title>".encode()
+        return resp
+
+
+_FRENZY = "壽屋(KOTOBUKIYA) トランスフォーマー フレンジー アクションフィギュア ノンスケール 塗装済み可動フィギュア"
+_OK, _OTHER, _CLOSED = "https://a.example.jp/ok", "https://b.example.jp/other", "https://c.example.jp/403"
+_AGY_PAGES = {
+    _OK: "壽屋 トランスフォーマー フレンジー アクションフィギュアのレビュー",
+    _OTHER: "コトブキヤ トランスフォーマー美少女 コンボイ ノンスケール 可動フィギュア",
+    _CLOSED: 403,
+}
+
+
+def _gather_with_matcher(monkeypatch, out, pages=None):
+    from product_page_match import Catalog, ProductPageMatcher
+    monkeypatch.setattr("scripts.mine_experience.subprocess.run",
+                        lambda cmd, **kw: _FakeCompletedProcess(returncode=0, stdout=out))
+    series = [f"壽屋 トランスフォーマー 商品{i} ノンスケール 塗装済み可動フィギュア" for i in range(5)]
+    breaker = mine_experience.AgyCircuitBreaker()
+    got = gather_antigravity(
+        "フレンジー", "コトブキヤ", session=_PageSession(pages or _AGY_PAGES), breaker=breaker,
+        matcher=ProductPageMatcher(_FRENZY, Catalog([_FRENZY, *series])))
+    return got, breaker.summary()
+
+
+def test_agy_material_is_dropped_when_every_source_is_another_product(monkeypatch):
+    got, agy = _gather_with_matcher(monkeypatch, f"* 関節が緩い。 出典: {_OTHER}\n* 高い。 出典: {_CLOSED}")
+    assert got == []
+    assert (agy["ok"], agy["failed"]) == (1, 0)  # 応答はしたので、停止には数えない
+
+
+def test_agy_material_without_any_source_is_dropped(monkeypatch):
+    got, _ = _gather_with_matcher(monkeypatch, "* 関節が緩いという声があります。")
+    assert got == []
+
+
+def test_agy_material_keeps_only_lines_whose_source_is_the_product(monkeypatch):
+    got, _ = _gather_with_matcher(
+        monkeypatch,
+        f"* 造形が良い。 出典: {_OK}\n* 関節が緩い。 出典: {_OTHER}\n* 高い。 出典: {_CLOSED}\n* 出典の無い話。")
+    assert got[0]["text"] == "* 造形が良い。"
+    assert got[0]["source_urls"] == [_OK]
+
+
+def test_keep_sourced_lines_handles_source_on_its_own_line():
+    text = f"* 造形が良い。\n  出典: {_OK}\n* 関節が緩い。\n  出典: {_OTHER}"
+    assert mine_experience.keep_sourced_lines(text, {_OK}) == f"* 造形が良い。\n  出典: {_OK}"
+    # 前置きと出典の無い項目は、次の項目の出典を借りない
+    mixed = f"口コミをまとめました。\n\n* 出典の無い話。\n* 造形が\n  良い。 出典: {_OK}\n* 関節が緩い。 出典: {_OTHER}"
+    assert mine_experience.keep_sourced_lines(mixed, {_OK}) == f"* 造形が\n  良い。 出典: {_OK}"
+    linked = f"* 造形が良い。 出典: {_OTHER}\n  出典2: [ブログ]({_OK})\n* 高い。 出典: {_OTHER}"
+    assert mine_experience.keep_sourced_lines(linked, {_OK}).splitlines()[0].startswith("* 造形が良い。")
+    both = f"* 造形が良い。\n出典: {_OTHER}\n出典: {_OK}\n* 高い。 出典: {_OTHER}"
+    assert mine_experience.keep_sourced_lines(both, {_OK}) == f"* 造形が良い。\n出典: {_OTHER}\n出典: {_OK}"
+
+
+def test_page_text_survives_non_html_and_broken_charset():
+    for ctype, body, want in (
+        ("application/pdf", b"%PDF", ""),
+        ("text/html; charset=idna", b"\xff\xfe" * 9, ""),
+        ('text/html; CHARSET="Shift_JIS"', "積み木".encode("shift_jis"), "積み木"),
+    ):
+        resp = requests.Response()
+        resp.url, resp._content = _OK, body
+        resp.headers["Content-Type"] = ctype
+        assert mine_experience._page_text(resp).strip() == want
+
+
+def test_run_does_not_retry_early_when_agy_sources_were_rejected(tmp_path, monkeypatch):
+    """捨てた回を「agy が止まっていた」に数えると、7 日ごとに呼び直して枠を使う。"""
+    import scripts.mine_experience as mod
+    asin = "B0REJECT01"
+    (tmp_path / asin).mkdir()
+    (tmp_path / asin / "amazon.json").write_text(
+        json.dumps({"item": {"asin": asin, "title": _FRENZY}}, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(mod, "DEFAULT_AMAZON_JSON", tmp_path / "none.json")
+    monkeypatch.setattr("scripts.mine_experience.subprocess.run", lambda cmd, **kw: _FakeCompletedProcess(
+        returncode=0, stdout=f"* 高い。 出典: {_CLOSED}"))
+    monkeypatch.setattr(mod, "make_session", lambda url: (
+        _PageSession(_AGY_PAGES), type("D", (), {"summary": lambda self: {"hosts": [], "skipped_requests": 0}})()))
+    monkeypatch.setattr(mod, "mine_asin", lambda a, **kw: kw["agy_fallback"]() or None)
+    ledger = {}
+    summary = mod.run([asin], base=tmp_path, ledger=ledger)
+    assert summary["agy_unsourced"] == 1
+    assert (ledger[asin]["agy"], ledger[asin]["agy_unsourced"]) == ("ok", True)
+    now = mod._parse_iso(ledger[asin]["last_attempt"])
+    for days, want in ((mod.AGY_DEGRADED_REFRESH_DAYS, "no_yield_recent"), (mod.NO_YIELD_RETRY_DAYS, "no_yield_retry")):
+        assert mod.classify_target(asin, base=tmp_path, ledger=ledger, now=now + timedelta(days=days))[0] == want

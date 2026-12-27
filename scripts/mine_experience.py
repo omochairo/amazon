@@ -54,6 +54,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import json
 import logging
 import os
@@ -72,8 +73,10 @@ import requests
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import brand_normalizer  # noqa: E402
+import source_pages  # noqa: E402
 from fetch_cross_search import extract_search_keyword  # noqa: E402
 from filter_raw_per_asin import exclude_title_only  # noqa: E402
+from product_page_match import Catalog, ProductPageMatcher, load_catalog_titles  # noqa: E402
 from score_per_asin_info import is_search_result_url  # noqa: E402
 from self_domain import SELF_DOMAIN_SUFFIXES, is_self_domain  # noqa: E402,F401
 
@@ -929,29 +932,39 @@ def strip_urls(text: str) -> str:
     return re.sub(r"[ 	]*(?:出典[:：]\s*)?" + _URL_RE.pattern, "", text or "")
 
 
-def resolve_source_urls(
+def _page_text(resp: requests.Response) -> str:
+    """ページの本文。読めないもの (PDF・壊れた文字コードなど) は空文字。"""
+    ctype = (resp.headers.get("Content-Type") or "").lower()
+    if ctype and "html" not in ctype and "text" not in ctype:
+        return ""
+    charset = re.search(r"""charset=["']?([\w-]+)""", ctype)
+    try:
+        return source_pages.html_to_text(source_pages._decode(
+            resp.content[:source_pages.MAX_BYTES], charset.group(1) if charset else None))
+    except (UnicodeError, ValueError) as e:
+        logger.warning("出典のページを読めない (%s): %s", resp.url[:80], e)
+        return ""
+
+
+def _resolve_sources(
     text: str, *, session: requests.Session | None = None,
     max_urls: int = ANTIGRAVITY_MAX_SOURCE_URLS,
     timing: TimingTracker | None = None,
-) -> list[str]:
-    """本文中の URL を実 URL に解決し、使えるものだけ返す。
+    matcher: ProductPageMatcher | None = None,
+) -> dict[str, str]:
+    """本文中の URL のうち使えるものを {本文での表記: 解決先} で返す。
 
     落とすもの:
       - 到達しない URL (200 以外)。probe では 13〜19% が **作文**だった。
         実在しそうな形をしているので、叩いて確かめる以外に見分ける手が無い。
       - 自社ドメイン (循環の防止)
       - 検索結果ページ (#5490 案B と同じ理由: 体験談が載っていない)
-
-    ネットワークが死んでいても素材そのものは残したいので、例外は握って
-    「その URL を捨てる」だけにする。
+      - `matcher` を渡したとき、その商品の型番も名前も載っていないページ
     """
-    urls = extract_urls(text)
-    if not urls:
-        return []
     session = session or requests.Session()
-    out: list[str] = []
-    for url in urls:
-        if len(out) >= max_urls:
+    out: dict[str, str] = {}
+    for url in extract_urls(text):
+        if len(set(out.values())) >= max_urls:
             break
         try:
             with _timed(timing, "http"):
@@ -974,9 +987,43 @@ def resolve_source_urls(
             continue
         if is_search_result_url(final):
             continue
-        if final not in out:
-            out.append(final)
+        if matcher is not None and final not in out.values() and not matcher.matches(_page_text(resp)):
+            logger.warning("出典のページに商品の型番も名前も無い (%s) — 捨てる", final[:80])
+            continue
+        out[url] = final
     return out
+
+
+def resolve_source_urls(text: str, **kwargs: Any) -> list[str]:
+    """本文中の URL を実 URL に解決し、使えるものだけ重複なく返す (_resolve_sources を参照)。
+
+    ネットワークが死んでいても例外は投げず、「その URL を捨てる」だけにする。
+    """
+    return list(dict.fromkeys(_resolve_sources(text, **kwargs).values()))
+
+
+_SOURCE_LABEL_RE = re.compile(r"\[[^\]]*\]\(|出典|参考|ソース|URL|\d", re.IGNORECASE)
+_BULLET_RE = re.compile(r"\s*(?:[-*・•]|\d+[.)．])\s*")
+
+
+def keep_sourced_lines(text: str, urls: set[str]) -> str:
+    """出典が `urls` に入っている項目だけを残す。
+
+    プロンプトは「各行の末尾に出典 URL を 1 つ」と頼んでいる。出典だけの行は直前の項目の出典、
+    箇条書きの記号で始まらない行は直前の項目の続きとして扱う。出典の無い項目 (前置き・見出しも) は落とす。
+    """
+    items: list[list[str]] = []
+    for line in (text or "").splitlines():
+        if not line.strip():
+            continue
+        has_url = bool(extract_urls(line))
+        only_url = has_url and not re.search(r"\w", _SOURCE_LABEL_RE.sub("", _URL_RE.sub("", line)))
+        starts = _BULLET_RE.match(line) or (items and extract_urls("\n".join(items[-1])))
+        if not items or (starts and not only_url):
+            items.append([])
+        items[-1].append(line)
+    return "\n".join(
+        line for item in items if urls.intersection(extract_urls("\n".join(item))) for line in item)
 
 
 def build_antigravity_argv(prompt: str, model: str | None) -> list[str]:
@@ -1069,6 +1116,7 @@ def gather_antigravity(
     session: requests.Session | None = None,
     breaker: AgyCircuitBreaker | None = None,
     timing: TimingTracker | None = None,
+    matcher: ProductPageMatcher | None = None,
 ) -> list[dict]:
     """Antigravity CLI (`agy`) をヘッドレス実行し、Web 検索に基づく口コミ要約を取得する。
 
@@ -1092,6 +1140,9 @@ def gather_antigravity(
     `breaker` を渡すと、空応答と timeout を商品単位で数え、連続したら以降の
     呼び出しを subprocess を起こさずに skip する (AgyCircuitBreaker)。quota 切れの
     非ゼロ終了は 1 回で同じく止める。
+
+    `matcher` を渡すと、出典のページを商品名・型番と突き合わせ、確かめられた出典の行だけを
+    残す。1 行も残らなければ [] を返す (agy は応答しているので breaker には ok と記録する)。
     """
     if breaker is not None and not breaker.allow():
         return []
@@ -1144,7 +1195,12 @@ def gather_antigravity(
                 logger.info("agy が %d 回目の試行で応答 (model=%s)", attempt, model)
             if breaker is not None:
                 breaker.record_ok()
-            source_urls = resolve_source_urls(text, session=session, timing=timing)
+            sources = _resolve_sources(text, session=session, timing=timing, matcher=matcher)
+            if matcher is not None:
+                text = keep_sourced_lines(text, set(sources))
+                if not strip_urls(text).strip():
+                    logger.warning("%s: 商品を確かめられた出典が無い — agy の素材を捨てる", product_name)
+                    return []
             return [{
                 # gemma に渡すのは日本語の本文だけでよい。grounding redirect の
                 # URL は 1 本 300 字超あり、残すと入力の大半が URL になる。
@@ -1155,7 +1211,7 @@ def gather_antigravity(
                 # にし、出典は集合として source_urls に持つ (usable_as は
                 # paraphrase なので短引用の出典表示には使われない)。
                 "source_url": "",
-                "source_urls": source_urls,
+                "source_urls": list(dict.fromkeys(sources.values())),
             }]
 
         if attempt < attempts:
@@ -1688,17 +1744,32 @@ def _agy_outcome(before: dict, after: dict) -> str:
     return "unavailable"
 
 
+def _page_matcher(asin: str, base: pathlib.Path, title: str, brand: str, catalog: Catalog) -> ProductPageMatcher:
+    data = _load(base / asin / "amazon.json")
+    item = data.get("item") or data if isinstance(data, dict) else {}
+    item = item if isinstance(item, dict) else {}
+    # brand は表記をそろえた名前 (壽屋 → コトブキヤ)。題にある元の表記も渡す
+    return ProductPageMatcher(
+        title, catalog, jan=str(item.get("jan_code") or ""), brands=(brand, str(item.get("brand") or "")))
+
+
 def _call_agy(
     asin: str, *, base: pathlib.Path, session: requests.Session,
     breaker: AgyCircuitBreaker, timing: TimingTracker,
+    catalog: Callable[[], Catalog] | None = None,
 ) -> tuple[list[dict], str]:
-    """1 ASIN 分の agy を回し、(candidates, ledger 用の結果) を返す。"""
+    """1 ASIN 分の agy を回し、(candidates, ledger 用の結果) を返す。
+
+    結果が "ok" で candidates が空なら、agy は応答したが出典を確かめられなかった回。
+    「agy が止まっていた」には数えない (数えると 7 日ごとに呼び直して枠を使う)。
+    """
     before = breaker.summary()
     title, product_name, brand = resolve_product_identity(asin, base)
-    candidates = (
-        gather_antigravity(product_name, brand, session=session, breaker=breaker, timing=timing)
-        if title else []
-    )
+    candidates = []
+    if title:
+        matcher = _page_matcher(asin, base, title, brand, catalog()) if catalog else None
+        candidates = gather_antigravity(
+            product_name, brand, session=session, breaker=breaker, timing=timing, matcher=matcher)
     return candidates, _agy_outcome(before, breaker.summary())
 
 
@@ -1721,6 +1792,9 @@ def run(
     skipped = 0
     kept = 0
     agy_not_needed = 0
+    agy_unsourced = 0
+    # 全商品名を読むのは、agy を最初に呼ぶときの 1 回だけ
+    catalog = functools.lru_cache(maxsize=1)(lambda: Catalog(load_catalog_titles(base)))
     timing = TimingTracker()
     loop_elapsed_s = 0.0
 
@@ -1733,11 +1807,13 @@ def run(
             continue
         asin_start = time.monotonic()
         agy = AGY_NOT_NEEDED
+        unsourced = False
 
         def _agy(a: str = asin) -> list[dict]:
-            nonlocal agy
+            nonlocal agy, unsourced
             found, agy = _call_agy(
-                a, base=base, session=session, breaker=agy_breaker, timing=timing)
+                a, base=base, session=session, breaker=agy_breaker, timing=timing, catalog=catalog)
+            unsourced = agy == "ok" and not found
             return found
 
         # agy 抜きで書いた分の取り直しは、素材を増やすためのもの。先に agy を呼び、
@@ -1768,6 +1844,7 @@ def run(
             payload = None
         if agy == AGY_NOT_NEEDED:
             agy_not_needed += 1
+        agy_unsourced += unsourced
         if payload is not None:
             out_path = write_experience(asin, payload, base=base)
             written += 1
@@ -1786,6 +1863,8 @@ def run(
         prev = ledger.get(asin) if isinstance(ledger.get(asin), dict) else None
         entry = {"last_attempt": _now_iso(), "written": payload is not None,
                  "snippets": n, "agy": agy}
+        if unsourced:
+            entry["agy_unsourced"] = True
         if payload is None and had_exp:
             # ファイルは前のまま。agy が止まっていた回は degraded の印を付け、7 日待って
             # 取り直す。期限切れの掘り直し (前回は agy が効いていた) もここに入る。印が無いと
@@ -1803,7 +1882,7 @@ def run(
                 logger.warning("マイニング ledger を保存できませんでした: %s", e)
         _step_summary([
             f"| {asin} | {REASON_LABELS.get(reasons.get(asin, ''), '-')} "
-            f"| {result_label} | {n} | {agy} |"
+            f"| {result_label} | {n} | {agy}{' (出典を確かめられず捨てた)' if unsourced else ''} |"
         ])
 
     # #6602 P2: 区分別の所要 (観測のみ)。"other" は ASIN ループの壁時計時間から
@@ -1816,6 +1895,7 @@ def run(
         "targets": len(targets), "written": written, "skipped": skipped, "kept": kept,
         "agy": agy_breaker.summary(),
         "agy_not_needed": agy_not_needed,
+        "agy_unsourced": agy_unsourced,
         "dead_hosts": dead_hosts.summary(),
         "timing": timing_summary,
     }
@@ -1833,7 +1913,8 @@ def run(
             f"agy: ok {agy_s['ok']} / failed {agy_s['failed']} / 非ゼロ終了 {agy_s['errored']}"
             f" / breaker で skip "
             f"{agy_s['skipped_by_breaker']}" + (" — **breaker 作動**" if agy_s["tripped"] else "")
-            + f" / 他の素材で足りて呼ばず {agy_not_needed}",
+            + f" / 他の素材で足りて呼ばず {agy_not_needed}"
+            f" / 出典を確かめられず捨てた {agy_unsourced}",
             f"timeout で止めたホスト: {', '.join(summary['dead_hosts']['hosts']) or 'なし'}"
             f" (送らずに済んだリクエスト {summary['dead_hosts']['skipped_requests']} 件)",
             "",
