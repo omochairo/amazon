@@ -1,4 +1,4 @@
-"""fetch_store_offers.py と where_to_buy_format.build_store_rows のテスト。
+"""fetch_store_offers.py (店ごとの確認と、JAN 1 回での確認) のテスト。
 
 守ること:
   - 楽天は shopCode・JAN・availability=0、Yahoo は seller_id・EAN-13 の jan_code で引く
@@ -8,7 +8,7 @@
   - 記録が無い・JAN が変わったものが先、あとは古い順。最近確かめたものは除く
   - 書き込みのとき、記事の対象から外れた ASIN の記録は消し、ほかは残す
   - 同じ日の 2 回目は何もしない。dry-run と 1 件も確かめられなかった回は何も書かない
-  - 在庫表の行は「見つかった・14 日以内・同じ店の行がまだ無い」ものだけ
+  - JAN 1 回で拾う店は、見つかった店だけを記録する。30 件で切れたときは前の記録を残す
 """
 from __future__ import annotations
 
@@ -27,7 +27,6 @@ if SCRIPTS_DIR not in sys.path:
 
 import fetch_store_offers as fso  # noqa: E402
 import refresh_shop_prices as rsp  # noqa: E402
-import where_to_buy_format as wtb  # noqa: E402
 
 NOW = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
 KEYS = {"rakuten_app_id": "a", "rakuten_access_key": "k", "rakuten_aff_id": "aff",
@@ -42,6 +41,15 @@ def _resp(status, body=None):
     r.status_code = status
     r.json.return_value = body
     return r
+
+
+def _check(ret):
+    """fso.check の代わり。JAN 1 回の方は、どの店も見つからなかったことにする。"""
+    def fake(key, jan, keys):
+        if key == fso.JAN_LANE and ret[0] == fso.FOUND:
+            return fso.MISSING, {"items": {}, "more": False}
+        return ret
+    return fake
 
 
 def _ritem(code="toysrus:123", name="Xライズスラッシャー", price=7480, availability=1):
@@ -211,6 +219,23 @@ class RunTest(unittest.TestCase):
                             clock=lambda: 0.0, sleep=lambda s: None)
         self.assertEqual(stats["toysrus_rakuten"], {"rate_limited": 1, "left": 1})
 
+    def test_rate_limited_stops_the_whole_mall(self):
+        # 2 つの列が同じ楽天のキーを使う。片方で 429 が続いたら、もう片方も呼ばない
+        with patch.object(fso, "check", side_effect=rsp.RateLimited("x")) as c:
+            fso.run({"toysrus_rakuten": ["A"], fso.JAN_LANE: ["A", "B"]}, {}, {"A": "1", "B": "2"}, KEYS,
+                    deadline=999, dry_run=False, now_iso=NOW.isoformat(), clock=lambda: 0.0, sleep=lambda s: None)
+        self.assertEqual(c.call_count, 1)
+
+    def test_jan_lane_drops_the_old_jan_and_keeps_a_price_less_answer(self):
+        key = next(iter(fso.JAN_STORES.values()))
+        old = {"status": "found", "price": 1, "jan": "1", "url": TR_URL, "checked_at": "x"}
+        for result, jan, left in (({"items": {}, "more": True}, "2", False), ({"items": {}, "more": True}, "1", True),
+                                  ({"items": {}, "more": False}, "1", False),
+                                  ({"items": {key: {"price": 0, "url": TR_URL}}, "more": False}, "1", True)):
+            rec = {key: dict(old)}
+            self.assertTrue(fso.apply_jan_result(rec, fso.FOUND, result, jan, NOW.isoformat()))
+            self.assertEqual(key in rec, left, (result, jan))
+
     def test_dry_run_changes_nothing(self):
         records = {}
         with patch.object(fso, "check", return_value=(fso.FOUND, {"price": 1, "url": TR_URL})):
@@ -237,7 +262,7 @@ class MainTest(unittest.TestCase):
         os.chdir(root)
         try:
             with patch.dict(os.environ, env), \
-                 patch.object(fso, "check", return_value=check_ret) as c, \
+                 patch.object(fso, "check", side_effect=_check(check_ret)) as c, \
                  patch.object(fso.time, "sleep"):
                 fso.main(argv)
             return c
@@ -284,59 +309,6 @@ class MainTest(unittest.TestCase):
             self.assertFalse((root / "data/raw/store_offers.json").exists())
 
 
-class StoreRowsTest(unittest.TestCase):
-    def _rec(self, **kw):
-        r = {"status": "found", "price": 7480, "availability": "instock", "url": TR_URL,
-             "checked_at": (NOW - timedelta(days=3)).isoformat()}
-        r.update(kw)
-        return r
-
-    def test_found_and_fresh_rows(self):
-        rows = wtb.build_store_rows(
-            {"toysrus_rakuten": self._rec(),
-             "toysrus_yahoo": self._rec(url=TY_URL, availability="outofstock")}, [], now=NOW)
-        self.assertEqual([r["site"] for r in rows],
-                         ["トイザらス（楽天市場店）", "トイザらス（Yahoo!ショッピング店）"])
-        self.assertEqual([r["state_label"] for r in rows], ["在庫あり", "在庫切れ"])
-        self.assertEqual(rows[0]["observed_at_label"], "2026-11-25 21:00")
-
-    def test_missing_stale_and_no_price_are_hidden(self):
-        offers = {"toysrus_rakuten": self._rec(status="missing"),
-                  "toysrus_yahoo": self._rec(url=TY_URL,
-                                             checked_at=(NOW - timedelta(days=15)).isoformat())}
-        self.assertEqual(wtb.build_store_rows(offers, [], now=NOW), [])
-        self.assertEqual(wtb.build_store_rows({"toysrus_rakuten": self._rec(price=0)}, [], now=NOW), [])
-        self.assertEqual(wtb.build_store_rows(None, [], now=NOW), [])
-
-    def test_no_duplicate_when_matched_row_is_same_store(self):
-        existing = [{"url": "https://hb.afl.rakuten.co.jp/x/?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Ftoysrus%2F999%2F"},
-                    {"url": "https://ck.jp.ap.valuecommerce.com/servlet/referral?sid=1&pid=2&vc_url="
-                            "https%3A%2F%2Fstore.shopping.yahoo.co.jp%2Ftoysrus-babierus%2F9.html"}]
-        offers = {"toysrus_rakuten": self._rec(), "toysrus_yahoo": self._rec(url=TY_URL)}
-        self.assertEqual(wtb.build_store_rows(offers, existing, now=NOW), [])
-        # 横断検索の行が検索リンク (消えた・品質で隠れた) なら店名の行を出す
-        search = [{"url": "https://search.rakuten.co.jp/search/mall/x/"}]
-        self.assertEqual(len(wtb.build_store_rows(offers, search, now=NOW)), 2)
-
-    def test_14_day_boundary_and_naive_now(self):
-        rec = self._rec(checked_at=(NOW - timedelta(days=14)).isoformat())
-        self.assertEqual(len(wtb.build_store_rows({"toysrus_rakuten": rec}, [], now=NOW)), 1)
-        naive = NOW.replace(tzinfo=None)
-        self.assertEqual(len(wtb.build_store_rows({"toysrus_rakuten": rec}, [], now=naive)), 1)
-
-    def test_stock_block_without_offers_is_unchanged(self):
-        import stock_status
-        obs = stock_status.StockObservation(asin="B0AAAAAAAA", state=stock_status.STATE_IN_STOCK,
-                                            observed_at=NOW.isoformat(), raw_avail="在庫あり。",
-                                            remaining=None, price=7480)
-        opts = {"amazon": {"available": True, "price": 7480, "url": "https://amazon.co.jp/dp/x"}}
-        a = wtb.build_stock_block("X", obs, opts)
-        b = wtb.build_stock_block("X", obs, opts, store_offers={"toysrus_rakuten": self._rec()}, now=NOW)
-        self.assertEqual(len(a["rows"]), 3)
-        self.assertEqual(len(b["rows"]), 4)
-        self.assertEqual(b["rows"][3]["url"], TR_URL)
-
-
 class GapsTest(unittest.TestCase):
     """2026-11-29 の事後確認でカバレッジが無かった分岐。"""
 
@@ -370,14 +342,14 @@ class GapsTest(unittest.TestCase):
             os.chdir(root)
             try:
                 with patch.dict(os.environ, env), \
-                     patch.object(fso, "check", return_value=(fso.FOUND, {"price": 7480, "url": TR_URL})) as c, \
+                     patch.object(fso, "check", side_effect=_check((fso.FOUND, {"price": 7480, "url": TR_URL}))) as c, \
                      patch.object(fso.time, "sleep"):
                     fso.main(["--write"])
             finally:
                 os.chdir(cwd)
-            self.assertEqual({call.args[0] for call in c.call_args_list}, {"toysrus_rakuten"})
+            self.assertEqual({call.args[0] for call in c.call_args_list}, {"toysrus_rakuten", fso.JAN_LANE})
             items = json.loads((root / "data/raw/store_offers.json").read_text(encoding="utf-8"))["items"]
-            self.assertEqual(set(items["B0AAAAAAAA"]), {"toysrus_rakuten"})
+            self.assertEqual(set(items["B0AAAAAAAA"]), {"toysrus_rakuten", fso.JAN_LANE})
 
     def test_unknown_store_records_are_dropped_on_write(self):
         with tempfile.TemporaryDirectory() as d:
@@ -399,10 +371,65 @@ class GapsTest(unittest.TestCase):
             self.assertEqual(fso.collect_targets(arts, root / "per_asin"), {})
             self.assertEqual(fso.collect_targets(root / "nope", root / "per_asin"), {})
 
-    def test_store_rows_non_numeric_price_is_hidden(self):
-        rec = {"status": "found", "price": "abc", "availability": "instock", "url": TR_URL,
-               "checked_at": (NOW - timedelta(days=1)).isoformat()}
-        self.assertEqual(wtb.build_store_rows({"toysrus_rakuten": rec}, [], now=NOW), [])
+class JanLaneTest(unittest.TestCase):
+    """楽天全体に JAN で 1 回聞いて、一覧の店をまとめて拾う方。"""
+
+    JAN = "4904810123456"
+
+    def _call(self, items):
+        with patch.object(rsp.requests, "get", return_value=_resp(200, {"Items": items})) as g, \
+             patch.object(rsp.time, "sleep"):
+            out = fso.check(fso.JAN_LANE, self.JAN, KEYS)
+        return out, g
+
+    def test_one_request_picks_every_listed_store(self):
+        (outcome, got), g = self._call([_ritem(code="biccamera:1", price=900), _ritem(code="edion:2", price=950),
+                                        _ritem(code="unknown-shop:3", price=100)])
+        self.assertEqual(g.call_count, 1)
+        self.assertNotIn("shopCode", g.call_args.kwargs["params"])
+        self.assertEqual(outcome, fso.FOUND)
+        self.assertEqual({k: i["price"] for k, i in got["items"].items()},
+                         {fso.JAN_STORES["biccamera"]: 900, fso.JAN_STORES["edion"]: 950})
+        self.assertFalse(got["more"])
+
+    def test_full_page_is_marked_as_more(self):
+        (outcome, got), _ = self._call([_ritem(code=f"other{i}:1") for i in range(fso.JAN_HITS)])
+        self.assertEqual((outcome, got), (fso.MISSING, {"items": {}, "more": True}))
+
+    def test_apply_keeps_old_record_only_when_page_was_full(self):
+        bic = fso.JAN_STORES["biccamera"]
+        old = {"status": "found", "price": 1, "jan": self.JAN}
+        rec = {bic: dict(old)}
+        self.assertTrue(fso.apply_jan_result(rec, fso.MISSING, {"items": {}, "more": True}, self.JAN, "t"))
+        self.assertEqual(rec[bic], old)
+        fso.apply_jan_result(rec, fso.MISSING, {"items": {}, "more": False}, self.JAN, "t")
+        self.assertNotIn(bic, rec)
+        self.assertEqual(rec[fso.JAN_LANE]["checked_at"], "t")
+
+    def test_failure_changes_nothing(self):
+        rec = {}
+        self.assertFalse(fso.apply_jan_result(rec, fso.FAILED, None, self.JAN, "t"))
+        self.assertEqual(rec, {})
+
+    def test_interval_is_shared_by_lanes_of_the_same_mall(self):
+        # 同じキーを使うので、トイザらスと JAN の 2 本を足しても楽天の間隔は 1 本ぶん
+        now = [0.0]
+        calls = []
+
+        def fake(key, jan, keys):
+            calls.append((key, now[0]))
+            return fso.MISSING, ({"items": {}, "more": False} if key == fso.JAN_LANE else None)
+
+        def sleep(s):
+            now[0] += s
+        with patch.object(fso, "check", side_effect=fake):
+            fso.run({"toysrus_rakuten": ["A", "B"], fso.JAN_LANE: ["A", "B"]}, {}, {"A": "1", "B": "2"}, KEYS,
+                    deadline=9999, dry_run=False, now_iso=NOW.isoformat(), clock=lambda: now[0], sleep=sleep)
+        times = [t for _, t in calls]
+        self.assertEqual(len(times), 4)
+        gaps = [b - a for a, b in zip(times, times[1:])]
+        self.assertEqual(len(set(round(g, 6) for g in gaps)), 1)
+        self.assertGreater(gaps[0], 0)
 
 
 if __name__ == "__main__":

@@ -106,6 +106,11 @@
   {{- if $reveal }}
 <script defer src="{{ $reveal.RelPermalink }}" integrity="{{ $reveal.Data.Integrity }}" crossorigin="anonymous"></script>
   {{- end }}
+  {{- /* 商品ページの「値段の動き」: 線を描く動き・なぞった日の値段・Keepa に記録が無い品の後始末 */ -}}
+  {{- $priceChart := resources.Get "js/price_chart.js" | resources.Minify | resources.Fingerprint "sha256" }}
+  {{- if $priceChart }}
+<script defer src="{{ $priceChart.RelPermalink }}" integrity="{{ $priceChart.Data.Integrity }}" crossorigin="anonymous"></script>
+  {{- end }}
   {{- /* epic #1365 Layer 4: 商品画像 lightbox + ピンチズーム (商品ページ限定) */ -}}
   {{- $lightbox := resources.Get "js/lightbox.js" | resources.Minify | resources.Fingerprint "sha256" }}
   {{- if $lightbox }}

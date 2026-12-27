@@ -59,6 +59,8 @@ from brand_normalizer import display_name as brand_display_name
 import page_scores
 import no_score_items
 import picture_book_guide
+import price_box
+import price_chart
 import safety_words
 import score_claims
 import release_tense
@@ -3066,23 +3068,26 @@ def _price_checked_on(key: str, entry: Any) -> str | None:
     return _date_part(entry.get("checked_at"))
 
 
-def _price_checked_note(data: dict[str, Any]) -> str | None:
-    """価格カードの下の「💹 価格情報: …」の中身。金額が出ていて日付が分かるショップだけを並べる。
+def _last_stock(asin: str | None, stock_index: Any, per_asin_root: pathlib.Path,
+                *history_roots: pathlib.Path) -> tuple[dict[str, Any] | None, bool]:
+    """(Amazon の在庫の文言を最後に読めた観測 {"avail", "day", "stale"}, 今日は値段だけ取れたか)。
 
-    ショップごとに取った日が違う (楽天・Yahoo は数か月前のこともある) ので、
-    1 つの日付で全部の価格を言わない。
+    「どこで買える」型かどうかに関わらず全ページで使う (残り n 点・在庫切れは、型に関係なく
+    買う人の役に立つ)。
     """
-    product = data.get("product") if isinstance(data.get("product"), dict) else {}
-    prices = product.get("prices") if isinstance(product.get("prices"), dict) else {}
-    parts = []
-    for key, label, _short in _BUY_SITES:
-        entry = prices.get(key)
-        if not isinstance(entry, dict) or not _buy_entry_is_priced(entry):
-            continue
-        day = _price_checked_on(key, entry)
-        if day:
-            parts.append(f"{label} {day} 時点")
-    return "・".join(parts) or None
+    if not asin:
+        return None, False
+    today = stock_status.resolve_stock(asin, stock_index, per_asin_root=per_asin_root)
+    price_only = today.state == stock_status.STATE_UNKNOWN and bool(today.price)
+    daily, weekly = history_roots
+    obs, meta = where_to_buy_format.resolve_effective_observation(
+        asin, today, history_root=daily, price_history_root=weekly)
+    if obs.state == stock_status.STATE_UNKNOWN:
+        return None, price_only
+    # 今日は値段が付いているのに、前の「在庫切れ」を今のこととして言わない (また買えるようになっている)
+    stale = meta["stale"] or (price_only and obs.state == stock_status.STATE_OUT_OF_STOCK)
+    return {"avail": obs.raw_avail, "day": where_to_buy_format.to_jst_date(obs.observed_at),
+            "stale": stale}, price_only
 
 
 _PRICE_HISTORY_MIN_POINTS = 3
@@ -3350,6 +3355,18 @@ def _attach_price_history(data: dict[str, Any], price_history_root: pathlib.Path
     if gate_span_days < _PRICE_HISTORY_MIN_SPAN_DAYS:
         return False
 
+    # 2 レーンはそれぞれ「自分の前の記録から変わったとき」だけ書くので、週次が別の値段を書いた後に
+    # 日次が元の値段を見ても記録が増えない (在庫切れの後に、前と同じ値段で戻ったときも同じ)。
+    # カードに出している観測を最後の点に足し、「いま」をそろえる
+    shown = (product.get("prices") or {}).get("amazon") or {}
+    shown_dt = _price_history_parse_ts(shown.get("price_observed_at") or "")
+    if (shown_dt is not None and shown_dt > newest_dt and shown.get("price")
+            and (shown["price"] != points[-1]["price"]
+                 or any((_price_history_parse_ts(pt["ts"]) or newest_dt) > newest_dt for pt in out_of_stock))
+            and not _buy_entry_out_of_stock("amazon", shown)):
+        newest_ts, newest_dt = shown["price_observed_at"], shown_dt
+        points = [*points, {"ts": newest_ts, "price": shown["price"]}]
+
     prices = [pt["price"] for pt in points]
     min_price = min(prices)
     max_price = max(prices)
@@ -3414,8 +3431,12 @@ def _attach_price_history(data: dict[str, Any], price_history_root: pathlib.Path
     )
 
     table_rows = _dedupe_price_history_table_rows(
-        [{"date": _date_part(pt["ts"]) or pt["ts"][:10], "price": pt["price"]} for pt in points]
+        [{"date": _date_part(pt["ts"]) or pt["ts"][:10], "price": pt["price"], "ts": pt["ts"]} for pt in points]
     )
+    # グラフをなぞる表示は表の日付を読む。同じ日に 2 回動いた日だけ、時刻も渡す
+    for prev, cur in zip(table_rows, table_rows[1:]):
+        if prev["date"] == cur["date"] and (at := _price_history_parse_ts(cur["ts"])):
+            cur["at"] = at.astimezone(_JST_TZ).strftime("%Y-%m-%dT%H:%M")
 
     data["price_history"] = {
         # #5120: 直近12点への切り詰めをやめ、グラフの窓 = 文章の窓 (span_days /
@@ -3460,6 +3481,7 @@ def _attach_price_history(data: dict[str, Any], price_history_root: pathlib.Path
         # 最安値が 12-04 より前の極端な安値で、中古だったか確かめられないときの注記
         "legacy_condition_note": legacy_used.needs_legacy_note(points, min_price_point),
     }
+    data["price_history"]["chart"] = price_chart.build(data["price_history"], oldest_dt, domain_end_dt)
     return True
 
 
@@ -4483,56 +4505,18 @@ def _resolve_buy_offer(data: dict[str, Any]) -> dict[str, Any]:
         and not _buy_entry_out_of_stock(key, entries[key])
     ]
 
-    # T5: 価格カードに金額が出るサイト (price>0 かつ販売終了でない) の数で見出しと導入文を決める。
-    priced = [short for key, _label, short in _BUY_SITES
-              if _buy_entry_is_priced(entries[key])]
-    ended = [short for key, _label, short in _BUY_SITES
-             if entries[key].get("discontinued")]
-    # 新品の出品が無く中古だけ (price_overlay が used_price に分けた) のサイト。
-    # 「価格を確認できませんでした」ではなく、価格カードの中古表示と同じことを書く。
-    used_only = [short for key, _label, short in _BUY_SITES
-                 if short not in priced and short not in ended and entries[key].get("used_price")]
-    not_found = [short for key, _label, short in _BUY_SITES
-                 if short not in priced and short not in ended and short not in used_only]
-    missing: list[str] = []
-    if ended:
-        missing.append(f"{'・'.join(ended)}は取り扱い終了")
-    if used_only:
-        missing.append(f"{'・'.join(used_only)}は新品の出品がなく中古のみ")
-    if not_found:
-        missing.append(f"{'・'.join(not_found)}では同じ商品の価格を確認できませんでした")
-    missing_text = "、".join(missing) + "。" if missing else ""
-    # 価格カードには「※確度低」でも金額が出るので数には入れるが、導入文で確認済みのように
-    # 読ませないよう一言添える (サイト名は priced と同じ短い名前)。
-    unverified = [short for key, _label, short in _BUY_SITES
-                  if short in priced and entries[key].get("verified") is False]
-    if unverified:
-        missing_text += f"{'・'.join(unverified)}の価格は同じ商品か確認できていません。"
-    if len(priced) == 3:
-        intro = ("当サイトが自動観測した最新価格をAmazon・楽天・Yahoo!ショッピングで横断比較しました。"
-                 + missing_text)
-    elif len(priced) == 2:
-        intro = f"当サイトが自動観測した最新価格を{'・'.join(priced)}で比較しました。{missing_text}"
-    elif len(priced) == 1:
-        intro = f"当サイトの自動観測で価格を確認できたのは{priced[0]}だけです。{missing_text}"
-    elif ended:
-        intro = (f"当サイトの自動観測では、{missing_text}"
-                 "各サイトでの取り扱いは下のリンクからご確認ください。")
-    else:
-        intro = ("当サイトの自動観測では、Amazon・楽天・Yahoo!ショッピングのいずれでも"
-                 "同じ商品の価格を確認できませんでした。各サイトでの取り扱いは下のリンクからご確認ください。")
-
+    # T5: 価格カードに金額が出るサイト (price>0 かつ販売終了でない) の数で見出しを決める。
+    priced = [key for key, _label, _short in _BUY_SITES if _buy_entry_is_priced(entries[key])]
     return {
         "unavailable": bool(data.get("purchase_unavailable")),
         "primary": primary,
         "others": others,
         "price_site_count": len(priced),
-        "price_intro": intro,
     }
 
 
 def _price_gauge(data: dict[str, Any], asin: str | None, price_watch_dir: pathlib.Path,
-                 price_history_dir: pathlib.Path) -> dict[str, Any] | None:
+                 price_history_dir: pathlib.Path, last_stock: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """買い時の目盛り (navi-brain#293)。Amazon で新品を今買える品だけ。それ以外は従来の 1 行のまま。"""
     prices = (data.get("product") or {}).get("prices")
     entry = prices.get("amazon") if isinstance(prices, dict) else None
@@ -4545,6 +4529,7 @@ def _price_gauge(data: dict[str, Any], asin: str | None, price_watch_dir: pathli
         _buy_entry_price(entry), _price_checked_on("amazon", entry))
     if gauge is None:
         return None
+    gauge["stock"] = price_box.stock_note(entry, last_stock, gauge["checked_on"])
     offer = data["buy_offer"]
     primary = offer.get("primary") or {}
     # 最安が Amazon でないとき (ボタンの行き先もその店) は、店と値段を目盛りの中で言う
@@ -5614,6 +5599,7 @@ def main() -> None:
                         v = _drop_price_sentences(v, keep_positions=True)
                     if v is not None and k in data["narrative"]:
                         data["narrative"][k] = v
+                safety_words.drop_unsupported_praise(data, data["safety_words"])
             v = data.get("editorial_comment")
             if isinstance(v, str):
                 data["editorial_comment"] = _meta_re.sub("", v).strip()
@@ -5779,7 +5765,6 @@ def main() -> None:
                     price_history_root=price_history_root,
                     price_watch_root=price_watch_history_root, asin=page_asin,
                     sticky_meta=sticky_meta,
-                    store_offers=store_offers_index.get(page_asin),
                 )
                 # navi-brain#278: 紙の絵本はどこでも買えるので、題は書き手のもの (何歳から・選び方)
                 # を使う。在庫と価格の欄はそのまま出す。
@@ -5823,9 +5808,19 @@ def main() -> None:
             data["amazon_partner_tag"] = amazon_partner_tag
             # navi-brain#165 T3/T4: 購入ボタンの行き先と 💴 の見出し。表示だけに使い、
             # front matter / JSON-LD には入れない。
+            last_stock, price_only = _last_stock(page_asin, stock_index, per_asin_root,
+                                                 price_watch_history_root, price_history_root)
+            amazon_entry = ((data.get("product") or {}).get("prices") or {}).get("amazon")
+            if isinstance(amazon_entry, dict):
+                price_box.sync_stock(amazon_entry, last_stock, price_only)
             data["buy_offer"] = _resolve_buy_offer(data)
-            # 価格カードの下の「💹 価格情報」。ショップごとの価格を取った日を並べる
-            data["price_checked_note"] = _price_checked_note(data)
+            data["price_box"] = {
+                "answer": price_box.answer(data, _price_checked_on),
+                "low": price_box.low_stock(data, last_stock),
+                "cards": price_box.cards(data, _price_checked_on),
+                "table": price_box.table(data, store_offers_index.get(page_asin or ""), _price_checked_on),
+                "in_store": price_box.in_store(data, price_box.load_jan(per_asin_root, page_asin or "")),
+            }
             # #9217: FAQ が「公式の対象年齢の記載は無い」と答えている記事は、冒頭の
             # 「対象年齢：」を「対象年齢（目安）：」と書く。表示だけに使う。
             data["age_is_estimate"] = age_is_estimate(data)
@@ -5840,7 +5835,12 @@ def main() -> None:
                 data, fresh_sr, asin=page_asin or "", age_months=_resolve_age_min_months(data),
                 usual=usual_scores, book_guide=data.get("book_guide"), repo_root=raw_root.parent.parent,
                 brand=brand_display_name(raw_brand, normalize_brand(raw_brand)) if raw_brand else "")
-            data["panel"]["gauge"] = _price_gauge(data, page_asin, price_watch_history_root.parent, price_history_root)
+            data["panel"]["gauge"] = _price_gauge(data, page_asin, price_watch_history_root.parent, price_history_root,
+                                                  last_stock)
+            if data.get("price_history"):
+                price_chart.add_usual(data["price_history"]["chart"], (data["panel"]["gauge"] or {}).get("usual"))
+                if isinstance(amazon_entry, dict) and _buy_entry_out_of_stock("amazon", amazon_entry):
+                    price_chart.set_out_of_stock(data["price_history"], (last_stock or {}).get("day"))
             # #165 T16: 書き直しで消えた旧 slug の転送 (rewrite_ledger の old_slug すべてと台帳の slug)
             old_aliases = rewrite_identity.old_slug_aliases(page_asin, slug, rewrite_old_slugs, rewrite_ident)
             if old_aliases:

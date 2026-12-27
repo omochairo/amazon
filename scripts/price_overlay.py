@@ -296,6 +296,12 @@ def load_per_asin_observation(
     )
 
 
+def is_newer(a: Any, b: Any) -> bool:
+    """観測時刻 a が b より後か。読めない時刻は False。"""
+    ta, tb = _parse_iso8601(a), _parse_iso8601(b)
+    return ta is not None and tb is not None and ta > tb
+
+
 def resolve(
     asin: str,
     *,
@@ -304,7 +310,10 @@ def resolve(
     stale_days: int = DEFAULT_PER_ASIN_STALE_DAYS,
     now: Optional[datetime] = None,
 ) -> PriceObservation | None:
-    """price_watch (日次) 優先 → per_asin (週次) フォールバックで観測を決める。
+    """price_watch (日次) → per_asin (週次) の順で観測を決める。
+
+    週次の巡回は日次の後に走る時間帯があり、その日は週次の方が新しい。値段のある週次が
+    日次より新しければ、そちらを使う (商品ページの値段が、値動きのグラフの「いま」と食い違うため)。
 
     どちらも採択できなければ None を返す (呼び出し側は記事 JSON の値を
     そのまま使う = 現行挙動のまま fail-soft)。
@@ -316,11 +325,14 @@ def resolve(
     if watch_index:
         hit = watch_index.get(key)
         if hit is not None:
+            snap = load_per_asin_observation(per_asin_root, key, stale_days=stale_days, now=now)
+            if snap is not None and snap.price is not None and is_newer(snap.observed_at, hit.observed_at):
+                # 割引率の欄が無いのは割引なし。None のままだと、記事に残った古い「% OFF」が出る
+                return dataclasses.replace(snap, savings_percentage=snap.savings_percentage or 0)
             if hit.price is None and hit.used_price is None:
                 # 今日は在庫切れ (load_watch_index の include_out_of_stock)。在庫と割引は
                 # 今日の観測を正とし、価格だけ週次のスナップショットのものを添える
                 # (在庫切れでも最後の価格を出す既存の表示 (#5130) と同じ形にする)。
-                snap = load_per_asin_observation(per_asin_root, key, stale_days=stale_days, now=now)
                 if snap is not None and snap.price is not None:
                     return dataclasses.replace(hit, price=snap.price)
             return hit

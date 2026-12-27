@@ -192,7 +192,7 @@ def slot_group(slot: str) -> str:
     s = slot or ""
     if s.startswith("buy-"):
         return "記事の購入ボタン"
-    if s == "stock-table":
+    if s in ("stock-table", "low-stock"):     # お店の表と、残りわずかの 1 行
         return "在庫表"
     if s.startswith("price-"):
         return "価格カード"

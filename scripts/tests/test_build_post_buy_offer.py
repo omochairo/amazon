@@ -1,4 +1,4 @@
-"""navi-brain#165 T3/T4/T5: 購入ボタンの箱 (.buy-box) の行き先と、💴 価格の節の見出し・導入文。
+"""navi-brain#165 T3/T4/T5: 購入ボタンの箱 (.buy-box) の行き先と、💴 価格の節の見出し。答えの文は test_price_box.py。
 
 固定すること:
   - 主ボタンは「価格があり、販売終了・在庫切れ・検索リンク・同一商品と未確認
@@ -140,58 +140,33 @@ def _price_h2(md: str) -> str:
     return m.group(1)
 
 
-def _price_intro(md: str) -> str:
-    m = re.search(r"^## <small>テスト商品の</small>💴 .+\n\n(.+)$", md, re.M)
-    assert m
-    return m.group(1)
-
-
 class PriceHeadingRenderTest(unittest.TestCase):
-    """T5: サイト数 0〜3 のそれぞれで H2 と導入文を描画して確かめる。"""
+    """T5: サイト数 0〜3 のそれぞれで H2 を描画して確かめる。"""
 
     def test_three_sites(self):
         md = _render(_data(_prices(AMZ, RKT, YHO)))
         self.assertEqual(_price_h2(md), "価格を3サイトで比較")
-        self.assertEqual(_price_intro(md),
-                         "当サイトが自動観測した最新価格をAmazon・楽天・Yahoo!ショッピングで横断比較しました。")
 
     def test_two_sites(self):
         md = _render(_data(_prices(AMZ, RKT, YHO_SEARCH)))
         self.assertEqual(_price_h2(md), "価格を2サイトで比較")
         self.assertNotIn("3サイトで比較", md)
-        self.assertEqual(_price_intro(md),
-                         "当サイトが自動観測した最新価格をAmazon・楽天で比較しました。"
-                         "Yahoo!ショッピングでは同じ商品の価格を確認できませんでした。")
 
     def test_one_site(self):
         md = _render(_data(_prices(AMZ, RKT_SEARCH, YHO_SEARCH)))
         self.assertEqual(_price_h2(md), "価格と販売サイト")
         self.assertNotIn("3サイトで比較", md)
-        self.assertEqual(_price_intro(md),
-                         "当サイトの自動観測で価格を確認できたのはAmazonだけです。"
-                         "楽天・Yahoo!ショッピングでは同じ商品の価格を確認できませんでした。")
 
     def test_zero_sites(self):
         amz = {"price": 0, "url": "", "discontinued": True,
                "search_url": "https://www.amazon.co.jp/s?k=x&tag=chk01-22"}
         md = _render(_data(_prices(amz, RKT_SEARCH, YHO_SEARCH)))
         self.assertEqual(_price_h2(md), "価格と販売サイト")
-        self.assertEqual(_price_intro(md),
-                         "当サイトの自動観測では、Amazonは取り扱い終了、楽天・Yahoo!ショッピングでは"
-                         "同じ商品の価格を確認できませんでした。各サイトでの取り扱いは下のリンクからご確認ください。")
-
-    def test_unverified_price_is_noted_in_intro(self):
-        md = _render(_data(_prices(AMZ, dict(RKT, verified=False), YHO)))
-        self.assertEqual(_price_h2(md), "価格を3サイトで比較")
-        self.assertEqual(_price_intro(md),
-                         "当サイトが自動観測した最新価格をAmazon・楽天・Yahoo!ショッピングで横断比較しました。"
-                         "楽天の価格は同じ商品か確認できていません。")
 
     def test_zero_sites_without_discontinued(self):
         md = _render(_data(_prices({"price": 0, "url": f"https://www.amazon.co.jp/dp/{_ASIN}/"},
                                    RKT_SEARCH, YHO_SEARCH)))
         self.assertEqual(_price_h2(md), "価格と販売サイト")
-        self.assertIn("いずれでも同じ商品の価格を確認できませんでした", _price_intro(md))
 
 
 class BuyBoxRenderTest(unittest.TestCase):

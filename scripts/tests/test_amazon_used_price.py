@@ -234,8 +234,11 @@ class PriceCardRenderTest(unittest.TestCase):
         self.assertIn("中古品の価格です<span class=\"amazon-used-price-nowrap\">（値下げではありません）</span>", md)
         self.assertIn("🔴 新品は在庫切れ", md)
         self.assertIn("has-used", md)
-        self.assertIn("Amazonは新品の出品がなく中古のみ", md)
-        self.assertNotIn("Amazonでは同じ商品の価格を確認できませんでした", md)
+        # 答えの文でも、新品の値段と比べない
+        import price_box
+        answer = price_box.answer(TB._data(TB._prices(amz, TB.RKT, TB.YHO)), lambda k, e: None)
+        self.assertIn("Amazon は新品が無く、中古だけです。", answer)
+        self.assertNotIn("4,280", answer)
 
     def test_new_price_has_no_used_label(self):
         md = TB._render(TB._data(TB._prices(TB.AMZ, TB.RKT, TB.YHO)))

@@ -2092,7 +2092,13 @@ _STOCK_DATE_STAMP_RE = re.compile(r"\d{4}-\d{2}-\d{2}\s*時点")
 
 # 在庫状況に触れている語 (取得日時の近傍にこれが無いと「日付はあるが在庫の
 # 話をしていない」ケースを見逃すため、日付とは別に存在確認する)。
-_STOCK_MENTION_RE = re.compile(r"(在庫あり|在庫切れ|残り\d+点|取扱|発送)")
+_STOCK_MENTION_RE = re.compile(r"(在庫あり|在庫切れ|残り\d+点|取扱|発送|予約受付中)")
+
+# 価格カード (Amazon) に、在庫の言葉と確かめた日が並んでいること。カードの在庫の言葉は、
+# 値段と別の日に見たものなら「残り9点（12/24）」のように日付が付く (price_box.sync_stock)。
+_CARD_DATED_STOCK_RE = re.compile(
+    r'price-card-label">Amazon</div>[^\n]*?(?:在庫あり|在庫切れ|残り\d+点|発送|予約受付中)'
+    r'[^\n]*?price-card-when">[\d/]+ 確認')
 
 # 実店舗の在庫を断定する表現。チェーン名 + 断定語がセットで出たら fail する。
 _PHYSICAL_STORE_NAMES = (
@@ -2150,7 +2156,9 @@ def check_no_unknown_state_stock_title(
     ``STICKY_UNKNOWN_MARKER`` (「取得できていません」) つきの dated な文で
     書く。このマーカーと日付スタンプの両方が本文にあれば、「今日は unknown
     だが固定済みで、最終観測を日付つきで開示している」ことの機械的な証拠に
-    なるため、unknown を理由に fail させない。
+    なるため、unknown を理由に fail させない。買い時の目盛りの「在庫の確認は
+    12/24（残り9点）」(``STICKY_LAST_SEEN``) と、価格カードの在庫の言葉＋確かめた日も
+    同じ開示として扱う。
     """
     violations: list[str] = []
     if state != stock_status.STATE_UNKNOWN or not any(
@@ -2160,7 +2168,8 @@ def check_no_unknown_state_stock_title(
 
     body = body_md or ""
     sticky_ok = (
-        where_to_buy_format.STICKY_UNKNOWN_MARKER in body
+        (any(m in body for m in (where_to_buy_format.STICKY_UNKNOWN_MARKER, where_to_buy_format.STICKY_LAST_SEEN))
+         or bool(_CARD_DATED_STOCK_RE.search(body)))
         and bool(_STOCK_DATE_STAMP_RE.search(body))
     )
     if not sticky_ok:

@@ -674,6 +674,24 @@ class GraphExtensionTests(unittest.TestCase):
             spark = data["price_history"]["spark"]
             self.assertEqual(spark["x_labels"][-1]["text"], _jst_day(recs[-1]["ts"]))
 
+    def test_price_on_the_card_becomes_the_last_point(self):
+        # 週次が 1,500 を書いた後に日次が 1,600 を見たが、日次は前の記録も 1,600 なので書かなかった
+        def attach(root, **card):
+            data = {"product": {"asin": "B1", "prices": {"amazon": {
+                "price": 1600, "price_observed_at": self._future_ts(), "availability": "在庫あり。", **card}}}}
+            self.assertTrue(_attach_price_history(data, root))
+            return data["price_history"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "price_history"
+            _write_jsonl(root, "B1", [_rec(20, 1000), _rec(10, 1600), _rec(0, 1500)])
+            ph = attach(root)
+            self.assertEqual((ph["latest_price"], len(ph["points"])), (1600, 4))
+            # 記録より古い観測・同じ値段・在庫切れ・値段なしでは足さない
+            for card in ({"price_observed_at": "2020-01-01T00:00:00+00:00"}, {"price": 1500},
+                         {"availability": "現在在庫切れです。"}, {"price": 0}, {"price_observed_at": None}):
+                with self.subTest(card=card):
+                    self.assertEqual(attach(root, **card)["latest_price"], 1500)
+
     def test_no_extension_when_not_checked_daily(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp) / "price_history"

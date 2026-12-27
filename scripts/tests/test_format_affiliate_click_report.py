@@ -61,6 +61,7 @@ def test_page_type(path, kind):
     ("buy-closing", "記事の購入ボタン"), ("buy-faq", "記事の購入ボタン"),
     ("buy-box", "記事の購入ボタン"),
     ("stock-table", "在庫表"),
+    ("low-stock", "在庫表"),
     ("price-card", "価格カード"), ("price-card-search", "価格カード"),
     ("price-search-fallback", "価格カード"),
     ("sticky", "追従バー"),

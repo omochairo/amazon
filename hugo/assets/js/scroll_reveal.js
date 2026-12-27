@@ -11,7 +11,6 @@
       '.hero-pros-cons, ' +
       '.score-recap, ' +
       '.price-cta-grid, ' +
-      '.keepa-graph, ' +
       '.competitor-grid, ' +
       '.yt-embed, ' +
       '.omcha-card-grid, ' +
