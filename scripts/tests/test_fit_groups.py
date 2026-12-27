@@ -154,7 +154,7 @@ def html(p):
 def test_need_is_shown_as_an_addition(tmp_path):
     p = panel(tmp_path, art("BX-50 ランダムブースター"), {"group": "link", "fit": {"need": ["ランチャー", "スタジアム"], "blind": 1}})
     assert [w for _, w in p["lead"]["chips"]] == ["この商品", "ランチャー", "スタジアム"]
-    assert p["fit"][0]["value"] == "選べない"
+    assert p["fit"][0]["value"] == "ランダムで選べない"
     out = html(p)
     assert out.count("<i>＋</i>") == 2 and "dp-lead--need" in out and "\n\n" not in out
 

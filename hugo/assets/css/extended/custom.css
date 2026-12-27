@@ -9042,7 +9042,7 @@ a.sale-notice-main::after {
 .post-content .dp-tile small { display: block; font-size: 0.7rem; color: var(--dp-sub); }
 .post-content .dp-tile b { font-size: 0.84rem; }
 .post-content .dp-tile--wide { grid-column: 1 / -1; }
-.post-content .dp-tile--wide b { word-break: auto-phrase; }
+.post-content .dp-tile--wide b { display: block; word-break: auto-phrase; text-wrap: balance; }
 /* つなげて遊ぶ・電子・手ざわりの 3 つの組だけ、目安の上に問いと答えを大きく出す */
 .post-content .dp-lead { margin-top: 7px; border-radius: 10px; padding: 9px 11px 10px; background: var(--dp-lead, #eef2ff); }
 .post-content .dp-lead--need { --dp-lead: #fff1e0; }
@@ -9053,7 +9053,8 @@ a.sale-notice-main::after {
 [data-theme="dark"] .post-content .dp-lead--ok { --dp-lead: #16301f; }
 [data-theme="dark"] .post-content .dp-lead--touch { --dp-lead: #3a2030; }
 .post-content .dp-lead p { margin: 0; line-height: 1.5; }
-.post-content .dp-lead .dp-ask { font-size: 0.74rem; color: var(--dp-sub); }
+.post-content .dp-lead .dp-ask { font-size: 0.74rem; color: #4b5563; }
+[data-theme="dark"] .post-content .dp-lead .dp-ask { color: var(--dp-sub); }
 .post-content .dp-lead .dp-answer { font-size: 1.02rem; font-weight: 700; }
 .post-content .dp-lead .dp-lead-sub { font-size: 0.78rem; margin-top: 4px; word-break: auto-phrase; }
 .post-content .dp-lead .dp-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 5px; }

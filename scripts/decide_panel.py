@@ -267,11 +267,11 @@ def _group_tiles(group: str, fit: dict[str, Any], lead: dict[str, Any] | None, m
                  material: str) -> list[dict[str, str] | None]:
     if group == "link":
         box, more = "・".join(fit.get("box") or []), "・".join(fit.get("more") or [])
-        return [_tile("🎁", "箱の中身", "選べない", box) if fit.get("blind") else _tile("🎁", "箱の中身", box) if box else None,
+        return [_tile("🎁", "箱の中身", "ランダムで選べない", box) if fit.get("blind") else _tile("🎁", "箱の中身", box) if box else None,
                 _tile("🔗", "つながる相手", more) if more and not lead else None]
     if group == "digital":
         net = fit.get("net")
-        return [None if net is None else _tile("📶", "スマホ・ネット", "要る" if net else "なしで遊べる"),
+        return [None if net is None else _tile("📶" if net else "📵", "スマホ・ネット", "要る" if net else "なしで遊べる"),
                 _tile("🔊", "音量", "変えられる") if fit.get("volume") else None]
     stuff = next((name for name, pat in _MATERIAL if re.search(pat, material, re.I)), "")
     return [_tile("🏷️", "作り手", maker, "メーカーを確認ずみ") if maker else None,
