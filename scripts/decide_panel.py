@@ -233,7 +233,7 @@ def size_tile(texts: list[str], specs: dict[str, Any]) -> dict[str, str] | None:
 
 # ---------------------------------------------------------------- 3 つの組の問いと答え (fit_groups.py)
 
-_MATERIAL = (("シリコーン", r"シリコ"), ("ポリウレタン", r"ウレタン|\bPU\b"), ("TPR", r"TPR"), ("TPE", r"TPE"), ("EVA", r"EVA"),
+_MATERIAL = (("シリコーン", r"シリコ"), ("ポリウレタン", r"ウレタン|(?<![A-Za-z])PU(?![A-Za-z])"), ("TPR", r"TPR"), ("TPE", r"TPE"), ("EVA", r"EVA"),
              ("ゴム", r"ゴム|ラバー"), ("布", r"布|ポリエステル|綿"), ("プラスチック", r"プラスチック|ABS"))
 
 
@@ -273,7 +273,7 @@ def _group_tiles(group: str, fit: dict[str, Any], lead: dict[str, Any] | None, m
         net = fit.get("net")
         return [None if net is None else _tile("📶", "スマホ・ネット", "要る" if net else "なしで遊べる"),
                 _tile("🔊", "音量", "変えられる") if fit.get("volume") else None]
-    stuff = next((name for name, pat in _MATERIAL if re.search(pat, material)), "")
+    stuff = next((name for name, pat in _MATERIAL if re.search(pat, material, re.I)), "")
     return [_tile("🏷️", "作り手", maker, "メーカーを確認ずみ") if maker else None,
             _tile("🧪", "素材", stuff) if stuff else None,
             _tile("🎁", "中身", f"{fit['count']} 個") if fit.get("count", 0) > 1 else None,

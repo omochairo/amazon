@@ -64,6 +64,32 @@ def test_link_weapon_is_playable_and_grows_with_the_belt():
     assert got == {"alone": 1, "more": ["DXマイスドライバー"]}      # 名前のあるベルトと「ベルト」は 1 つにまとめる
 
 
+@pytest.mark.parametrize("text", ["別途スタジアムが必要です。", "スタジアムは付属しません。", "スタジアムが必須です。"])
+def test_ai_saying_yes_does_not_hide_a_needed_thing(text):
+    """AI が「単体で遊べる=はい」と答えても、原文に要ると書いてあれば「別に要る物」を出す。"""
+    assert fg.clean_link(row(["スタジアム"], alone="はい"), text) == {"need": ["スタジアム"]}
+
+
+def test_need_written_next_to_batteries_is_kept():
+    text = fg.link_text({"product": {"name": "在来線の車両"}, "narrative": {"x": "レールや電池は別売りです。電池交換にはプラスドライバーが必要です。"}}, None)
+    assert "レールや電池は別売り" in text and "プラスドライバー" not in text
+
+
+@pytest.mark.parametrize("name, box, want", [("ベイブレードX ソルエクリプス", ["ランチャー"], False), ("ベイブレードX デッキセット", ["ランチャー"], False),
+                                             ("ベイブレードX バトルエントリーセット", [], True),
+                                             ("プラレール S-07 新幹線", ["車両"], False), ("プラレール 踏切", ["レール"], True)])
+def test_same_series_does_not_contradict_itself(name, box, want):
+    """ほかの品では「スタジアムが要る」と言うのに、書いていない 1 品だけ「これだけで遊べる」とは言わない。"""
+    got = fg.clean_link(row(alone="はい", box=box), f"{name}｜{'、'.join(box)}が入っています。これ一つですぐ遊べます。")
+    assert ("alone" in got) is want
+
+
+def test_launcher_in_the_box_is_not_needed():
+    text = "ベイブレードX｜セット内容はベイ、ワインダーランチャーです。遊ぶにはランチャーとスタジアムが必要です。収納ケースも必要です。"
+    got = fg.clean_link(row(["ランチャー", "スタジアム", "収納ケース"], box=["ワインダーランチャー"]), text)
+    assert got == {"need": ["スタジアム"], "box": ["ワインダーランチャー"]}
+
+
 def test_things_in_the_box_are_not_partners():
     text = "DXマイスドライバー＆剣セット｜ベルトと武器が揃うセットです。ベルトと武器の連動が楽しい。別売りのエグズと連動する。"
     assert fg.clean_link(row(more=["ベルト", "武器", "エグズ"], alone="はい"), text) == {"alone": 1, "more": ["エグズ"]}
@@ -72,12 +98,15 @@ def test_things_in_the_box_are_not_partners():
 def test_names_cut_in_the_middle_are_dropped():
     text = "プラレール車両が別に必要です。セット内容はレール、橋脚、踏切です。情景は別売りです。"
     got = fg.clean_link(row(["プラ", "プラレール車両", "車両", "情景"], box=["レール", "橋脚"]), text)
-    assert got == {"need": ["プラレール車両"], "box": ["レール", "橋脚"]}
+    assert got == {"need": ["車両"], "box": ["レール", "橋脚"]}
 
 
 def test_long_stadium_name_is_shortened():
     text = "遊ぶにはベイブレードエックスシリーズ専用スタジアムが必要です。"
     assert fg.clean_link(row(["ベイブレードエックスシリーズ専用スタジアム"]), text) == {"need": ["専用スタジアム"]}
+    text = "GraviTrax 追加パーツ｜別売の「GraviTraxスターターセット」が必要です。必ずGraviTraxシリーズのスターターセット（別売り）が必要です。"
+    for name in ("GraviTraxスターターセット", "GraviTraxシリーズのスターターセット"):
+        assert fg.clean_link(row([name]), text) == {"need": ["スターターセット"]}
 
 
 def art(name, features=(), story="", material=""):
@@ -90,6 +119,11 @@ def test_digital_counts_words_and_skips_negatives():
         "200メニュー以上を収録", "学習メニューがたっぷり", "カメラ機能はありません", "音量調整ができる", "インターネットには繋がりません"]), None)
     assert got == {"can": ["お勉強"], "amount": "200メニュー以上", "net": 0, "volume": 1}
     assert fg.read_rules("digital", art("たまごっち", ["第2世代のプログラミングで復活", "一部英語表記あり", "お世話して育てる"]), None) == {"can": ["育てる"]}
+
+
+def test_digital_growing_a_skill_is_not_raising_a_pet():
+    got = fg.read_rules("digital", art("カメラ", ["想像力を育てる", "進化したキッズカメラ", "写真が撮れる", "1問1答"]), None)
+    assert got == {"can": ["写真"]}
 
 
 def test_touch_does_not_borrow_words_from_rivals():
@@ -218,9 +252,106 @@ def test_single_item_answer(answer, want):
     assert pf.read_classes(["スクイーズ"], lambda *_: answer) == want
 
 
+def test_play_facts_survive_when_the_group_cannot_be_read(tmp_path):
+    root, ok = repo(tmp_path, ["ベイブレードX BX-01"]), fake([])
+
+    def ask(prompt, limit, schema=None):
+        if prompt.startswith(fg.CLASS_PROMPT):
+            raise pf.ReadError("timeout")
+        return ok(prompt, limit, schema)
+    pf.fill(root, ask=ask, log=lambda *_: None)
+    assert pf.load("B0TEST0000", root)["play"] and "group" not in pf.load("B0TEST0000", root) and pf.pending(root)
+
+
 def test_disagreement_is_remembered_and_broken_answer_is_retried(tmp_path):
     root = repo(tmp_path, ["ベイブレードX BX-01"])
     pf.fill(root, ask=fake([], answer="{こわれた"), log=lambda *_: None)
     assert pf.load("B0TEST0000", root) and pf.pending(root)      # 点の事実は残り、組は次の回に読む
     pf.fill(root, ask=fake([], letter="H"), log=lambda *_: None)
     assert pf.load("B0TEST0000", root)["group"] == "" and pf.pending(root) == []
+
+
+@pytest.mark.parametrize("cut", [True, False])
+@pytest.mark.parametrize("broken, want", [(1, {"need": ["レール"]}), (2, None)])
+def test_link_is_asked_once_more_after_a_broken_answer(broken, want, cut):
+    """打ち切りか、途中で切れた JSON なら、読み込み直して 1 回だけ聞き直す。それでも駄目なら次の回に回す。"""
+    calls, reloads = [], []
+
+    def ask(prompt, n, schema=None):
+        calls.append(prompt)
+        if len(calls) <= broken:
+            if cut:
+                raise pf._Loop("repeat limit")
+            return '{"要る物": ["レー'
+        return json.dumps(row(["レール"], alone="いいえ"), ensure_ascii=False)
+    ask.reload = lambda: reloads.append(1)
+    assert pf.read_link("踏切｜遊ぶにはレールが必要です。", ask) == want
+    assert (len(calls), len(reloads)) == (2, 1)
+
+
+def test_size_tile_keeps_its_width():
+    """3 つの組でない品の見え方は変えない。横いっぱいに広げるのは、中身や相手の名前が長いときだけ。"""
+    env = Environment(loader=FileSystemLoader(str(pathlib.Path(dp.__file__).parent / "templates")), trim_blocks=True, lstrip_blocks=True)
+    fit = env.get_template("decide_panel.j2").module.fit
+    assert "dp-tile--wide" not in str(fit([dp._tile("📏", "大きさ", "約 21×9.7×3.3 cm")]))
+    assert "dp-tile--wide" in str(fit([dp._tile("🎁", "箱の中身", "3両編成のトレイン・溶岩の洞窟")]))
+
+
+@pytest.mark.parametrize("text, answer, bad", [
+    # 入っていないと書いてある物を AI が「中身」と答えても、これだけで遊べるとは言わない
+    ("ベイブレードX BX-99 ブースター｜スタジアムは付属しません。", row(["スタジアム"], alone="はい", box=["スタジアム"]), "alone"),
+    # 「ランチャーグリップ」が入っていても、ランチャーが入っていることにはならない
+    ("ベイブレードX BX-99｜ランチャーは付属しません。ランチャーグリップが入っています。", row(["ランチャー"], alone="はい", box=["ランチャーグリップ"]), "alone"),
+    ("タカラトミー プラレール S-07 新幹線｜車両が入っています。", row(alone="はい", box=["車両"]), "alone"),
+    ("プラレール モノレール編成｜車両が入っています。", row(alone="はい", box=["車両"]), "alone"),
+    # 要らないと書いてある物を「別に要る」と言わない
+    ("ベイブレードX｜スタジアムは必要ありません。", row(["スタジアム"]), "need"),
+    ("カプセム｜別売りのDXゼッツドライバーにセットして必殺技！", row(["DXゼッツドライバー"]), "need"),
+    ("踏切｜遊ぶにはプラレールが必要です。", row(["レール"]), "need"),      # 「プラレール」の一部
+])
+def test_answers_the_text_does_not_support(text, answer, bad):
+    assert bad not in fg.clean_link(answer, text)
+
+
+def test_short_name_is_still_a_name():
+    text = "マイスドライバー 武器｜別売りのDXマイスドライバー専用が必要です。別売りのDXゼッツベルト専用のカプセムが必要です。"
+    assert fg.clean_link(row(["DXマイスドライバー専用", "DXゼッツベルト専用のカプセム"]), text)["need"] == ["DXマイスドライバー専用", "専用のカプセム"]
+
+
+def test_new_article_is_saved_before_old_ones_are_grouped(tmp_path, monkeypatch):
+    """前からある記事の組を読んでいるあいだに AI が止まっても、新しい記事の点の事実は残す。"""
+    monkeypatch.setattr(pf, "pending", lambda root: [("B0AAAAAAA1", "2026-12-01-B0AAAAAAA1"), ("B0AAAAAAA2", "2026-12-02-B0AAAAAAA2")])
+    monkeypatch.setattr(pf, "read_many", lambda rows, ask: {r[0]: {"v": 1, "src": r[1], "kind": "toy", "play": {}} for r in rows})
+
+    def stop(rows, ask):
+        raise pf.ReadError("止まった")
+    monkeypatch.setattr(pf, "read_groups", stop)
+    (tmp_path / "data" / "articles").mkdir(parents=True)
+    for stem in ("2026-12-01-B0AAAAAAA1", "2026-12-02-B0AAAAAAA2"):
+        (tmp_path / "data" / "articles" / f"{stem}.json").write_text('{"product": {"name": "x"}}', encoding="utf-8")
+    pf.save("B0AAAAAAA1", {"v": 1, "src": "2026-12-01-B0AAAAAAA1", "kind": "toy", "play": {}}, tmp_path)
+    with pytest.raises(pf.ReadError):
+        pf.fill(tmp_path, ask=lambda *a: "", log=lambda s: None)
+    assert pf.load("B0AAAAAAA2", tmp_path)["kind"] == "toy"
+
+
+@pytest.mark.parametrize("text, need", [
+    # 12-27 に agy が 131 品の答えを原文と突き合わせて見つけた、「別に要る」と読み違える文の種類
+    ("湘南モノレール｜付属の専用レールが必要です。", "専用レール"),                                      # 箱に入っている物の話
+    ("ワルキューレ｜「ライバルパック」も候補になりますが、こちらはスタジアムが別売りです。", "スタジアム"),    # ほかの商品の話
+    ("サムライセイバー｜ランチャーなどの付属品の有無が出品ごとに異なり確認が必要です。", "ランチャー"),        # 確かめてほしいだけ
+    ("橋直線レール｜本格的なタワーなら別売りのブロック橋脚がおすすめです。", "ブロック橋脚"),                  # すすめているだけ
+    ("橋曲線レール｜別売のブロック橋脚と積み重ねて高くすることはできません。", "ブロック橋脚"),
+    ("テラスタルオーブ｜対応ゲームを遊ぶお子さまには必須級のアイテムです。", "対応ゲーム"),
+    ("新幹線｜長距離走行には追加レールが必要です。", "追加レール"),                                        # 買い足す物
+    ("電動キャノン｜既存のトラックを拡張する必要があります。", "既存のトラック"),                              # もう持っている物
+    ("直線レール｜直線レールだけなので単体ではコースを作れません。", "レール"),                              # この商品そのもの
+])
+def test_sentences_that_do_not_mean_needed(text, need):
+    assert "need" not in fg.clean_link(row([need]), text)
+
+
+def test_playable_alone_is_read_from_the_text_too():
+    """AI が「不明」と答えても、原文が「剣だけで遊べる」と言い、要るのは変身のときだけなら「これだけで遊べる」。"""
+    text = "DX武器｜剣だけで遊べます。ドラゴンライジングへの変身遊びには、別売りのDXマイスドライバーが要ります。"
+    assert fg.clean_link(row(["DXマイスドライバー"], ["ドラゴンライジング"]), text) == {"alone": 1, "more": ["DXマイスドライバー"]}

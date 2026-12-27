@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from typing import Any, Iterable, NamedTuple
+from typing import Any, Callable, Iterable, NamedTuple
 
 _NEVER = re.compile(r"(?!)")
 
@@ -108,7 +108,8 @@ def agreed(cands: list[str], letter: str) -> str:
 
 # 記事のどの文を読ませるか。答えが書いてある文だけを拾い、長さをそろえる
 _KEY = re.compile(r"別売|別途|別に|必要|要る|連動|つなが|つなげ|つなぐ|組み合わ|装填|セット内容|内容品|付属|同梱|入り|ランダム|選べ|単体|だけで|対応")
-_ONLY_BATTERY = re.compile(r"電池")
+_ONLY_BATTERY = re.compile(r"^(?!.*(?:レール|車両|スタジアム|ランチャー|本体|ベルト|ドライバー|スターター)[^。]*(?:別売|必須|別途|必ず)"
+                           r"|.*別売[^。]*(?:レール|車両|スタジアム|ランチャー|本体|ベルト|ドライバー|スターター)).*電池")
 _SKIP = {"sources", "citations", "url"}
 
 
@@ -159,22 +160,31 @@ _LINK_FIELDS = {"要る物": _list(2), "広がる物": _list(2), "単体で遊�
 # Ollama に渡す答えの形 (JSON Schema)。行で答えさせると形が崩れ、まとめて聞くと隣の品の答えが混ざる
 LINK_SCHEMA = {"type": "object", "properties": _LINK_FIELDS, "required": list(_LINK_FIELDS)}
 
-_VAGUE = re.compile(r"^(?:別売(?:り)?(?:の)?(?:商品|品|パーツ|アイテム|セット)?|本体|本品|本商品|商品|単体|シリーズ|セット|一式|取扱説明書"
+_VAGUE = re.compile(r"^(?:別売(?:り)?(?:の)?(?:商品|品|パーツ|アイテム|セット)?|本体|本品|本商品|商品|従来商品|単体|シリーズ|セット|パーツ|空|一式|取扱説明書|対戦相手|専用の?(?:部品|パーツ|アイテム)?"
                     r"|説明書|保証書|他の(?:商品|品)|なし|無し|不明|.*(?:電池|充電|特典|単\s*[1-5一二三四五]|LR\s?\d|CR\s?\d).*"
-                    r"|.*(?:など|付属).*|.*(?:場所|スペース|お手入れ|大人|保護者|組み立て|遊び|操作|放送|時|こと|もの|サポート|費用|送料))$")
-_LEAD_IN = re.compile(r"^(?:お?手持ちの|既存の|別売(?:り)?の?|市販の|ほかの|他の|異なる|各種|いつもの|お好みの)\s*|\s*[（(][^（）()]*[）)]$|\s*(?:等|など)$")
+                    r"|.*(?:など|付属|プラスドライバー).*|.*(?:場所|スペース|お手入れ|大人|保護者|組み立て|遊び|操作|放送|時|こと|もの|サポート|費用|送料))$")
+_LEAD_IN = re.compile(r"^(?:お?手持ちの|お持ちの|既存の|別の|別売(?:り)?の?|市販の|ほかの|他の|異なる|各種|いつもの|お好みの)\s*|\s*[（(][^（）()]*[）)]$|\s*(?:等|など)$")
 # 「要る物」「広がる物」は、その名前と同じ文に、この手がかりがあるときだけ使う
-_NEED_CUE = re.compile(r"必要|要る|要り|だけでは|単体では|のみでは|(?:付属|同梱|含まれ)[^。]{0,8}(?:ない|ません|ず|なし)"
-                       r"|^(?!.*(?:組み合わ|拡張|広が|つな[がげい]|対応|連動|装填|セットでき)).*(?:別売|別途|別に|専用)")
+_NEED_CUE = re.compile(r"(?<!確認が)(?<!注意が)(?<!配慮が)(?<!確かめる)(?<!確認する)必要(?!は?(?:あり|ござい)ません|は?ない|なし)|必須(?!では|級)|必ず|要る|要り|だけでは|単体では|のみでは|(?:付属|同梱|含まれ)[^。]{0,8}(?:ない|ません|ず|なし)"
+                       r"|^(?!.*(?:組み合わ|拡張|広が|つな[がげい]|対応|連動|装填|セットでき|セットして|付けられ|付けて|取り付け|積み重ね|高く)).*(?:別売|別途|別に)")
+# ほかの商品の話・すすめているだけの文は、「別に要る」の根拠にしない
+_OTHER = re.compile(r"候補になり|こちらは|と比べ")
+_ADVICE = re.compile(r"おすすめ|オススメ|半減")
 _MORE_CUE = re.compile(r"別売|手持ち|既存|つな|繋|組み合わ|組合|連動|一緒に|対応|互換|拡張|追加|装填|セット(?:できる|して)|合体|シリーズ")
 # 「これだけでは遊べない」とはっきり書いてある
 _CANNOT = re.compile(r"(?:単体|だけ|のみ)では[^。]{0,10}(?:遊べ|使え|走|動|でき)[^。]{0,4}(?:ない|ません|ず)|遊ぶには[^。]{0,24}(?:必要|要る|要り)")
+_ALONE = re.compile(r"(?:だけ|単体|これ一つ|これ1つ)で(?:も|十分)?[^。]{0,6}遊べ(?!ない|ません|ず|るわけ)")
 # これがあるのに要る物を言えない品には、「これだけで遊べる」と言わない
 _NOT_ALONE = re.compile(_CANNOT.pattern + r"|(?:別途|別に|別売)[^。]{0,14}(?:必要|要る|要り)|単体遊び")
-# 同じ物を 2 通りに呼んでいるとき、先に書いた方だけにする
-_SAME = (r"ドライバー|ベルト", r"車両|列車|機関車|電車", r"(?<!車両基地)レール(?!車両)", r"スターターセット|基本セット", r"スタジアム", r"ランチャー")
+# 箱に入っていないと書いてある文。「箱の中身」かどうかを確かめるのに使う
+_OUTSIDE = re.compile(r"^(?!.*(?:別売|別途|(?:付属|同梱|含まれ)[^。]{0,8}(?:ない|ません|ず|なし)))")
+# 同じ物を 2 通りに呼んでいるとき、1 つだけにする。ベルトは名前のある (長い) 方、ほかは短い方
+_SAME = (r"ドライバー|ベルト", r"車両|列車|機関車|電車", r"(?<!プラ)レール(?!車両)", r"スターターセット|基本セット", r"スタジアム", r"ランチャー")
 # 箱に入っていると書いてある文。そこに出てくる名前は「つなぐと広がる」相手ではない
 _INSIDE = re.compile(r"揃う|揃った|揃って|そろう|そろって|セット内容|同梱|付属の|が付属(?!し)|付属し(?!ない|ません|ておら)|入って(?!いない|いません)")
+# 同じシリーズのほかの品のページで「別に要る」と言っている物。箱に入っていると書いていなければ「これだけで遊べる」と言わない
+_SERIES_NEEDS = ((r"ベイブレード|BEYBLADE|BBXProject", r"スタジアム|オールインワン|エントリーセット"),
+                 (r"^[^｜]*プラレール", r"(?<!プラ)(?<!モノ)レール|セット|セレクション"))
 # 無くても遊べる飾りは「別に要る物」にしない
 _DECOR = re.compile(r"情景|トンネル|駅|フィギュア|アクセサリ")
 
@@ -190,28 +200,71 @@ def _found(word: str, text: str) -> bool:
     kana = r"[ァ-ヴー]"
     if not letters:
         return False
-    head, tail = rf"(?<!{kana})" if re.match(kana, word) else "", rf"(?!{kana})" if re.search(kana + "$", word) else ""
+    head = rf"(?<!{kana})" if len(word) < 4 and re.match(kana, word) else ""
+    tail = rf"(?!{kana})" if re.search(kana + "$", word) else ""
     return bool(re.search(head + rf"{_SEP}*".join(letters) + tail, text, re.I))
 
 
-def _names(value: Any, source: str, limit: int, longest: int, cue: re.Pattern | None = None,
+def _title(source: str) -> str:
+    """link_text の先頭の商品名。"""
+    return source.split("｜")[0] if "｜" in source else ""
+
+
+def _short(word: str, title: str) -> str:
+    """長い名前から、商品名と同じシリーズ名を外す。「〇〇シリーズ専用スタジアム」は「専用スタジアム」、
+    GraviTrax の品の「GraviTrax スターターセット」は「スターターセット」。"""
+    if len(word) > 10 and re.search(r".専用の?[^の]{3}", word):
+        return word[word.index("専用", 1):]
+    for series in title.split():
+        rest = re.sub(r"^\s*(?:World)?\s*(?:シリーズ)?の?\s*", "", word[len(series):], flags=re.I) if word.startswith(series) else ""
+        if len(word) > 14 and len(series) >= 4 and len(rest) >= 4 and re.match(r"(?![にとではへや用])[^（(]*[ぁ-んァ-ヶ一-龥]", rest):
+            return _LEAD_IN.sub("", rest)
+    return word
+
+
+def _needs(word: str, sentence: str) -> bool:
+    """この文が「その物が別に要る」と言っているか。「付属の〇〇が必要」は、箱に入っている物の話。"""
+    return bool(_NEED_CUE.search(sentence)) and not _OTHER.search(sentence) and not _ADVICE.search(sentence) \
+        and not re.search(rf"付属の[^。、]{{0,4}}{re.escape(word)}", sentence)
+
+
+def _grows(word: str, sentence: str) -> bool:
+    """この文が「その物とつなぐと広がる」と言っているか。「〇〇への変身」の〇〇は姿の名前で、買える物ではない。"""
+    return bool(_MORE_CUE.search(sentence)) and not _OTHER.search(sentence) \
+        and not re.search(rf"{re.escape(word)}」?(?:への|に)変身", sentence)
+
+
+def _names(value: Any, source: str, limit: int, longest: int, cue: Callable[[str, str], Any] | None = None,
            same: tuple[str, ...] = ()) -> list[str]:
-    """原文にそのままある物の名前だけを残す。``cue`` があれば、同じ文に手がかりがあるものだけ。
-    ``same`` は同じ物の呼び方で、先に書いた 1 つだけにする。"""
-    parts = _PARTS.split(source)
+    """原文にそのままある物の名前だけを残す。``cue`` (名前, 文) があれば、手がかりのある文に出てくるものだけ。
+    ``same`` は同じ物の呼び方で、1 つだけにする。"""
+    parts, title = _PARTS.split(source), _title(source)
     out: list[str] = []
     for word in value if isinstance(value, list) else ():
         word = _LEAD_IN.sub("", str(word).strip()).strip("「」『』 　")
-        if not any(_found(word, s) and (cue is None or cue.search(s)) for s in parts):
+        word += "」" * (word.count("「") - word.count("」"))
+        if not any(_found(word, s) and (cue is None or cue(word, s)) for s in parts):
             continue
-        if len(word) > 10 and "専用" in word[1:]:      # 「〇〇シリーズ専用スタジアム」は「専用スタジアム」
-            word = word[word.index("専用", 1):]
+        word = _short(word, title)
         if 2 <= len(word) <= longest and not _VAGUE.match(word) and word not in out:
             out.append(word)
     for pattern in same:
         hit = [w for w in out if re.search(pattern, w)]
-        out = [w for w in out if w not in hit[1:]]
+        out = [w for w in out if w not in hit or w == (max if pattern == _SAME[0] else min)(hit, key=len)]
     return out[:limit]
+
+
+def _in_box(name: str, box: list[str]) -> bool:
+    """箱の中身にもう入っているか。「ランチャー」は「ワインダーランチャー」が入っていれば要らない。
+    「ランチャーグリップ」「プラスドライバー」のような別の物では、入っていると見なさない。"""
+    return name in box or any(re.search(k, name) and any(re.search(rf"(?<!プラス){k}(?![ァ-ヴー])", b) for b in box)
+                              for k in ("ランチャー", "スタジアム", "ドライバー"))
+
+
+def _for_more(name: str, source: str) -> bool:
+    """要ると書いてあるのは、変身・合体・コース作りのように遊びを広げるときだけか (武器・車両など)。"""
+    found = [s for s in _PARTS.split(source) if _found(name, s) and _needs(name, s)]
+    return all(re.search(r"変身|合体|連動|必殺|拡張|広げ|つなげ|本格|本来|コース|持ってい(?:ない|なければ)|未所有", s) for s in found)
 
 
 def clean_link(row: dict[str, Any], source: str) -> dict[str, Any]:
@@ -219,19 +272,26 @@ def clean_link(row: dict[str, Any], source: str) -> dict[str, Any]:
 
     need = 別に要る物、alone = これだけで遊べる、more = つなぐと広がる物、box = 箱の中身、blind = 中身を選べない"""
     out: dict[str, Any] = {}
-    box = _names(row.get("中身"), source, 3, 18)
-    need = [n for n in _names(row.get("要る物"), source, 2, 16, _NEED_CUE, _SAME) if n not in box]
-    decor = [n for n in need if _DECOR.search(n)]
-    need = [n for n in need if n not in decor]
-    more = _names([*(row.get("広がる物") or []), *decor], source, 3, 18, _MORE_CUE, _SAME[:1])
-    if re.search(r"セット|キット", source.split("｜")[0]):      # セットの名前が付く品だけ。単品の記事には別のセットの中身も書いてある
-        more = [n for n in more if not any(_found(n, s) and _INSIDE.search(s) for s in _PARTS.split(source))]
-    more = more[:2]
+    title = _title(source)
+    asked = [str(w) for w in row.get("要る物") or [] if not re.search(r"収納|ケース|広さ|袋", str(w))]
+    # 「要る物」と「中身」の両方に答えた物は、入っていると書いてあるときだけ中身にする
+    box = [b for b in _names(row.get("中身"), source, 3, 18) if b not in asked or _names([b], source, 1, 18, lambda _, s: _OUTSIDE.search(s))]
+    # 買い足す物・もう持っている物・この商品そのものは「別に要る物」ではない
+    need = [n for n in _names([w for w in asked if not re.match(r"追加|既存|お?手持ち|お持ち", w)], source, 2, 16, _needs, _SAME)
+            if not _DECOR.search(n) and not _in_box(n, box) and not _found(n, title)]
     alone = row.get("単体で遊べる") == "はい"
-    if need and alone and not _CANNOT.search(source):
-        need, more = [], need      # 遊べるが、変身や合体には別の品が要る (武器・車両など)
+    if need and (alone or _ALONE.search(source)) and not _CANNOT.search(source) and all(_for_more(n, source) for n in need):
+        need, alone = [], True      # 遊べるが、変身や合体には別の品が要る (武器・車両など)
     elif alone and (need or _NOT_ALONE.search(source)):
         alone = False
+    if alone and any(re.search(series, source) and not re.search(partner, " ".join([title, *box])) for series, partner in _SERIES_NEEDS):
+        alone = False
+    # 「要る物」に答えたうち、要るとまでは書いていない物は「つなぐと広がる物」に回す
+    more = [n for n in _names([*asked, *(row.get("広がる物") or [])], source, 4, 18, _grows, _SAME[:1])
+            if len(n) > 2 and not _in_box(n, box)]
+    if re.search(r"セット|キット", title):      # セットの名前が付く品だけ。単品の記事には別のセットの中身も書いてある
+        more = [n for n in more if not any(_found(n, s) and _INSIDE.search(s) for s in _PARTS.split(source))]
+    more = more[:2]
     if need:
         out["need"] = need
     elif alone:
@@ -258,14 +318,14 @@ def parse(text: str) -> dict[str, Any] | None:
 # 決まった言葉から選ばせても、AI は書いていない感触やできることを答えた (12-27 実測)。原文の言葉を数える方が正しく、
 # 決まりを直せば読み直さずにすぐページに出る。言葉: (目印, 数える言葉)
 CAN = {
-    "育てる": ("🥚", r"(?<!子)育て(?!玩具)|育成|お世話(?!にな)|進化"), "ゲーム": ("🎮", r"ゲーム|クイズ"),
-    "お勉強": ("📖", r"学習|勉強|ドリル|算数|さんすう|計算|ひらがな|カタカナ|あいうえお|漢字|\d\s*問"),
+    "育てる": ("🥚", r"(?<!子)(?<!力を)(?<!心を)育て(?!玩具)|育成|お世話(?!にな)|進化(?!した|版|形|系)"), "ゲーム": ("🎮", r"ゲーム|クイズ"),
+    "お勉強": ("📖", r"学習|勉強|ドリル|算数|さんすう|計算|ひらがな|カタカナ|あいうえお|漢字|\d{2,}\s*問"),
     "英語": ("🔤", r"英語(?!表記|版|の表記|表示|パッケージ)|英会話|英単語|アルファベット|ABC|バイリンガル|フォニックス"),
     "写真": ("📷", r"写真|撮影|撮れ|撮って|カメラ(?:機能|遊び|付き|で|が|も)|動画(?:撮影|を撮)"),
-    "お絵かき": ("🎨", r"お絵かき|おえかき|お絵描き"), "歌・音楽": ("🎵", r"(?<!短)歌|音楽|メロディ|\d\s*曲|リズム(?:遊び|ゲーム|に合わせ)"),
+    "お絵かき": ("🎨", r"お絵かき|おえかき|お絵描き"), "歌・音楽": ("🎵", r"(?<![短和詩])歌(?!舞伎)|音楽|メロディ|\d\s*曲|リズム(?:遊び|ゲーム|に合わせ)"),
     "おしゃべり": ("💬", r"おしゃべり|しゃべ[るりっ]|話しかけ|会話|音声認識|返事"),
     "動く": ("🤖", r"(?<!持ち)歩[くいき]|走[るり]|前進|ダンス|踊|リモコン"), "プログラミング": ("🧠", r"プログラミング(?!で復活|(?:と|や|や、)キャラ|を再現)|コーディング"),
-    "友だちと通信": ("📡", r"通信(?!販売|費|料)|ツーしん|友だち登録|(?:友達|友だち)と(?:つな|接続)"),
+    "友だちと通信": ("📡", r"通信(?!販売|費|料|エラー|環境|規格|教育|制限)|ツーしん|友だち登録|(?:友達|友だち)と(?:つな|接続)"),
 }
 FEEL = {
     "もちもち": ("🍡", r"もちもち|モチモチ|もっちり|むにゅもち"), "ぷにぷに": ("🐾", r"ぷに(?!っこ|る)|プニ|むにむに"),
@@ -311,7 +371,7 @@ def read_rules(group: str, article: dict[str, Any], item: dict[str, Any] | None)
     rows, out = _sentences(article, item), {}      # type: ignore[var-annotated]
     if group == "digital":
         out["can"] = _count(CAN, rows, 3)
-        found = [m for _, s in rows if not _NOT.search(s) for m in _AMOUNT.finditer(s)]
+        found = [m for _, s in rows if not _NOT.search(s) for m in _AMOUNT.finditer(s) if m[1] not in ("1", "2")]
         if found:
             m = min(found, key=lambda m: next(i for i, unit in enumerate(_AMOUNT_ORDER) if m[2].startswith(unit)))
             out["amount"] = f"{m[1]}{m[2]}{m[3] or ''}"
@@ -328,7 +388,8 @@ def read_rules(group: str, article: dict[str, Any], item: dict[str, Any] | None)
     back = [word for word, pat in _BACK if _says(rows, pat)]
     if len(back) == 1:      # 両方書いてある品は言わない
         out["back"] = back[0]
-    n = re.search(r"(\d{1,3})\s*(?:個|点|本|種)\s*(?:セット|入り|組)", " / ".join(s for w, s in rows if w == 3))
+    n = re.search(r"(?<![\d,.])(\d{1,3})\s*(?:個|点|本|種)\s*(?:セット|入り|組)", " / ".join(
+        s for w, s in rows if w == 3 and "電池" not in s and not _NOT.search(s)))
     if n and 2 <= int(n[1]) <= 200:
         out["count"] = int(n[1])
     if _says(rows, r"水洗い(?:可|でき|OK|が可)|洗え[るま]|洗って"):

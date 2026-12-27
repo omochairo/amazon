@@ -211,7 +211,7 @@ def _post(url: str, body: dict[str, Any], timeout: int, tries: int = 3) -> dict[
     raise ReadError(last)
 
 
-def ollama(url: str = DEFAULT_OLLAMA_URL, timeout: int = 180) -> Callable[[str, int], str]:
+def ollama(url: str = DEFAULT_OLLAMA_URL, timeout: int = 180) -> Callable[..., str]:
     """プロンプトを渡すと答えの文を返す関数を作る。``schema`` を渡すと、その形の JSON で返る。"""
     def ask(prompt: str, max_tokens: int, schema: dict[str, Any] | None = None) -> str:
         r = _post(url, {"model": MODEL, "stream": False, "think": False, "keep_alive": "10m", "prompt": prompt,
@@ -288,13 +288,13 @@ def parse_kind(kind: str, text: str) -> dict[int, dict[str, Any]]:
     return out
 
 
-def read_play(texts: list[str], ask: Callable[[str, int], str]) -> dict[int, dict[str, int]]:
+def read_play(texts: list[str], ask: Callable[..., str]) -> dict[int, dict[str, int]]:
     def rows(q: list[str]) -> dict[int, Any]:
         return parse_play(ask(_PLAY_PROMPT + "\n".join(f"{i}. {t}" for i, t in enumerate(q, 1)), 260))
     return _batched(rows, texts, getattr(ask, "reload", lambda: None))
 
 
-def read_kind(kind: str, texts: list[str], ask: Callable[[str, int], str]) -> dict[int, dict[str, Any]]:
+def read_kind(kind: str, texts: list[str], ask: Callable[..., str]) -> dict[int, dict[str, Any]]:
     names = [n for _, n, _ in KIND_FIELDS[kind]]
     head = ("次の商品それぞれについて、書いてある文だけを根拠に項目を埋めてください。商品知識で補わないこと。書いていなければ - か 0。\n"
             f"項目: {_KIND_PROMPT[kind]}\n出力は 1 品 1 行で、必ず「番号 {' '.join(f'{n}=?' for n in names)}」の形。"
@@ -305,7 +305,7 @@ def read_kind(kind: str, texts: list[str], ask: Callable[[str, int], str]) -> di
     return _batched(rows, texts, getattr(ask, "reload", lambda: None))
 
 
-def read_classes(texts: list[str], ask: Callable[[str, int], str]) -> dict[int, str]:
+def read_classes(texts: list[str], ask: Callable[..., str]) -> dict[int, str]:
     def rows(q: list[str]) -> dict[int, Any]:
         answer = ask(fit_groups.CLASS_PROMPT + "\n".join(f"{i}. {t}" for i, t in enumerate(q, 1)), 120)
         got = fit_groups.parse_class(answer)
@@ -317,13 +317,18 @@ def read_classes(texts: list[str], ask: Callable[[str, int], str]) -> dict[int, 
 
 
 def read_link(text: str, ask: Callable[..., str]) -> dict[str, Any] | None:
-    """つなげて遊ぶ品の「別に要る物」など。1 品ずつ聞く。答えが JSON にならなければ None。"""
-    try:
-        row = fit_groups.parse(ask(f"{fit_groups.LINK_PROMPT}\n{text}", 500, fit_groups.LINK_SCHEMA))
-    except _Loop:
-        getattr(ask, "reload", lambda: None)()
-        return None
-    return None if row is None else fit_groups.clean_link(row, text)
+    """つなげて遊ぶ品の「別に要る物」など。1 品ずつ聞く。読めなければ None (次の回に読む)。
+    打ち切られるか答えの形が崩れたら、モデルを読み込み直してもう一度だけ聞く (12-27 実測: 同じ品が 2 回目は読めた)。"""
+    for again in (True, False):
+        try:
+            row = fit_groups.parse(ask(f"{fit_groups.LINK_PROMPT}\n{text}", 500, fit_groups.LINK_SCHEMA))
+        except _Loop:
+            row = None
+        if row is not None:
+            return fit_groups.clean_link(row, text)
+        if again:
+            getattr(ask, "reload", lambda: None)()
+    return None
 
 
 # ---------------------------------------------------------------- 1 品ぶんをまとめる
@@ -335,7 +340,7 @@ def rule_facts(article: dict[str, Any], item: dict[str, Any] | None, stem: str) 
 
 
 def read_many(rows: list[tuple[str, str, dict[str, Any], dict[str, Any] | None]],
-              ask: Callable[[str, int], str]) -> dict[str, dict[str, Any]]:
+              ask: Callable[..., str]) -> dict[str, dict[str, Any]]:
     """(ASIN, 記事のファイル名, 記事, Amazon の商品データ) の列を読み、読めた品だけを返す。"""
     facts = {a: rule_facts(d, item, stem) for a, stem, d, item in rows}
     out: dict[str, dict[str, Any]] = {}
@@ -353,7 +358,11 @@ def read_many(rows: list[tuple[str, str, dict[str, Any], dict[str, Any] | None]]
             for k, (a, *_rest) in enumerate(q, 1):
                 if k in got:
                     out[a]["fit"] = got[k]
-    for a, extra in read_groups([r for r in rows if r[0] in out and facts[r[0]]["kind"] == "toy"], ask).items():
+    try:
+        groups = read_groups([r for r in rows if r[0] in out and facts[r[0]]["kind"] == "toy"], ask)
+    except ReadError:      # 読み終えた点の事実は捨てない。組は次の回に読む
+        groups = {}
+    for a, extra in groups.items():
         out[a].update(extra)
     return out
 
@@ -366,7 +375,7 @@ def group_candidates(article: dict[str, Any], item: dict[str, Any] | None) -> li
 
 
 def read_groups(rows: list[tuple[str, str, dict[str, Any], dict[str, Any] | None]],
-                ask: Callable[[str, int], str]) -> dict[str, dict[str, Any]]:
+                ask: Callable[..., str]) -> dict[str, dict[str, Any]]:
     """3 つの組に当たる品だけを分ける。つなげて遊ぶ品は目安も読む。{ASIN: {"group": 組, "fit": 目安}}。
 
     決まりと AI が食い違った品は group を空で残し、もう聞かない。読めなかった品は返さない (次の回に読む)。"""
@@ -432,7 +441,7 @@ def needs_group(asin: str, stem: str, have: dict[str, Any], root: pathlib.Path) 
 
 
 def fill(repo_root: pathlib.Path | None = None, limit: int | None = None, asin: str | None = None,
-         ask: Callable[[str, int], str] | None = None, log=print) -> list[str]:
+         ask: Callable[..., str] | None = None, log=print) -> list[str]:
     """読んでいない記事を読んで保存し、書いた ASIN を返す。"""
     root = repo_root or REPO_ROOT
     todo = [t for t in pending(root) if asin in (None, t[0])][:limit]
@@ -446,11 +455,15 @@ def fill(repo_root: pathlib.Path | None = None, limit: int | None = None, asin: 
                 rows.append((asin, stem, d, amazon_item(asin, root)))
         # 点の事実を読んである品は、点を動かさないように組と目安だけを足す
         have = {a: f for a, stem, _, _ in rows for f in [load(a, root)] if f and f.get("src") == stem}
-        got = read_many([r for r in rows if r[0] not in have], ask)
-        got.update({a: {**have[a], **extra} for a, extra in read_groups([r for r in rows if r[0] in have], ask).items()})
-        for asin, facts in got.items():
-            save(asin, facts, root)
-            done.append(asin)
+        for part in ("new", "have"):      # 新しい記事を先に保存する。後の読み取りで止まっても失わない
+            if part == "new":
+                got = read_many([r for r in rows if r[0] not in have], ask)
+            else:
+                extra = read_groups([r for r in rows if r[0] in have], ask)
+                got = {a: {**have[a], **e} for a, e in extra.items()}
+            for a, facts in got.items():
+                save(a, facts, root)
+                done.append(a)
         log(f"play_facts: {len(done)}/{len(todo)}")
     return done
 
