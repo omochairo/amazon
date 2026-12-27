@@ -10,6 +10,7 @@ import pytest
 
 import build_post
 import no_score_items
+import picture_book_trial
 from score_calculator import ScoreResult
 
 
@@ -51,7 +52,8 @@ def test_rating_is_not_rounded(total, shown):
 
 
 @pytest.mark.parametrize("data", [
-    _data(brand=""), _data(asin=next(iter(no_score_items._load(str(no_score_items.PATH)))))])
+    _data(brand=""), _data(asin=next(iter(no_score_items._load(str(no_score_items.PATH))))),
+    _data(asin=picture_book_trial.asins()[0])])
 def test_no_rating_without_a_page_score(data):
     """点が無いのに既定値 (4.0) や記事に書かれた値を出さない。"""
     meta = _meta(data)

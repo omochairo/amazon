@@ -5107,7 +5107,7 @@ def _frontmatter_meta(
     # score_calculator で算出する一本化された source-of-truth に揃える (navi-brain#293 案3)。
     is_book = toy_type.is_trial_book(asin)
     no_score = no_score_items.is_no_score(asin)
-    sr = _page_score(data, score_result)
+    sr = None if no_score else _page_score(data, score_result)
     if not no_score and (marks := safety_words.mark_names(data)):
         meta["safety_marks"] = marks
     if is_book:

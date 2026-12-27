@@ -61,6 +61,17 @@ def test_audit_does_not_mutate_input():
     assert data == before
 
 
+def test_no_rating_when_the_page_has_no_score():
+    """点を付けない品には、ビルドと同じく評価もレビューも数えない (navi-brain#292)。"""
+    import picture_book_trial
+    for key, value in (("brand", ""), ("asin", picture_book_trial.asins()[0])):
+        art = _article()
+        art["product"][key] = value
+        res = audit_article(art)
+        assert res["present"]["aggregateRating"] is False and res["present"]["review"] is False
+        assert "review_missing__no_score" in res["causes"]
+
+
 def test_offers_missing_when_no_valid_price():
     art = _article()
     art["product"]["prices"] = {"amazon": {"price": 0}}
