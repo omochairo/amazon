@@ -61,7 +61,7 @@ def test_next_steps_links_character_hub_without_hub_index():
         data = article()
         data["product"]["name"] = "アンパンマン おしゃべりパソコン"
         bp._recommend_next_steps(data, {"SELF": entry("SELF")}, "", feature_root=root)
-        assert {"label": "アンパンマンのおもちゃの選び方", "url": "/anpanman-toys/"} in data["next_steps"]
+        assert {"label": "アンパンマンのおもちゃの選び方", "url": "/anpanman-toys/", "key": "ip-anpanman"} in data["next_steps"]
         other = article()
         bp._recommend_next_steps(other, {"SELF": entry("SELF")}, "", feature_root=root)
         assert all("選び方" not in x["label"] for x in other["next_steps"])

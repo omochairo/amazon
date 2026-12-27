@@ -223,7 +223,7 @@ class TemplateTests(unittest.TestCase):
         self.assertIn("series-siblings-table", out)
         self.assertLess(out.index("series-siblings-table"), out.index("選び分けの文"))
         self.assertIn("<strong>Robot R</strong>（この商品）", out)
-        self.assertIn('<a href="/products/b0000000j1/">Robot J</a>', out)
+        self.assertIn('<a href="/products/b0000000j1/" data-nav-slot="product:series">Robot J</a>', out)
         self.assertIn("￥6,675", out)
         self.assertIn("<td>—</td>", out)
 

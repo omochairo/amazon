@@ -172,7 +172,7 @@
 <div class="price-card{% if is_yahoo_best %} is-cheapest{% endif %}"><div class="price-card-label">Yahoo!ショッピング</div>{% if pcard.yahoo.store %}<div class="price-card-store" data-wiki-skip>{{ pcard.yahoo.store }}</div>{% endif %}<div class="price-card-amount">{% if product.prices.yahoo.price > 0 %}￥{{ "{:,}".format(product.prices.yahoo.price) }}{% else %}<span class="price-card-tbd">{% if product.prices.yahoo.is_search %}検索で確認{% elif product.prices.yahoo.stale %}最新価格はショップで確認{% else %}取り扱い確認{% endif %}</span>{% endif %}</div>{% if product.prices.yahoo.verified == False and not product.prices.yahoo.is_search %}<div class="price-badge-row"><span class="price-badge price-badge--unverified" title="Amazon商品と完全一致するか未確認です。クリック前に商品名と型番をご確認ください。">※確度低</span></div>{% if is_yahoo_best %}<div class="price-unverified-best">この最安値は同一商品と確認できていません</div>{% endif %}{% endif %}{% if product.prices.yahoo.availability or product.prices.yahoo.free_shipping %}<div class="amazon-badges">{% if product.prices.yahoo.availability %}{% if product.prices.yahoo.availability == 'instock' %}<span class="amazon-badge badge-stock">🟢 在庫あり</span>{% elif product.prices.yahoo.availability == 'outofstock' %}<span class="amazon-badge badge-discount">🔴 在庫切れ</span>{% endif %}{% endif %}{% if product.prices.yahoo.free_shipping %}<span class="amazon-badge badge-stock">🚚 送料無料</span>{% endif %}</div>{% endif %}{% if product.prices.yahoo.url and product.prices.yahoo.price > 0 and not product.prices.yahoo.is_search and product.prices.yahoo.verified != False and product.prices.yahoo.availability != 'outofstock' %}{{ sale_notice_inline('yahoo', product.prices.yahoo.url, 'price-card', 'card') }}{% endif %}{% if product.prices.yahoo.url %}<a href="{{ product.prices.yahoo.url }}" target="_blank" rel="noopener nofollow sponsored" data-cta-slot="price-card" class="price-card-cta price-card-cta--yahoo">{% if product.prices.yahoo.is_search %}Yahoo!で検索{% else %}Yahoo!で見る{% endif %} →</a>{% else %}<span class="price-card-nolink">リンクなし</span>{% endif %}{% if product.prices.yahoo.verified == False and product.prices.yahoo.search_url %}<div class="price-search-fallback"><a href="{{ product.prices.yahoo.search_url }}" target="_blank" rel="noopener nofollow" data-cta-slot="price-card-search">別商品の可能性 — Yahoo!で検索 →</a></div>{% endif %}{% if pcard.yahoo.checked %}<div class="price-card-when">{{ pcard.yahoo.checked }} 確認</div>{% endif %}</div>
 </div>
 {%- if price_body_stale %}
-<p class="price-body-stale-note"><small>⚠️ 本文中に書かれた価格は執筆時点のものです。その後 Amazon 側で価格が大きく変動したため、上の価格カード（最新観測値）と食い違っています。ご購入前に必ず販売ページで最新価格をご確認ください。</small></p>
+<p class="price-body-stale-note"><small>⚠️ 本文の価格は記事を書いた日のものです。いまの価格は上のカードを見てください。</small></p>
 {%- endif %}
 
 {# K の決定 (2026-12-27): お店の表は、カードの 3 店のほかに店があるときだけ (トイザらス・ビックカメラなど
@@ -196,27 +196,28 @@
 {% if price_box and price_box.in_store.name %}
 {{ pb.in_store(price_box.in_store) }}
 {% endif %}
-{# 案 1 (2026-11-29): Amazon で品切れのページに、在庫のある近い商品。価格の節の後に置き、
-    在庫を探しに来た読者の次の行き先にする。計測は nav_click (slot = oos-alt)。
-    直前は HTML ブロック (価格の記録など) なので、見出しの前に空行を残す (空行でしか閉じない)。 #}
-{% if oos_alternatives %}
+{# 次の候補 (navi-brain#166 F11 の置き直し)。値段を見終えた読者の次の行き先として、価格の欄の直後に置く
+    (購入ボタンより手前には置かない)。
+    カードは商品 2 枚＋案内 1 枚、残りは小さなボタン。
+    その手前のらくらくベビー (omcha-ops#19 P2) は、build_post.py が対象年齢 0〜11 か月の記事にだけ渡す。
+    割引の数字は data/baby_registry.yaml にあり、確かめた日から期限を過ぎると baby_registry_offer が
+    None になって数字なしの文に戻る (景表法)。tag= は _force_amazon_partner_tag が付ける。 #}
+{% if baby_registry %}
 
-### 🛒 Amazon で品切れのあいだに選べる近い商品
+{% set _off = baby_registry_offer %}<aside class="baby-registry-cta"><span class="baby-registry-cta__tag">{% if _off %}妊娠中〜生後{{ _off.after_birth_days }}日の方へ{% else %}妊娠中・産後すぐの方へ{% endif %}</span><p class="baby-registry-cta__head">買う前の無料登録で<br>ベビー用品が<b>{% if _off %}{{ _off.prime }}%OFF{% else %}割引に{% endif %}</b></p>{% if _off %}<p class="baby-registry-cta__ex">{% for x in _off.examples %}<span>{{ x.spend }}円なら<b>{{ x.off }}円引き</b></span>{% endfor %}</p>{% endif %}<a class="baby-registry-cta__link" href="{{ baby_registry.url }}" target="_blank" rel="noopener nofollow sponsored" data-cta-slot="baby-registry">Amazonらくらくベビーに登録する →</a><small>予定日か誕生日を入れるだけ。{% if _off %}プライム会員の割引率です（ほかの方は{{ _off.member }}%）。リストに入れた対象の商品を、合計{{ _off.max_spend_man }}万円分まで。{% else %}割引率と条件は、登録ページで確かめられます。{% endif %}</small></aside>
+{% endif %}
+{% if next_products or next_hub %}
 
-内容が近く、対象年齢と種類も合う商品のうち、Amazon で今も販売中のものを近い順に並べています。
+## 🔎 ほかの候補も見てみる
 
-<section class="related-carousel-section same-price-carousel-section oos-alt-section">
-<div class="carousel-wrapper"><div class="carousel-track same-price-grid">
-{% for s in oos_alternatives %}<a class="same-price-card" href="{{ s.internal_url }}" data-nav-slot="oos-alt">{% if s.image %}<div class="same-price-card-image"><img src="{{ s.image }}" alt="{{ s.name }}" loading="lazy">{% if s.asin %}{{ '{{< discount_badge ' ~ s.asin ~ ' >}}' }}{% endif %}</div>{% endif %}<div class="same-price-card-body"><div class="same-price-card-name">{{ s.name }}</div><div class="same-price-card-meta">{% if s.internal_ivs_score_100 %}🏆 <strong>{{ s.internal_ivs_score_100 }}</strong>点{% endif %}{% if s.price %}<span class="same-price-card-price">{% if s.internal_ivs_score_100 %}／{% endif %}￥{{ "{:,}".format(s.price) }}</span>{% endif %}</div></div></a>
-{% endfor %}</div></div></section>
+<div class="next-cards">{% for c in next_products %}<a class="next-card" href="{{ c.url }}" data-nav-slot="next:product"><span class="next-card-img">{% if c.image %}<img src="{{ c.image }}" alt="" loading="lazy" decoding="async">{% endif %}</span><span class="next-card-text">{% if c.why %}<span class="next-card-why">{{ c.why }}</span>{% endif %}<span class="next-card-title">{{ c.name | e }}</span><span class="next-card-meta"><b>￥{{ "{:,}".format(c.price) }}</b>{% if c.score %}<span>🏆 {{ c.score }}点</span>{% endif %}{% if c.age %}<span>👶 {{ c.age }}</span>{% endif %}</span></span></a>{% endfor %}{% if next_hub %}{{ '{{< next_hub key="' ~ next_hub.key ~ '" url="' ~ next_hub.url ~ '" label="' ~ (next_hub.label | replace('"', '')) ~ '" >}}' }}{% endif %}</div>
+{% if next_chips %}<p class="next-chips">{% for s in next_chips %}<a href="{{ s.url }}" data-nav-slot="next:chip">{{ s.label | e }}</a>{% endfor %}</p>{% endif %}
 {% endif %}
 {%- endset -%}
 {#- 画像の欄。story のある記事は本文の間 (価格の欄の後)、無い記事は従来の位置に出す。 -#}
 {%- set gallery_md -%}
 {% if product.images and product.images|length > 1 %}
 ## <small>{{ product.name }}の</small>📸 関連画像情報
-
-{{ product.name }}の角度違いや使用イメージなど、Amazon掲載の追加画像をスライドショーでご紹介します。
 
 <div class="product-slideshow" data-autoplay="5000">
 <div class="slideshow-stage">{% for img in product.images[1:] %}<img src="{{ img }}" alt="{{ product.name }} 関連画像 {{ loop.index }}" loading="lazy" class="slide{% if loop.first %} active{% endif %}">{% endfor %}</div>
@@ -257,17 +258,6 @@
 <p>どれも 1 つ確かめられるごとに 4 点です。値段と口コミは点に入れていません。</p>
 </div></details>
 {%- endif %}
-
-{% if alternatives %}
-## 🔁 代わりに選ぶなら
-
-知育スコアが高く、対象年齢が近い商品です。
-
-<section class="related-carousel-section same-price-carousel-section">
-<div class="carousel-wrapper"><div class="carousel-track same-price-grid">
-{% for s in alternatives %}<a class="same-price-card" href="{{ s.internal_url }}">{% if s.image %}<div class="same-price-card-image"><img src="{{ s.image }}" alt="{{ s.name }}" loading="lazy">{% if s.asin %}{{ '{{< discount_badge ' ~ s.asin ~ ' >}}' }}{% endif %}</div>{% endif %}<div class="same-price-card-body"><div class="same-price-card-name">{{ s.name }}</div><div class="same-price-card-meta">🏆 <strong>{{ s.internal_ivs_score_100 }}</strong>点{% if s.price %}<span class="same-price-card-price">／￥{{ "{:,}".format(s.price) }}</span>{% endif %}</div></div></a>
-{% endfor %}</div></div></section>
-{% endif %}
 
 {% if review_signals %}
 ## <small>{{ product.name }}の</small>💭 レビュー傾向の分析
@@ -313,12 +303,12 @@
 {% if competitive_analysis %}
 ## <small>{{ product.name }}と</small>🆚 似た商品との比較
 
-{% if book_guide %}楽しみ方や合う年齢が近い絵本です。迷ったら読みくらべてみてください。{% else %}近い価格帯・コンセプトの競合商品と並べて、{{ product.name }}を選ぶ判断材料を整理しました。{% endif %}
+{% if book_guide %}楽しみ方や合う年齢が近い絵本です。迷ったら読みくらべてみてください。{% endif %}
 
 <section id="alternatives" class="related-carousel-section competitor-carousel-section">
 <header class="home-section-header"><div class="carousel-nav-arrows"><button class="carousel-arrow prev" aria-label="左にスクロール" disabled>‹</button><button class="carousel-arrow next" aria-label="右にスクロール">›</button></div></header>
 <div class="carousel-wrapper"><div class="carousel-track competitor-grid">
-{% for c in competitive_analysis %}{% set score100 = c.internal_ivs_score_100 %}{% set tier = "score-gold" if score100 and score100 >= 90 else ("score-silver" if score100 and score100 >= 75 else "score-bronze") %}<div class="competitor-card{% if c.recommended_by_score %} competitor-card--similar{% endif %}">{% if c.asin and (c.image or c.internal_url) %}<div class="competitor-card-image"><img src="{{ c.image or ('https://images-na.ssl-images-amazon.com/images/P/' ~ c.asin ~ '.09.LZZZZZZZ.jpg') }}" alt="{{ c.name }}" loading="lazy" onload="if(this.naturalWidth<=1)this.style.display='none'" onerror="this.style.display='none'">{% if score100 %}<span class="competitor-card-score {{ tier }}" title="本サイトの知育スコア (100点満点)">🏆 <strong>{{ score100 }}</strong><span class="competitor-card-score-suffix">点</span></span>{% endif %}</div>{% endif %}{% if c.related_label %}<div class="competitor-card-similar-label">{{ c.related_label }}</div>{% elif c.recommended_by_score %}<div class="competitor-card-similar-label">💡 知育スコアが近い既存記事</div>{% endif %}<h3>{{ c.name }}</h3>{% if c.price_comparison %}<div class="competitor-price-tag">💴 {{ c.price_comparison }}</div>{% endif %}{% if c.feature_comparison %}<ul class="competitor-features">{% for fc in c.feature_comparison %}<li>{{ fc }}</li>{% endfor %}</ul>{% endif %}{% if c.differentiators %}<details><summary>選び方のポイント</summary><ul>{% for d in c.differentiators %}<li>{{ d }}</li>{% endfor %}</ul></details>{% endif %}{% if c.internal_url %}<div class="competitor-cta-wrap"><a href="{{ c.internal_url }}" class="competitor-cta competitor-cta--internal">📝 詳しいレビューを読む →</a></div>{% endif %}{% if c.asin and (c.image or c.internal_url) %}<div class="competitor-cta-wrap competitor-cta-wrap--amazon"><a href="{{ c.url or ('https://www.amazon.co.jp/dp/' ~ c.asin ~ '/?tag=' ~ amazon_partner_tag) }}" target="_blank" rel="noopener nofollow sponsored" data-cta-slot="competitor" class="competitor-cta competitor-cta--amazon">Amazonで見る →</a></div>{% endif %}</div>
+{% for c in competitive_analysis %}{% set score100 = c.internal_ivs_score_100 %}{% set tier = "score-gold" if score100 and score100 >= 90 else ("score-silver" if score100 and score100 >= 75 else "score-bronze") %}<div class="competitor-card{% if c.recommended_by_score %} competitor-card--similar{% endif %}">{% if c.asin and (c.image or c.internal_url) %}<div class="competitor-card-image"><img src="{{ c.image or ('https://images-na.ssl-images-amazon.com/images/P/' ~ c.asin ~ '.09.LZZZZZZZ.jpg') }}" alt="{{ c.name }}" loading="lazy" onload="if(this.naturalWidth<=1)this.style.display='none'" onerror="this.style.display='none'">{% if score100 %}<span class="competitor-card-score {{ tier }}" title="本サイトの知育スコア (100点満点)">🏆 <strong>{{ score100 }}</strong><span class="competitor-card-score-suffix">点</span></span>{% endif %}</div>{% endif %}{% if c.related_label %}<div class="competitor-card-similar-label">{{ c.related_label }}</div>{% elif c.recommended_by_score %}<div class="competitor-card-similar-label">💡 知育スコアが近い既存記事</div>{% endif %}<h3>{{ c.name }}</h3>{% if c.price_comparison %}<div class="competitor-price-tag">💴 {{ c.price_comparison }}</div>{% endif %}{% if c.feature_comparison %}<ul class="competitor-features">{% for fc in c.feature_comparison %}<li>{{ fc }}</li>{% endfor %}</ul>{% endif %}{% if c.differentiators %}<details><summary>選び方のポイント</summary><ul>{% for d in c.differentiators %}<li>{{ d }}</li>{% endfor %}</ul></details>{% endif %}{% if c.internal_url %}<div class="competitor-cta-wrap"><a href="{{ c.internal_url }}" data-nav-slot="product:similar" class="competitor-cta competitor-cta--internal">📝 詳しいレビューを読む →</a></div>{% endif %}{% if c.asin and (c.image or c.internal_url) %}<div class="competitor-cta-wrap competitor-cta-wrap--amazon"><a href="{{ c.url or ('https://www.amazon.co.jp/dp/' ~ c.asin ~ '/?tag=' ~ amazon_partner_tag) }}" target="_blank" rel="noopener nofollow sponsored" data-cta-slot="competitor" class="competitor-cta competitor-cta--amazon">Amazonで見る →</a></div>{% endif %}</div>
 {% endfor %}</div></div>
 </section>
 {#- #2688: 似た商品をまとめて /compare/ で横並びにする入口 (build_post._attach_compare_url)。
@@ -336,7 +326,7 @@
    (同じブランドで商品名がよく似た公開記事)。価格・点数はビルド時の値。 -#}
 {#- navi-brain#211: 早見表 (型違いの記事) が無いページでも、型違いを比べるページがあればそこへ送る -#}
 {% macro series_compare_link() -%}
-<p class="series-siblings-lead"><a href="{{ series_compare.url }}">{{ series_compare.label | e }}{% if series_compare.is_extra %}の本体はどれを選ぶ？型の違いを比べる{% else %}の型の違いを詳しく比べる{% endif %} →</a></p>
+<p class="series-siblings-lead"><a href="{{ series_compare.url }}" data-nav-slot="product:series">{{ series_compare.label | e }}{% if series_compare.is_extra %}の本体はどれを選ぶ？型の違いを比べる{% else %}の型の違いを詳しく比べる{% endif %} →</a></p>
 {%- endmacro %}
 
 {% macro series_table() -%}
@@ -345,10 +335,10 @@
 <table class="series-siblings-table">
 <thead><tr><th scope="col">商品</th><th scope="col">年齢</th><th scope="col">価格</th><th scope="col">スコア</th></tr></thead>
 <tbody>
-{% for s in series_siblings %}<tr{% if s.is_self %} class="series-siblings-self"{% endif %}><td>{% if s.is_self %}<strong>{{ s.name | e }}</strong>（この商品）{% else %}<a href="{{ s.internal_url }}">{{ s.name | e }}</a>{% endif %}</td><td>{{ s.age_label or "—" }}</td><td>{% if s.price %}￥{{ "{:,}".format(s.price) }}{% else %}—{% endif %}</td><td>{% if s.score %}{{ s.score }}点{% else %}—{% endif %}</td></tr>
+{% for s in series_siblings %}<tr{% if s.is_self %} class="series-siblings-self"{% endif %}><td>{% if s.is_self %}<strong>{{ s.name | e }}</strong>（この商品）{% else %}<a href="{{ s.internal_url }}" data-nav-slot="product:series">{{ s.name | e }}</a>{% endif %}</td><td>{{ s.age_label or "—" }}</td><td>{% if s.price %}￥{{ "{:,}".format(s.price) }}{% else %}—{% endif %}</td><td>{% if s.score %}{{ s.score }}点{% else %}—{% endif %}</td></tr>
 {% endfor %}</tbody>
 </table>
-{% if series_compare %}<p class="series-siblings-lead"><a href="{{ series_compare.url }}">{{ series_compare.label | e }}{% if series_compare.is_extra %}の本体はどれを選ぶ？型の違いを比べる{% else %}の型の違いを詳しく比べる{% endif %} →</a></p>
+{% if series_compare %}<p class="series-siblings-lead"><a href="{{ series_compare.url }}" data-nav-slot="product:series">{{ series_compare.label | e }}{% if series_compare.is_extra %}の本体はどれを選ぶ？型の違いを比べる{% else %}の型の違いを詳しく比べる{% endif %} →</a></p>
 {% endif %}</div>
 {%- endmacro %}
 
@@ -376,16 +366,14 @@
 {% if same_price_band and same_price_band.cards %}
 ## <small>{{ product.name }}と</small>💴 同じ価格帯のおすすめ（{{ same_price_band.band_label }}）
 
-予算を変えずに比べたい方へ。{{ same_price_band.band_label }} の価格帯で公開中の知育玩具レビューから、知育スコアの高い順に {{ same_price_band.cards|length }} 件をご紹介します。
-
 <section class="related-carousel-section same-price-carousel-section">
 <header class="home-section-header"><div class="carousel-nav-arrows"><button class="carousel-arrow prev" aria-label="左にスクロール" disabled>‹</button><button class="carousel-arrow next" aria-label="右にスクロール">›</button></div></header>
 <div class="carousel-wrapper"><div class="carousel-track same-price-grid">
-{% for s in same_price_band.cards %}<a class="same-price-card" href="{{ s.internal_url }}">{% if s.image %}<div class="same-price-card-image"><img src="{{ s.image }}" alt="{{ s.name }}" loading="lazy">{% if s.asin %}{{ '{{< discount_badge ' ~ s.asin ~ ' >}}' }}{% endif %}</div>{% endif %}<div class="same-price-card-body"><div class="same-price-card-name">{{ s.name }}</div><div class="same-price-card-meta">🏆 <strong>{{ s.internal_ivs_score_100 }}</strong>点{% if s.price %}<span class="same-price-card-price">／￥{{ "{:,}".format(s.price) }}</span>{% endif %}</div></div></a>
+{% for s in same_price_band.cards %}<a class="same-price-card" href="{{ s.internal_url }}" data-nav-slot="product:same-price">{% if s.image %}<div class="same-price-card-image"><img src="{{ s.image }}" alt="{{ s.name }}" loading="lazy">{% if s.asin %}{{ '{{< discount_badge ' ~ s.asin ~ ' >}}' }}{% endif %}</div>{% endif %}<div class="same-price-card-body"><div class="same-price-card-name">{{ s.name }}</div><div class="same-price-card-meta">🏆 <strong>{{ s.internal_ivs_score_100 }}</strong>点{% if s.price %}<span class="same-price-card-price">／￥{{ "{:,}".format(s.price) }}</span>{% endif %}</div></div></a>
 {% endfor %}</div></div>
 </section>
 
-<p class="same-price-more"><a href="{{ same_price_band.band_url }}">{{ same_price_band.band_label }} の知育玩具をもっと見る →</a></p>
+<p class="same-price-more"><a href="{{ same_price_band.band_url }}" data-nav-slot="product:same-price">{{ same_price_band.band_label }} の知育玩具をもっと見る →</a></p>
 {% endif %}
 
 {% if narrative.why_this_product %}
@@ -532,7 +520,7 @@
 <details class="source-highlights">
 <summary class="source-highlights__summary">🔎 外部ソースからわかること<span class="source-highlights__count">{{ source_highlights | length }}件</span></summary>
 <div class="source-highlights__body">
-<p class="source-highlights__intro">おもちゃロボが収集した第三者サイト（販売ページを除く）の記述です。原文ママのため外国語が含まれる場合があります。出典はリンク先をご確認ください。</p>
+<p class="source-highlights__intro">ほかのサイトの文を、そのまま引用しています。</p>
 <ul class="source-highlights__list">
 {%- for h in source_highlights %}
 <li><blockquote>{{ h.snippet | e }}</blockquote><cite class="source-highlights__cite">{% set _hl = source_link(h.url) if source_link is defined else {"url": h.url, "affiliate": false} %}出典：{% if _hl %}<a href="{{ affiliate_url(_hl.url) if _hl.affiliate else _hl.url }}" target="_blank" rel="nofollow noopener noreferrer{% if _hl.affiliate %} sponsored{% endif %}"{% if _hl.affiliate %} data-cta-slot="source"{% endif %}>{{ h.host | e }}</a>{% else %}{{ h.host | e }}{% endif %}</cite></li>
@@ -596,14 +584,6 @@
 </details>
 
 {% endfor %}
-{{ buy_box('buy-faq', 'faq') }}
-{% endif %}
-
-{% if next_steps %}
-## 🔎 ほかの候補も見てみる
-
-{% for link in next_steps %}- [{{ link.label }}]({{ link.url }})
-{% endfor %}
 {% endif %}
 
 {% if news %}
@@ -617,7 +597,7 @@
 {% if sources %}
 ## 📚 この記事の根拠（参考にしたソース）
 
-{{ product.name }}に関する記述は、以下の{{ sources|length }}件のソースと価格・在庫などの市場データをもとに、おもちゃロボが自動で作成しています。
+この記事は、下の{{ sources|length }}件と価格・在庫のデータをもとに、おもちゃロボが自動で作成しています。
 
 {# 2026-11-28 (ページを短くする): 先頭 3 件は出したまま、残りを折りたたむ (根拠は信頼を支えるので丸ごとは隠さない)。 #}
 {# 出典のリンクは build_post.source_link で出し分ける: Amazon・楽天・Yahoo は紹介リンク (sponsored)、
@@ -632,19 +612,7 @@
 {% endif %}
 {% endif %}
 
-{#- omcha-ops#19 P2: らくらくベビー (ベビーレジストリ) 導線。build_post.py が
-    対象年齢を見て乳児帯の記事にだけ baby_registry を渡す。特典の内容・条件は
-    Amazon 側で変わるので、具体的な割引率や金額はここに書かない (景表法)。
-    data-cta-slot は P4 の affiliate_click.js が読む。tag= は
-    _force_amazon_partner_tag が付けるのでここでは書かない。 -#}
-{% if baby_registry %}
-<aside class="baby-registry-cta">
-<div class="baby-registry-cta__head">👶 出産準備・0〜1歳の方へ</div>
-<p class="baby-registry-cta__body">Amazon の「らくらくベビー」は、出産準備のほしい物リストを<strong>無料</strong>で作れる公式サービスです。登録した方向けの割引やお試し特典が用意されています。特典の内容と条件は変わることがあるので、最新の情報は公式ページでご確認ください。</p>
-<a class="baby-registry-cta__link" href="{{ baby_registry.url }}" target="_blank" rel="noopener nofollow sponsored" data-cta-slot="baby-registry">Amazonらくらくベビーを見る →</a>
-</aside>
-{% endif %}
 
 ---
 
-<small>※ 価格・在庫情報は当サイトが自動観測した時点のスナップショットです。ご購入の際は必ず販売ページで最新情報をご確認ください。本記事のリンクから商品をご購入いただくと、当サイトに少額の収益が入る場合があります（読者の負担はありません）。</small>
+<small>※ 価格と在庫は、それぞれに書いた日のものです。買うときは販売ページの表示が正しい情報です。</small>

@@ -110,7 +110,7 @@ class SourcesFoldTest(unittest.TestCase):
             self.assertIn(f"ソース{i}</a>", folded.split("</details>")[0])
         self.assertIn("（2 件）", folded)
         # 本文の件数は全件のまま
-        self.assertIn("以下の5件のソース", md)
+        self.assertIn("下の5件と", md)
 
     def test_three_or_less_not_folded(self):
         md = _md(sources=[{"name": "s", "url": "https://example.com/"}])

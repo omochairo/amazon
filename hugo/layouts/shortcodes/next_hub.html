@@ -1,0 +1,7 @@
+{{- /* 「ほかの候補も見てみる」の案内カード。写真と件数は、その案内ページが並べているデータ
+       (data/features/<key>.json) から取るので、ページの中身と食い違わない。 */ -}}
+{{- $d := index site.Data.features (.Get "key") -}}
+{{- $isIp := hasPrefix (.Get "key") "ip-" -}}
+{{- $items := slice -}}{{- with $d -}}{{- $items = .items | default slice -}}{{- end -}}
+{{- $imgs := slice -}}{{- range $items -}}{{- with .image -}}{{- $imgs = $imgs | append . -}}{{- end -}}{{- end -}}
+<a class="next-card next-card--hub" href="{{ .Get "url" }}" data-nav-slot="next:hub"><span class="next-card-img next-card-img--grid">{{ range first 4 $imgs }}<img src="{{ . }}" alt="" loading="lazy" decoding="async">{{ else }}🏆{{ end }}</span><span class="next-card-text"><span class="next-card-why">{{ if $isIp }}選び方ガイド{{ else }}ランキング{{ end }}</span><span class="next-card-title">{{ .Get "label" }}</span><span class="next-card-meta">{{ if $isIp }}<span>年齢・遊び方・シリーズの違いで選ぶ</span>{{ else }}{{ with $items }}<span>上位 {{ len . }} 品を点と値段で見くらべ</span>{{ end }}{{ end }}</span></span></a>
