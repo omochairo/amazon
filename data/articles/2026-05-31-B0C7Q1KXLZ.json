@@ -241,6 +241,17 @@
       "author": "メーカー公式",
       "conflict_of_interest": "possible",
       "notes": "STマークつき。安全基準に合格している。"
+    },
+    {
+      "id": "src-muse-1210-cert",
+      "name": "dshopping.docomo.ne.jp",
+      "url": "https://dshopping.docomo.ne.jp/products?product_code=433t3ab-1416483&sku=433t3ab-1416483",
+      "tier": "medium",
+      "evidence_type": "secondary",
+      "published_at": "2026-12-27",
+      "author": "販売店",
+      "conflict_of_interest": "possible",
+      "notes": "型番 JB-26 の仕様欄に「STマークつき」とある"
     }
   ],
   "claims": [
@@ -291,7 +302,8 @@
       "category": "safety",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-6"
+        "src-6",
+        "src-muse-1210-cert"
       ],
       "cross_checked": false,
       "notes": "メーカー公式通販サイトの仕様欄にてSTマークつきであることを確認"

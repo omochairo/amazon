@@ -230,6 +230,17 @@
       "author": "ラベンスバーガージャパン",
       "conflict_of_interest": "possible",
       "notes": "ラベンスバーガー製品はCEマークを取得し、高い安全基準で作られている"
+    },
+    {
+      "id": "src-muse-1210-cert",
+      "name": "homy.lt",
+      "url": "https://homy.lt/lv/products/gravitrax-power-papildomas-liftas-ravensburger",
+      "tier": "medium",
+      "evidence_type": "secondary",
+      "published_at": "2026-12-27",
+      "author": "販売店",
+      "conflict_of_interest": "possible",
+      "notes": "型番 26200 の仕様欄に「Certificates and opinions | CE」とある"
     }
   ],
   "claims": [
@@ -260,7 +271,8 @@
       "category": "safety",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-5"
+        "src-5",
+        "src-muse-1210-cert"
       ],
       "cross_checked": false,
       "notes": "メーカー公式基準としてCEマーク取得済み"

@@ -210,3 +210,16 @@ def test_other_certs_do_not_relax_sales_only_rule(tmp_path):
     """特長の明記は、非販売の出典を 1 件は挙げる決まり (#313) の代わりにはならない。"""
     _raw(tmp_path, "つみき", ["安全基準：CEマーク"])
     assert "CE" not in qg._amazon_stated_certs(_article(), tmp_path)
+
+
+def test_spanish_ce_marking_counts_as_ce(monkeypatch):
+    """海外の販売店のページは CE を「marcado CE」と書く (scubastore.com・レゴ 60454)。"""
+    data = {
+        "product": {"certifications": ["CE"]},
+        "claims": [{"claim": "CEを満たした品質", "supporting_source_ids": ["s1"]}],
+        "sources": [{"id": "s1", "url": "https://shop.example.com/p"}],
+    }
+    monkeypatch.setattr(qg, "_fetch_url_text", lambda *a, **k: "El producto dispone de marcado CE/UCKA.")
+    assert qg.check_cert_sources_content(data).score == 1.0
+    monkeypatch.setattr(qg, "_fetch_url_text", lambda *a, **k: "El producto no indica nada.")
+    assert not qg.check_cert_sources_content(data).passed

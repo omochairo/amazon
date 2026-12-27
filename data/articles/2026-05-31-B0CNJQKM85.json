@@ -226,6 +226,17 @@
       "author": "メーカー公式",
       "conflict_of_interest": "possible",
       "notes": "商品仕様、セット内容の確認。"
+    },
+    {
+      "id": "src-muse-1210-cert",
+      "name": "yodobashi.com",
+      "url": "https://www.yodobashi.com/product/100000001009739905/",
+      "tier": "medium",
+      "evidence_type": "secondary",
+      "published_at": "2026-12-27",
+      "author": "販売店",
+      "conflict_of_interest": "possible",
+      "notes": "型番 DB-51 の商品スペックに「安全基準種類：ST」とある"
     }
   ],
   "claims": [
@@ -256,7 +267,8 @@
       "category": "safety",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-2"
+        "src-2",
+        "src-muse-1210-cert"
       ],
       "cross_checked": false,
       "notes": "公式サイトの記述。"

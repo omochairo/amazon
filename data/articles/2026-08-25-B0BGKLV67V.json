@@ -235,6 +235,17 @@
       "author": "販売ページ",
       "conflict_of_interest": "possible",
       "notes": "Joshinの販売ページで、価格や商品の仕様が確認できる。"
+    },
+    {
+      "id": "src-muse-1212-cert",
+      "name": "japan-figure.com",
+      "url": "https://japan-figure.com/ja/products/takara-tomy-quot-tomica-no-13-nissan-fairlady-z-nismo-gt500-box-quot-mini-car-car-toy-3-years-old-and-over-passed-toy-safety-standards-st-mark-certification-tomica-takara-tomy",
+      "tier": "medium",
+      "evidence_type": "secondary",
+      "published_at": "2026-12-27",
+      "author": "販売店",
+      "conflict_of_interest": "possible",
+      "notes": "商品ページに「玩具安全基準合格 STマーク認証」とある"
     }
   ],
   "claims": [
@@ -244,7 +255,8 @@
       "confidence": "high",
       "supporting_source_ids": [
         "src-1",
-        "src-4"
+        "src-4",
+        "src-muse-1212-cert"
       ],
       "cross_checked": true,
       "notes": "販売ページと玩具協会の基準の両方で確認。"

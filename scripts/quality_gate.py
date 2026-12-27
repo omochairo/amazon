@@ -1503,7 +1503,7 @@ _CERT_HTML_TOKENS: dict[str, tuple[str, ...]] = {
     "EN71": ("EN71", "EN 71", "EN-71"),
     "ASTM": ("ASTM",),
     "CE": ("CE承認", "CE認証", "CEマーク", "CE基準", "CE適合", "CE標準", "EN71",
-           "安全基準CE", "CE（ヨーロッパ"),
+           "安全基準CE", "CE（ヨーロッパ", "dispone de marcado CE/"),
     "ST": ("STマーク", "ST基準", "ST規格", "ST認証", "日本玩具協会", "玩具安全基準"),
     "PSC": ("PSCマーク", "PSC認証", "PSC基準", "PSC適合", "消費生活用製品安全法"),
     "KC": ("KCマーク", "KC認証", "KC基準"),
