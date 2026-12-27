@@ -5835,9 +5835,11 @@ def main() -> None:
             # 確認済みの年齢が無いときの冒頭の年齢。商品カードと同じ下限にそろえる
             data["persona_age_text"] = _persona_age_text(data)
             # navi-brain#293 案3: 冒頭の箱の図 (買い時・分析結果・わが家に合う？・絵本の帯)
+            raw_brand = str((data.get("product") or {}).get("brand") or "")
             data["panel"] = decide_panel.build(
                 data, fresh_sr, asin=page_asin or "", age_months=_resolve_age_min_months(data),
-                usual=usual_scores, book_guide=data.get("book_guide"), repo_root=raw_root.parent.parent)
+                usual=usual_scores, book_guide=data.get("book_guide"), repo_root=raw_root.parent.parent,
+                brand=brand_display_name(raw_brand, normalize_brand(raw_brand)) if raw_brand else "")
             data["panel"]["gauge"] = _price_gauge(data, page_asin, price_watch_history_root.parent, price_history_root)
             # #165 T16: 書き直しで消えた旧 slug の転送 (rewrite_ledger の old_slug すべてと台帳の slug)
             old_aliases = rewrite_identity.old_slug_aliases(page_asin, slug, rewrite_old_slugs, rewrite_ident)

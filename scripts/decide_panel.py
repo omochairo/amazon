@@ -5,6 +5,7 @@ K の決定 (2026-12-27): 文章を減らし、読者が選ぶための情報を
   gauge  買い時の目盛り。いまの Amazon の値段が、この 90 日の「ふだんの価格」より安いか高いか
   axes   分析結果。4 軸の小さいレーダーと 5 つの丸、低いときはその理由
   fit    わが家に合う？ 種類ごとに替える目安 (人数・時間・ピース数・大きさ・電池など)。**点には入れない**
+  lead   3 つの組 (fit_groups.py) だけ、目安の上に出す問いと答え (これだけで遊べる？ など)
   book   紙の絵本は点を付けないので、4 つの帯 (年齢・1 回の長さ・楽しみ方・読まれてきた年数)
 
 ここは表示だけで、点は変えない。分からない項目は出さない (「不明」と書かない)。
@@ -20,6 +21,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
 
 import build_price_dashboard as dash
+import fit_groups
 import play_facts
 import score_calculator as sc
 
@@ -229,6 +231,55 @@ def size_tile(texts: list[str], specs: dict[str, Any]) -> dict[str, str] | None:
     return _tile("📏", "大きさ", "約 " + "×".join(f"{round(x) if x >= 10 else round(x, 1):g}" for x in dims) + " cm")
 
 
+# ---------------------------------------------------------------- 3 つの組の問いと答え (fit_groups.py)
+
+_MATERIAL = (("シリコーン", r"シリコ"), ("ポリウレタン", r"ウレタン|(?<![A-Za-z])PU(?![A-Za-z])"), ("TPR", r"TPR"), ("TPE", r"TPE"), ("EVA", r"EVA"),
+             ("ゴム", r"ゴム|ラバー"), ("布", r"布|ポリエステル|綿"), ("プラスチック", r"プラスチック|ABS"))
+
+
+def fit_lead(group: str, fit: dict[str, Any], needs_body: bool) -> dict[str, Any] | None:
+    """その組の問いと答え。分からなければ None (目安だけにする)。
+
+    tone = need (別に要る物がある) / ok (これだけで遊べる) / info、chips = [(目印, 言葉)]"""
+    if group == "link":
+        ask, need = "これだけで遊べる？", list(fit.get("need") or []) or (["本体"] if needs_body else [])
+        if need:
+            return {"group": group, "ask": ask, "tone": "need", "answer": "別に要る物があります", "sub": "",
+                    "chips": [("📦", "この商品")] + [("🛒", n) for n in need]}
+        if fit.get("alone"):
+            more = "・".join(fit.get("more") or [])
+            return {"group": group, "ask": ask, "tone": "ok", "answer": "これだけで遊べる", "chips": [],
+                    "sub": f"つなぐと広がる：{more}" if more else ""}
+        return None
+    table, key, ask = {"digital": (fit_groups.CAN, "can", "何ができる？"),
+                       "touch": (fit_groups.FEEL, "feel", "どんな感触？")}[group]
+    chips = [(table[w][0], w) for w in fit.get(key) or [] if w in table]
+    if fit.get("amount"):
+        chips.append(("📚", fit["amount"]))
+    if not chips:
+        return None
+    sub = f"{fit['back']}戻る" if fit.get("back") else ""
+    return {"group": group, "ask": ask, "tone": "info", "answer": "", "chips": chips, "sub": sub,
+            "slow": fit.get("back") == "ゆっくり"}
+
+
+def _group_tiles(group: str, fit: dict[str, Any], lead: dict[str, Any] | None, maker: str,
+                 material: str) -> list[dict[str, str] | None]:
+    if group == "link":
+        box, more = "・".join(fit.get("box") or []), "・".join(fit.get("more") or [])
+        return [_tile("🎁", "箱の中身", "ランダムで選べない", box) if fit.get("blind") else _tile("🎁", "箱の中身", box) if box else None,
+                _tile("🔗", "つながる相手", more) if more and not lead else None]
+    if group == "digital":
+        net = fit.get("net")
+        return [None if net is None else _tile("📶" if net else "📵", "スマホ・ネット", "要る" if net else "なしで遊べる"),
+                _tile("🔊", "音量", "変えられる") if fit.get("volume") else None]
+    stuff = next((name for name, pat in _MATERIAL if re.search(pat, material, re.I)), "")
+    return [_tile("🏷️", "作り手", maker, "メーカーを確認ずみ") if maker else None,
+            _tile("🧪", "素材", stuff) if stuff else None,
+            _tile("🎁", "中身", f"{fit['count']} 個") if fit.get("count", 0) > 1 else None,
+            _tile("🫧", "お手入れ", "水で洗える") if fit.get("wash") else None]
+
+
 _PIECES = re.compile(r"(?<![\d.])(\d{2,4})\s*(ピース|pcs|PCS|パーツ|ピ-ス)")
 
 
@@ -240,9 +291,9 @@ def _pieces(name: str, texts: list[str]) -> int | None:
     return None
 
 
-def fit_tiles(article: dict[str, Any], item: dict[str, Any], facts: dict[str, Any],
-              age_months: int | None) -> list[dict[str, str]]:
-    """種類ごとの目安を 4 つまで。分からないものは飛ばす。"""
+def fit_panel(article: dict[str, Any], item: dict[str, Any], facts: dict[str, Any], age_months: int | None,
+              maker: str = "") -> tuple[dict[str, Any] | None, list[dict[str, str]]]:
+    """(問いと答え, 種類ごとの目安を 4 つまで)。分からないものは飛ばす。``maker`` は確かめられたメーカーの名前。"""
     fit = facts.get("fit") if isinstance(facts.get("fit"), dict) else {}
     play = facts.get("play") if isinstance(facts.get("play"), dict) else {}
     p = article.get("product") or {}
@@ -284,9 +335,20 @@ def fit_tiles(article: dict[str, Any], item: dict[str, Any], facts: dict[str, An
         n = _pieces(str(p.get("name") or ""), texts)
         tiles = [age, size_tile(texts, specs), battery_tile(texts),
                  _tile("🧩", "ピース数", f"{n:,}") if n else None]
-    if play_facts.unit_of(str(p.get("name") or ""), item.get("features") or []) != play_facts.BODY:
+    needs_body = play_facts.unit_of(str(p.get("name") or ""), item.get("features") or []) != play_facts.BODY
+    group, lead = facts.get("group"), None
+    if group in fit_groups.GROUPS:
+        if group != "link":
+            fit = fit_groups.read_rules(group, article, item)
+        lead = fit_lead(group, fit, needs_body)
+        own = _group_tiles(group, fit, lead, maker, str(specs.get("material") or ""))
+        if fit.get("ac") and tiles[2] and tiles[2]["value"] == "いらない":      # 電池は要らないが電源は要る
+            tiles[2] = _tile("🔌", "電源", "ACアダプター")
+        # 電子は電池、ほかは対象年齢を先に。今までの目安も、入る分は残す
+        tiles = [tiles[2], *own, tiles[0], tiles[1]] if group == "digital" else [*own[:1], tiles[0], *own[1:], *tiles[1:]]
+    if needs_body and not (lead and lead["tone"] == "need"):
         tiles.insert(0, _tile("🧩", "使うには", "本体が別に必要"))
-    return [t for t in tiles if t][:4]
+    return lead, [t for t in tiles if t][:4]
 
 
 # ---------------------------------------------------------------- 紙の絵本の 4 つの帯
@@ -348,13 +410,14 @@ def book_bands(guide: dict[str, Any] | None, now: datetime | None = None) -> lis
 # ---------------------------------------------------------------- 1 ページぶん
 
 def build(article: dict[str, Any], sr: sc.ScoreResult | None, *, asin: str, age_months: int | None,
-          usual: dict[str, dict[str, Any]], book_guide: dict[str, Any] | None = None,
+          usual: dict[str, dict[str, Any]], book_guide: dict[str, Any] | None = None, brand: str = "",
           repo_root: pathlib.Path | None = None) -> dict[str, Any]:
     if book_guide:
-        return {"axes": None, "fit": [], "book": book_bands(book_guide), "explain": None}
+        return {"axes": None, "lead": None, "fit": [], "book": book_bands(book_guide), "explain": None}
     facts = play_facts.load(asin, repo_root) or {}
     kind = facts.get("kind") or "toy"
-    fit = fit_tiles(article, play_facts.amazon_item(asin, repo_root), facts, age_months) if sr else []
+    maker = brand if sr and sr.breakdown["maker_level"] == 3 else ""
+    lead, fit = fit_panel(article, play_facts.amazon_item(asin, repo_root), facts, age_months, maker) if sr else (None, [])
     return {"axes": score_panel(sr, usual.get(kind)) if sr else None,
-            "fit": fit if len(fit) >= FIT_MIN else [],
+            "lead": lead, "fit": fit if lead or len(fit) >= FIT_MIN else [],
             "book": [], "explain": sc.explain(sr) if sr else None}
