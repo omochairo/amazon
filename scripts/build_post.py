@@ -655,12 +655,54 @@ PERSON_OMOCHAIRO_BOT: dict[str, Any] = {
 }
 
 
+def _page_score(data: dict[str, Any], score_result: ScoreResult | None = None) -> ScoreResult | None:
+    """そのページに出す知育スコア。点を付けない品・ブランドの無い記事は None。
+
+    冒頭の点・一覧・検索エンジン向けの評価 (_rating_jsonld) はすべてこの値から作る。
+    """
+    product = data.get("product") if isinstance(data.get("product"), dict) else {}
+    if not product.get("brand") or no_score_items.is_no_score(product.get("asin")):
+        return None
+    # #1107: main loop が enrichment 後に算出済みならそれを使い、二重に計算しない
+    return score_result if score_result is not None else calculate_score(
+        data, normalize_brand(product["brand"]), asin=product.get("asin"))
+
+
+def _rating_jsonld(ivs_score: float) -> dict[str, str]:
+    """検索エンジン向けの評価の値 (navi-brain#292)。ページの点 (総合点 ÷ 20) を丸めずに出す。
+
+    以前は記事 JSON の product.ivs_score (書き手の古い値) を読み、無ければ 4.0 にしていたので、
+    8 割の品でページの点と違う値を検索エンジンに伝えていた。既定値は置かない
+    (点が無いなら評価を出さない)。
+    """
+    return {"ratingValue": str(ivs_score), "bestRating": "5", "worstRating": "1"}
+
+
+def _set_aggregate_rating(data: dict[str, Any], score: ScoreResult | None) -> dict[str, Any]:
+    """Product の JSON-LD に評価を入れ (点が無ければ外し)、その Product を返す。
+
+    reviewCount は 1 に固定する (おもちゃロボの評価 1 件。レビューの件数を装わない)。
+    """
+    product_ld = (data.get("jsonld") or {}).get("product")
+    if not isinstance(product_ld, dict):
+        return {}
+    product_ld.pop("aggregateRating", None)
+    if score is not None:
+        product_ld["aggregateRating"] = {
+            "@type": "AggregateRating",
+            **_rating_jsonld(score.ivs_score),
+            "reviewCount": "1",
+            "description": "おもちゃロボによる知育スコア評価",
+        }
+    return product_ld
+
+
 def _build_review_jsonld(
     *,
     product: dict[str, Any],
     title: str,
     date: str,
-    avg_rating: float | int | str,
+    ivs_score: float,
     review_body: str,
     asin: str,
     aggregate_rating: dict[str, Any] | None = None,
@@ -674,7 +716,7 @@ def _build_review_jsonld(
 
     - author: PERSON_OMOCHAIRO_BOT (AI 編集システム)
     - itemReviewed: Product (name/image を最小限再掲)
-    - reviewRating: 1-5 スケール
+    - reviewRating: ページの点と同じ値 (_rating_jsonld)
     - reviewBody: editorial_comment / verdict / closing から抽出
     - datePublished: 記事公開日
 
@@ -684,15 +726,6 @@ def _build_review_jsonld(
     image = product.get("image") or ""
     if not name or not review_body:
         return None
-    # rating を 1-5 スケールに正規化
-    try:
-        rv = float(avg_rating)
-    except (TypeError, ValueError):
-        rv = 4.0
-    if rv < 1.0:
-        rv = 1.0
-    elif rv > 5.0:
-        rv = 5.0
     page_url = f"{_SITE_BASE_URL}/products/{asin.lower()}/"
     item_reviewed: dict[str, Any] = {
         "@type": "Product",
@@ -717,12 +750,7 @@ def _build_review_jsonld(
         "@id": f"{page_url}#review",
         "itemReviewed": item_reviewed,
         "author": PERSON_OMOCHAIRO_BOT,
-        "reviewRating": {
-            "@type": "Rating",
-            "ratingValue": f"{rv:.1f}",
-            "bestRating": "5",
-            "worstRating": "1",
-        },
+        "reviewRating": {"@type": "Rating", **_rating_jsonld(ivs_score)},
         "reviewBody": review_body,
         "datePublished": date,
         "publisher": ORG_OMOCHAIRO_EDITORIAL,
@@ -4667,26 +4695,9 @@ def _fill_jsonld(data: dict[str, Any]) -> None:
             "name": raw_brand
         }
 
-    # 1. 評価データ (AggregateRating) の注入。おもちゃロボの独自スコア (ivs_score) を使う
-    # (旧 enrichment の review_summary は書き手が無くなり 0 本だったので外した。navi-brain#165 T17)
-    avg_rating = product_data.get("ivs_score")
-    if avg_rating is None:
-        avg_rating = 4.0
-
-    # Googleの構造化データガイドライン違反（虚偽評価ペナルティ）を回避するため、
-    # 独自スコア評価として reviewCount: "1" に固定し、descriptionを付与する。
-    review_count = "1"
-        
-    if no_score_items.is_no_score(product_data.get("asin")):
-        # navi-brain#291: 紙の絵本・おもちゃではない品には点を付けていないので、評価も出さない
-        product_ld.pop("aggregateRating", None)
-    else:
-        product_ld["aggregateRating"] = {
-            "@type": "AggregateRating",
-            "ratingValue": str(avg_rating),
-            "reviewCount": str(review_count),
-            "description": "おもちゃロボによる知育スコア評価",
-        }
+    # 1. 評価 (AggregateRating) はここでは入れない。ページの点が決まった後に _frontmatter_meta が
+    # _set_aggregate_rating で入れる。記事 JSON に書かれた値は使わない (navi-brain#292)
+    product_ld.pop("aggregateRating", None)
 
     # 2. 価格帯 (AggregateOffer) の更新
     prices = product_data.get("prices")
@@ -5096,6 +5107,7 @@ def _frontmatter_meta(
     # score_calculator で算出する一本化された source-of-truth に揃える (navi-brain#293 案3)。
     is_book = toy_type.is_trial_book(asin)
     no_score = no_score_items.is_no_score(asin)
+    sr = _page_score(data, score_result)
     if not no_score and (marks := safety_words.mark_names(data)):
         meta["safety_marks"] = marks
     if is_book:
@@ -5112,12 +5124,7 @@ def _frontmatter_meta(
         reason = card_reason(data)
         if reason is not None:
             meta["card_reason"] = reason
-    elif raw_brand:
-        # #1107: 同記事の ScoreResult が事前計算済 (main loop が enrichment 後に算出) なら
-        # それを再利用し、calculate_score の重複呼出を避ける。
-        sr = score_result if score_result is not None else calculate_score(
-            data, nb, asin=product.get("asin")
-        )
+    elif sr is not None:
         meta["ivs_score"] = sr.ivs_score
         meta["ivs_score_100"] = sr.total_100
         reason = card_reason(data, sr.total_100)
@@ -5134,6 +5141,7 @@ def _frontmatter_meta(
     # `<` / `>` / `&` は HTML escape して </script> 衝突を防ぐ
     # (Go encoding/json のデフォルト挙動と同等)。
     meta_jsonld: dict[str, Any] = {}
+    product_ld = _set_aggregate_rating(data, sr)
     if data.get("jsonld"):
         for k, v in data["jsonld"].items():
             if isinstance(v, (dict, list)):
@@ -5160,26 +5168,19 @@ def _frontmatter_meta(
         # Issue #1301 B5: 個別 Review JSON-LD。Product.aggregateRating とは別に
         # おもちゃロボの独自レビュー 1 件を Review として emit。
         # 点を付けない品には出さない (reviewRating が要るため。navi-brain#291)
-        review_body = "" if no_score else _extract_review_body(data)
+        review_body = _extract_review_body(data) if sr is not None else ""
         if review_body:
-            avg_for_review: Any = 4.0
-            if product.get("ivs_score") is not None:
-                avg_for_review = product["ivs_score"]
-            # _fill_jsonld が既に Product schema に aggregateRating/offers を
-            # 注入済み。itemReviewed の Product にも同じものを再掲して
+            # Product に入れた aggregateRating/offers を itemReviewed の Product にも再掲して
             # GSC「offers/review/aggregateRating が必要」エラーを防ぐ。
-            _prod_ld = (data.get("jsonld") or {}).get("product") or {}
             review_ld = _build_review_jsonld(
                 product=product,
                 title=title,
                 date=str(data.get("date") or lastmod),
-                avg_rating=avg_for_review,
+                ivs_score=sr.ivs_score,
                 review_body=review_body,
                 asin=str(asin),
-                aggregate_rating=_prod_ld.get("aggregateRating")
-                if isinstance(_prod_ld, dict)
-                else None,
-                offers=_prod_ld.get("offers") if isinstance(_prod_ld, dict) else None,
+                aggregate_rating=product_ld.get("aggregateRating"),
+                offers=product_ld.get("offers"),
             )
             if review_ld:
                 s = json.dumps(review_ld, ensure_ascii=False)

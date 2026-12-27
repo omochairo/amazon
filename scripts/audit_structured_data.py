@@ -27,6 +27,7 @@ data/articles/*.json を読み、build_post.py の `_fill_jsonld` /
 ぶら下げる」)。原因は生成側の分岐と 1:1 に対応させてある:
   - product_missing__no_product / __no_asin
   - offers_missing__price_unavailable   : 有効価格ゼロ (#4826 項目6 の分岐)
+  - review_missing__no_score            : 点を付けない品 (紙の絵本など)・ブランドなし
   - review_missing__no_review_body      : editorial_comment/narrative/verdict が空
   - review_missing__no_product_name     : product.name も title も空
   - faq_missing__no_faq_source
@@ -60,6 +61,8 @@ from scripts.build_post import (
     _build_review_jsonld,
     _extract_review_body,
     _fill_jsonld,
+    _page_score,
+    _set_aggregate_rating,
 )
 from scripts.compute_semantic_related import discover_articles
 
@@ -95,8 +98,9 @@ def audit_article(data: dict[str, Any]) -> dict[str, Any]:
         return {"present": present, "causes": causes, "flags": flags}
 
     _fill_jsonld(work)
+    score = _page_score(work)
     jsonld = work.get("jsonld") or {}
-    product_ld = jsonld.get("product") if isinstance(jsonld.get("product"), dict) else {}
+    product_ld = _set_aggregate_rating(work, score)
 
     present["product"] = bool(product_ld)
     if not product_ld:
@@ -123,17 +127,17 @@ def audit_article(data: dict[str, Any]) -> dict[str, Any]:
     present["webpage"] = True
 
     review_body = _extract_review_body(work)
-    if not review_body:
+    if score is None:
+        # 点を付けない品 (紙の絵本など) とブランドの無い記事。評価もレビューも出さない
+        causes.append("review_missing__no_score")
+    elif not review_body:
         causes.append("review_missing__no_review_body")
     else:
-        avg_rating: Any = 4.0
-        if product.get("ivs_score") is not None:
-            avg_rating = product["ivs_score"]
         review_ld = _build_review_jsonld(
             product=product,
             title=str(work.get("title") or ""),
             date=str(work.get("date") or ""),
-            avg_rating=avg_rating,
+            ivs_score=score.ivs_score,
             review_body=review_body,
             asin=str(asin),
             aggregate_rating=product_ld.get("aggregateRating"),
