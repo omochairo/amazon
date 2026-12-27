@@ -59,6 +59,8 @@ PRIVATE_PATHS = (
     "data/analytics/ubersuggest_product_probe_recompute.json",
     "data/analytics/answerability_audit.json",
     "data/demand_keywords.json",
+    # 店の売れ筋 (fetch_shop_rankings.py)。どのカテゴリを見ているかも公開しない
+    "data/shop_rankings/",
     # 手で回すスクリプトの既定の出力先 (GSC の検索語・サイト全体の表示回数を含む)
     "data/analytics/history/llm_citations.jsonl",
     "docs/multistage-generation-eval/power_analysis.json",
