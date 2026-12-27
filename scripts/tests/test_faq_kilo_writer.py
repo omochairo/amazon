@@ -83,8 +83,10 @@ class _KiloSession:
     def __init__(self, responses):
         self._responses = list(responses)
         self.prompts = []
+        self.timeouts = []
 
     def post(self, url, json=None, timeout=None, stream=None):
+        self.timeouts.append(timeout)
         self.prompts.append(json["messages"][0]["content"])
         r = self._responses.pop(0)
         if isinstance(r, Exception):
@@ -111,6 +113,19 @@ class AskKiloTest(unittest.TestCase):
         s = _KiloSession([_Stream({}, status=429)])
         with self.assertRaises(kw.KiloError):
             kw.ask_kilo("p", s, sleeper=lambda _: None)
+        self.assertEqual(len(s.prompts), 1)
+
+    def test_waits_for_the_whole_answer(self):
+        # 相手は書き終わってから一度に返す。最初の 1 バイトを 1 回の上限より短く切らない (2026-12-27)
+        s = _KiloSession([_kilo({"a": 1})])
+        kw.ask_kilo("p", s, sleeper=lambda _: None)
+        self.assertGreaterEqual(s.timeouts[0][1], kw.KILO_CALL_SECONDS)
+
+    def test_does_not_retry_after_a_long_wait(self):
+        s = _KiloSession([requests.ReadTimeout("slow"), _kilo({"a": 1})])
+        now = iter([0, 0, 150, 150, 150, 150, 150])
+        with self.assertRaises(kw.KiloError):
+            kw.ask_kilo("p", s, sleeper=lambda _: None, clock=lambda: next(now))
         self.assertEqual(len(s.prompts), 1)
 
     def test_total_time_is_limited_even_if_bytes_keep_coming(self):

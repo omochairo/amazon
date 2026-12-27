@@ -30,6 +30,8 @@ KILO_MODEL = "kilo-auto/free"
 KILO_CALL_SECONDS = 150.0  # 1 回の呼び出しの上限 (接続から本文を読み終わるまで)
 KILO_ATTEMPTS = 2
 KILO_RETRY_SLEEP = 5.0
+# これより長くかかって失敗したら聞き直さない (相手が遅い日に待ちが 2 倍になるだけ)
+KILO_RETRY_WITHIN_SECONDS = 60.0
 KILO_MAX_TOKENS = 8000  # 考える分を含む。少ないと本文が空で返る
 KILO_MAX_BYTES = 1_000_000
 
@@ -157,8 +159,10 @@ def parse_json_object(text: str) -> dict[str, Any]:
 def _post_once(prompt: str, session: requests.Session, clock: Callable[[], float]) -> str:
     """1 回だけ問い合わせて本文を返す。
 
-    requests の timeout は「次の 1 バイトまで」の長さで、相手が空白を送り続けると切れない。
-    読みながら自分で時間を数える。
+    相手は書き終わってから全部を一度に返すので、最初の 1 バイトまでの待ちが書く時間そのものになる
+    (2026-12-27 の実測で 6 本 41〜81 秒。60 秒で切っていた日は 1 本も書けなかった)。
+    requests の timeout は「次の 1 バイトまで」の長さで、相手が空白を送り続けると切れないので、
+    読みながら自分でも時間を数える。
     """
     deadline = clock() + KILO_CALL_SECONDS
     body = {
@@ -166,7 +170,7 @@ def _post_once(prompt: str, session: requests.Session, clock: Callable[[], float
         "messages": [{"role": "user", "content": prompt}],
         "max_tokens": KILO_MAX_TOKENS,
     }
-    with session.post(KILO_URL, json=body, timeout=(10, 60), stream=True) as resp:
+    with session.post(KILO_URL, json=body, timeout=(10, KILO_CALL_SECONDS), stream=True) as resp:
         resp.raise_for_status()
         chunks: list[bytes] = []
         size = 0
@@ -199,6 +203,7 @@ def ask_kilo(
     """Kilo に聞いて JSON オブジェクトを返す。``KILO_ATTEMPTS`` 回とも駄目なら KiloError。"""
     last: Exception | None = None
     for attempt in range(1, KILO_ATTEMPTS + 1):
+        started = clock()
         try:
             return parse_json_object(_post_once(prompt, session, clock))
         except (requests.RequestException, KiloError, ValueError) as e:
@@ -207,6 +212,8 @@ def ask_kilo(
             if status is not None and 400 <= status < 500:
                 break  # 上限 (429) や受付拒否は、すぐ聞き直しても同じ
             logger.warning("kilo call failed (attempt %d/%d): %s", attempt, KILO_ATTEMPTS, e)
+            if clock() - started > KILO_RETRY_WITHIN_SECONDS:
+                break
             if attempt < KILO_ATTEMPTS:
                 sleeper(KILO_RETRY_SLEEP)
     raise KiloError(str(last))
