@@ -72,9 +72,9 @@ class BuildArticleIndexTests(unittest.TestCase):
     def test_prepare_prices_applied_before_scoring(self):
         """カードの点数は記事ページと同じ価格の補完を当ててから計算する (#2688 見直し)。
 
-        楽天・Yahoo の価格が補完で付くと「取扱」の要素が上がる。補完後の写しで
-        計算した点数が、同じ写しを直接 calculate_score に掛けた点数 (= 記事ページの
-        点数の出し方) と一致し、元の記事 JSON は書き換えない。"""
+        補完後の写しで計算した点数が、同じ写しを直接 calculate_score に掛けた点数
+        (= 記事ページの点数の出し方) と一致し、元の記事 JSON は書き換えない。
+        値段と売っている店の数は点に入れない (navi-brain#293) ので、補完しても点は同じ。"""
         article = _make_article("B0PREPARE01", 50, price=3000)
         article["product"]["brand"] = "レゴ"
 
@@ -94,12 +94,12 @@ class BuildArticleIndexTests(unittest.TestCase):
         self.assertEqual(len(seen), 1)
         page_way = bp.calculate_score(seen[0], bp.normalize_brand("レゴ"), asin="B0PREPARE01").total_100
         self.assertEqual(prepared, page_way)
-        self.assertGreater(prepared, plain)
+        self.assertEqual(prepared, plain)
         self.assertNotIn("rakuten", on_disk["product"]["prices"])
 
     def test_seo_sidecar_faq_extended_used_for_card_score(self):
-        """FAQ サイドカーの faq_extended が「公式の対象年齢の記載は無い」と答えていると
-        記事ページは年齢の要素を下げる。カードの点数も同じ入力で出す。"""
+        """FAQ サイドカーがある記事でも、カードと記事ページの点数は同じ。
+        年齢の書き方は点に入れない (navi-brain#293) ので、サイドカーが付いても点は動かない。"""
         article = _make_article("B0SIDECAR01", 50, price=3000)
         article["product"]["brand"] = "レゴ"
         article["product"]["target_age"] = "3歳以上"
@@ -117,7 +117,7 @@ class BuildArticleIndexTests(unittest.TestCase):
             with_sidecar = bp._build_article_index(
                 root, root, prepare_prices=lambda d: (None, False, False))["B0SIDECAR01"]["ivs_score_100"]
         self.assertEqual(with_sidecar, page_way)
-        self.assertLess(with_sidecar, no_sidecar)
+        self.assertEqual(with_sidecar, no_sidecar)
 
     def test_main_loop_and_index_share_price_inputs(self):
         """main loop と索引が同じ補完関数 (_apply_price_inputs) を通していること。

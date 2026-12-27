@@ -90,6 +90,7 @@ import amazon_specs
 import build_category_hubs
 import build_price_dashboard
 import decide_panel
+import maker_evidence
 import family_games_page
 import indoor_play_page
 import magnet_blocks_page
@@ -1119,9 +1120,8 @@ def _build_article_index(
                     if not score_product.get("asin"):
                         score_product["asin"] = asin
                     # 記事ページは FAQ サイドカー (.seo.json) の faq_extended を足し、公式の
-                    # 手順が無い「遊び方」の FAQ を落としてから点数を出す。faq_extended の
-                    # 「公式の対象年齢なし」は年齢の要素を下げるので、カードの点数も同じ
-                    # 入力で出す (main loop の SEO_KEYS の _merge と filter_howto_faq と同じ)。
+                    # 手順が無い「遊び方」の FAQ を落としてから点数を出す。カードの点数も
+                    # 同じ入力で出す (main loop の SEO_KEYS の _merge と filter_howto_faq と同じ)。
                     _merge(score_src, _load_optional_json(src_path / f"{slug}.seo.json"), SEO_KEYS)
                     if per_asin_root is not None:
                         howto = official_howto.load(asin, per_asin_root)
@@ -5262,6 +5262,9 @@ def main() -> None:
                              "--src / --dst が本番 (data/articles → hugo/content/posts) のときだけ "
                              "hugo/data/page_scores.json に書く (試しのビルドが本物を書き換えないように)")
     args = parser.parse_args()
+    # navi-brain#293: 作り手の台帳が崩れていたら、ここで止める。記事ごとの計算まで進むと例外が
+    # 1 本ずつ握りつぶされ、古い点のままのページや抜けたページが黙って公開される
+    maker_evidence.load()
     page_scores_out: pathlib.Path | None = (
         pathlib.Path(args.page_scores_out) if args.page_scores_out
         else (page_scores.DEFAULT_PATH if page_scores.is_production_build(args.src, args.dst) else None)

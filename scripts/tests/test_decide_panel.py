@@ -125,3 +125,13 @@ def test_templates_render_and_bar_adds_up():
     g = dp.price_gauge(points(), 2000, TODAY, NOW)
     assert "いつもより安い" in str(m.gauge(g, ["楽天"], "")) and "2026-12-26 時点" in str(m.gauge(g, [], ""))
     assert "まねっこ" in str(m.book(dp.book_bands(BOOK, NOW)))
+
+
+@pytest.mark.parametrize("months, text", [(0, "0 か月〜"), (8, "8 か月〜"), (12, "1 歳〜"), (18, "18 か月〜"),
+                                          (30, "2 歳半〜"), (39, "3 歳 3 か月〜"), (72, "6 歳〜")])
+def test_age_tile_never_rounds_the_age_down(months, text):
+    assert dp.age_tile(months)["value"] == text
+
+
+def test_age_tile_says_estimate_when_no_maker_age():
+    assert dp.age_tile(36)["name"] == "対象年齢" and dp.age_tile(36, True)["name"] == "年齢の目安"

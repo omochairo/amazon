@@ -141,11 +141,16 @@ def _tile(icon: str, name: str, value: str, sub: str = "") -> dict[str, str]:
     return {"icon": icon, "name": name, "value": value, "sub": sub}
 
 
-def age_tile(months: int | None) -> dict[str, str] | None:
+def age_tile(months: int | None, estimate: bool = False) -> dict[str, str] | None:
+    """``estimate`` はメーカーの表記が見つかっていない年齢 (age_semantics.age_is_estimate)。言い切らない。"""
     if months is None:
         return None
-    text = "0 か月〜" if months == 0 else f"{months} か月〜" if months < 24 and months % 12 else f"{months // 12} 歳〜"
-    return _tile("🎂", "対象年齢", text)
+    years, rest = divmod(months, 12)
+    if months == 0 or (months < 24 and rest):
+        text = f"{months} か月〜"
+    else:
+        text = f"{years} 歳{'半' if rest == 6 else f' {rest} か月' if rest else ''}〜"
+    return _tile("🎂", "年齢の目安" if estimate else "対象年齢", text)
 
 
 def people_range(s: Any) -> tuple[int, int] | None:
@@ -240,7 +245,7 @@ def fit_tiles(article: dict[str, Any], item: dict[str, Any], facts: dict[str, An
     other = specs.get("other")
     texts = [str(x) for x in (other if isinstance(other, list) else [other or ""])]
     texts += [str(x) for x in (item.get("features") or [])]
-    age, kind = age_tile(age_months), facts.get("kind") or "toy"
+    age, kind = age_tile(age_months, bool(article.get("age_is_estimate"))), facts.get("kind") or "toy"
     tiles: list[dict[str, str] | None]
     if kind == "game" and fit:
         r = people_range(fit.get("people"))

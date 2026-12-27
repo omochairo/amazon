@@ -8971,6 +8971,7 @@ a.sale-notice-main::after {
 .post-content .dp-gauge-head { display: flex; gap: 8px; align-items: center; font-size: 0.86rem; line-height: 1.5; }
 .post-content .dp-gauge-text { word-break: auto-phrase; }
 .post-content .dp-gauge-text small { color: var(--dp-sub); font-size: 0.74rem; }
+.post-content .dp-nb { white-space: nowrap; }
 .post-content .dp-pill { flex: none; border-radius: 99px; padding: 2px 11px; color: #fff; background: #6b7280; font-size: 0.84rem; white-space: nowrap; }
 .post-content .dp-gauge--low .dp-pill { background: #15803d; }
 .post-content .dp-gauge--high .dp-pill { background: #b45309; }

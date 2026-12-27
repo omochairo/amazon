@@ -69,42 +69,34 @@ class FaqSaysNoOfficialAgeTest(unittest.TestCase):
             self.assertTrue(age_semantics.age_is_estimate(_article(NO_AGE_ANSWERS[0], "B000OTHER1"), p))
 
 
-class AgeFitScoreEstimateTest(unittest.TestCase):
-    def _score(self, article):
+class AgeIsEstimateTest(unittest.TestCase):
+    """年齢の書き方は点に入れない (navi-brain#293)。目安かどうかは、ページの言い方だけを変える。"""
+
+    def test_the_way_the_age_is_written_does_not_move_the_score(self):
         brand = NormalizedBrand(canonical="", tier="D", region="unknown")
-        r = score_calculator.calculate(article, brand)
-        return r
+        got = {score_calculator.calculate(a, brand).total_100
+               for a in (_article(NO_AGE_ANSWERS[0]), _article("対象年齢は3歳以上です。"))}
+        self.assertEqual(len(got), 1)
 
-    def test_estimate_is_not_full_marks(self):
-        r = self._score(_article(NO_AGE_ANSWERS[0]))
-        self.assertEqual(r.breakdown["age_fit"], 6)
-        self.assertTrue(any("目安" in x for x in r.rationale))
+    def test_answers(self):
+        self.assertTrue(age_semantics.age_is_estimate(_article(NO_AGE_ANSWERS[0])))
+        self.assertFalse(age_semantics.age_is_estimate(_article("対象年齢は3歳以上です。")))
 
-    def test_stated_age_keeps_full_marks(self):
-        r = self._score(_article("対象年齢は3歳以上です。"))
-        self.assertEqual(r.breakdown["age_fit"], 10)
-
-    def test_persona_only_age_is_estimate_not_missing(self):
-        # 商品の項目に年齢が無く「こんな方へ」にだけある: 冒頭に年齢が出るので
-        # 「商品ページに準じます」(4) ではなく、目安 (6) として採点する (2026-12-06)
+    def test_persona_only_age_is_estimate(self):
+        # 商品の項目に年齢が無く「こんな方へ」にだけある (2026-12-06)
         raw = {"product": {"asin": "B000TEST09"}, "persona_fit": {"age_range": "3歳〜6歳"}}
         self.assertTrue(age_semantics.age_is_estimate(raw))
-        r = self._score(raw)
-        self.assertEqual(r.breakdown["age_fit"], 6)
-        self.assertTrue(any("『3歳〜6歳』は目安" in x for x in r.rationale))
 
     def test_spec_table_age_is_stated(self):
-        # 基本スペック表に「対象年齢」の行があれば、それで採点する (目安ではない)
+        # 基本スペック表に「対象年齢」の行があれば、目安ではない
         raw = {"product": {"asin": "B000TEST10"}, "persona_fit": {"age_range": "6歳以上"},
                "technical_specs": {"other": ["対象年齢: 6才以上"]}}
         self.assertFalse(age_semantics.age_is_estimate(raw))
-        self.assertEqual(self._score(raw).breakdown["age_fit"], 10)
 
     def test_non_age_text_stays_missing(self):
-        # 「対象年齢の記載なし」で採点しない (agy の指摘。実データに 1 本)
+        # 「対象年齢の記載なし」を年齢として読まない (agy の指摘。実データに 1 本)
         raw = {"product": {"asin": "B000TEST12"}, "persona_fit": {"age_range": "対象年齢の記載なし"},
                "technical_specs": {"other": ["対象年齢の記載なし"]}}
-        self.assertEqual(self._score(raw).breakdown["age_fit"], 4)
         self.assertFalse(age_semantics.age_is_estimate(raw))
 
     def test_spec_other_as_string(self):
@@ -113,15 +105,14 @@ class AgeFitScoreEstimateTest(unittest.TestCase):
         self.assertEqual(age_semantics.article_age_text(raw), "対象年齢: 3才以上")
 
     def test_seasonal_decoration_has_no_play_age(self):
-        # 五月人形の「0歳〜」で「安全に遊び始められる年齢が明確」と書かない (#9186)
-        raw = {"product": {"asin": "B000TEST11", "name": "五月人形 兜飾り", "target_age": "0歳〜"}}
-        r = self._score(raw)
-        self.assertEqual(r.breakdown["age_fit"], 4)
-        self.assertFalse(any("明確" in x for x in r.rationale))
+        # 五月人形の「0歳〜」は遊ぶ年齢ではないので、冒頭の箱にも出さない (#9186)
+        import build_post
+        self.assertIsNone(build_post._resolve_age_min_months(
+            {"product": {"asin": "B000TEST11", "name": "五月人形 兜飾り", "target_age": "0歳〜"}}))
 
 
-class OverrideReachesHeaderAndScoreTest(unittest.TestCase):
-    """#9217: override は年齢で絞る機能だけでなく、表示・点数・FAQ にも効く。"""
+class OverrideReachesHeaderTest(unittest.TestCase):
+    """#9217: override は年齢で絞る機能だけでなく、表示・FAQ にも効く。"""
 
     def _ov(self, td, asin="B000TEST01", months=72, source="https://example.com/"):
         p = pathlib.Path(td) / "data" / "age_overrides.json"
@@ -141,24 +132,15 @@ class OverrideReachesHeaderAndScoreTest(unittest.TestCase):
             self.assertEqual(age_semantics.override_age_label(_article("x"), p), "6歳以上")
             self.assertIsNone(age_semantics.override_age_label(_article("x", "B000OTHER1"), p))
 
-    def test_override_scores_as_stated(self):
+    def test_override_is_not_an_estimate(self):
         with tempfile.TemporaryDirectory() as td:
-            self._ov(td)
-            art = _article(NO_AGE_ANSWERS[0], target_age="")
-            brand = NormalizedBrand(canonical="", tier="D", region="unknown")
-            r = score_calculator.calculate(art, brand, repo_root=pathlib.Path(td))
-            self.assertEqual(r.breakdown["age_fit"], 10)
-            self.assertTrue(any("メーカー公表の対象年齢は6歳以上" in x for x in r.rationale))
+            p = self._ov(td)
+            self.assertFalse(age_semantics.age_is_estimate(_article(NO_AGE_ANSWERS[0], target_age=""), p))
 
     def test_shop_page_source_is_not_called_official(self):
         with tempfile.TemporaryDirectory() as td:
             p = self._ov(td, source="https://www.amazon.co.jp/dp/B000TEST01")
             self.assertEqual(age_semantics.override_age_source(_article("x"), p), "販売ページの表示")
-            art = _article(NO_AGE_ANSWERS[0], target_age="")
-            brand = NormalizedBrand(canonical="", tier="D", region="unknown")
-            r = score_calculator.calculate(art, brand, repo_root=pathlib.Path(td))
-            self.assertTrue(any("販売ページの対象年齢は6歳以上" in x for x in r.rationale))
-            self.assertFalse(any("メーカー公表" in x for x in r.rationale))
 
     def test_source_label(self):
         with tempfile.TemporaryDirectory() as td:

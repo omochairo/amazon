@@ -1,4 +1,5 @@
 from card_reason import card_reason
+from score_claims import LOW_TOTAL_MAX
 
 
 def test_headline_used():
@@ -7,7 +8,8 @@ def test_headline_used():
 
 def test_low_score_skips_headline():
     article = {"verdict": {"headline": "\u8cb7\u3044\u3067\u3059"}, "persona_fit": {"recommended_for": ["\u89aa\u5b50"]}}
-    assert card_reason(article, 60) == "\u5411\u304f\u4eba\uff1a\u89aa\u5b50"
+    assert card_reason(article, LOW_TOTAL_MAX + 1) == "\u8cb7\u3044\u3067\u3059"
+    assert card_reason(article, LOW_TOTAL_MAX) == "\u5411\u304f\u4eba\uff1a\u89aa\u5b50"
 
 
 def test_fallback_to_recommended_for():

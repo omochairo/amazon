@@ -144,6 +144,6 @@ def test_photos_note_only_when_photos_are_given(tmp_path, monkeypatch):
 def test_agents_sections_real_file_and_fallback():
     text = (Path(__file__).resolve().parents[2] / "AGENTS.md").read_text(encoding="utf-8")
     got = bjp._agents_sections(text, ["0", "3"])
-    assert got.startswith("## 0.") and "## 3. IVS" in got
+    assert got.startswith("## 0.") and "## 3. 知育スコア" in got
     assert "## 1." not in got and "## 3.5" not in got and "## 5." not in got
     assert bjp._agents_sections("AGENTS", ["0"]) == "AGENTS"
