@@ -4177,7 +4177,12 @@ def _build_yahoo_search_url(query: str) -> str:
 # 紹介リンクで包む (楽天は任意の URL を包める。Yahoo は MyLink)。
 SOURCE_PRICE_COMPARE_HOSTS = frozenset({"kakaku.com"})
 # 他人のタグが付いているかもしれない短縮リンクと、閉じたモールはリンクを外す
-SOURCE_UNLINK_HOSTS = frozenset({"amzn.to", "amzn.asia", "paypaymall.yahoo.co.jp"})
+SOURCE_UNLINK_HOSTS = frozenset({
+    "amzn.to", "amzn.asia", "paypaymall.yahoo.co.jp",
+    # 認証の出典に足した販売店 (#14600)。source_sites.RETAIL_SITE_HOSTS に足すと品質ゲートの
+    # 「非販売の出典」の数え方まで変わるので、表示だけのこちらに置く
+    "dshopping.docomo.ne.jp", "homy.lt", "rakufun.com", "scubastore.com", "japan-figure.com",
+})
 
 
 @functools.lru_cache(maxsize=None)
