@@ -35,6 +35,7 @@ from typing import Any, Callable, Optional
 
 import frontmatter
 import jinja2
+import yaml
 
 import article_format_log
 import article_story
@@ -946,11 +947,14 @@ def _get_development_stage(age_min_months: int | None, stages_data: dict[str, An
 # (2026-08-28 実測: baby-reg / registry / bounty の grep ヒットゼロ)。
 # navi の読者 (乳児向け知育玩具を探している保護者) は登録対象そのもの。
 #
-# **全記事には出さない。** 対象年齢が乳児帯の記事末だけに出す。3 歳以上の
-# 記事に出しても登録に至らないクリックが増えるだけで、P0 (クリックはあるが
-# 注文ゼロ) と同じ形の劣化を自分で作ることになる。
+# **全記事には出さない。** 対象年齢が 0 歳台 (0〜11 か月) の記事だけに出す。割引が使えるのは
+# 出産の少し後までなので、1 歳からの商品を見ている人には当てはまらない。3 歳以上の記事に
+# 出しても登録に至らないクリックが増えるだけになる。
+#
+# 割引率は data/baby_registry.yaml に確かめた日と一緒に置き、期限を過ぎたら数字なしの文に戻す。
 _BABY_REGISTRY_URL_DEFAULT = "https://www.amazon.co.jp/baby-reg/"
-_BABY_REGISTRY_MAX_AGE_MONTHS = 18
+_BABY_REGISTRY_MAX_AGE_MONTHS = 11
+_BABY_REGISTRY_TERMS_DEFAULT = pathlib.Path(__file__).resolve().parents[1] / "data" / "baby_registry.yaml"
 
 # 「0ヶ月〜」も「対象年齢の記載なし」「大人向け」も _parse_age_min_months は
 # 同じ 0 を返す。月齢の値だけでは前者 (乳児向け) と後者 (不明) を区別できない
@@ -980,7 +984,7 @@ def _load_baby_registry_url(hugo_config_path: pathlib.Path = _HUGO_CONFIG_DEFAUL
 
 
 def _is_baby_targeted_age(raw: Any) -> bool:
-    """対象年齢の生文字列が「乳児帯 (0〜1 歳半)」を指しているか。"""
+    """対象年齢の生文字列が「0 歳台 (0〜11 か月)」を指しているか。"""
     if not raw:
         return False
     raw_str = str(raw).strip()
@@ -989,9 +993,36 @@ def _is_baby_targeted_age(raw: Any) -> bool:
     return _parse_age_min_months(raw_str) <= _BABY_REGISTRY_MAX_AGE_MONTHS
 
 
+def _baby_registry_offer(path: pathlib.Path = _BABY_REGISTRY_TERMS_DEFAULT,
+                         today: date | None = None) -> dict[str, Any] | None:
+    """らくらくベビーの割引の数字。確かめた日から期限内のときだけ返し、過ぎたら None (数字なしの文)。
+
+    条件は Amazon の都合で変わる。古い割引率を出し続けないよう、期限はビルドのたびに見る。
+    値が欠けている・読めないときも None に倒す。
+    """
+    try:
+        raw = yaml.safe_load(pathlib.Path(path).read_text(encoding="utf-8"))
+        verified = raw["verified_on"]
+        if not isinstance(verified, date):
+            verified = date.fromisoformat(str(verified))
+        age = ((today or datetime.now(_JST_TZ).date()) - verified).days
+        nums = [raw[k] for k in ("prime_percent", "member_percent", "max_spend_yen", "after_birth_days",
+                                 "valid_days")]
+        if any(type(n) is not int or n <= 0 for n in nums):
+            return None
+        prime, member, cap, after, valid = nums
+        if not 0 <= age <= valid or max(prime, member) > 100 or cap < 10000:
+            return None
+    except (OSError, yaml.YAMLError, KeyError, TypeError, ValueError):
+        return None
+    return {"prime": prime, "member": member, "after_birth_days": after, "max_spend_man": cap // 10000,
+            "examples": [{"spend": label, "off": f"{yen * prime // 100:,}"}
+                         for label, yen in (("5,000", 5000), ("5万", 50000)) if yen <= cap]}
+
+
 def _build_baby_registry_context(raw_age: Any, url: str,
                                  override_months: int | None = None) -> dict[str, Any] | None:
-    """対象年齢が乳児帯なら記事末 CTA のコンテキスト、そうでなければ None。
+    """対象年齢が 0 歳台なら登録の案内のコンテキスト、そうでなければ None。
 
     data/age_overrides.json に人が確かめた対象年齢があれば、記事の表記よりそちらで決める
     (記事が「0歳〜」でもメーカーが 4 歳以上としている物に乳児向けの導線を出さない)。
@@ -1934,7 +1965,7 @@ def _recommend_next_steps(data: dict[str, Any], article_index: dict[str, dict[st
         entry = published.get(key)
         if entry and (feature_root / f"{key}.json").is_file():
             links.append({"label": f'{entry.get("label", key)}の知育玩具ランキング',
-                          "url": site_base_path + str(entry.get("url", ""))})
+                          "url": site_base_path + str(entry.get("url", "")), "key": key})
 
     profile = _rel_self_profile(data, article_index)
     age = profile["age"]
@@ -1959,7 +1990,7 @@ def _recommend_next_steps(data: dict[str, Any], article_index: dict[str, dict[st
     # まだ前回のものなので、hub_index ではなく IP_HUBS (ページの .md はリポジトリにある) を見る。
     for ip_key in _ip_hubs_for(data):
         hub = ip_hubs.IP_HUBS[ip_key]
-        links.append({"label": f'{hub["label"]}のおもちゃの選び方', "url": site_base_path + hub["url"]})
+        links.append({"label": f'{hub["label"]}のおもちゃの選び方', "url": site_base_path + hub["url"], "key": ip_key})
     links.append({"label": "おもちゃ診断（約1分）", "url": site_base_path + "/diagnosis/"})
     band = data.get("same_price_band")
     if isinstance(band, dict) and band.get("band_url"):
@@ -2192,6 +2223,111 @@ def _recommend_in_stock_alternatives(
                       "internal_ivs_score_100": int(score) if isinstance(score, (int, float)) and score > 0 else None,
                       "price": price})
     data["oos_alternatives"] = cards
+
+
+_NEXT_PRODUCT_CARDS = 2
+# カードの一言で「同じ◯◯」と言うときの、種類の短い呼び名 (data/toy_types.yaml の key)。
+# outdoor は外遊び・お風呂・運動が混ざっていて一言で言えないので入れない。
+_NEXT_TYPE_WORDS = {
+    "puzzle": "パズル", "blocks": "ブロック・積み木", "vehicles": "乗り物", "games": "ゲーム",
+    "pretend": "ごっこ遊び", "figures": "人形・フィギュア", "craft": "工作・お絵かき", "music": "楽器",
+    "baby": "赤ちゃん向け", "picture_book": "絵本", "stem": "科学・プログラミング",
+    "learning": "学習おもちゃ", "action": "対戦おもちゃ",
+}
+
+
+def _age_from_label(months: Any) -> str:
+    if not isinstance(months, (int, float)):
+        return ""
+    m = int(months)
+    if m >= 216:
+        return ""
+    return f"{m}か月〜" if m < 12 else f"{m // 12}歳〜"
+
+
+def _next_card_why(profile: dict[str, Any], meta: dict[str, Any], price: int, self_price: int,
+                   self_score: int | None, sold_out: bool = False) -> str:
+    """そのカードを見る理由を、分かっている事実だけで 1 行にする。
+
+    安い → 差額 / 同じくらい → 「ほぼ同じ値段」 / 高い → 点の差 (高いだけでは見る理由にならない)。
+    ``self_price`` はこのページでいま買えるいちばん安い値段 (0 = 分からない)。``sold_out`` は、この
+    商品を買える店が無いとき。そのページでは、いま買えることが見る理由になる。
+    """
+    common = [_NEXT_TYPE_WORDS[k] for k in profile["types"]
+              if k in (meta.get("toy_types") or []) and k in _NEXT_TYPE_WORDS]
+    if sold_out:
+        return "いま在庫あり"
+    tail = ""
+    if price > 0 and self_price > 0:
+        diff = self_price - price
+        if abs(diff) < max(100, self_price * 0.05):
+            tail = "ほぼ同じ値段"
+        elif diff > 0:
+            tail = f"{diff:,}円安い"
+    score = meta.get("ivs_score_100")
+    if not tail and self_score and isinstance(score, (int, float)) and score - self_score >= 4:
+        tail = f"スコアが{int(score - self_score)}点高い"
+    return tail or (f"同じ{common[0]}" if common else "近い商品")
+
+
+def _build_next_cards(data: dict[str, Any], article_index: dict[str, dict[str, Any]], site_base_path: str,
+                      buyable: dict[str, int] | None, neighbors: dict[str, dict[str, float]] | None,
+                      self_score: int | None = None, limit: int = _NEXT_PRODUCT_CARDS) -> None:
+    """価格の欄のすぐ後の「ほかの候補も見てみる」に出す商品カード (``data["next_products"]``)。
+
+    品切れのページは在庫のある近い商品、点の低いページは代わりの候補を先に使い、足りない分を
+    意味の近傍 (今買えるもの・同じ年齢と種類の条件) で埋める。値段は価格の欄に出る答えと比べるので、
+    ``data["buy_offer"]`` を決めた後に呼ぶ。
+    """
+    profile = _rel_self_profile(data, article_index)
+    me = str(profile["asin"]).upper()
+    offer = data.get("buy_offer") or {}
+    self_price = int((offer.get("primary") or {}).get("price") or 0)
+    amazon = ((data.get("product") or {}).get("prices") or {}).get("amazon") or {}
+    sold_out = self_price <= 0 and bool(
+        offer.get("unavailable") or amazon.get("discontinued") or _buy_entry_out_of_stock("amazon", amazon))
+    by_upper = {a.upper(): a for a in article_index}
+    order = [str(c.get("asin") or "").upper() for f in ("oos_alternatives", "alternatives") for c in data.get(f) or []]
+    near = []
+    for cand, sim in ((neighbors or {}).get(me) or {}).items():
+        meta = article_index.get(by_upper.get(cand, ""))
+        if not meta:
+            continue
+        stage = _rel_type_stage(profile["types"], meta.get("toy_types"))
+        if stage is None:
+            continue
+        age, cand_age = profile["age"], meta.get("age_min_months")
+        if age is None or cand_age is None:
+            # 対象年齢が分からない組は後回しで使う。3 歳未満のページに年齢不明の物は出さない (誤飲)。
+            if (age is not None and age < 36) or (cand_age or 0) >= ADULT_AGE_MONTHS or (age or 0) >= ADULT_AGE_MONTHS:
+                continue
+            stage += 2
+        elif not _rel_age_compatible(age, cand_age):
+            continue
+        near.append((stage, -sim, cand))
+    order += [c for _s, _n, c in sorted(near)]
+    cards: list[dict[str, Any]] = []
+    for cand in dict.fromkeys(order):
+        asin = by_upper.get(cand)
+        price = (buyable or {}).get(cand, 0)
+        if asin is None or cand == me or price <= 0:
+            continue
+        meta = article_index[asin]
+        score = meta.get("ivs_score_100")
+        cards.append({"asin": asin, "name": _shrink_competitor_name(meta.get("name") or ""),
+                      "image": meta.get("image") or "", "url": f"{site_base_path}/products/{asin.lower()}/",
+                      "score": int(score) if isinstance(score, (int, float)) and score > 0 else None,
+                      "price": price, "age": _age_from_label(meta.get("age_min_months")),
+                      "why": _next_card_why(profile, meta, price, self_price, self_score, sold_out)})
+        if len(cards) >= limit:
+            break
+    data["next_products"] = cards
+    # 案内は 1 件だけカードにする (キャラクター → テーマ → 年齢の順に、その商品に近いもの)。残りは小さなボタン。
+    steps = data.get("next_steps") or []
+    hubs = [s for s in steps if s.get("key")]
+    rank = lambda s: 0 if s["key"].startswith("ip-") else (2 if s["key"].startswith("age-") else 1)
+    data["next_hub"] = min(hubs, key=rank) if hubs else None
+    data["next_chips"] = [s for s in steps if s is not data["next_hub"]]
 
 
 # 🌱 半年〜1年後にこちら (epic #1365 Layer 2-⑤)。navi-brain#165 T2 で Hugo の
@@ -5272,6 +5408,7 @@ def main() -> None:
     # omcha-ops#19 P2: らくらくベビー導線の URL。未設定なら既定の公式 URL に
     # 落ちるだけなので、tag と違って不在で落とす必要はない。
     baby_registry_url = _load_baby_registry_url(pathlib.Path(args.hugo_config))
+    baby_registry_offer = _baby_registry_offer()
 
     evaluate_article = None
     schema: dict[str, Any] = {}
@@ -5716,10 +5853,11 @@ def main() -> None:
             if development_stage:
                 data["development_stage"] = development_stage
 
-            # omcha-ops#19 P2: 乳児帯の記事だけ、記事末にらくらくベビー導線を出す。
+            # omcha-ops#19 P2: 0 歳台の記事だけ、価格の欄の後にらくらくベビーの案内を出す。
             data["baby_registry"] = _build_baby_registry_context(
                 target_age_raw, baby_registry_url, override
             )
+            data["baby_registry_offer"] = baby_registry_offer
 
             # テンプレートへ slug を渡す (Issue #515 の報告フラグは #12830 系の見直しで外した)。
             data["slug"] = slug
@@ -5814,6 +5952,8 @@ def main() -> None:
             if isinstance(amazon_entry, dict):
                 price_box.sync_stock(amazon_entry, last_stock, price_only)
             data["buy_offer"] = _resolve_buy_offer(data)
+            _build_next_cards(data, article_index, site_base_path, watch_buyable, semantic_neighbors,
+                              self_score=fresh_sr.total_100 if fresh_sr is not None else None)
             data["price_box"] = {
                 "answer": price_box.answer(data, _price_checked_on),
                 "low": price_box.low_stock(data, last_stock),

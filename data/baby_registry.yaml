@@ -1,0 +1,13 @@
+# Amazon らくらくベビーの特典の条件 (商品ページの登録の案内に出す数字の正本)。
+#
+# 条件は Amazon の都合で変わるので、確かめた日から valid_days 日を過ぎたら、ページは自動で
+# 数字なしの文に戻る (scripts/build_post.py の _baby_registry_offer)。古い割引率を出し続けない。
+# 直すとき: 公式ヘルプを開いて下の数字を確かめ、verified_on をその日にする。条件が変わって
+# 確かめられないときは verified_on を消せばよい (数字なしの文になる)。
+source: "https://www.amazon.co.jp/gp/help/customer/display.html?nodeId=GV4FFW94JAGFL4RH"
+verified_on: 2026-09-24
+valid_days: 120
+prime_percent: 10          # プライム会員の割引率
+member_percent: 5          # プライム会員ではない人の割引率
+max_spend_yen: 100000      # 割引の対象になる買い物の合計の上限
+after_birth_days: 90       # 出産 (予定) 日の何日後まで使えるか
