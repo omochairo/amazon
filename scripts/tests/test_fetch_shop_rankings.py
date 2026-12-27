@@ -61,6 +61,17 @@ def test_retry_only_when_it_can_help():
     assert c.get("u") is None and len(c.session.calls) == 1
     c = client(Reply(200))                    # 200 なのに JSON でない
     assert c.get("u") is None and len(c.session.calls) == F.TRIES
+    c = client(Reply(200, []), Reply(200, RAKUTEN))      # JSON でも形が違う
+    assert c.get("u") == RAKUTEN and c.slept == [4, 1.0]
+
+
+def test_a_dead_shop_is_not_called_forever():
+    c = client(Reply(503))
+    assert [c.get("u") for _ in range(10)] == [None] * 10
+    assert len(c.session.calls) == F.GIVE_UP * F.TRIES
+    c = client(Reply(400), Reply(400), Reply(200, RAKUTEN), Reply(400))      # 途中で取れたら数え直す
+    assert [bool(c.get("u")) for _ in range(6)] == [False, False, True, False, False, False]
+    assert len(c.session.calls) == 6
 
 
 def test_the_key_is_not_printed(capsys):
@@ -82,6 +93,7 @@ def test_collect_counts_empty_answers_and_missing_keys_as_failures():
 def test_problems():
     assert F.problems({"rakuten": [9, 1], "yahoo": [5, 0]}) == []
     assert F.problems({"rakuten": [0, 0]}) == ["集めるカテゴリが 1 つも無い"]
+    assert len(F.problems({"rakuten": [9, 0], "yahoo": [0, 0]})) == 1      # 一覧の書き間違いで片方の店が消えた
 
 
 def test_slot_names_come_around():

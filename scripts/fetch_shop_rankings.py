@@ -34,6 +34,7 @@ TITLE_MAX = 120
 MAX_FAIL_RATE = 0.2
 SLOTS = 14
 TRIES = 3
+GIVE_UP = 3      # 続けてこの回数だめなら、その店はもう呼ばない (1 回の失敗に最長 72 秒かかり、55 回分は job の 15 分に入らない)
 
 
 class Client:
@@ -43,8 +44,16 @@ class Client:
         self.base, self.headers, self.interval = base, headers, interval
         self.session, self.sleep, self.clock = session or requests, sleep, clock
         self.last = None
+        self.fails = 0
 
     def get(self, url: str, **params) -> dict | None:
+        if self.fails >= GIVE_UP:
+            return None
+        res = self._get(url, params)
+        self.fails = self.fails + 1 if res is None else 0
+        return res
+
+    def _get(self, url: str, params: dict) -> dict | None:
         for n in range(1, TRIES + 1):
             if self.last is not None:
                 self.sleep(max(0.0, self.interval - (self.clock() - self.last)))
@@ -53,7 +62,10 @@ class Client:
                 r = self.session.get(url, params={**self.base, **params}, headers=self.headers, timeout=20)
                 code = r.status_code
                 if code == 200:
-                    return r.json()
+                    body = r.json()
+                    if isinstance(body, dict):
+                        return body
+                    code = "形が違う"
             except (requests.RequestException, ValueError) as e:
                 code = type(e).__name__      # 例外の文は URL (鍵が入る) を含むので出さない
             print("  %d 回目: %s" % (n, code), file=sys.stderr)
@@ -119,6 +131,7 @@ def collect(targets: dict, rakuten: Client | None, yahoo: Client | None) -> tupl
 def problems(count: dict) -> list[str]:
     out = ["%s は %d 回とも取れなかった" % (k, bad) for k, (ok, bad) in count.items() if bad and not ok]
     total, bad = sum(sum(v) for v in count.values()), sum(v[1] for v in count.values())
+    out += ["%s のカテゴリが一覧に無い (targets.json の書き間違い)" % k for k, v in count.items() if total and not sum(v)]
     if total and bad / total > MAX_FAIL_RATE:
         out.append("%d 回のうち %d 回失敗した" % (total, bad))
     return out if total else ["集めるカテゴリが 1 つも無い"]
