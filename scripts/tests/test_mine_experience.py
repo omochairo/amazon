@@ -2378,3 +2378,50 @@ def test_run_does_not_retry_early_when_agy_sources_were_rejected(tmp_path, monke
     now = mod._parse_iso(ledger[asin]["last_attempt"])
     for days, want in ((mod.AGY_DEGRADED_REFRESH_DAYS, "no_yield_recent"), (mod.NO_YIELD_RETRY_DAYS, "no_yield_retry")):
         assert mod.classify_target(asin, base=tmp_path, ledger=ledger, now=now + timedelta(days=days))[0] == want
+
+
+def _name_for_agy(title, product_name):
+    from product_page_match import Catalog, ProductPageMatcher
+    series = [f"壽屋 トランスフォーマー 商品{i} アクションフィギュア" for i in range(5)]
+    return mine_experience.agy_product_name(
+        title, product_name, ProductPageMatcher(title, Catalog([title, *series]), brands=("壽屋",)))
+
+
+def test_agy_name_uses_the_title_when_the_short_name_lost_the_product():
+    assert _name_for_agy(_FRENZY, "壽屋 トランスフォーマー アクションフィギュア") == _FRENZY
+
+
+def test_agy_name_stays_short_when_it_identifies_the_product():
+    short = "壽屋 トランスフォーマー フレンジー"
+    assert _name_for_agy(_FRENZY, short) == short
+
+
+def test_agy_name_drops_promotions_and_is_capped():
+    title = "【正規品】壽屋 トランスフォーマー｜フレンジー " + "アクションフィギュア " * 20
+    name = _name_for_agy(title, "壽屋 トランスフォーマー")
+    assert name.startswith("壽屋 トランスフォーマー フレンジー アクションフィギュア")
+    assert len(name) <= mine_experience.AGY_NAME_MAX_CHARS
+    assert name.endswith("アクションフィギュア")  # 語の途中で切らない
+
+
+def test_agy_name_does_not_lose_words_when_cut():
+    # 題の後ろの型番は、短い名前から補う
+    title = "壽屋 トランスフォーマー " + "アクションフィギュア " * 20 + "KB-1"
+    assert _name_for_agy(title, "壽屋 トランスフォーマー KB-1").endswith("アクションフィギュア KB-1")
+    # 空白が先頭の近くにしか無い題は、語の途中でも上限まで残す
+    name = _name_for_agy("壽屋 " + "あ" * 200, "壽屋")
+    assert len(name) == mine_experience.AGY_NAME_MAX_CHARS
+
+
+def test_call_agy_asks_with_the_title_when_the_short_name_is_ambiguous(tmp_path, monkeypatch):
+    import scripts.mine_experience as mod
+    from product_page_match import Catalog
+    monkeypatch.setattr(mod, "resolve_product_identity",
+                        lambda asin, base=None: (_FRENZY, "壽屋 トランスフォーマー", "コトブキヤ"))
+    asked = []
+    monkeypatch.setattr(mod, "gather_antigravity", lambda name, brand, **kw: asked.append(name) or [])
+    series = [f"壽屋 トランスフォーマー 商品{i}" for i in range(5)]
+    for catalog in (lambda: Catalog([_FRENZY, *series]), None):
+        mod._call_agy("B0NAME0001", base=tmp_path, session=None, breaker=mine_experience.AgyCircuitBreaker(),
+                      timing=TimingTracker(), catalog=catalog)
+    assert asked == [_FRENZY, "壽屋 トランスフォーマー"]

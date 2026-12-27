@@ -170,6 +170,7 @@ _AGY_MODEL_GONE_RE = re.compile(
 GROUNDING_REDIRECT_HOST = "vertexaisearch.cloud.google.com"
 GROUNDING_REDIRECT_PATH = "/grounding-api-redirect/"
 ANTIGRAVITY_MAX_SOURCE_URLS = 6
+AGY_NAME_MAX_CHARS = 80  # agy に渡す商品名に使う題の長さ。題の後ろのほうは宣伝の語が多い
 _URL_RE = re.compile(r"https?://[^\s<>\"'）\]\[|、。]+")
 
 _ASIN_RE = re.compile(r"^B0[A-Z0-9]{8}$")
@@ -1744,6 +1745,24 @@ def _agy_outcome(before: dict, after: dict) -> str:
     return "unavailable"
 
 
+def agy_product_name(title: str, product_name: str, matcher: ProductPageMatcher) -> str:
+    """agy に調べてもらう商品名。
+
+    product_name は楽天の検索用に先頭の 2〜4 語へ縮めた名前で、肝心の名前が落ちることがある
+    (「壽屋 トランスフォーマー フレンジー …」→「壽屋 トランスフォーマー アクションフィギュア」)。
+    それだけでは商品が決まらないときは、元の商品名を渡す。決まるときは今までの名前のまま。
+    """
+    if matcher.matches(product_name):
+        return product_name
+    name = " ".join(re.sub(r"【[^】]*】|[|｜]", " ", title).split())
+    if len(name) > AGY_NAME_MAX_CHARS:
+        # 語の途中では切らない。ただし空白が先頭の近くにしか無い題は、そこで切ると名前が残らない
+        space = name.rfind(" ", AGY_NAME_MAX_CHARS // 2, AGY_NAME_MAX_CHARS + 1)
+        name = name[:space if space > 0 else AGY_NAME_MAX_CHARS]
+    # 短い名前にあった語 (題の後ろにある型番など) が切り落とされていたら足す
+    return " ".join([name, *(w for w in product_name.split() if w not in name)]).strip()
+
+
 def _page_matcher(asin: str, base: pathlib.Path, title: str, brand: str, catalog: Catalog) -> ProductPageMatcher:
     data = _load(base / asin / "amazon.json")
     item = data.get("item") or data if isinstance(data, dict) else {}
@@ -1768,6 +1787,8 @@ def _call_agy(
     candidates = []
     if title:
         matcher = _page_matcher(asin, base, title, brand, catalog()) if catalog else None
+        if matcher is not None:
+            product_name = agy_product_name(title, product_name, matcher)
         candidates = gather_antigravity(
             product_name, brand, session=session, breaker=breaker, timing=timing, matcher=matcher)
     return candidates, _agy_outcome(before, breaker.summary())
