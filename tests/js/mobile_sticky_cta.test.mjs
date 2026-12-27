@@ -225,3 +225,87 @@ test("主ボタンが最安でない行き先 (商品ページ / 検索) なら�
   assert.equal(search.labelEl.textContent, "Amazonで検索");
   assert.equal(search.anchor.getAttribute("aria-label"), "Amazonで検索する");
 });
+
+// カートの合図 (_setupNudge): 冒頭の購入ボタンが画面に無く、バーが出ているときだけ、1 ページで 3 回まで
+function bootNudge({ reduced = false } = {}) {
+  let tick = null;
+  let nudges = 0;
+  const names = new Set();
+  const observers = [];
+  const clicks = [];
+  const buy = {
+    offsetWidth: 120,
+    getAttribute: () => null, setAttribute() {}, querySelector: () => null,
+    addEventListener: (_type, fn) => clicks.push(fn),
+    classList: { add: (n) => { names.add(n); nudges += 1; }, remove: (n) => names.delete(n) },
+  };
+  const main = { getAttribute: () => null };
+  const state = { hidden: true };
+  const bar = {
+    toggleAttribute(_n, val) { state.hidden = val; },
+    hasAttribute: () => state.hidden,
+    getAttribute: () => null,
+    querySelector: (sel) => (sel === ".m-sticky-buy" ? buy : null),
+  };
+  class IO {
+    constructor(cb) { this.cb = cb; this.targets = []; observers.push(this); }
+    observe(el) { this.targets.push(el); }
+  }
+  const document = {
+    readyState: "complete",
+    hidden: false,
+    getElementById: () => bar,
+    querySelector: (sel) => (sel === ".buy-box .buy-box-primary" ? main : null),
+    querySelectorAll: () => [],
+    addEventListener() {},
+  };
+  const window = { IntersectionObserver: IO, matchMedia: () => ({ matches: reduced }) };
+  vm.runInNewContext(SRC, {
+    document, window, IntersectionObserver: IO, setTimeout() {},
+    setInterval: (fn) => { tick = fn; return 1; }, clearInterval: () => { tick = null; },
+  });
+  const seeMain = (isIntersecting) => observers.filter((o) => o.targets.includes(main))
+    .forEach((o) => o.cb([{ target: main, isIntersecting }]));
+  const seconds = (n) => { for (let i = 0; i < n; i++) if (tick) tick(); };
+  return { state, buy, document, seeMain, seconds, clicks, count: () => nudges };
+}
+
+test("カートの合図は、冒頭の購入ボタンが見えている間とバーが隠れている間は出ない", () => {
+  const n = bootNudge();
+  n.seeMain(true);
+  n.seconds(60);
+  assert.equal(n.count(), 0);
+  n.seeMain(false);
+  n.state.hidden = true;
+  n.seconds(60);
+  assert.equal(n.count(), 0);
+  n.state.hidden = false;
+  n.buy.offsetWidth = 0; // PC 幅ではバーが出ない。回数も減らさない
+  n.seconds(60);
+  assert.equal(n.count(), 0);
+  n.buy.offsetWidth = 120;
+  n.seconds(1);
+  assert.equal(n.count(), 1);
+});
+
+test("カートの合図は 15 秒おきに 3 回まで。押したら終わり", () => {
+  const n = bootNudge();
+  n.state.hidden = false;
+  n.seconds(15);
+  assert.equal(n.count(), 1);
+  n.seconds(300);
+  assert.equal(n.count(), 3);
+  const m = bootNudge();
+  m.state.hidden = false;
+  m.seconds(1);
+  m.clicks.forEach((fn) => fn());
+  m.seconds(300);
+  assert.equal(m.count(), 1);
+});
+
+test("動きを減らす設定ではカートの合図を出さない", () => {
+  const n = bootNudge({ reduced: true });
+  n.state.hidden = false;
+  n.seconds(300);
+  assert.equal(n.count(), 0);
+});

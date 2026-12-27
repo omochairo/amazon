@@ -33,6 +33,7 @@ GAUGE_STALE_DAYS = 14      # 値段を取った日が古い品も出さない
 _GAUGE_EDGE = 0.30         # 目盛りの端 = ふだんの ±30%
 
 ZONES = {"low": "いつもより安い", "usual": "いつもの値段", "high": "いつもより高い"}
+ZONE_FACES = {"low": "😍", "usual": "🙂", "high": "🤔"}      # 目盛りの目印
 
 
 def price_gauge(points: list[tuple[datetime, int]], price: int, checked_on: str | None,
@@ -60,7 +61,7 @@ def price_gauge(points: list[tuple[datetime, int]], price: int, checked_on: str 
     if abs(diff) >= dash._DROP_YEN_THRESHOLD and abs(diff) / ref >= dash._DROP_PCT_THRESHOLD:
         zone = "low" if diff < 0 else "high"
     ratio = max(-_GAUGE_EDGE, min(_GAUGE_EDGE, diff / ref))
-    return {"price": price, "usual": ref, "zone": zone, "word": ZONES[zone],
+    return {"price": price, "usual": ref, "zone": zone, "word": ZONES[zone], "face": ZONE_FACES[zone],
             "diff": abs(diff), "pos": round(50 + ratio / _GAUGE_EDGE * 46, 1), "checked_on": checked_on}
 
 
@@ -293,6 +294,16 @@ def fit_tiles(article: dict[str, Any], item: dict[str, Any], facts: dict[str, An
 BOOK_AGE_MAX = 8
 # 「お話を聞く」(0) 〜 「いっしょに動く」(100)。picture_book_guide.yaml の fun の種類ごとの位置
 _FUN_POS = {"ohanashi": 10, "nagameru": 28, "warai": 45, "oto": 62, "sagasu": 74, "mane": 90}
+# 帯の目印。丸ではなく、その本の中身で変わる絵にする (K 2026-12-27)
+_FUN_MARK = {"ohanashi": "👂", "nagameru": "👀", "warai": "😆", "oto": "🎵", "sagasu": "👆", "mane": "🤗"}
+
+
+def _face(age: int) -> str:
+    return "👶" if age < 2 else "🧒" if age < 4 else "👧" if age < 6 else "🎒"
+
+
+def _tree(years: int) -> str:
+    return "🌱" if years < 10 else "🌿" if years < 30 else "🌳"
 
 
 def book_bands(guide: dict[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:
@@ -309,6 +320,7 @@ def book_bands(guide: dict[str, Any] | None, now: datetime | None = None) -> lis
         out.append({"key": "age", "icon": "🎂", "label": "年齢", "text": f"{lo}〜{hi} 歳" if m[2] else f"{lo} 歳〜",
                     "left": min(92.0, round(a / BOOK_AGE_MAX * 100, 1)),
                     "width": max(8.0, round((b - a) / BOOK_AGE_MAX * 100, 1)),
+                    "faces": [_face(a), _face(b)],
                     "marks": ["0", "2", "4", "6", "8 歳〜"]})
     m = re.search(r"(\d+)\s*ページ", text.get("length", ""))
     if m:
@@ -316,18 +328,20 @@ def book_bands(guide: dict[str, Any] | None, now: datetime | None = None) -> lis
         t = re.search(r"約\s*(\d+\s*(?:分(?:\s*\d+\s*秒)?|秒))", text["length"])
         out.append({"key": "length", "icon": "⏱️", "label": "1 回の長さ",
                     "text": f"{pages} ページ" + (f"・約 {t[1]}" if t else ""),
-                    "pos": round(max(4, min(96, (pages - 12) / 36 * 100)), 1), "marks": ["短い", "長い"]})
+                    "pos": round(max(4, min(96, (pages - 12) / 36 * 100)), 1), "worm": True, "mark": "😊",
+                    "marks": ["短い", "長い"]})
     fun = guide.get("fun") or []
     pos = [_FUN_POS[f["key"]] for f in fun if f["key"] in _FUN_POS]
     if pos:      # 主な楽しみ方を 2 倍に数える
         x = (pos[0] * 2 + pos[1]) / 3 if len(pos) > 1 else pos[0]
-        out.append({"key": "fun", "icon": fun[0]["icon"], "label": "楽しみ方", "text": fun[0]["label"],
-                    "pos": round(x, 1), "marks": ["お話を聞く", "いっしょに動く"]})
+        out.append({"key": "fun", "icon": "🎈", "label": "楽しみ方", "text": fun[0]["label"],
+                    "pos": round(x, 1), "mark": _FUN_MARK[fun[0]["key"]], "marks": ["お話を聞く", "いっしょに動く"]})
     m = re.search(r"(19|20)(\d\d)\s*年に", text.get("loved", ""))
     if m:
         year = int(m[1] + m[2])
         out.append({"key": "loved", "icon": "📖", "label": "読まれてきた年数", "text": f"{year} 年から",
-                    "pos": round(max(4, min(96, (year_now - year) / 50 * 100)), 1), "marks": ["新しい", "50 年以上"]})
+                    "pos": round(max(4, min(96, (year_now - year) / 50 * 100)), 1),
+                    "mark": _tree(year_now - year), "marks": ["新しい", "50 年以上"]})
     return out
 
 

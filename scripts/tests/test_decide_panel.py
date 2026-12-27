@@ -7,6 +7,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 import pytest
+import yaml
 from jinja2 import Environment, FileSystemLoader
 
 SCRIPTS = pathlib.Path(__file__).resolve().parents[1]
@@ -102,6 +103,10 @@ def test_book_bands():
     assert b["age"]["text"] == "0〜3 歳" and b["length"]["text"] == "24 ページ・約 40 秒"
     assert b["fun"]["pos"] == 90 and b["loved"]["text"] == "2005 年から"
     assert dp.book_bands(None) == [] and dp.book_bands({"rows": [], "fun": []}) == []
+    assert b["age"]["faces"] == ["👶", "🧒"] and b["length"]["mark"] == "😊"      # 目印は中身で変わる絵
+    assert b["fun"]["mark"] == "🤗" and b["loved"]["mark"] == "🌿"
+    assert set(dp._FUN_MARK) == set(dp._FUN_POS) == set(yaml.safe_load(
+        (SCRIPTS.parent / "data" / "picture_book_guide.yaml").read_text(encoding="utf-8"))["fun_types"])
 
 
 def test_age_alone_does_not_make_a_panel(tmp_path):
