@@ -43,6 +43,7 @@ from typing import Any, Iterable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import hub_order  # noqa: E402
 from score_calculator import TRUSTED_MIN_IVS  # noqa: E402
 
 MIN_ARTICLES = 15
@@ -195,7 +196,7 @@ def evaluate(
         c.articles = len(hits)
         good = [r for r in hits if r.ivs_score is not None and r.ivs_score >= min_ivs]
         c.eligible = len(good)
-        good.sort(key=lambda r: (-(r.ivs_100 or 0), r.best_price or 10**9, r.asin))
+        good.sort(key=lambda r: (hub_order.rank_key(r), r.asin))
         c.top = [r.asin for r in good[:top_n]]
         if c.articles < min_articles:
             c.reasons.append(f"articles<{min_articles}")
@@ -260,6 +261,7 @@ def run(articles_dir: Path = Path("data/articles"), demand_path: Path = DEMAND_P
     terms = demand_terms(genre_vocabulary(), demand_queries(demand_path),
                          is_character=_is_character_fn(), is_brand=_is_brand)
     records = _dedupe_by_asin(load_articles(articles_dir))
+    hub_order.annotate(records, articles_dir)
     text_index = bch.build_theme_text_index(articles_dir)
     return evaluate(terms, records, text_index, existing_hubs(records, text_index, articles_dir))
 

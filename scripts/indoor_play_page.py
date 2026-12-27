@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hub_order  # noqa: E402
 import table_labels  # noqa: E402
 import xmas_page  # noqa: E402
 from xmas_page import PlayType  # noqa: E402
@@ -180,7 +181,7 @@ def select(records, raw_index: dict[str, dict[str, Any]], amazon_item_of) -> dic
     pool: dict[str, list] = {k: [] for k in KIND_ORDER}
     names: list[str] = []
     features: set[str] = set()
-    ordered = sorted(records, key=lambda r: (-(r.ivs_100 or 0), r.best_price or 10**9, r.asin))
+    ordered = sorted(records, key=lambda r: (hub_order.rank_key(r), r.asin))
     for rec in ordered:
         price = rec.best_price
         if rec.ivs_100 is None or not isinstance(price, (int, float)) or price <= 0:

@@ -54,6 +54,7 @@ from age_semantics import (  # noqa: E402
 from brand_normalizer import is_non_brand_raw, normalize as normalize_brand  # noqa: E402
 from score_calculator import TRUSTED_MIN_IVS, calculate as calculate_score, compute_ivs_axes  # noqa: E402
 from card_reason import card_reason  # noqa: E402
+import hub_order  # noqa: E402
 import page_scores  # noqa: E402
 import no_score_items  # noqa: E402
 
@@ -97,6 +98,9 @@ class ArticleRecord:
     # price_overlay の観測から埋める。観測が無ければ None のまま。
     availability: str | None = None
     reason: str | None = None
+    # 同じ点の中の並び (hub_order.annotate が埋める)。検索の実績から作った値なので出力に書かない
+    view_tier: int = 0
+    has_voice: bool = False
     score_cospa: float | None = field(default=None, init=False)
 
 
@@ -608,7 +612,7 @@ def build_cospa(
     ``sort_key`` controls ordering:
       - ``"cospa"`` (default): cospa efficiency (ivs_100 / log(price)) 降順。
         帯横断 TOP-N で「IVS と価格のバランス」を見たいときに使う。
-      - ``"ivs"``: 知育スコア (ivs_100) 降順 → 価格 昇順。
+      - ``"ivs"``: 知育スコア (ivs_100) 降順 → 同じ点は ``hub_order`` の決まり。
         価格帯ナビのように既に帯を固定しているケースで、UI 文言
         「知育スコアの高い順」と一致させるために使う (帯内 cospa 順だと
         IVS が高いのに安くないせいで下位になり、文言と矛盾する)。
@@ -636,7 +640,7 @@ def build_cospa(
 
     if sort_key == "ivs":
         survivors.sort(
-            key=lambda r: (-(r.ivs_100 or 0), r.best_price or 0),
+            key=hub_order.rank_key,
         )
     else:
         survivors.sort(
@@ -1009,6 +1013,7 @@ def run(
         deals_top_n = top_n
     records = load_articles(articles_dir)
     attach_amazon_meta(records, per_asin_dir, raw_root=raw_root)
+    hub_order.annotate(records, articles_dir)
     logger.info("amazon image overlay: %d replaced", overlay_amazon_images(records, per_asin_dir))
 
     cospa_bands = build_cospa_bands(
