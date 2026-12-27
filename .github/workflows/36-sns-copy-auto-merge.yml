@@ -120,13 +120,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -e
           # PR を作った直後は「unstable status」で断られることがある (2026-12-27 #14585)。
+          # 待つ間に push された中身 (上の検査を通っていない) には付けない。
           # 少し待てば通るので、1 分まで試し直す。それでも駄目なら 56 が後で拾う。
           enabled=false
           for attempt in 1 2 3 4 5; do
-            if gh pr merge --auto --squash --delete-branch "$PR_URL"; then
+            if gh pr merge --auto --squash --delete-branch --match-head-commit "$HEAD_SHA" "$PR_URL"; then
               enabled=true
               break
             fi
