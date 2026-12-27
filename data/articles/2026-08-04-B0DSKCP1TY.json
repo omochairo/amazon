@@ -221,6 +221,17 @@
       "author": "販売店",
       "conflict_of_interest": "disclosed",
       "notes": "2歳、3歳、4歳の誕生日やクリスマスプレゼントとしての訴求を確認。"
+    },
+    {
+      "id": "src-muse-1212-cert",
+      "name": "yodobashi.com",
+      "url": "https://www.yodobashi.com/product/100000001008860274/",
+      "tier": "medium",
+      "evidence_type": "secondary",
+      "published_at": "2026-12-27",
+      "author": "販売店",
+      "conflict_of_interest": "possible",
+      "notes": "型番 TM-10 の商品スペックに「安全基準：ST」とある"
     }
   ],
   "claims": [
@@ -252,7 +263,8 @@
       "confidence": "high",
       "supporting_source_ids": [
         "src-2",
-        "src-4"
+        "src-4",
+        "src-muse-1212-cert"
       ],
       "cross_checked": true,
       "notes": "公式ショップとAmazonの仕様欄の双方で記載を確認"

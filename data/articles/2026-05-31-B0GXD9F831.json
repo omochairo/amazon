@@ -234,6 +234,17 @@
       "author": "個人ブログ",
       "conflict_of_interest": "unknown",
       "notes": "お風呂で数字を完璧にするよ。量な感じを身につけながら読んだり、どーれ？とクイズしたり…"
+    },
+    {
+      "id": "src-muse-1210-cert",
+      "name": "yodobashi.com",
+      "url": "https://www.yodobashi.com/product/100000001009891839/",
+      "tier": "medium",
+      "evidence_type": "secondary",
+      "published_at": "2026-12-27",
+      "author": "販売店",
+      "conflict_of_interest": "possible",
+      "notes": "型番 OP-20 の商品スペックに「安全基準種類：STマークつき」とある"
     }
   ],
   "claims": [
@@ -266,7 +277,8 @@
       "confidence": "high",
       "supporting_source_ids": [
         "src-1",
-        "src-3"
+        "src-3",
+        "src-muse-1210-cert"
       ],
       "cross_checked": true,
       "notes": "STマーク取得（公式サイト）と購入者のレビューで確認"

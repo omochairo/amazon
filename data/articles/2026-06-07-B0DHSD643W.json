@@ -202,6 +202,17 @@
       "author": "販売店",
       "conflict_of_interest": "possible",
       "notes": "価格4679円で販売中"
+    },
+    {
+      "id": "src-muse-1211-cert",
+      "name": "scubastore.com",
+      "url": "https://scubastore.com/kidinn/en/lego-holiday-camper-van-60454-construction-game-385-pieces/141721506/p",
+      "tier": "medium",
+      "evidence_type": "secondary",
+      "published_at": "2026-12-27",
+      "author": "販売店",
+      "conflict_of_interest": "possible",
+      "notes": "60454 の商品説明に「marcado CE/UCKA」とある"
     }
   ],
   "claims": [
@@ -231,7 +242,8 @@
       "category": "safety",
       "confidence": "medium",
       "supporting_source_ids": [
-        "src-3"
+        "src-3",
+        "src-muse-1211-cert"
       ],
       "cross_checked": false,
       "notes": "LEGO公式サイトの品質基準"
