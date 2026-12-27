@@ -19,7 +19,8 @@
 - **出た日**は、記事の日付と検索に初めて出た日の早いほう。記事の日付だけで見ると、書き直した記事が
   新しい商品の扱いになる
 - 検索データ (``data/analytics/history/gsc_by_page.jsonl``) は private の置き場にある
-  (``private_analytics.py``)。無いときは 2 → 3 の順で並べ、警告を出す
+  (``private_analytics.py``)。締め日まで届いていなければ前の締め日のまま並べる。無い・2 か月を超えて
+  古いときは 2 → 3 の順で並べる。どちらも警告を出す
 - **段の数字は出力に書かない** (検索の実績は public に出さない)
 """
 from __future__ import annotations
@@ -29,7 +30,7 @@ import logging
 import re
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from page_scores import DEFAULT_ARTICLES_DIR, REPO_ROOT, _same_dir
 from ranking_dates import today_jst
@@ -46,6 +47,8 @@ TIER_CUTS = (0.02, 0.1, 0.5, 2.0)
 NEW_DAYS = 28
 NEW_TIER = 3
 SWITCH_DAY = 5
+LAG_DAYS = 3        # 検索データの最後の日が、締め日よりこの日数まで前なら届いているとみなす
+MAX_STEP_BACK = 2   # データが止まったとき、締め日を何か月前まで戻すか
 NO_PRICE = 10 ** 9
 
 _PAGE_RE = re.compile(r"^https?://navi\.omcha\.jp/products/([0-9a-z]{10})/?(?:[?#].*)?$")
@@ -80,33 +83,54 @@ def view_tier(score: float, born: date | None, closing: date) -> int:
     return tier
 
 
-def load_views(path: Path, closing: date) -> tuple[dict[str, float], dict[str, date]] | None:
-    """``({ASIN: 表示 + 10 × クリック}, {ASIN: 検索に初めて出た日})``。期間の行が 1 つも無ければ None。"""
-    if not path.exists():
-        return None
+def read_views(path: Path) -> list[tuple[str, str, float]]:
+    """商品ページの行を ``(ASIN, 日付, 表示 + 10 × クリック)`` で返す。読めない行は飛ばす。
+
+    配信ビルドの中で読むので、1 行壊れていてもビルドを落とさない。
+    """
+    rows = []
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    for line in text.splitlines():
+        try:
+            row = json.loads(line)
+            m = _PAGE_RE.match(str(row["page"]))
+            if not m:
+                continue
+            day = date.fromisoformat(row["date"]).isoformat()
+            rows.append((m.group(1).upper(), day,
+                         float(row.get("impressions") or 0) + CLICK_WEIGHT * float(row.get("clicks") or 0)))
+        except (ValueError, KeyError, TypeError):
+            continue
+    return rows
+
+
+def usable_closing(rows: list[tuple[str, str, float]], today: date) -> date | None:
+    """データが届いている締め日。届いていなければ 1 か月前の締め日に戻る (並びは先月のまま動かない)。
+
+    途中で止まったデータで段を付けると、前からある商品だけが沈む。``MAX_STEP_BACK`` か月戻っても
+    足りなければ None (検索データは使わない)。
+    """
+    last = max((day for _, day, _ in rows), default="")
+    closing = closing_date(today)
+    for _ in range(MAX_STEP_BACK + 1):
+        if last >= (closing - timedelta(days=LAG_DAYS)).isoformat():
+            return closing
+        closing = closing.replace(day=1) - timedelta(days=1)
+    return None
+
+
+def sum_views(rows: list[tuple[str, str, float]], closing: date) -> tuple[dict[str, float], dict[str, date]]:
+    """``({ASIN: 締め日までの 90 日の合計}, {ASIN: 検索に初めて出た日})``。"""
     lo, hi = (closing - timedelta(days=WINDOW_DAYS - 1)).isoformat(), closing.isoformat()
     score: dict[str, float] = {}
     first: dict[str, str] = {}
-    in_window = False
-    with path.open(encoding="utf-8") as f:
-        for line in f:
-            try:
-                row = json.loads(line)
-                day, m = str(row["date"]), _PAGE_RE.match(str(row["page"]))
-            except (ValueError, KeyError, TypeError):
-                continue
-            if lo <= day <= hi:
-                in_window = True
-            if not m:
-                continue
-            asin = m.group(1).upper()
-            if day < first.get(asin, "9999"):
-                first[asin] = day
-            if lo <= day <= hi:
-                score[asin] = (score.get(asin, 0.0) + (row.get("impressions") or 0)
-                               + CLICK_WEIGHT * (row.get("clicks") or 0))
-    if not in_window:
-        return None
+    for asin, day, value in rows:
+        first[asin] = min(day, first.get(asin, day))
+        if lo <= day <= hi:
+            score[asin] = score.get(asin, 0.0) + value
     return score, {a: date.fromisoformat(d) for a, d in first.items()}
 
 
@@ -137,31 +161,34 @@ def load_voices(voices_dir: Path, today: date) -> set[str]:
     return out
 
 
-def annotate(records: Iterable[Any], articles_dir: Path, *, today: date | None = None,
+def annotate(records: list[Any], articles_dir: Path, *, today: date | None = None,
              voices_dir: Path | None = None, views_path: Path | None = None) -> bool:
     """record に ``view_tier`` と ``has_voice`` を付ける。検索データを使えたら True。
 
     既定の置き場は、本番の記事ディレクトリのときだけ読む (テストや別の場所での実行が、手元の
-    検索データに左右されないように。``page_scores.load_for`` と同じ考え方)。
+    検索データに左右されないように。``page_scores.load_for`` と同じ考え方)。ほかの場所では、
+    ``voices_dir`` と ``views_path`` の両方を渡したときだけ付ける。
     """
     if _same_dir(articles_dir, DEFAULT_ARTICLES_DIR):
         voices_dir, views_path = voices_dir or VOICES_DIR, views_path or VIEWS_PATH
     if voices_dir is None or views_path is None:
         return False
     today = today or today_jst()
-    closing = closing_date(today)
     voices = load_voices(voices_dir, today)
-    views = load_views(views_path, closing)
-    if views is None:
-        logger.warning("hub_order: 検索データ (%s) が無い。同じ点の商品は「声がある → 安い」の順で並べる",
-                       Path(views_path).name)
-    dates = article_dates(Path(articles_dir)) if views else {}
     for rec in records:
-        rec.has_voice = rec.asin in voices
-        if views is None:
-            rec.view_tier = 0
-            continue
-        score, first = views
+        rec.has_voice, rec.view_tier = rec.asin in voices, 0
+    rows = read_views(Path(views_path))
+    closing = usable_closing(rows, today)
+    if closing is None:
+        logger.warning("hub_order: 検索データ (%s) が無いか古い。同じ点の商品は「声がある → 安い」の順で並べる",
+                       Path(views_path).name)
+        return False
+    if closing != closing_date(today):
+        logger.warning("hub_order: 検索データが %s まで届いていない。前の締め日 %s のまま並べる",
+                       closing_date(today), closing)
+    score, first = sum_views(rows, closing)
+    dates = article_dates(Path(articles_dir))
+    for rec in records:
         born = min((d for d in (dates.get(rec.asin), first.get(rec.asin)) if d), default=None)
         rec.view_tier = view_tier(score.get(rec.asin, 0.0), born, closing)
-    return views is not None
+    return True

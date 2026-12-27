@@ -105,10 +105,17 @@ def test_annotate(tmp_path):
     assert [r.has_voice for r in recs] == [False, False, False, True]
 
 
-@pytest.mark.parametrize("make", [lambda p: p.unlink(),
-                                  lambda p: p.write_text('{"page": "https://navi.omcha.jp/", "date": "2026-01-01"}\n', encoding="utf-8")])
+def _line(day, page="https://navi.omcha.jp/products/b000000001/", **kw):
+    return json.dumps({"page": page, "date": day, "impressions": 200, "clicks": 0, **kw}) + "\n"
+
+
+@pytest.mark.parametrize("make", [
+    lambda p: p.unlink(),
+    lambda p: p.write_text(_line("2026-09-01"), encoding="utf-8"),                                  # 止まってから長い
+    lambda p: p.write_text(_line("2026-11-30", page="https://navi.omcha.jp/"), encoding="utf-8"),   # 商品ページの行が無い
+])
 def test_without_search_data(tmp_path, caplog, make):
-    """検索データが無い・期間の分が空のときは「声 → 安い」。新しい品も持ち上げず、警告を出す。"""
+    """検索データが無い・古すぎるときは「声 → 安い」。新しい品も持ち上げず、警告を出す。"""
     art, voi, views, recs = _site(tmp_path)
     make(views)
     assert hub_order.annotate(recs, art, today=date(2026, 12, 27), voices_dir=voi, views_path=views) is False
@@ -117,10 +124,37 @@ def test_without_search_data(tmp_path, caplog, make):
     assert "検索データ" in caplog.text
 
 
+def test_broken_rows_do_not_stop_the_build(tmp_path):
+    """配信ビルドの中で読むので、壊れた行は飛ばして続ける。"""
+    art, voi, views, recs = _site(tmp_path)
+    bad = _line("2026-11-xx") + _line("") + _line(None) + _line("2026-11-29", impressions="abc") + '[1]\n"x"\n'
+    views.write_bytes(views.read_bytes() + bad.encode() + b"\xff\xfe\x00\n")
+    assert hub_order.annotate(recs, art, today=date(2026, 12, 27), voices_dir=voi, views_path=views) is True
+    assert [r.view_tier for r in recs] == [4, 3, 0, 0]
+
+
+@pytest.mark.parametrize("last, closing", [
+    ("2026-12-31", date(2026, 12, 31)),
+    ("2026-12-28", date(2026, 12, 31)),   # 3 日までの遅れは届いているとみなす
+    ("2026-12-27", date(2026, 11, 30)),   # 届いていなければ、先月の締め日のまま
+    ("2026-11-10", date(2026, 10, 31)),
+    ("2026-10-27", None),
+])
+def test_stopped_data_keeps_the_previous_closing(last, closing):
+    assert hub_order.usable_closing([("B000000001", last, 1.0)], date(2027, 1, 5)) == closing
+
+
+def test_every_page_builder_annotates():
+    """rank_key を使って組み立てるスクリプトは annotate も呼ぶ (忘れると、黙って安い順に戻る)。"""
+    for name in ("build_category_hubs", "build_feature_lists", "ip_hubs", "genre_hub_candidates"):
+        src = (SCRIPTS / f"{name}.py").read_text(encoding="utf-8")
+        assert "hub_order.rank_key" in src and "hub_order.annotate(" in src, name
+
+
 def test_other_articles_dir_reads_nothing(tmp_path, monkeypatch):
     """別の場所の記事では、手元に残った検索データを読まない。"""
     art, _voi, _views, recs = _site(tmp_path)
-    monkeypatch.setattr(hub_order, "load_views", lambda *a: pytest.fail("読んではいけない"))
+    monkeypatch.setattr(hub_order, "read_views", lambda *a: pytest.fail("読んではいけない"))
     assert hub_order.annotate(recs, art) is False
 
 
