@@ -7,8 +7,8 @@
   split = 別々の遊びが 2 つ以上書いてある       vary = やるたびに結果や中身が変わる
   step  = 難しさの段階か年齢別の使い方がある     end  = 飾る・集める・使い切りが中心
 
-あわせて、ボードゲーム・パズル・フィギュアは「わが家に合う？」に出す目安 (人数・時間・ピース数など)
-も読む。これは点に入れない。
+あわせて、ボードゲーム・パズル・フィギュアと、fit_groups.py の 3 つの組 (つなげて遊ぶ・電子・手ざわり) は、
+「わが家に合う？」に出す目安 (人数・時間・これだけで遊べるかなど) も読む。これは点に入れない。
 
 **一度読んだ答えは、記事が書き直されるまで読み直さない。** 同じ品を読み直すと 27% で点が動く
 (12-27 実測) ので、公開中の点が勝手に動かないようにするため。記事が新しくなったかは ``src``
@@ -33,6 +33,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Iterable
 
+import fit_groups
 import toy_type
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -42,7 +43,7 @@ MODEL = "gemma4:26b-a4b-it-qat"
 DEFAULT_OLLAMA_URL = os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434"
 if "://" not in DEFAULT_OLLAMA_URL:      # Ollama の設定は「host:port」の形でもよい
     DEFAULT_OLLAMA_URL = "http://" + DEFAULT_OLLAMA_URL.replace("0.0.0.0", "127.0.0.1")
-PLAY_BATCH, KIND_BATCH = 8, 6
+PLAY_BATCH, KIND_BATCH, CLASS_BATCH = 8, 6, 7
 PLAY_KEYS = ("split", "vary", "step", "end")
 
 # ---------------------------------------------------------------- 決まった形で分かる事実 (AI は使わない)
@@ -211,9 +212,10 @@ def _post(url: str, body: dict[str, Any], timeout: int, tries: int = 3) -> dict[
 
 
 def ollama(url: str = DEFAULT_OLLAMA_URL, timeout: int = 180) -> Callable[[str, int], str]:
-    """プロンプトを渡すと答えの文を返す関数を作る。"""
-    def ask(prompt: str, max_tokens: int) -> str:
+    """プロンプトを渡すと答えの文を返す関数を作る。``schema`` を渡すと、その形の JSON で返る。"""
+    def ask(prompt: str, max_tokens: int, schema: dict[str, Any] | None = None) -> str:
         r = _post(url, {"model": MODEL, "stream": False, "think": False, "keep_alive": "10m", "prompt": prompt,
+                        **({"format": schema} if schema else {}),
                         "options": {"temperature": 0, "seed": 1, "num_ctx": 8192, "num_predict": max_tokens}},
                   timeout)
         return str(r.get("response") or "")
@@ -303,6 +305,27 @@ def read_kind(kind: str, texts: list[str], ask: Callable[[str, int], str]) -> di
     return _batched(rows, texts, getattr(ask, "reload", lambda: None))
 
 
+def read_classes(texts: list[str], ask: Callable[[str, int], str]) -> dict[int, str]:
+    def rows(q: list[str]) -> dict[int, Any]:
+        answer = ask(fit_groups.CLASS_PROMPT + "\n".join(f"{i}. {t}" for i, t in enumerate(q, 1)), 120)
+        got = fit_groups.parse_class(answer)
+        one = re.fullmatch(r"\s*(?:\S{1,3}\s*[=＝:：]\s*)?([A-IZ])\s*", answer) if len(q) == 1 and not got else None
+        if one:      # 1 品だけ聞くと「1=D」でなく「D=D」と答える (12-27 実測)
+            return {1: one[1]}
+        return {i: c for i, c in got.items() if 1 <= i <= len(q)}
+    return _batched(rows, texts, getattr(ask, "reload", lambda: None))
+
+
+def read_link(text: str, ask: Callable[..., str]) -> dict[str, Any] | None:
+    """つなげて遊ぶ品の「別に要る物」など。1 品ずつ聞く。答えが JSON にならなければ None。"""
+    try:
+        row = fit_groups.parse(ask(f"{fit_groups.LINK_PROMPT}\n{text}", 500, fit_groups.LINK_SCHEMA))
+    except _Loop:
+        getattr(ask, "reload", lambda: None)()
+        return None
+    return None if row is None else fit_groups.clean_link(row, text)
+
+
 # ---------------------------------------------------------------- 1 品ぶんをまとめる
 
 def rule_facts(article: dict[str, Any], item: dict[str, Any] | None, stem: str) -> dict[str, Any]:
@@ -330,6 +353,38 @@ def read_many(rows: list[tuple[str, str, dict[str, Any], dict[str, Any] | None]]
             for k, (a, *_rest) in enumerate(q, 1):
                 if k in got:
                     out[a]["fit"] = got[k]
+    for a, extra in read_groups([r for r in rows if r[0] in out and facts[r[0]]["kind"] == "toy"], ask).items():
+        out[a].update(extra)
+    return out
+
+
+def group_candidates(article: dict[str, Any], item: dict[str, Any] | None) -> list[str]:
+    """決まりで当たる 3 つの組 (fit_groups.py)。どれでもない品は空。"""
+    p, item = article.get("product") or {}, item or {}
+    return fit_groups.candidates(str(p.get("name") or ""), toy_type.browse_node_names(item),
+                                 [*(item.get("features") or []), json.dumps(article.get("technical_specs"), ensure_ascii=False)])
+
+
+def read_groups(rows: list[tuple[str, str, dict[str, Any], dict[str, Any] | None]],
+                ask: Callable[[str, int], str]) -> dict[str, dict[str, Any]]:
+    """3 つの組に当たる品だけを分ける。つなげて遊ぶ品は目安も読む。{ASIN: {"group": 組, "fit": 目安}}。
+
+    決まりと AI が食い違った品は group を空で残し、もう聞かない。読めなかった品は返さない (次の回に読む)。"""
+    cands = {a: group_candidates(d, item) for a, _, d, item in rows}
+    todo = [r for r in rows if cands[r[0]]]
+    group: dict[str, str] = {}
+    for i in range(0, len(todo), CLASS_BATCH):
+        q = todo[i:i + CLASS_BATCH]
+        got = read_classes([fit_groups.class_text(str((d.get("product") or {}).get("name") or ""),
+                                                  toy_type.browse_node_names(item), (item or {}).get("features") or [])
+                            for _, _, d, item in q], ask)
+        group.update({q[k - 1][0]: fit_groups.agreed(cands[q[k - 1][0]], c) for k, c in got.items()})
+    out: dict[str, dict[str, Any]] = {a: {"group": g} for a, g in group.items() if g != "link"}
+    for a, _, d, item in todo:
+        if group.get(a) == "link":
+            fit = read_link(fit_groups.link_text(d, item), ask)
+            if fit is not None:
+                out[a] = {"group": "link", "fit": fit}
     return out
 
 
@@ -349,7 +404,8 @@ _STEM = re.compile(r"^\d{4}-\d{2}-\d{2}-([A-Z0-9]{10})$")
 
 
 def pending(repo_root: pathlib.Path | None = None) -> list[tuple[str, str]]:
-    """まだ読んでいない・書き直された記事の (ASIN, 記事のファイル名)。点を付けない品は除く。"""
+    """まだ読んでいない・書き直された記事と、3 つの組をまだ分けていない記事の (ASIN, 記事のファイル名)。
+    点を付けない品は除く。"""
     import no_score_items
     root = repo_root or REPO_ROOT
     newest: dict[str, str] = {}
@@ -359,10 +415,20 @@ def pending(repo_root: pathlib.Path | None = None) -> list[tuple[str, str]]:
             newest[m[1]] = f.stem
     out = []
     for asin, stem in sorted(newest.items()):
-        have = load(asin, root)
-        if (have or {}).get("src") != stem and not no_score_items.is_no_score(asin):
+        have = load(asin, root) or {}
+        if no_score_items.is_no_score(asin):
+            continue
+        if have.get("src") != stem or needs_group(asin, stem, have, root):
             out.append((asin, stem))
     return out
+
+
+def needs_group(asin: str, stem: str, have: dict[str, Any], root: pathlib.Path) -> bool:
+    """点の事実は読んであるが、3 つの組に当たるかをまだ聞いていない品か。"""
+    if have.get("kind") != "toy" or "group" in have:
+        return False
+    d = _json(root / "data" / "articles" / f"{stem}.json")
+    return isinstance(d, dict) and bool(group_candidates(d, amazon_item(asin, root)))
 
 
 def fill(repo_root: pathlib.Path | None = None, limit: int | None = None, asin: str | None = None,
@@ -378,7 +444,11 @@ def fill(repo_root: pathlib.Path | None = None, limit: int | None = None, asin: 
             d = _json(root / "data" / "articles" / f"{stem}.json")
             if isinstance(d, dict):
                 rows.append((asin, stem, d, amazon_item(asin, root)))
-        for asin, facts in read_many(rows, ask).items():
+        # 点の事実を読んである品は、点を動かさないように組と目安だけを足す
+        have = {a: f for a, stem, _, _ in rows for f in [load(a, root)] if f and f.get("src") == stem}
+        got = read_many([r for r in rows if r[0] not in have], ask)
+        got.update({a: {**have[a], **extra} for a, extra in read_groups([r for r in rows if r[0] in have], ask).items()})
+        for asin, facts in got.items():
             save(asin, facts, root)
             done.append(asin)
         log(f"play_facts: {len(done)}/{len(todo)}")
