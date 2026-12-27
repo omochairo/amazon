@@ -1,115 +1,35 @@
 {
-  "jan_candidates_before_limit": 5,
-  "input_unmatched_jans": 5,
-  "resolved": [
-    {
-      "jan": "4582770088717",
-      "asin": "B0HV72GKPB",
-      "rank": 10,
-      "title": "仮面ライダーマイス　変身ベルト DXディボーンドライバー&バキボキディノソードセット"
-    },
-    {
-      "jan": "5702017416274",
-      "asin": "B0BV793KD1",
-      "rank": null,
-      "title": "レゴ(LEGO) シティ 旅客機 60367 おもちゃ 男の子 女の子"
-    }
-  ],
+  "jan_candidates_before_limit": 3,
+  "input_unmatched_jans": 3,
+  "resolved": [],
   "unresolved": [
     {
       "jan": "4523251112668",
-      "rank": 1,
+      "rank": 8,
       "title": "【予約】はむにぎりフレンズ マスコット ブンチョウ／シマエナガ／ひよこ／アヒル／オカメインコ／インコ 文鳥 はむにぎり ぬいぐるみ 小鳥 トリ とり 鳥 ぬい撮り かわいい 持ち運び グッズ【メール便送料無料】【DM】"
+    },
+    {
+      "jan": "4562124776750",
+      "rank": null,
+      "title": "くるくる＆チョキチョキ カワイイ！ヘアサロン 気分はヘアアーティスト！ 【ネコポス】おままごと 8点セット 美容師ごっこ ごっこ遊び おもちゃ 知育玩具 3歳以上"
     }
   ],
   "skipped_already_covered": [
     {
-      "jan": "5702018055991",
-      "asin": "B0FPXCCCPT",
+      "jan": "4979750832444",
+      "asin": "B0H2LJW3N2",
       "rank": null
     }
   ],
   "skipped_non_b0": [],
-  "new_asins": [
-    "B0HV72GKPB",
-    "B0BV793KD1",
-    "B0HV7H63SS"
-  ],
+  "new_asins": [],
   "title_fuzzy": {
-    "title_fuzzy_candidates_before_limit": 20,
-    "title_fuzzy_input": 20,
+    "title_fuzzy_candidates_before_limit": 18,
+    "title_fuzzy_input": 18,
     "title_fuzzy_resolved": [],
     "title_fuzzy_rejected": [
       {
         "rank": 30,
-        "title": "アゾン　ピュアニーモ2エモーション S／女の子 AZONE 1/6 ドール用 マテリアル",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0HRPFP1WV",
-            "candidate_title": "AZONE 1/12スケール用 スクール水着II (ホワイト)",
-            "candidate_price": 1880.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0GNR1F8BL",
-            "candidate_title": "アゾンインターナショナル(Azone International) 1／6ピュアニーモキャラクターシリーズNo．169 アニメ『地獄先生ぬ～べ～』 ゆきめ 全高約260mm 塗装済み可動ドール",
-            "candidate_price": 18840.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0H2TKH8RJ",
-            "candidate_title": "アゾンインターナショナル(Azone International) 1／6ピュアニーモキャラクターシリーズNo．171 『アイドルマスター』萩原雪歩 全高約23cm 塗装済み可動ドール",
-            "candidate_price": 22471.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          }
-        ]
-      },
-      {
-        "rank": 28,
-        "title": "【クリスマスキャンペーン終了】【楽天1位連続受賞】 ロッキングストライダー スポーツモデル 12インチ キックバイク キッズバイク 0歳 1歳 1歳半 2歳 誕生日 プレゼント クリスマス 男の子 女の子 赤ちゃん こども 子供用 自転車 三輪車 バランス おもちゃ",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B07K29XN56",
-            "candidate_title": "ロッキングストライダー (Rocking STRIDER) 12インチ 車体 ブラック 日本正規品",
-            "candidate_price": 26840.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0D17LZLXW",
-            "candidate_title": "PYKES PEAK(パイクスピーク) 三輪車 子供用 キッズ 1歳半から3歳まで 誕生日プレゼント コンパクト 超軽量 ベビーカー バランス 乗り物 おもちゃ ハンドル プレゼント スカイブルー",
-            "candidate_price": 6280.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0DXK8FQ1Y",
-            "candidate_title": "LittleSo ペダルなし自転車 3~8歳 キッズ 12インチ キックバイク スタンドあり 子供用 超軽量 持ち運びも簡単 おしゃれ 発泡タイヤ 乗り物 お祝いクリスマス 誕生日 プレゼント 子供 男の子 女の子 プレゼント 幼児 子どもの日 誕生日 (レッド, 12インチ)",
-            "candidate_price": 4280.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          }
-        ]
-      },
-      {
-        "rank": 27,
         "title": "【公式】日本正規品★ぐるナイ紹介★楽天一位受賞 Flynova Pro マジック フライングボール ブーメラン ボール 飛ぶ 光る おもちゃ 正規品 フライング スピナー 空飛ぶボール ジャイロ 子供向け 子供 子ども こども 室内 屋外 幼稚園 小学生 外遊び gimama",
         "reason": "no_guardrail_pass",
         "candidates": [
@@ -144,6 +64,124 @@
       },
       {
         "rank": 26,
+        "title": "【レゴ 認定販売店】 レゴ NEW YEAR 2027 ヒーローセットB 【2026.12.26.0:00より販売開始】【福袋】【ハッピーバック】【正月】",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0GGSTTS1R",
+            "candidate_title": "レゴ(LEGO) シティ アドベントカレンダー 2026 60510 おもちゃ 男の子 女の子 | 玩具 誕生日 クリスマス プレゼント ギフト デコレーション 飾り クリスマスプレゼント クリスマスギフト オーナメント ブロック 知育 5歳 6歳 7歳 8歳 インテリア オシャレ フィギュア グッズ 子供 252ピース",
+            "candidate_price": 3168.0,
+            "brand_match": false,
+            "model_token_match": true,
+            "spec_match": false,
+            "price_ok": false
+          }
+        ]
+      },
+      {
+        "rank": 25,
+        "title": "【ギフトバッグおまけ】 マイクラ 磁石 ブロック マイクラ マグネットブロック マグネットキューブ 磁石ブロック基礎板 マインクラフト風 マイクラ 玩具 誕生日 クリスマス 入園ギフト 卒業プレゼント おもちゃ",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0G4R5HP8S",
+            "candidate_title": "Vexolite マイクラ風 マグネットブロックセット 光るブロック3個入り 収納ボックス付き 磁石おもちゃ DIY 磁石構築 積み木 磁気ブロック 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント (ランダム150PCS)",
+            "candidate_price": 4999.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HSCD5PXP",
+            "candidate_title": "Vexolite マイクラ風 マグネットブロック 193ピース ベースプレート6枚 フィギュア3体 光るブロック8個付き 6歳以上 WZ193DB | 拡張できる専用ベースプレート DIY 組み立て 積み木 磁石ブロック 空間認識力 指先 集中力 室内遊び 知育玩具 小学生 おもちゃ 男の子 女の子 誕生日 入園 卒園 ギフト クリスマスプレゼント",
+            "candidate_price": 6399.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0G5K56B75",
+            "candidate_title": "ランダム310ピース RGB発光ブロック6個・人形フィギュア付き マイクラ風 マグネットブロックセット 2cm 磁力パワーアップ 磁石ブロック フィギュア付き DIY 磁石おもちゃ 積み木 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント",
+            "candidate_price": 9299.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 22,
+        "title": "クロミ スマホ ワイド おもちゃ 6歳 7歳 8歳 小学生 子供 誕生日 サンリオ キャラクター 液晶 玩具 スマホトイ カメラ ゲーム 充電式 電池不要 マイメロディ Kuromi Smartphone wide クリスマス プレゼント 女の子",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0FNM3S4WV",
+            "candidate_title": "タカラトミー(TAKARA TOMY) クロミ スマホ ワイド",
+            "candidate_price": 16000.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0D8RQSP46",
+            "candidate_title": "ピントキッズ キッズカメラ クロミ サンリオコラボ トイカメラ 子供用カメラ 日本企業 プレゼント 誕生日 クリスマス 女の子",
+            "candidate_price": 9900.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0D8S6HM8G",
+            "candidate_title": "ピントキッズ キッズカメラ シナモロール サンリオコラボ トイカメラ 子供用カメラ 日本企業 プレゼント 誕生日 クリスマス",
+            "candidate_price": 9900.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          }
+        ]
+      },
+      {
+        "rank": 19,
+        "title": "＼CICINELL【正規品】／ バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び おすすめ こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用　バランス フィットヨガボード おもちゃ 木育 プレゼント",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0BH4TC54Q",
+            "candidate_title": "CICINELL バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 室内遊び 小学生 遊具 フィットネス 子供用 フィットヨガボード おもちゃ 木育 プレゼント (グレー)",
+            "candidate_price": 3980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0BH54DF59",
+            "candidate_title": "CICINELL バランスボード 木製 体幹 トレーニング アスレチック 軽量 大人 室内遊び こども 小学生 遊具 フィットネス ヨガ 子供用 おもちゃ 木育 プレゼント (ナチュラル)",
+            "candidate_price": 3980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0BH4RWQ5W",
+            "candidate_title": "CICINELL バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用 バランス フィットヨガボード おもちゃ 木育 プレゼント (ライラックアッシュ)",
+            "candidate_price": 3980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 17,
         "title": "【フルカバーあり】＼連続1位!／たまごっちパラダイス ケース ラメ クリア 透明カバーFor Tamagotchi Paradise PC製ハードケース フルカバー 黄ばまない 保護カバー ストラップ対応 通信に対応 耐衝撃 高品質 かわいい おすすめ プレゼント",
         "reason": "no_guardrail_pass",
         "candidates": [
@@ -157,9 +195,9 @@
             "price_ok": false
           },
           {
-            "asin": "B0H5CK4WHZ",
-            "candidate_title": "Tamagotchi Paradise対応 ケース 透明 保護カバー PC製 ハードケース 開閉対応 耐衝撃 傷防止 キズ防止 着脱簡単",
-            "candidate_price": 1299.0,
+            "asin": "B0H877GPVN",
+            "candidate_title": "【2026新登場！耳付き】For Tamagotchi Paradise たまごっちパラダイス PCケース【tourmono】保護カバー 着脱式翼カバー 耐衝撃 すり傷防止 衝撃吸収 全面保護ケース 紛失防止ストラップ付き (ラメ Blue ear)",
+            "candidate_price": 1782.0,
             "brand_match": true,
             "model_token_match": false,
             "spec_match": false,
@@ -177,245 +215,7 @@
         ]
       },
       {
-        "rank": 24,
-        "title": "＼詰まり解消の新構造/【公式】3Dペン【世界600万販売】3Doodler Start+ アートペン 女の子 男の子 クリスマス プレゼント 子供 小学生 6歳 7歳 8歳 9歳 10歳 おもちゃ 誕生日 キッズ 知育 玩具 セット 立体 ペン 低温 お絵かき 工作 キット 作る メイキングトイ おすすめ",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B09BLQLYL5",
-            "candidate_title": "【公式】3Doodler Start+ 3Dペン 低温設計 火傷しにくい 知育玩具 工作キット 6歳から プレゼント 男の子 女の子 正規品 | 【NEWモデル】もっと使いやすく。3Doodler Start+が大きく進化しました｜6歳からの3Dペン・知育玩具｜工作・自由研究・誕生日・クリスマスプレゼントに",
-            "candidate_price": 9800.0,
-            "brand_match": false,
-            "model_token_match": true,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0FLX2XGLH",
-            "candidate_title": "SCRIB3D ジュニア用フィラメント PCL 10色セット 各3m 3Dペン 詰め替え 芯 BPAフリー 低臭 知育玩具 誕生日 プレゼント | 【3Doodler Start+互換】 スクリブ3D アートペン おもちゃ 男の子 女の子 立体 ぬりえ 3Dアート メイキングトイ ギフト お祝い 贈り物 工作 自由研究 室内遊び DIY",
-            "candidate_price": 3990.0,
-            "brand_match": false,
-            "model_token_match": true,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0GN5TLFDP",
-            "candidate_title": "ドリーミー３Dペン２ ３Dアートペン 立体 メイキングトイ キッズ おもちゃ 3D 知育 玩具 クリスマス フィラメント",
-            "candidate_price": 9280.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          }
-        ]
-      },
-      {
-        "rank": 23,
-        "title": "楽天ランキング受賞 即納 メロジョイ Mellojoy マジックパウダー 替え袋1枚 セット / 替え袋単品 専用パウダー ロゴ入り袋 スクイーズ おもちゃ ストレス発散 子供 大人 癒しグッズ 人気 プレゼント ギフト 正規品",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0HXFSNFHK",
-            "candidate_title": "メロ ジョイ スクイーズ マジックパウダー 取扱説明書付き 1個 お手入れ ベタつき対策 [並行輸入品]",
-            "candidate_price": 500.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0HSR2CRZV",
-            "candidate_title": "スクイーズ メロｼﾞｮｲ 替え袋 小２枚 保存袋",
-            "candidate_price": 980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0HSRMJ2ZG",
-            "candidate_title": "スクイーズ　メロｼﾞｮｲ マジックパウダー 2枚　まとめ",
-            "candidate_price": 1980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          }
-        ]
-      },
-      {
-        "rank": 21,
-        "title": "変身ベルト DXディボーンドライバー&バキボキディノソードセット(1セット)【バンダイ(仮面ライダー)】",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0HC1NMBWL",
-            "candidate_title": "[バンダイ(BANDAI)] 変身ベルト DXマイスドライバー 対象年齢 3 才以上 | 2026Amazon トイオブザイヤー ベーシックトイ部門 3位 仮面ライダーマイス",
-            "candidate_price": 5835.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0HNJ8CKR7",
-            "candidate_title": "[バンダイ(BANDAI)] 変身ベルト DXマイスドライバー＆Xライズスラッシャーセット 対象年齢 3 才以上 | 仮面ライダーマイス",
-            "candidate_price": 13737.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0FHNZR21T",
-            "candidate_title": "[バンダイ(BANDAI)] 仮面ライダーゼッツ 変身ベルト DXゼッツドライバー 4フォームチェンジセット 対象年齢 3 才以上",
-            "candidate_price": 9400.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          }
-        ]
-      },
-      {
-        "rank": 20,
-        "title": "【正規取扱店】【即納！】 はむにぎり マスコットチャーム キーホルダー ぬいぐるみキーホルダー バッグチャーム ボールチェーン おもち きなこ みたらし ごまきち りぶはあと 正規品 ハムにぎり ハムニギリ hamunigiri 虚無顔ハムスター ぬい活 クリスマスプレゼント ギフト",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0HG15T6SS",
-            "candidate_title": "りぶはあと マスコットチャーム はむにぎり きなこ (全長約8cm) ハムスター キーホルダー もちもち 虚無 47911-13",
-            "candidate_price": 1681.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0HFZYPCV3",
-            "candidate_title": "りぶはあと マスコットチャーム はむにぎり おもち (全長約8cm) ハムスター キーホルダー もちもち 虚無 47911-11",
-            "candidate_price": 1681.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0GC1W2143",
-            "candidate_title": "りぶはあと マスコット はむにぎり きなこ (全長約10cm) ハムスター かわいい ぬいどり モチモチ 47903-13",
-            "candidate_price": 2109.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          }
-        ]
-      },
-      {
-        "rank": 19,
-        "title": "【大感謝祭限定ポイント10倍UP】【正規品】Mellojoy メロジョイ スクイーズ 贅沢スフレ クリーミークリーム 水感 いちごショートケーキ 選べる5種類 1個 2個 3個セット ピンク イエロー とろとろ ぷにぷに スイーツ ギフト",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0HQ7JX271",
-            "candidate_title": "MeIIojoy-メ口ジョイ いちごスフレ Mサイズ クリーミークリーム　オリジナルロゴ入り替え袋付き (新パッケージ) [並行輸入品] | 新パッケージ！",
-            "candidate_price": 10980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0HN1WFV2Y",
-            "candidate_title": "メロジョイ スクイーズ スフレ いちご [並行輸入品] | スフレ素材, いちごクリーム,",
-            "candidate_price": 14980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0HN2V3VYH",
-            "candidate_title": "メロジョイ　スクイーズ　『特濃牛乳アイスクリーム 』ふわふわ やわらか触感 ASMR　もちもち　プレゼント　クリスマス　正月　ギフト [並行輸入品]",
-            "candidate_price": 0.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          }
-        ]
-      },
-      {
         "rank": 16,
-        "title": "ミニピク 専用 キッズカメラカバー シリコン素材 安全機能付きストラップ付属 キッズカメラ トイカメラ",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0G589PX4V",
-            "candidate_title": "キッズカメラカバー MiNiPiC専用 ミニピク トイカメラ 子供用カメラ (パステルピンク)",
-            "candidate_price": 1990.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0G58CNDLB",
-            "candidate_title": "キッズカメラカバー MiNiPiC専用 ミニピク トイカメラ 子供用カメラ (パステルミント)",
-            "candidate_price": 1990.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0G58957JN",
-            "candidate_title": "キッズカメラカバー MiNiPiC専用 ミニピク トイカメラ 子供用カメラ (パステルブラック)",
-            "candidate_price": 1990.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          }
-        ]
-      },
-      {
-        "rank": 14,
-        "title": "＼CICINELL【正規品】／ バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び おすすめ こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用　バランス フィットヨガボード おもちゃ 木育 プレゼント",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0BH4TC54Q",
-            "candidate_title": "CICINELL バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 室内遊び 小学生 遊具 フィットネス 子供用 フィットヨガボード おもちゃ 木育 プレゼント (グレー)",
-            "candidate_price": 3980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0BH4RWQ5W",
-            "candidate_title": "CICINELL バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用 バランス フィットヨガボード おもちゃ 木育 プレゼント (ライラックアッシュ)",
-            "candidate_price": 3980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0BZDND24V",
-            "candidate_title": "CICINELL バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用 バランス フィットヨガボード おもちゃ 木育 プレゼント (オレンジ)",
-            "candidate_price": 3980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          }
-        ]
-      },
-      {
-        "rank": 12,
         "title": "＼MAX80％OFF／【新登場!マイラボたまごっち ケース】たまごっちパラダイス ケース クリア ラメ 透明 カバー クリアケース 保護フィルム フタあり 全面保護 ブルー ピンク 可愛い ストラップ たまごっち パラダイス ケース 透明ケース 通信に対応 耐衝撃 落下防止",
         "reason": "no_guardrail_pass",
         "candidates": [
@@ -449,33 +249,64 @@
         ]
       },
       {
-        "rank": 11,
-        "title": "変身ベルト DXディボーンドライバー(1セット)【バンダイ(仮面ライダー)】",
+        "rank": 13,
+        "title": "【レゴ 認定販売店】 レゴ NEW YEAR 2027 なかよしセットB 【2026.12.26.0:00より販売開始】【福袋】【ハッピーバック】【正月】",
+        "reason": "no_guardrail_pass",
+        "candidates": []
+      },
+      {
+        "rank": 12,
+        "title": "【全16色！80%OFF！楽天連続1位】たまごっちパラダイス ケース ラメ クリア 保護フィルム ストラップ カバー ブルー フィルム 透明ケース まめっち シリコン たまごっちパラダイス 透明 ケース for tamagotchi paradise 保護フィルム フルカバー 画面オープン 耐衝撃 PC素材",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B0HC1NMBWL",
-            "candidate_title": "[バンダイ(BANDAI)] 変身ベルト DXマイスドライバー 対象年齢 3 才以上 | 2026Amazon トイオブザイヤー ベーシックトイ部門 3位 仮面ライダーマイス",
-            "candidate_price": 5835.0,
+            "asin": "B0GT98XQXC",
+            "candidate_title": "Forたまごっちパラダイス ケース カバー TamagotchiParadise ケースカバー耐衝撃全面保護紛失防止XUNDONG キラキラ ラメ入り | for たまごっちパラダイス カバー×1枚+フェイスプレート フィルム×2枚+ズームダイヤル フィルム+ストラップ ×1枚+パンダ シール×1枚+精密ドライバー×1枚 たまごっちパラダイス 保護カバー 全面保護ケース",
+            "candidate_price": 1429.0,
             "brand_match": true,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
           },
           {
-            "asin": "B0HNJ8CKR7",
-            "candidate_title": "[バンダイ(BANDAI)] 変身ベルト DXマイスドライバー＆Xライズスラッシャーセット 対象年齢 3 才以上 | 仮面ライダーマイス",
-            "candidate_price": 13737.0,
+            "asin": "B0H1423L3V",
+            "candidate_title": "Kurasage たまごっちパラダイス対応 保護ケース ビーズストラップ付き 通信対応 クリアPC 液晶保護フィルムセット ブルー | Tamagotchi Paradise用のラメ入りクリアカバーとビーズストラップのセット。ケースを装着したまま通信に対応し、PC素材がキズや衝撃を軽減。液晶保護フィルム付きで、持ち歩きにも便利。",
+            "candidate_price": 1550.0,
             "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0GH56K5TP",
+            "candidate_title": "【2026新登場！通信に対応】For Tamagotchi Paradise たまごっちパラダイス 透明ケース【tourmono】保護カバー PC素材 耐衝撃 落下防止 すり傷防止 衝撃吸収 保護ケース 紛失防止ストラップ付き(透明ケースNEW)",
+            "candidate_price": 1385.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 11,
+        "title": "Mellojoy メロジョイ 公式 スクイーズ クリームまみれ大福 キングオブバーガー トーストつみつみシリーズ にぎにぎおにぎり ミニランド クリームまみれ大福 ピザのお届け もこもこ山の野菜＆フルーツパーティー 空色の鯉物語 いちごショートケーキ クリスマス スフレ",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0HV2DTNDC",
+            "candidate_title": "メロ ジョイ トーストつみつみシリーズ A034 スクイーズ ランダム1個 ブラインドボックス もちもち ぷにぷに 食パンモチーフ クリスマスプレゼント 誕生日 ギフト [並行輸入品]",
+            "candidate_price": 11700.0,
+            "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": false
           },
           {
-            "asin": "B0DTHDS188",
-            "candidate_title": "[バンダイ(BANDAI)] SUPER BEST 変身ベルト DXドライブドライバー&シフトブレス 仮面ライダードライブ",
-            "candidate_price": 3890.0,
-            "brand_match": true,
+            "asin": "B015ID1K70",
+            "candidate_title": "アンパンマン あつめてトントン メロンパンナちゃんマカロン",
+            "candidate_price": 0.0,
+            "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": false
@@ -483,7 +314,7 @@
         ]
       },
       {
-        "rank": 9,
+        "rank": 10,
         "title": "ポケットモンスター ぬいぐるみ ぽこ あ ポケモン メタモン＆フワンテ マスコット グッズ おもちゃ 雑貨 新品 *",
         "reason": "no_guardrail_pass",
         "candidates": [
@@ -506,18 +337,18 @@
             "price_ok": true
           },
           {
-            "asin": "B0H2XPLC42",
-            "candidate_title": "タカラトミー(TAKARA TOMY) ポケットモンスター ぽこ あ ポケモン のんびりドール メタモン (ラプラスへんしん)",
-            "candidate_price": 1282.0,
+            "asin": "B0HSTMV6NH",
+            "candidate_title": "三英貿易(Sanei Boeki) ポケットモンスター ぽこ あ ポケモン メタモン(ラプラスへんしん)マスコット | W12.5×D12×H13cm ぬいぐるみ PPM05",
+            "candidate_price": 3249.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
-            "price_ok": false
+            "price_ok": true
           }
         ]
       },
       {
-        "rank": 8,
+        "rank": 9,
         "title": "【新色登場！MAX 50%OFF！】★4.6＼楽天連続1位！／ たまごっちパラダイス ケース ラメ クリア フルカバー カバー 透明ケース Tamagochi Paradise ラメ入り 画面オープン 耐衝撃 PC素材 ストラップ対応 保護カバー フタあり ハードケース クリスマス ネオンプラネッツ",
         "reason": "no_guardrail_pass",
         "candidates": [
@@ -540,8 +371,8 @@
             "price_ok": true
           },
           {
-            "asin": "B0HLP4CWPP",
-            "candidate_title": "【耳付き】たまごっちパラダイス カバー 透明ケース フルカバー Tamagochi Paradise たまごっち クリア ケース ラメ入り 耐衝撃 PC素材 ストラップ対応 おしゃれ 携帯ゲーム機 保護カバー フタあり ハードケース (オーロラホワイト) [並行輸入品]",
+            "asin": "B0HG8STBF3",
+            "candidate_title": "【耳付き】たまごっちパラダイス カバー 透明ケース フルカバー Tamagochi Paradise たまごっち クリア ケース ラメ入り 耐衝撃 PC素材 ストラップ対応 おしゃれ 携帯ゲーム機 保護カバー フタあり ハードケース (ホワイブルー) [並行輸入品]",
             "candidate_price": 1980.0,
             "brand_match": true,
             "model_token_match": false,
@@ -551,67 +382,33 @@
         ]
       },
       {
-        "rank": 7,
-        "title": "変身ベルト DXディボーンドライバー&バキボキディノソードセット(1セット)【バンダイ(仮面ライダー)】",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0HC1NMBWL",
-            "candidate_title": "[バンダイ(BANDAI)] 変身ベルト DXマイスドライバー 対象年齢 3 才以上 | 2026Amazon トイオブザイヤー ベーシックトイ部門 3位 仮面ライダーマイス",
-            "candidate_price": 5835.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0HNJ8CKR7",
-            "candidate_title": "[バンダイ(BANDAI)] 変身ベルト DXマイスドライバー＆Xライズスラッシャーセット 対象年齢 3 才以上 | 仮面ライダーマイス",
-            "candidate_price": 13737.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0FHNZR21T",
-            "candidate_title": "[バンダイ(BANDAI)] 仮面ライダーゼッツ 変身ベルト DXゼッツドライバー 4フォームチェンジセット 対象年齢 3 才以上",
-            "candidate_price": 9400.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          }
-        ]
-      },
-      {
         "rank": 5,
-        "title": "変身ベルト DXディボーンドライバー(1セット)【バンダイ(仮面ライダー)】",
+        "title": "【レゴ 認定販売店】 レゴ NEW YEAR 2027 レゴ エディション Nike セット 【2026.12.26.0:00より販売開始】【福袋】【ハッピーバック】【正月】",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B0HC1NMBWL",
-            "candidate_title": "[バンダイ(BANDAI)] 変身ベルト DXマイスドライバー 対象年齢 3 才以上 | 2026Amazon トイオブザイヤー ベーシックトイ部門 3位 仮面ライダーマイス",
-            "candidate_price": 5835.0,
-            "brand_match": true,
-            "model_token_match": false,
+            "asin": "B0HC3K9GLM",
+            "candidate_title": "レゴ(LEGO) エディション F1レースウィーク カレンダー2027 43057 おもちゃ 男の子 女の子 | 玩具 誕生日 プレゼント ブロック 10歳 11歳 12歳 小学生 スポーツ 乗り物 車 ミニカー 子供 1006ピース",
+            "candidate_price": 14980.0,
+            "brand_match": false,
+            "model_token_match": true,
             "spec_match": false,
             "price_ok": true
           },
           {
-            "asin": "B0HNJ8CKR7",
-            "candidate_title": "[バンダイ(BANDAI)] 変身ベルト DXマイスドライバー＆Xライズスラッシャーセット 対象年齢 3 才以上 | 仮面ライダーマイス",
-            "candidate_price": 13737.0,
-            "brand_match": true,
+            "asin": "B0DHSFQWFC",
+            "candidate_title": "レゴ(LEGO) シティ 4WD オフロードマウンテントラック 60447 おもちゃ 男の子 女の子 | 玩具 誕生日 プレゼント ブロック 知育 6歳 7歳 8歳 9歳 乗り物 車 ミニカー 子供 221ピース",
+            "candidate_price": 2162.0,
+            "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": false
           },
           {
-            "asin": "B0DTHDS188",
-            "candidate_title": "[バンダイ(BANDAI)] SUPER BEST 変身ベルト DXドライブドライバー&シフトブレス 仮面ライダードライブ",
-            "candidate_price": 3890.0,
-            "brand_match": true,
+            "asin": "B0DHSHL111",
+            "candidate_title": "レゴ(LEGO) クリエイター 中世のドラゴン 31161 おもちゃ 男の子 女の子 | 玩具 誕生日 プレゼント ブロック 9歳 10歳 11歳 小学生 動物 生き物 ギフト プレゼント 母 父 子供 715ピース",
+            "candidate_price": 7537.0,
+            "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": false
@@ -620,32 +417,32 @@
       },
       {
         "rank": 4,
-        "title": "3,000円以上で送料無料はむにぎり　マスコット　おもち　ハムスター　 マスコット　ぬいぐるみマスコット　ぬい活　癒し　リラックス",
+        "title": "バンダイ 変身ベルトDXディボーンドライバー&バキボキディノソードセット DXデイボ-ンDバキボキデイノソ-ドS [DXデイボ-ンDバキボキデイノソ-ドS]",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B0H6NWDN4D",
-            "candidate_title": "シナダ もちふにゃ ハムスター マスコット ぬいぐるみ もっちり触感",
-            "candidate_price": 1980.0,
-            "brand_match": false,
+            "asin": "B0HV72GKPB",
+            "candidate_title": "[BANDAI] [バンダイ 変身ベルトDXディボーンドライバー&バキボキディノソードセット 対象年齢 3 才以上 | 仮面ライダーマイス",
+            "candidate_price": 13000.0,
+            "brand_match": true,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
           },
           {
-            "asin": "B0FCM3GXFN",
-            "candidate_title": "パンパンくんの日常ぬいぐるみマスコット パンパン涙",
-            "candidate_price": 1650.0,
-            "brand_match": false,
+            "asin": "B0HV7H63SS",
+            "candidate_title": "[BANDAI] [バンダイ 変身ベルト DXディボーンドライバー 対象年齢 3 才以上 | 仮面ライダーマイス",
+            "candidate_price": 8150.0,
+            "brand_match": true,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
           },
           {
-            "asin": "B0HGQYPZS7",
-            "candidate_title": "りぶはあと マスコット はむにぎり おそば (全長約10cm) ハムスター ぬいどり ふわふわ もちもち 47904-74",
-            "candidate_price": 0.0,
-            "brand_match": false,
+            "asin": "B0BL2C3DKZ",
+            "candidate_title": "[BANDAI] DX仮面ライダー変身ベルトタイフーン プラーナ強制排出補助機構付初期型",
+            "candidate_price": 4750.0,
+            "brand_match": true,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": false
@@ -654,6 +451,40 @@
       },
       {
         "rank": 3,
+        "title": "バンダイ 変身ベルト DXディボーンドライバー DXデイボ-ンドライバ- [DXデイボ-ンドライバ-]",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0HV7H63SS",
+            "candidate_title": "[BANDAI] [バンダイ 変身ベルト DXディボーンドライバー 対象年齢 3 才以上 | 仮面ライダーマイス",
+            "candidate_price": 8150.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HV72GKPB",
+            "candidate_title": "[BANDAI] [バンダイ 変身ベルトDXディボーンドライバー&バキボキディノソードセット 対象年齢 3 才以上 | 仮面ライダーマイス",
+            "candidate_price": 13000.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0F2M515F7",
+            "candidate_title": "[BANDAI] [バンダイ SUPER BEST 変身ベルト DXカイザドライバー 仮面ライダーファイズ",
+            "candidate_price": 5545.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 2,
         "title": "はむにぎり マスコット 虚無顔 ハムスター 癒し ぬいどり 一緒に リラックス",
         "reason": "no_guardrail_pass",
         "candidates": [
@@ -687,89 +518,76 @@
         ]
       },
       {
-        "rank": 2,
-        "title": "【全16色！80%OFF！楽天連続1位】たまごっちパラダイス ケース ラメ クリア 保護フィルム ストラップ カバー ブルー フィルム 透明ケース まめっち シリコン たまごっちパラダイス 透明 ケース for tamagotchi paradise 保護フィルム フルカバー 画面オープン 耐衝撃 PC素材",
+        "rank": 1,
+        "title": "3,000円以上で送料無料はむにぎり　マスコット　おもち　ハムスター　 マスコット　ぬいぐるみマスコット　ぬい活　癒し　リラックス",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B0GJYDJLG4",
-            "candidate_title": "【2026新登場！！通信に対応】For Tamagotchi Paradise たまごっちパラダイス 透明ケース【tourmono】保護カバー メッセージカード付き PC素材 耐衝撃 落下防止 すり傷防止 衝撃吸収 保護ケース 紛失防止ストラップ付き (キラキラと輝くBlingBling)",
-            "candidate_price": 1403.0,
-            "brand_match": true,
+            "asin": "B0H6NWDN4D",
+            "candidate_title": "シナダ もちふにゃ ハムスター マスコット ぬいぐるみ もっちり触感",
+            "candidate_price": 1980.0,
+            "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
           },
           {
-            "asin": "B0H1423L3V",
-            "candidate_title": "Kurasage たまごっちパラダイス対応 保護ケース ビーズストラップ付き 通信対応 クリアPC 液晶保護フィルムセット ブルー | Tamagotchi Paradise用のラメ入りクリアカバーとビーズストラップのセット。ケースを装着したまま通信に対応し、PC素材がキズや衝撃を軽減。液晶保護フィルム付きで、持ち歩きにも便利。",
-            "candidate_price": 1550.0,
-            "brand_match": true,
+            "asin": "B0FCM3GXFN",
+            "candidate_title": "パンパンくんの日常ぬいぐるみマスコット パンパン涙",
+            "candidate_price": 1650.0,
+            "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
           },
           {
-            "asin": "B0GH56K5TP",
-            "candidate_title": "【2026新登場！通信に対応】For Tamagotchi Paradise たまごっちパラダイス 透明ケース【tourmono】保護カバー PC素材 耐衝撃 落下防止 すり傷防止 衝撃吸収 保護ケース 紛失防止ストラップ付き(透明ケースNEW)",
-            "candidate_price": 1385.0,
-            "brand_match": true,
+            "asin": "B0HGQYPZS7",
+            "candidate_title": "りぶはあと マスコット はむにぎり おそば (全長約10cm) ハムスター ぬいどり ふわふわ もちもち 47904-74",
+            "candidate_price": 0.0,
+            "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
-            "price_ok": true
+            "price_ok": false
           }
         ]
       }
     ],
-    "title_fuzzy_page_matches": []
+    "title_fuzzy_page_matches": [
+      {
+        "rank": 27,
+        "title": "タカラトミー｜TAKARA TOMY えらべる回転 6WAYジムにへんしんメリー プラス くまのプーさん",
+        "item_code": "biccamera:15148742",
+        "asin": "B0FB33TL1N",
+        "match_method": "title_fuzzy",
+        "candidate_title": "【2025年モデル】 タカラトミー(TAKARA TOMY) ディズニー えらべる回転 6WAYジムにへんしんメリー プラス くまのプーさん | 2026Amazon トイオブザイヤー ベビー部門",
+        "brand_match": true,
+        "rakuten_brand": "タカラトミー",
+        "candidate_brand": "タカラトミー",
+        "model_token_match": true,
+        "common_tokens": [
+          "6WAY"
+        ],
+        "spec_match": false,
+        "price_ok": true,
+        "rakuten_price": 10980.0,
+        "candidate_price": 10581.0,
+        "image_sim": null,
+        "vision_gate_mode": "shadow",
+        "vision_gate_passed": true,
+        "reason": "already_covered"
+      }
+    ]
   },
   "genre_gate_enabled": true,
-  "genre_gate_dropped": 1,
-  "genre_gate_dropped_items": [
-    {
-      "asin": "4010646357",
-      "rank": null,
-      "title": "【12/31正午まで年内発送】 特典付き 旺文社 ペンがおしゃべり！ えいご絵じ",
-      "roots": [
-        "本"
-      ],
-      "match_method": "jan",
-      "jan": "9784010646359"
-    }
-  ],
+  "genre_gate_dropped": 0,
+  "genre_gate_dropped_items": [],
   "yahoo_jan": {
-    "yahoo_jan_candidates_before_limit": 20,
-    "yahoo_jan_input": 20,
-    "yahoo_jan_adopted": 1,
+    "yahoo_jan_candidates_before_limit": 18,
+    "yahoo_jan_input": 18,
+    "yahoo_jan_adopted": 0,
     "yahoo_jan_entries": [
       {
         "rank": 30,
-        "title": "アゾン　ピュアニーモ2エモーション S／女の子 AZONE 1/6 ドール用 マテリアル",
-        "query": "アゾン ピュアニーモ2エモーション S／女の子 AZONE",
-        "jan": "",
-        "votes": {
-          "4573199852157": 1,
-          "4573199854427": 1,
-          "4573199853956": 1,
-          "4573199850757": 1,
-          "4573199847641": 1
-        },
-        "asin": "",
-        "adopted": false,
-        "reason": "too_few_votes"
-      },
-      {
-        "rank": 28,
-        "title": "【クリスマスキャンペーン終了】【楽天1位連続受賞】 ロッキングストライダー スポーツモデル 12インチ キックバイク キッズバイク 0歳 1歳 1歳半 2歳 誕生日 プレゼント クリスマス 男の子 女の子 赤ちゃん こども 子供用 自転車 三輪車 バランス おもちゃ",
-        "query": "ロッキングストライダー スポーツモデル 12インチ キックバイク",
-        "jan": "",
-        "votes": {},
-        "asin": "",
-        "adopted": false,
-        "reason": "no_jan_in_hits"
-      },
-      {
-        "rank": 27,
         "title": "【公式】日本正規品★ぐるナイ紹介★楽天一位受賞 Flynova Pro マジック フライングボール ブーメラン ボール 飛ぶ 光る おもちゃ 正規品 フライング スピナー 空飛ぶボール ジャイロ 子供向け 子供 子ども こども 室内 屋外 幼稚園 小学生 外遊び gimama",
         "query": "日本 ★ぐるナイ紹介★楽天一位受賞 フライングボール",
         "jan": "",
@@ -779,7 +597,68 @@
         "reason": "no_jan_in_hits"
       },
       {
+        "rank": 27,
+        "title": "タカラトミー｜TAKARA TOMY えらべる回転 6WAYジムにへんしんメリー プラス くまのプーさん",
+        "query": "タカラトミー｜TAKARA TOMY えらべる回転 6WAYジムにへんしんメリー",
+        "jan": "4904810935995",
+        "votes": {
+          "4904810935995": 5,
+          "4904810887812": 1,
+          "4904810958345": 1
+        },
+        "asin": "B0FB33TL1N",
+        "adopted": false,
+        "reason": "already_covered",
+        "item_code": "biccamera:15148742",
+        "amazon_title": "【2025年モデル】 タカラトミー(TAKARA TOMY) ディズニー えらべる回転 6WAYジムにへんしんメリー プラス くまのプーさん | 2026Amazon トイオブザイヤー ベビー部門",
+        "rakuten_brand": "タカラトミー",
+        "amazon_brand": "タカラトミー",
+        "common_codes": [],
+        "identity_ok": true,
+        "identity_reason": ""
+      },
+      {
         "rank": 26,
+        "title": "【レゴ 認定販売店】 レゴ NEW YEAR 2027 ヒーローセットB 【2026.12.26.0:00より販売開始】【福袋】【ハッピーバック】【正月】",
+        "query": "レゴ NEW YEAR 2027",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 25,
+        "title": "【ギフトバッグおまけ】 マイクラ 磁石 ブロック マイクラ マグネットブロック マグネットキューブ 磁石ブロック基礎板 マインクラフト風 マイクラ 玩具 誕生日 クリスマス 入園ギフト 卒業プレゼント おもちゃ",
+        "query": "マイクラ 磁石 マグネットブロック",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 22,
+        "title": "クロミ スマホ ワイド おもちゃ 6歳 7歳 8歳 小学生 子供 誕生日 サンリオ キャラクター 液晶 玩具 スマホトイ カメラ ゲーム 充電式 電池不要 マイメロディ Kuromi Smartphone wide クリスマス プレゼント 女の子",
+        "query": "クロミ スマホ ワイド 小学生",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 19,
+        "title": "＼CICINELL【正規品】／ バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び おすすめ こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用　バランス フィットヨガボード おもちゃ 木育 プレゼント",
+        "query": "バランスボード 木製 フィットヨガボード",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 17,
         "title": "【フルカバーあり】＼連続1位!／たまごっちパラダイス ケース ラメ クリア 透明カバーFor Tamagotchi Paradise PC製ハードケース フルカバー 黄ばまない 保護カバー ストラップ対応 通信に対応 耐衝撃 高品質 かわいい おすすめ プレゼント",
         "query": "たまごっちパラダイス ケース ラメ クリア",
         "jan": "",
@@ -795,97 +674,7 @@
         "reason": "too_few_votes"
       },
       {
-        "rank": 24,
-        "title": "＼詰まり解消の新構造/【公式】3Dペン【世界600万販売】3Doodler Start+ アートペン 女の子 男の子 クリスマス プレゼント 子供 小学生 6歳 7歳 8歳 9歳 10歳 おもちゃ 誕生日 キッズ 知育 玩具 セット 立体 ペン 低温 お絵かき 工作 キット 作る メイキングトイ おすすめ",
-        "query": "3Dペン 3Doodler Start+ アートペン",
-        "jan": "",
-        "votes": {
-          "0817005023657": 2,
-          "0817005023848": 1
-        },
-        "asin": "",
-        "adopted": false,
-        "reason": "too_few_votes"
-      },
-      {
-        "rank": 23,
-        "title": "楽天ランキング受賞 即納 メロジョイ Mellojoy マジックパウダー 替え袋1枚 セット / 替え袋単品 専用パウダー ロゴ入り袋 スクイーズ おもちゃ ストレス発散 子供 大人 癒しグッズ 人気 プレゼント ギフト 正規品",
-        "query": "楽天ランキング受賞 メロジョイ マジックパウダー",
-        "jan": "",
-        "votes": {},
-        "asin": "",
-        "adopted": false,
-        "reason": "no_jan_in_hits"
-      },
-      {
-        "rank": 21,
-        "title": "変身ベルト DXディボーンドライバー&バキボキディノソードセット(1セット)【バンダイ(仮面ライダー)】",
-        "query": "変身ベルト DXディボーンドライバー&バキボキディノソードセット",
-        "jan": "4582770088717",
-        "votes": {
-          "4582770088717": 17
-        },
-        "asin": "B0HV72GKPB",
-        "adopted": false,
-        "reason": "duplicate",
-        "item_code": "netbaby:10056227",
-        "amazon_title": "[BANDAI] [バンダイ 変身ベルトDXディボーンドライバー&バキボキディノソードセット 対象年齢 3 才以上 | 仮面ライダーマイス",
-        "rakuten_brand": "バンダイ",
-        "amazon_brand": "バンダイ",
-        "common_codes": [],
-        "identity_ok": true,
-        "identity_reason": ""
-      },
-      {
-        "rank": 20,
-        "title": "【正規取扱店】【即納！】 はむにぎり マスコットチャーム キーホルダー ぬいぐるみキーホルダー バッグチャーム ボールチェーン おもち きなこ みたらし ごまきち りぶはあと 正規品 ハムにぎり ハムニギリ hamunigiri 虚無顔ハムスター ぬい活 クリスマスプレゼント ギフト",
-        "query": "はむにぎり マスコットチャーム クリスマスプレゼント",
-        "jan": "",
-        "votes": {
-          "4523251108876": 2,
-          "4523251108883": 2,
-          "4523251108906": 2,
-          "4523251108890": 2
-        },
-        "asin": "",
-        "adopted": false,
-        "reason": "too_few_votes"
-      },
-      {
-        "rank": 19,
-        "title": "【大感謝祭限定ポイント10倍UP】【正規品】Mellojoy メロジョイ スクイーズ 贅沢スフレ クリーミークリーム 水感 いちごショートケーキ 選べる5種類 1個 2個 3個セット ピンク イエロー とろとろ ぷにぷに スイーツ ギフト",
-        "query": "Mellojoy メロジョイ クリーミークリーム",
-        "jan": "",
-        "votes": {
-          "4570266740416": 1,
-          "4570266740058": 1
-        },
-        "asin": "",
-        "adopted": false,
-        "reason": "too_few_votes"
-      },
-      {
         "rank": 16,
-        "title": "ミニピク 専用 キッズカメラカバー シリコン素材 安全機能付きストラップ付属 キッズカメラ トイカメラ",
-        "query": "ミニピク 専用 キッズカメラカバー",
-        "jan": "",
-        "votes": {},
-        "asin": "",
-        "adopted": false,
-        "reason": "no_jan_in_hits"
-      },
-      {
-        "rank": 14,
-        "title": "＼CICINELL【正規品】／ バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び おすすめ こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用　バランス フィットヨガボード おもちゃ 木育 プレゼント",
-        "query": "バランスボード 木製 フィットヨガボード",
-        "jan": "",
-        "votes": {},
-        "asin": "",
-        "adopted": false,
-        "reason": "no_jan_in_hits"
-      },
-      {
-        "rank": 12,
         "title": "＼MAX80％OFF／【新登場!マイラボたまごっち ケース】たまごっちパラダイス ケース クリア ラメ 透明 カバー クリアケース 保護フィルム フタあり 全面保護 ブルー ピンク 可愛い ストラップ たまごっち パラダイス ケース 透明ケース 通信に対応 耐衝撃 落下防止",
         "query": "たまごっちパラダイス ケース クリア ラメ",
         "jan": "",
@@ -901,57 +690,51 @@
         "reason": "too_few_votes"
       },
       {
-        "rank": 11,
-        "title": "変身ベルト DXディボーンドライバー(1セット)【バンダイ(仮面ライダー)】",
-        "query": "変身ベルト DXディボーンドライバー",
-        "jan": "4582770021493",
-        "votes": {
-          "4582770088717": 10,
-          "4582770021493": 10
-        },
-        "asin": "B0HV7H63SS",
-        "adopted": true,
-        "reason": "",
-        "tiebreak": [
-          {
-            "jan": "4582770088717",
-            "votes": 10,
-            "asin": "B0HV72GKPB",
-            "amazon_title": "[BANDAI] [バンダイ 変身ベルトDXディボーンドライバー&バキボキディノソードセット 対象年齢 3 才以上 | 仮面ライダーマイス",
-            "identity_ok": true,
-            "core_missing": [],
-            "rakuten_set": false,
-            "amazon_set": true,
-            "tiebreak_ok": false
-          },
-          {
-            "jan": "4582770021493",
-            "votes": 10,
-            "asin": "B0HV7H63SS",
-            "amazon_title": "[BANDAI] [バンダイ 変身ベルト DXディボーンドライバー 対象年齢 3 才以上 | 仮面ライダーマイス",
-            "identity_ok": true,
-            "core_missing": [],
-            "rakuten_set": false,
-            "amazon_set": false,
-            "tiebreak_ok": true
-          }
-        ],
-        "tiebreak_from": "tied",
-        "item_code": "rakuten24:11446566",
-        "amazon_title": "[BANDAI] [バンダイ 変身ベルト DXディボーンドライバー 対象年齢 3 才以上 | 仮面ライダーマイス",
-        "rakuten_brand": "バンダイ",
-        "amazon_brand": "バンダイ",
-        "common_codes": [],
-        "identity_ok": true,
-        "identity_reason": ""
+        "rank": 13,
+        "title": "【レゴ 認定販売店】 レゴ NEW YEAR 2027 なかよしセットB 【2026.12.26.0:00より販売開始】【福袋】【ハッピーバック】【正月】",
+        "query": "レゴ NEW YEAR 2027",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
       },
       {
-        "rank": 9,
+        "rank": 12,
+        "title": "【全16色！80%OFF！楽天連続1位】たまごっちパラダイス ケース ラメ クリア 保護フィルム ストラップ カバー ブルー フィルム 透明ケース まめっち シリコン たまごっちパラダイス 透明 ケース for tamagotchi paradise 保護フィルム フルカバー 画面オープン 耐衝撃 PC素材",
+        "query": "たまごっちパラダイス ケース ラメ クリア",
+        "jan": "",
+        "votes": {
+          "4580822368978": 1,
+          "4580822368879": 1,
+          "9852747770484": 1,
+          "9852747778169": 1,
+          "9852747769433": 1
+        },
+        "asin": "",
+        "adopted": false,
+        "reason": "too_few_votes"
+      },
+      {
+        "rank": 11,
+        "title": "Mellojoy メロジョイ 公式 スクイーズ クリームまみれ大福 キングオブバーガー トーストつみつみシリーズ にぎにぎおにぎり ミニランド クリームまみれ大福 ピザのお届け もこもこ山の野菜＆フルーツパーティー 空色の鯉物語 いちごショートケーキ クリスマス スフレ",
+        "query": "Mellojoy メロジョイ キングオブバーガー",
+        "jan": "4570266740157",
+        "votes": {
+          "4570266740157": 4
+        },
+        "asin": "",
+        "adopted": false,
+        "reason": "amazon_no_jan_match",
+        "item_code": "newlife02:10004130"
+      },
+      {
+        "rank": 10,
         "title": "ポケットモンスター ぬいぐるみ ぽこ あ ポケモン メタモン＆フワンテ マスコット グッズ おもちゃ 雑貨 新品 *",
         "query": "ポケットモンスター ぬいぐるみ ぽこ あ",
         "jan": "",
         "votes": {
-          "4905330040121": 2,
+          "4905330040138": 2,
           "4904810075325": 2,
           "4904810058601": 1,
           "4904810058595": 1,
@@ -962,7 +745,7 @@
         "reason": "too_few_votes"
       },
       {
-        "rank": 8,
+        "rank": 9,
         "title": "【新色登場！MAX 50%OFF！】★4.6＼楽天連続1位！／ たまごっちパラダイス ケース ラメ クリア フルカバー カバー 透明ケース Tamagochi Paradise ラメ入り 画面オープン 耐衝撃 PC素材 ストラップ対応 保護カバー フタあり ハードケース クリスマス ネオンプラネッツ",
         "query": "★4.6 たまごっちパラダイス ネオンプラネッツ",
         "jan": "",
@@ -972,73 +755,19 @@
         "reason": "no_jan_in_hits"
       },
       {
-        "rank": 7,
-        "title": "変身ベルト DXディボーンドライバー&バキボキディノソードセット(1セット)【バンダイ(仮面ライダー)】",
-        "query": "変身ベルト DXディボーンドライバー&バキボキディノソードセット",
-        "jan": "4582770088717",
-        "votes": {
-          "4582770088717": 17
-        },
-        "asin": "B0HV72GKPB",
-        "adopted": false,
-        "reason": "duplicate",
-        "item_code": "rakuten24:11446660",
-        "amazon_title": "[BANDAI] [バンダイ 変身ベルトDXディボーンドライバー&バキボキディノソードセット 対象年齢 3 才以上 | 仮面ライダーマイス",
-        "rakuten_brand": "バンダイ",
-        "amazon_brand": "バンダイ",
-        "common_codes": [],
-        "identity_ok": true,
-        "identity_reason": ""
-      },
-      {
         "rank": 5,
-        "title": "変身ベルト DXディボーンドライバー(1セット)【バンダイ(仮面ライダー)】",
-        "query": "変身ベルト DXディボーンドライバー",
-        "jan": "4582770021493",
-        "votes": {
-          "4582770088717": 10,
-          "4582770021493": 10
-        },
-        "asin": "B0HV7H63SS",
+        "title": "【レゴ 認定販売店】 レゴ NEW YEAR 2027 レゴ エディション Nike セット 【2026.12.26.0:00より販売開始】【福袋】【ハッピーバック】【正月】",
+        "query": "レゴ NEW YEAR 2027",
+        "jan": "",
+        "votes": {},
+        "asin": "",
         "adopted": false,
-        "reason": "duplicate",
-        "tiebreak": [
-          {
-            "jan": "4582770088717",
-            "votes": 10,
-            "asin": "B0HV72GKPB",
-            "amazon_title": "[BANDAI] [バンダイ 変身ベルトDXディボーンドライバー&バキボキディノソードセット 対象年齢 3 才以上 | 仮面ライダーマイス",
-            "identity_ok": true,
-            "core_missing": [],
-            "rakuten_set": false,
-            "amazon_set": true,
-            "tiebreak_ok": false
-          },
-          {
-            "jan": "4582770021493",
-            "votes": 10,
-            "asin": "B0HV7H63SS",
-            "amazon_title": "[BANDAI] [バンダイ 変身ベルト DXディボーンドライバー 対象年齢 3 才以上 | 仮面ライダーマイス",
-            "identity_ok": true,
-            "core_missing": [],
-            "rakuten_set": false,
-            "amazon_set": false,
-            "tiebreak_ok": true
-          }
-        ],
-        "tiebreak_from": "tied",
-        "item_code": "netbaby:10056233",
-        "amazon_title": "[BANDAI] [バンダイ 変身ベルト DXディボーンドライバー 対象年齢 3 才以上 | 仮面ライダーマイス",
-        "rakuten_brand": "バンダイ",
-        "amazon_brand": "バンダイ",
-        "common_codes": [],
-        "identity_ok": true,
-        "identity_reason": ""
+        "reason": "no_jan_in_hits"
       },
       {
         "rank": 4,
-        "title": "3,000円以上で送料無料はむにぎり　マスコット　おもち　ハムスター　 マスコット　ぬいぐるみマスコット　ぬい活　癒し　リラックス",
-        "query": "3,000円以上で はむにぎり マスコット おもち",
+        "title": "バンダイ 変身ベルトDXディボーンドライバー&バキボキディノソードセット DXデイボ-ンDバキボキデイノソ-ドS [DXデイボ-ンDバキボキデイノソ-ドS]",
+        "query": "バンダイ 変身ベルトDXディボーンドライバー&バキボキディノソードセット DXデ",
         "jan": "",
         "votes": {},
         "asin": "",
@@ -1047,6 +776,16 @@
       },
       {
         "rank": 3,
+        "title": "バンダイ 変身ベルト DXディボーンドライバー DXデイボ-ンドライバ- [DXデイボ-ンドライバ-]",
+        "query": "バンダイ 変身ベルト DXディボーンドライバー DXデイボ-ンドライバ-",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 2,
         "title": "はむにぎり マスコット 虚無顔 ハムスター 癒し ぬいどり 一緒に リラックス",
         "query": "はむにぎり マスコット 虚無顔 ハムスター",
         "jan": "",
@@ -1063,25 +802,19 @@
         "tiebreak": []
       },
       {
-        "rank": 2,
-        "title": "【全16色！80%OFF！楽天連続1位】たまごっちパラダイス ケース ラメ クリア 保護フィルム ストラップ カバー ブルー フィルム 透明ケース まめっち シリコン たまごっちパラダイス 透明 ケース for tamagotchi paradise 保護フィルム フルカバー 画面オープン 耐衝撃 PC素材",
-        "query": "たまごっちパラダイス ケース ラメ クリア",
+        "rank": 1,
+        "title": "3,000円以上で送料無料はむにぎり　マスコット　おもち　ハムスター　 マスコット　ぬいぐるみマスコット　ぬい活　癒し　リラックス",
+        "query": "3,000円以上で はむにぎり マスコット おもち",
         "jan": "",
-        "votes": {
-          "4580822368978": 1,
-          "4580822368879": 1,
-          "9852747770484": 1,
-          "9852747778169": 1,
-          "9852747769433": 1
-        },
+        "votes": {},
         "asin": "",
         "adopted": false,
-        "reason": "too_few_votes"
+        "reason": "no_jan_in_hits"
       }
     ],
     "mode": "enforce",
     "genre_gate_dropped_items": []
   },
-  "generated_at": "2026-12-26T22:38:03.536769+00:00",
-  "ranking_pool_size": 109
+  "generated_at": "2026-12-27T22:47:18.615677+00:00",
+  "ranking_pool_size": 102
 }

@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-12-27T16:01:01.794284+00:00",
+    "generated_at": "2026-12-27T22:45:51.480522+00:00",
     "source": "Rakuten Ichiba Ranking API",
     "genre_id": "566382",
     "items": [
@@ -59,9 +59,9 @@
             "itemNumber": "",
             "reviewCount": 23,
             "shopName": "楽天ビック（ビックカメラ×楽天）",
-            "matched_asin": null,
-            "match_stage": null,
-            "has_article": false
+            "matched_asin": "B0FB33TL1N",
+            "match_stage": "stage3_yahoo_jan",
+            "has_article": true
         },
         {
             "rank": 26,
@@ -166,7 +166,7 @@
             "shopName": "楽天24",
             "matched_asin": "B0HV7H63SS",
             "match_stage": "stage3_yahoo_jan",
-            "has_article": false
+            "has_article": true
         },
         {
             "rank": 19,
@@ -453,5 +453,6 @@
             "match_stage": null,
             "has_article": false
         }
-    ]
+    ],
+    "rematched_at": "2026-12-27T22:47:19.536621+00:00"
 }
