@@ -230,6 +230,8 @@ _CANDIDATE_SHOP_HOSTS = frozenset({
     # 2026-12-26: 玩具・模型の通販と卸、海外の通販 (本文に型番が出るので事前チェックを通っていた)
     "horishoten.co.jp", "hobbyland-pochi.net", "assy-web.co.jp", "orange-book.com",
     "pikot.com", "rosiejaneomaha.com", "chartbuy.com", "moyo.ua", "detmir.ru", "newell.pro",
+    # 2026-12-27: 楽天の商品データを並べただけのページ (探し直しの検索で出典に入った)
+    "creamy365.com",
 })
 # カラーミーショップのテンプレート (/view/item/<番号>・/view/category/<番号>)。店ごとに
 # ホスト名が違うので path で拾う。メーカー公式の商品ページはこの形をとらない。

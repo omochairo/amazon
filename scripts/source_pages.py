@@ -30,6 +30,11 @@ import zlib
 from dataclasses import dataclass
 from html.parser import HTMLParser
 
+try:
+    import source_sites
+except ImportError:  # scripts.source_pages として読まれたとき
+    from scripts import source_sites
+
 _UA = (
     "Mozilla/5.0 (compatible; omochairo-source-check/1.0; "
     "+https://navi.omcha.jp/)"
@@ -365,6 +370,18 @@ def _decode(raw: bytes, header_charset: str | None) -> str:
         return raw.decode("utf-8", "replace")
 
 
+def _redirected_to_shop(url: str, final_url: str) -> bool:
+    """短縮 URL などの転送先が、通販サイトか。
+
+    候補の URL の host だけでは分からない (2026-12-27: yahoo.jp の短縮 URL が Yahoo!ショッピングの
+    検索結果へ飛び、非販売の出典として通った)。
+    """
+    host = source_sites.host_of(final_url)
+    if not host or host == source_sites.host_of(url):
+        return False
+    return source_sites.is_retail(host) or source_sites.registered_domain(host).split(".")[0] == "amazon"
+
+
 def fetch_page(url: str, timeout: float = 8.0) -> Page:
     """URL を 1 回開く。例外は投げない。
 
@@ -384,7 +401,8 @@ def fetch_page(url: str, timeout: float = 8.0) -> Page:
                 raw = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(raw)
             body = _decode(raw, r.headers.get_content_charset())
             text = html_to_text(body)
-            return Page("ok", code, text, shop=looks_like_shop(body, text), blocks=text_blocks(body))
+            shop = looks_like_shop(body, text) or _redirected_to_shop(url, r.geturl())
+            return Page("ok", code, text, shop=shop, blocks=text_blocks(body))
     except urllib.error.HTTPError as e:
         return Page("dead" if e.code in DEAD_HTTP else "unknown", e.code)
     except Exception as e:  # noqa: BLE001 — 取得の失敗はすべて状態に倒す
