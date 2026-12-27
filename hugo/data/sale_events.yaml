@@ -156,3 +156,17 @@
       headline: "Amazon クリスマスSale"
       start: "2026-12-17T09:00:00+09:00"
       end: "2026-12-23T23:59:59+09:00"
+- id: hatsuuri-2027
+  shop: amazon
+  url: "https://www.amazon.co.jp/s?rh=n%3A13299531%2Cp_n_deal_type%3A10343614051"
+  name: "Amazon 初売り"
+  # 開催期間は「2027年1月3日（日）9時から1月7日（木）23時59分まで」。先行セールと会員限定の記載は無い
+  source: "https://www.aboutamazon.jp/news/retail/amazon-2027-new-year-sale (同じ発表: https://prtimes.jp/main/html/rd/p/000002238.000004612.html)"
+  verified_on: 2026-12-27
+  notes:
+    - ポイントアップは要エントリー（期間中に合計1万円以上の買い物が対象）
+  phases:
+    - label: "Amazon 初売り"
+      headline: "Amazon 初売り"
+      start: "2027-01-03T09:00:00+09:00"
+      end: "2027-01-07T23:59:59+09:00"
