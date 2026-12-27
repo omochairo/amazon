@@ -12,6 +12,8 @@
 2. **購入者の声がある** (商品ページに出ている声。``show_until`` を過ぎたものは数えない)
 3. **安い**
 
+どの店でも値段が取れない商品 (買えない品) は、見られていても同じ点の最後に置く。
+
 点が違う商品の上下は、この決まりでは変わらない。点の計算にも入れない。
 
 - **締め日**は前の月末。切り替えは毎月 5 日 (検索データが数日遅れて届くため)。日付だけから決まるので、
@@ -49,16 +51,15 @@ NEW_TIER = 3
 SWITCH_DAY = 5
 LAG_DAYS = 3        # 検索データの最後の日が、締め日よりこの日数まで前なら届いているとみなす
 MAX_STEP_BACK = 2   # データが止まったとき、締め日を何か月前まで戻すか
-NO_PRICE = 10 ** 9
 
 _PAGE_RE = re.compile(r"^https?://navi\.omcha\.jp/products/([0-9a-z]{10})/?(?:[?#].*)?$")
 _ARTICLE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})-([0-9A-Z]{10})\.json$")
 
 
-def tie_key(rec: Any) -> tuple[int, int, int]:
+def tie_key(rec: Any) -> tuple[int, int, int, int]:
     """同じ点の中の並び (小さいほど上)。``annotate`` をかけていない record は値段だけで並ぶ。"""
-    return (-(getattr(rec, "view_tier", 0) or 0), 0 if getattr(rec, "has_voice", False) else 1,
-            rec.best_price or NO_PRICE)
+    return (0 if rec.best_price else 1, -(getattr(rec, "view_tier", 0) or 0), 0 if getattr(rec, "has_voice", False) else 1,
+            rec.best_price or 0)
 
 
 def rank_key(rec: Any) -> tuple[int, ...]:

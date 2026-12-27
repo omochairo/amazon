@@ -33,6 +33,12 @@ def test_order_inside_the_same_score():
     assert [r.asin for r in got] == ["SEENVOICED", "SEEN", "VOICED", "CHEAP"]
 
 
+def test_product_without_any_price_goes_last_in_the_same_score():
+    """どの店でも買えない品を、よく見られているからと上に出さない。"""
+    gone = rec("GONE", price=None, tier=4, voice=True)
+    assert [r.asin for r in sorted([gone, rec("PLAIN")], key=hub_order.rank_key)] == ["PLAIN", "GONE"]
+
+
 def test_score_always_comes_first():
     low = rec("LOW", score=88, tier=4, voice=True, price=100)
     high = rec("HIGH", score=92, price=90000)
