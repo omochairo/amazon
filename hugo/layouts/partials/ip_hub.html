@@ -18,7 +18,7 @@
 
 {{- /* リード (.lead) は feature.html の「選び方のポイント」(閉じたアコーディオン) に出す */ -}}
 
-{{- /* 部品 1: 観点別の 1 位。1 位が 3 件を超えて並ぶ観点 (安全性・コスパに多い) は ip_hubs が出さない */ -}}
+{{- /* 部品 1: 観点別の 1 位。1 位が 3 件を超えて並ぶ観点 は ip_hubs が出さない */ -}}
 {{- /* 1 観点だけでは「観点別」の節にならない (たまごっちは長く遊べるだけ)。そのときはバッジだけ出す */ -}}
 {{- $showBest := ge (len ($d.axis_best | default slice)) 2 -}}
 {{- if $showBest }}{{ with $d.axis_best }}
@@ -29,7 +29,7 @@
     {{- range . }}
     {{- $it := .item }}
     <li class="ip-best-item" data-asin="{{ $it.asin }}">
-      <p class="ip-best-axis">{{ .label }}<strong>{{ lang.FormatNumber 1 .value }}</strong><span>/ 5</span></p>
+      <p class="ip-best-axis">{{ .label }}<strong>{{ .value }}</strong><span>/ 5</span></p>
       <a class="ip-best-thumb" href="{{ $it.url_internal }}" aria-hidden="true" tabindex="-1">{{ with $it.image }}<img src="{{ . }}" alt="" loading="lazy" decoding="async" width="72" height="72">{{ end }}</a>
       <div class="ip-best-body">
         <p class="ip-best-name"><a href="{{ $it.url_internal }}">{{ $it.name }}</a></p>

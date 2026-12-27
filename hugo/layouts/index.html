@@ -12,7 +12,7 @@
   {{- /* 運営者の経歴は最下部の .home-credit に任せる (navi-brain#213 R3)。
          「毎日チェック」は Amazon の価格だけ (fetch_price_watch.py が全公開商品を毎日観測)。 */}}
   <p class="home-hero-lead">
-    <strong>{{ len $allPosts }}</strong> 種類の知育おもちゃを、知育効果・長く遊べる・安全性・コスパの 4 軸で採点。Amazon の価格は毎日チェックしています。
+    <strong>{{ len $allPosts }}</strong> 種類の知育おもちゃを、作り手の確かさ・学べる・遊びの幅・長く遊べるの 4 軸で採点。Amazon の価格は毎日チェックしています。
   </p>
   <div class="home-hero-cta">
     <a class="home-hero-btn primary" data-nav-slot="hero:diagnosis" href="{{ "diagnosis/" | relURL }}">🧸 1分でぴったり診断</a>
@@ -50,7 +50,7 @@
 {{- /* === Section: 目的から探す (#1363 / #1365 UX / navi-brain#213 R3)
        4 つの探索軸 (値下げ / 割引 / 予算 / 人気)。診断はヒーローの主ボタンに出るのでカードには置かない。
          📉 値下げ速報 → /price/ … 直近 90 日のふだんの価格より安い品 (Amazon は全公開商品を毎日観測)
-         🏷️ 20%OFF以上の特価 → /deals/ … 参考価格比 20% 以上かつ知育スコア 4.0 以上
+         🏷️ 20%OFF以上の特価 → /deals/ … 参考価格比 20% 以上かつ知育スコア 68 点以上 (作り手を確かめられた品)
          💎 予算別ベスト → /cospa/ … 8 つの価格帯ごとにスコア上位
          🔥 売れ筋TOP30 → /ranking/ … 楽天の売れ筋 (毎日 04:00 更新)
        説明吹き出しは CSS-only でカルーセル回転 (3 件 / 9 秒で 1 周)。
@@ -80,7 +80,7 @@
         <div class="spotlight-bubbles" role="list">
           <span class="spotlight-bubble" role="listitem">お得な掘り出し物を探す人に 🏷️</span>
           <span class="spotlight-bubble" role="listitem">参考価格から20%以上安い品だけ ✨</span>
-          <span class="spotlight-bubble" role="listitem">知育スコア4.0以上に絞り込み 🛡️</span>
+          <span class="spotlight-bubble" role="listitem">作り手を確かめられた品だけ 🛡️</span>
         </div>
       </div>
       <span class="spotlight-card-arrow" aria-hidden="true">→</span>
@@ -222,7 +222,7 @@
 <section class="home-section" data-nav-section="score">
   <header class="home-section-header">
     <h2>🏆 知育スコア上位ランキング</h2>
-    <span class="home-section-note">知育効果・長く遊べる・安全性・コスパを総合スコア化</span>
+    <span class="home-section-note">作り手の確かさ・学べる・遊びの幅・長く遊べるを点数にしました</span>
   </header>
   <div class="card-grid">
     {{- range $topScore }}

@@ -198,10 +198,10 @@ def test_omcha_prefers_series_titles_and_fills_to_two(tmp_path):
 
 
 def test_score_bars_only_axes_that_differ():
-    recs = [("A", SimpleNamespace(ivs_axes={"education": 4.4, "longevity": 3.6, "safety": 4.7, "cost_performance": 4.4})),
-            ("B", SimpleNamespace(ivs_axes={"education": 3.4, "longevity": 3.6, "safety": 4.7, "cost_performance": 4.4}))]
+    recs = [("A", SimpleNamespace(ivs_axes={"learn": 5, "longevity": 3, "maker": 4, "variety": 4})),
+            ("B", SimpleNamespace(ivs_axes={"learn": 3, "longevity": 3, "maker": 4, "variety": 4}))]
     bars, same = sc._score_bars(recs)
-    assert [b["label"] for b in bars] == ["📚 知育効果"]
+    assert [b["label"] for b in bars] == ["📚 学べる"]
     assert bars[0]["rows"][0]["top"] is True and bars[0]["rows"][1]["color"] == 2
     assert len(same) == 3
 

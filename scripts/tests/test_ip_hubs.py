@@ -273,19 +273,18 @@ ANPAN = iph.IP_HUBS["ip-anpanman"]
 
 
 def _axes(r, **axes):
-    return dataclasses.replace(r, ivs_axes={"education": 3.0, "longevity": 3.0, "safety": 5.0,
-                                            "cost_performance": 5.0, **axes})
+    return dataclasses.replace(r, ivs_axes={"learn": 3, "longevity": 3, "maker": 4, "variety": 4, **axes})
 
 
 def test_axis_best_skips_axes_with_many_ties_and_breaks_ties_by_rank():
     good = [_axes(rec(f"B0{i}", f"商品{i}", ivs=4.0 - i * 0.1)) for i in range(6)]
-    good[3] = _axes(good[3], education=4.8)
-    good[1] = _axes(good[1], longevity=4.4)
-    good[4] = _axes(good[4], longevity=4.4)
+    good[3] = _axes(good[3], learn=5)
+    good[1] = _axes(good[1], longevity=5)
+    good[4] = _axes(good[4], longevity=5)
     best = {b["axis"]: b for b in iph.axis_best(good)}
-    # 安全性・コスパは 6 件とも満点で並ぶので出さない
-    assert set(best) == {"education", "longevity"}
-    assert best["education"]["asin"] == "B03"
+    # 作り手・遊びの幅は 6 件とも同じ値で並ぶので出さない
+    assert set(best) == {"learn", "longevity"}
+    assert best["learn"]["asin"] == "B03"
     # 同点は総合の順 (スコアの高い B01) が先
     assert best["longevity"]["asin"] == "B01" and best["longevity"]["ties"] == 2
     assert iph.axis_best(good[:4]) == []  # 少なすぎるページには出さない

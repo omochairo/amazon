@@ -88,6 +88,9 @@ from candidate_priority import match_character
 from build_feature_lists import PRICE_BANDS, parse_min_months
 import amazon_specs
 import build_category_hubs
+import build_price_dashboard
+import decide_panel
+import maker_evidence
 import family_games_page
 import indoor_play_page
 import magnet_blocks_page
@@ -99,8 +102,6 @@ from score_calculator import (
     ScoreResult,
     calculate as calculate_score,
     compute_ivs_axes,
-    get_media_exposure_metrics,
-    reset_media_exposure_metrics,
 )
 from term_slug import TermSlugMap
 
@@ -308,49 +309,6 @@ def _winning_stems(src_path: pathlib.Path) -> set[str]:
             newest[asin] = f.stem
     return set(newest.values()) | passthrough
 
-
-def _build_score_context(sr: ScoreResult) -> dict[str, Any]:
-    """Build the ``score`` dict consumed by ``post.md.j2`` (hero + recap blocks).
-
-    Pure: only reads ``sr`` and never mutates ``data`` / ``product``. Replaces
-    the legacy ``_sync_ivs_for_render`` which mutated ``product.ivs_detail`` in
-    place (#1111 / Phase 2/3 of #1107).
-
-    Coordinate convention: viewBox 400x280, center (200,140), radius cap 90.
-    Order = top (cost) / right (safety) / bottom (longevity) / left (education).
-    """
-    bd = sr.breakdown
-    axes = compute_ivs_axes(bd)
-    cx, cy, rmax = 200.0, 140.0, 90.0
-    radar = [
-        ("cost", axes["cost_performance"], cx, cy - rmax),     # 上
-        ("safety", axes["safety"], cx + rmax, cy),             # 右
-        ("longevity", axes["longevity"], cx, cy + rmax),       # 下
-        ("education", axes["education"], cx - rmax, cy),       # 左
-    ]
-    points = []
-    for _key, val, ex, ey in radar:
-        ratio = max(0.0, min(1.0, float(val) / 5.0))
-        px = round(cx + (ex - cx) * ratio, 1)
-        py = round(cy + (ey - cy) * ratio, 1)
-        points.append(f"{px},{py}")
-    return {
-        "total_100": sr.total_100,
-        "education": axes["education"],
-        "longevity": axes["longevity"],
-        "safety": axes["safety"],
-        "cost_performance": axes["cost_performance"],
-        "radar_points": " ".join(points),
-        "score_rationale": [
-            {"factor": "ブランド信頼度", "delta": f"+{bd['brand_tier']}/25", "reason": sr.rationale[0]},
-            {"factor": "安全性（メーカーの格付け・認証の記載）", "delta": f"+{bd['safety_cert']}/10", "reason": sr.rationale[1]},
-            {"factor": "対象年齢", "delta": f"+{bd['age_fit']}/10", "reason": sr.rationale[2]},
-            {"factor": "知育価値", "delta": f"+{bd['edu_value']}/15", "reason": sr.rationale[3]},
-            {"factor": "メディア露出", "delta": f"+{bd['media_exposure']}/15", "reason": sr.rationale[4]},
-            {"factor": "正規流通", "delta": f"+{bd['multi_market']}/10", "reason": sr.rationale[5]},
-            {"factor": "コスパ", "delta": f"+{bd['price_value']}/15", "reason": sr.rationale[6]},
-        ],
-    }
 
 BADGE_FIELDS = ("availability", "loyalty_points", "savings_percentage", "free_shipping")
 
@@ -692,9 +650,51 @@ PERSON_OMOCHAIRO_BOT: dict[str, Any] = {
     "description": (
         "Amazon・楽天・Yahoo! ショッピングの市場データを集約し、"
         "記事下書きとスコア計算を担当する AI 編集システム。"
-        "本サイトの全レビューは おもちゃロボ の独自スコア (知育価値 / 長寿命性 / 安全性 / コスパ) に基づく。"
+        "本サイトの全レビューは おもちゃロボ の独自スコア (作り手の確かさ / 学べる / 遊びの幅 / 長く遊べる) に基づく。"
     ),
 }
+
+
+def _page_score(data: dict[str, Any], score_result: ScoreResult | None = None) -> ScoreResult | None:
+    """そのページに出す知育スコア。点を付けない品・ブランドの無い記事は None。
+
+    冒頭の点・一覧・検索エンジン向けの評価 (_rating_jsonld) はすべてこの値から作る。
+    """
+    product = data.get("product") if isinstance(data.get("product"), dict) else {}
+    if not product.get("brand") or no_score_items.is_no_score(product.get("asin")):
+        return None
+    # #1107: main loop が enrichment 後に算出済みならそれを使い、二重に計算しない
+    return score_result if score_result is not None else calculate_score(
+        data, normalize_brand(product["brand"]), asin=product.get("asin"))
+
+
+def _rating_jsonld(ivs_score: float) -> dict[str, str]:
+    """検索エンジン向けの評価の値 (navi-brain#292)。ページの点 (総合点 ÷ 20) を丸めずに出す。
+
+    以前は記事 JSON の product.ivs_score (書き手の古い値) を読み、無ければ 4.0 にしていたので、
+    8 割の品でページの点と違う値を検索エンジンに伝えていた。既定値は置かない
+    (点が無いなら評価を出さない)。
+    """
+    return {"ratingValue": str(ivs_score), "bestRating": "5", "worstRating": "1"}
+
+
+def _set_aggregate_rating(data: dict[str, Any], score: ScoreResult | None) -> dict[str, Any]:
+    """Product の JSON-LD に評価を入れ (点が無ければ外し)、その Product を返す。
+
+    reviewCount は 1 に固定する (おもちゃロボの評価 1 件。レビューの件数を装わない)。
+    """
+    product_ld = (data.get("jsonld") or {}).get("product")
+    if not isinstance(product_ld, dict):
+        return {}
+    product_ld.pop("aggregateRating", None)
+    if score is not None:
+        product_ld["aggregateRating"] = {
+            "@type": "AggregateRating",
+            **_rating_jsonld(score.ivs_score),
+            "reviewCount": "1",
+            "description": "おもちゃロボによる知育スコア評価",
+        }
+    return product_ld
 
 
 def _build_review_jsonld(
@@ -702,7 +702,7 @@ def _build_review_jsonld(
     product: dict[str, Any],
     title: str,
     date: str,
-    avg_rating: float | int | str,
+    ivs_score: float,
     review_body: str,
     asin: str,
     aggregate_rating: dict[str, Any] | None = None,
@@ -716,7 +716,7 @@ def _build_review_jsonld(
 
     - author: PERSON_OMOCHAIRO_BOT (AI 編集システム)
     - itemReviewed: Product (name/image を最小限再掲)
-    - reviewRating: 1-5 スケール
+    - reviewRating: ページの点と同じ値 (_rating_jsonld)
     - reviewBody: editorial_comment / verdict / closing から抽出
     - datePublished: 記事公開日
 
@@ -726,15 +726,6 @@ def _build_review_jsonld(
     image = product.get("image") or ""
     if not name or not review_body:
         return None
-    # rating を 1-5 スケールに正規化
-    try:
-        rv = float(avg_rating)
-    except (TypeError, ValueError):
-        rv = 4.0
-    if rv < 1.0:
-        rv = 1.0
-    elif rv > 5.0:
-        rv = 5.0
     page_url = f"{_SITE_BASE_URL}/products/{asin.lower()}/"
     item_reviewed: dict[str, Any] = {
         "@type": "Product",
@@ -759,12 +750,7 @@ def _build_review_jsonld(
         "@id": f"{page_url}#review",
         "itemReviewed": item_reviewed,
         "author": PERSON_OMOCHAIRO_BOT,
-        "reviewRating": {
-            "@type": "Rating",
-            "ratingValue": f"{rv:.1f}",
-            "bestRating": "5",
-            "worstRating": "1",
-        },
+        "reviewRating": {"@type": "Rating", **_rating_jsonld(ivs_score)},
         "reviewBody": review_body,
         "datePublished": date,
         "publisher": ORG_OMOCHAIRO_EDITORIAL,
@@ -1147,6 +1133,7 @@ def _build_article_index(
 
         ivs_score_100: int | None = None
         ivs_score: float | None = None
+        score_parts: tuple[str, dict[str, int]] | None = None  # (種類, 点の内訳)。「ふつう」の計算に使う
         raw_brand = product.get("brand")
         nb = normalize_brand(raw_brand) if raw_brand else None
         # navi-brain#291: 紙の絵本には点を付けない (古い記事の ivs_detail にも戻さない)
@@ -1161,9 +1148,8 @@ def _build_article_index(
                     if not score_product.get("asin"):
                         score_product["asin"] = asin
                     # 記事ページは FAQ サイドカー (.seo.json) の faq_extended を足し、公式の
-                    # 手順が無い「遊び方」の FAQ を落としてから点数を出す。faq_extended の
-                    # 「公式の対象年齢なし」は年齢の要素を下げるので、カードの点数も同じ
-                    # 入力で出す (main loop の SEO_KEYS の _merge と filter_howto_faq と同じ)。
+                    # 手順が無い「遊び方」の FAQ を落としてから点数を出す。カードの点数も
+                    # 同じ入力で出す (main loop の SEO_KEYS の _merge と filter_howto_faq と同じ)。
                     _merge(score_src, _load_optional_json(src_path / f"{slug}.seo.json"), SEO_KEYS)
                     if per_asin_root is not None:
                         howto = official_howto.load(asin, per_asin_root)
@@ -1174,6 +1160,7 @@ def _build_article_index(
                 sr = calculate_score(score_src, nb, asin=asin)
                 ivs_score_100 = int(sr.total_100)
                 ivs_score = float(sr.ivs_score)
+                score_parts = (sr.labels.get("kind") or "toy", sr.breakdown)
             except Exception:
                 # Fall through to JSON-cached value below if recompute fails.
                 ivs_score_100 = None
@@ -1195,6 +1182,7 @@ def _build_article_index(
             "slug": slug,
             "ivs_score_100": ivs_score_100,
             "ivs_score": ivs_score,
+            "score_parts": score_parts,
             "book_guide": book_guide,
             "no_score": no_score,
             "name": product.get("name") or "",
@@ -4538,6 +4526,29 @@ def _resolve_buy_offer(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _price_gauge(data: dict[str, Any], asin: str | None, price_watch_dir: pathlib.Path,
+                 price_history_dir: pathlib.Path) -> dict[str, Any] | None:
+    """買い時の目盛り (navi-brain#293)。Amazon で新品を今買える品だけ。それ以外は従来の 1 行のまま。"""
+    prices = (data.get("product") or {}).get("prices")
+    entry = prices.get("amazon") if isinstance(prices, dict) else None
+    if not asin or not isinstance(entry, dict) or (data.get("buy_offer") or {}).get("unavailable"):
+        return None
+    if not _buy_entry_is_direct(entry) or _buy_entry_out_of_stock("amazon", entry):
+        return None
+    gauge = decide_panel.price_gauge(
+        build_price_dashboard.load_merged_history(asin, price_watch_dir, price_history_dir),
+        _buy_entry_price(entry), _price_checked_on("amazon", entry))
+    if gauge is None:
+        return None
+    offer = data["buy_offer"]
+    primary = offer.get("primary") or {}
+    # 最安が Amazon でないとき (ボタンの行き先もその店) は、店と値段を目盛りの中で言う
+    gauge["cheapest"] = primary if primary.get("kind") == "cheapest" and primary.get("site") != "amazon" else None
+    gauge["shops"] = [{"rakuten": "楽天", "yahoo": "Yahoo!"}[o["site"]] for o in offer.get("others") or []
+                      if o["site"] in ("rakuten", "yahoo")]
+    return gauge
+
+
 def _enforce_amazon_image(
     data: dict[str, Any],
     raw_index: dict[str, dict[str, Any]],
@@ -4684,26 +4695,9 @@ def _fill_jsonld(data: dict[str, Any]) -> None:
             "name": raw_brand
         }
 
-    # 1. 評価データ (AggregateRating) の注入。おもちゃロボの独自スコア (ivs_score) を使う
-    # (旧 enrichment の review_summary は書き手が無くなり 0 本だったので外した。navi-brain#165 T17)
-    avg_rating = product_data.get("ivs_score")
-    if avg_rating is None:
-        avg_rating = 4.0
-
-    # Googleの構造化データガイドライン違反（虚偽評価ペナルティ）を回避するため、
-    # 独自スコア評価として reviewCount: "1" に固定し、descriptionを付与する。
-    review_count = "1"
-        
-    if no_score_items.is_no_score(product_data.get("asin")):
-        # navi-brain#291: 紙の絵本・おもちゃではない品には点を付けていないので、評価も出さない
-        product_ld.pop("aggregateRating", None)
-    else:
-        product_ld["aggregateRating"] = {
-            "@type": "AggregateRating",
-            "ratingValue": str(avg_rating),
-            "reviewCount": str(review_count),
-            "description": "おもちゃロボによる知育スコア評価",
-        }
+    # 1. 評価 (AggregateRating) はここでは入れない。ページの点が決まった後に _frontmatter_meta が
+    # _set_aggregate_rating で入れる。記事 JSON に書かれた値は使わない (navi-brain#292)
+    product_ld.pop("aggregateRating", None)
 
     # 2. 価格帯 (AggregateOffer) の更新
     prices = product_data.get("prices")
@@ -5110,10 +5104,10 @@ def _frontmatter_meta(
         meta["magnet_blocks"] = magnet_kind.key
 
     # #1124: Jules 側の ivs_score / ivs_detail 生成は廃止。スコアは
-    # brand_tier(25) + safety(10) + age(10) + edu(15) + media(15) + market(10) + price(15)
-    # を score_calculator で算出する一本化された source-of-truth に揃える。
+    # score_calculator で算出する一本化された source-of-truth に揃える (navi-brain#293 案3)。
     is_book = toy_type.is_trial_book(asin)
     no_score = no_score_items.is_no_score(asin)
+    sr = None if no_score else _page_score(data, score_result)
     if not no_score and (marks := safety_words.mark_names(data)):
         meta["safety_marks"] = marks
     if is_book:
@@ -5130,12 +5124,7 @@ def _frontmatter_meta(
         reason = card_reason(data)
         if reason is not None:
             meta["card_reason"] = reason
-    elif raw_brand:
-        # #1107: 同記事の ScoreResult が事前計算済 (main loop が enrichment 後に算出) なら
-        # それを再利用し、calculate_score の重複呼出を避ける。
-        sr = score_result if score_result is not None else calculate_score(
-            data, nb, asin=product.get("asin")
-        )
+    elif sr is not None:
         meta["ivs_score"] = sr.ivs_score
         meta["ivs_score_100"] = sr.total_100
         reason = card_reason(data, sr.total_100)
@@ -5152,6 +5141,7 @@ def _frontmatter_meta(
     # `<` / `>` / `&` は HTML escape して </script> 衝突を防ぐ
     # (Go encoding/json のデフォルト挙動と同等)。
     meta_jsonld: dict[str, Any] = {}
+    product_ld = _set_aggregate_rating(data, sr)
     if data.get("jsonld"):
         for k, v in data["jsonld"].items():
             if isinstance(v, (dict, list)):
@@ -5178,26 +5168,19 @@ def _frontmatter_meta(
         # Issue #1301 B5: 個別 Review JSON-LD。Product.aggregateRating とは別に
         # おもちゃロボの独自レビュー 1 件を Review として emit。
         # 点を付けない品には出さない (reviewRating が要るため。navi-brain#291)
-        review_body = "" if no_score else _extract_review_body(data)
+        review_body = _extract_review_body(data) if sr is not None else ""
         if review_body:
-            avg_for_review: Any = 4.0
-            if product.get("ivs_score") is not None:
-                avg_for_review = product["ivs_score"]
-            # _fill_jsonld が既に Product schema に aggregateRating/offers を
-            # 注入済み。itemReviewed の Product にも同じものを再掲して
+            # Product に入れた aggregateRating/offers を itemReviewed の Product にも再掲して
             # GSC「offers/review/aggregateRating が必要」エラーを防ぐ。
-            _prod_ld = (data.get("jsonld") or {}).get("product") or {}
             review_ld = _build_review_jsonld(
                 product=product,
                 title=title,
                 date=str(data.get("date") or lastmod),
-                avg_rating=avg_for_review,
+                ivs_score=sr.ivs_score,
                 review_body=review_body,
                 asin=str(asin),
-                aggregate_rating=_prod_ld.get("aggregateRating")
-                if isinstance(_prod_ld, dict)
-                else None,
-                offers=_prod_ld.get("offers") if isinstance(_prod_ld, dict) else None,
+                aggregate_rating=product_ld.get("aggregateRating"),
+                offers=product_ld.get("offers"),
             )
             if review_ld:
                 s = json.dumps(review_ld, ensure_ascii=False)
@@ -5280,6 +5263,9 @@ def main() -> None:
                              "--src / --dst が本番 (data/articles → hugo/content/posts) のときだけ "
                              "hugo/data/page_scores.json に書く (試しのビルドが本物を書き換えないように)")
     args = parser.parse_args()
+    # navi-brain#293: 作り手の台帳が崩れていたら、ここで止める。記事ごとの計算まで進むと例外が
+    # 1 本ずつ握りつぶされ、古い点のままのページや抜けたページが黙って公開される
+    maker_evidence.load()
     page_scores_out: pathlib.Path | None = (
         pathlib.Path(args.page_scores_out) if args.page_scores_out
         else (page_scores.DEFAULT_PATH if page_scores.is_production_build(args.src, args.dst) else None)
@@ -5355,6 +5341,8 @@ def main() -> None:
 
     article_index = _build_article_index(src_path, per_asin_root, price_watch_index,
                                          prepare_prices=prepare_prices)
+    # navi-brain#293: レーダーの点線 (同じ種類のふつう) は、手で書かずに毎回全記事から出す
+    usual_scores = decide_panel.usual_by_kind(a["score_parts"] for a in article_index.values() if a.get("score_parts"))
     site_base_path = _site_base_path(pathlib.Path(args.hugo_config))
     git_history = _load_git_history(src_path)
     query_intent_map = _load_query_intent_map(pathlib.Path(args.query_intent))
@@ -5440,9 +5428,6 @@ def main() -> None:
     # records which path each media source took (primary / fallback_used / missing)
     # for drill-down beyond the aggregate summary.
     by_asin: dict[str, dict[str, Any]] = {}
-    # score_calculator の missing/empty counter は build_post 経由の calculate_score
-    # 呼出で蓄積されるため、明示的にリセットしてから loop を回す。
-    reset_media_exposure_metrics()
 
     # #7954: 記事型 (stock/legacy) + 公式手順の有無 + redated をページ単位で
     # 記録する追記型ログ。--format-log 指定時のみ準備する (通常ビルドへの
@@ -5686,7 +5671,7 @@ def main() -> None:
             # レビュー CTA URL の付与のみ。
             if fresh_sr is not None or data["no_score"]:
                 if fresh_sr is not None:
-                    data["score"] = _build_score_context(fresh_sr)
+                    data["score"] = {"total_100": fresh_sr.total_100}
                 if isinstance(product_obj, dict):
                     asin_for_review = product_obj.get("asin")
                     # 取り扱い終了 (snapshot status=gone) の dp ページは 404 なので
@@ -5844,6 +5829,11 @@ def main() -> None:
             data["age_override_source"] = override_age_source(data)
             # 確認済みの年齢が無いときの冒頭の年齢。商品カードと同じ下限にそろえる
             data["persona_age_text"] = _persona_age_text(data)
+            # navi-brain#293 案3: 冒頭の箱の図 (買い時・点のもと・わが家に合う？・絵本の帯)
+            data["panel"] = decide_panel.build(
+                data, fresh_sr, asin=page_asin or "", age_months=_resolve_age_min_months(data),
+                usual=usual_scores, book_guide=data.get("book_guide"), repo_root=raw_root.parent.parent)
+            data["panel"]["gauge"] = _price_gauge(data, page_asin, price_watch_history_root.parent, price_history_root)
             # #165 T16: 書き直しで消えた旧 slug の転送 (rewrite_ledger の old_slug すべてと台帳の slug)
             old_aliases = rewrite_identity.old_slug_aliases(page_asin, slug, rewrite_old_slugs, rewrite_ident)
             if old_aliases:
@@ -5926,9 +5916,6 @@ def main() -> None:
             "news": stats["news"],
             "books": stats["books"],
             "omcha": stats["omcha"],
-            # #677: score_calculator が記録した missing (file 不在) と empty
-            # (file 有り API 0 hit) を分離して可視化。
-            "media_exposure_metrics": get_media_exposure_metrics().as_dict(),
             # #3332 N3 消費側: internal_link_suggestions の注入/drop 集計。
             "internal_links": {
                 "injected": internal_links_injected_total,
@@ -5960,8 +5947,6 @@ def main() -> None:
         def _cov_pct(primary: int, fallback: int, total: int) -> str:
             return f"{(primary + fallback) / total * 100:.1f}%" if total > 0 else "0.0%"
 
-        me = get_media_exposure_metrics().as_dict()
-        me_total = me["total"] or rendered
         summary_md = f"""
 ## Build Manifest ({rendered} articles)
 
@@ -5971,16 +5956,6 @@ def main() -> None:
 | **News** | {_pct(stats['news']['primary'], rendered)} | {_pct(stats['news']['fallback'], rendered)} | {_pct(stats['news']['missing'], rendered)} | {_cov_pct(stats['news']['primary'], stats['news']['fallback'], rendered)} |
 | **Books** | {_pct(stats['books']['primary'], rendered)} | {_pct(stats['books']['fallback'], rendered)} | {_pct(stats['books']['missing'], rendered)} | {_cov_pct(stats['books']['primary'], stats['books']['fallback'], rendered)} |
 | **omcha** | {_pct(stats['omcha']['primary'], rendered)} | {_pct(stats['omcha']['fallback'], rendered)} | {_pct(stats['omcha']['missing'], rendered)} | {_cov_pct(stats['omcha']['primary'], stats['omcha']['fallback'], rendered)} |
-
-### Score calculator media-exposure ({me_total} ASIN)
-
-`missing` = per-ASIN cache file 不在 (fetch サイクル未到達) / `empty` = file 有り API 0 hit。Issue #677。
-
-| Source | missing | empty |
-| :--- | :---: | :---: |
-| YouTube | {_pct(me['yt_missing'], me_total)} | {_pct(me['yt_empty'], me_total)} |
-| News | {_pct(me['news_missing'], me_total)} | {_pct(me['news_empty'], me_total)} |
-| omcha | {_pct(me['omcha_missing'], me_total)} | {_pct(me['omcha_empty'], me_total)} |
 """
         try:
             with open(summary_env, "a", encoding="utf-8") as sf:

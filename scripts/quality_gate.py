@@ -943,7 +943,7 @@ def check_score_claim_consistency(data: dict) -> CheckResult:
     first = hits[0]
     # quality_census.normalize_reason は ";" より前を集計キーにするので、可変部は後ろへ
     head = f"点数と食い違う言い切り {kinds}"
-    tail = (f"; 総合 {view.total_100} / 安全性 {view.safety}: "
+    tail = (f"; 総合 {view.total_100} / 作り手の確かさ {view.maker}: "
             f"{first.section}「{first.phrase}」 ほか {len(hits) - 1} 件")
     if notes:
         tail += f" ({'; '.join(notes)})"

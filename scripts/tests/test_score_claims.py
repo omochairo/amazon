@@ -18,12 +18,12 @@ import quality_gate  # noqa: E402
 import score_claims as sc  # noqa: E402
 from score_calculator import calculate  # noqa: E402
 
-LOW_SAFE = sc.ScoreView(total_100=70, axes={"safety": 2.0, "education": 3.0,
-                                             "longevity": 3.0, "cost_performance": 3.0})
-LOW_TOTAL = sc.ScoreView(total_100=58, axes={"safety": 4.7, "education": 3.0,
-                                              "longevity": 3.0, "cost_performance": 3.0})
-HIGH = sc.ScoreView(total_100=85, axes={"safety": 4.7, "education": 4.0,
-                                         "longevity": 4.0, "cost_performance": 4.0})
+LOW_SAFE = sc.ScoreView(total_100=70, axes={"maker": 1, "learn": 3,
+                                             "longevity": 3, "variety": 3})
+LOW_TOTAL = sc.ScoreView(total_100=58, axes={"maker": 4, "learn": 3,
+                                              "longevity": 3, "variety": 3})
+HIGH = sc.ScoreView(total_100=85, axes={"maker": 4, "learn": 4,
+                                         "longevity": 5, "variety": 4})
 
 
 def _art(**narrative):
@@ -66,8 +66,8 @@ class SafetyClaimTest(unittest.TestCase):
 
     def test_threshold_boundary(self):
         text = "安全性の高さも魅力です。"
-        at = sc.ScoreView(total_100=80, axes={"safety": 2.6})
-        above = sc.ScoreView(total_100=80, axes={"safety": 2.7})
+        at = sc.ScoreView(total_100=80, axes={"maker": 2})
+        above = sc.ScoreView(total_100=80, axes={"maker": 4})
         self.assertTrue(sc.find_claims(_art(lead=text), at))
         self.assertEqual(sc.find_claims(_art(lead=text), above), [])
 
@@ -80,8 +80,8 @@ class RecommendClaimTest(unittest.TestCase):
         art = _art(closing=["総合的に、保護者の方には自信を持って推せる一品です。"])
         self.assertEqual([h.kind for h in sc.find_claims(art, LOW_TOTAL)], ["recommend_claim"])
         self.assertEqual(sc.find_claims(art, HIGH), [])
-        at = sc.ScoreView(total_100=60, axes={"safety": 4.0})
-        above = sc.ScoreView(total_100=61, axes={"safety": 4.0})
+        at = sc.ScoreView(total_100=58, axes={"maker": 4})
+        above = sc.ScoreView(total_100=59, axes={"maker": 4})
         self.assertTrue(sc.find_claims(art, at))
         self.assertEqual(sc.find_claims(art, above), [])
 
@@ -209,7 +209,7 @@ class ComputeViewTest(unittest.TestCase):
         sr = calculate(art, brand_normalizer.normalize("レゴ(LEGO)"), asin="B0TESTCLM1")
         view = sc.compute_view(art)
         self.assertEqual(view.total_100, sr.total_100)
-        self.assertEqual(view.safety, sc.view_from_result(sr).safety)
+        self.assertEqual(view.maker, sc.view_from_result(sr).maker)
 
     def test_no_brand_no_score(self):
         self.assertIsNone(sc.compute_view({"product": {"asin": "B0TESTCLM1"}}))
@@ -301,7 +301,7 @@ class AuditTest(unittest.TestCase):
                     ensure_ascii=False), encoding="utf-8")
             (src / "2026-11-01-B0TESTAUD1.seo.json").write_text("{}", encoding="utf-8")
             with mock.patch.object(sc, "compute_view",
-                                   return_value=sc.ScoreView(58, {"safety": 2.0})):
+                                   return_value=sc.ScoreView(58, {"maker": 1})):
                 res = audit_score_claims.audit(src)
         t = res["totals"]
         self.assertEqual(t["articles"], 2)
@@ -325,17 +325,17 @@ class OutsideSafetyClaimTest(unittest.TestCase):
     }
 
     def test_counts_only_own_assertions_outside_body(self):
-        low = sc.ScoreView(total_100=80, axes={"safety": 2.0})
+        low = sc.ScoreView(total_100=80, axes={"maker": 1})
         hits = sc.find_outside_safety_claims(self.ART, low)
         self.assertEqual([h.section for h in hits], ["meta_description", "faq.answer", "claims.claim"])
 
     def test_high_safety_or_no_score_is_empty(self):
         self.assertEqual(sc.find_outside_safety_claims(
-            self.ART, sc.ScoreView(total_100=80, axes={"safety": 4.0})), [])
+            self.ART, sc.ScoreView(total_100=80, axes={"maker": 4})), [])
         self.assertEqual(sc.find_outside_safety_claims(self.ART, None), [])
 
     def test_gate_warns_without_failing(self):
-        low = sc.ScoreView(total_100=80, axes={"safety": 2.0})
+        low = sc.ScoreView(total_100=80, axes={"maker": 1})
         with mock.patch.object(quality_gate.score_claims, "compute_view", return_value=low):
             r = quality_gate.check_safety_claim_outside_body(self.ART)
         self.assertTrue(r.passed and r.warn and not r.scored)

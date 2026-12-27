@@ -145,7 +145,7 @@ async function answerChild3y(ui) {
   await ui.pick("3歳");
   await ui.pick("つくる・組み立てる");
   await ui.pick("〜3,000円");
-  await ui.pick("安全・安心");
+  await ui.pick("作り手の安心");
 }
 
 test("わが子: 6 問 (持っているものは任意) で結果が出て、理由・チップ・保存・URL が揃う", async () => {
@@ -255,7 +255,7 @@ test("出産祝い: 年齢を聞かずに 4 問で終わる", async () => {
   assert.equal(ui.$("dx-q-title").textContent, "どんなものを贈りたい？");
   await ui.pick("おまかせ");
   await ui.pick("〜3,000円");
-  await ui.pick("安全・安心");
+  await ui.pick("作り手の安心");
   await tick(20);
   assert.equal(ui.$("dx-result").hidden, false);
   assert.equal(ui.$("dx-persona-title").textContent, "はじめてのおもちゃ");
@@ -561,7 +561,7 @@ async function answerChildVehicle3y(ui) {
   await ui.pick("3歳");
   await ui.pick("のりもの・うごくもの");
   await ui.pick("〜3,000円");
-  await ui.pick("安全・安心");
+  await ui.pick("作り手の安心");
   ui.$("dx-multi-next").click();
   await tick(20);
 }
@@ -691,7 +691,7 @@ test("F17: 出産祝いは「選ぶポイント」を出し、相性とタイプ
   await ui.pick("出産祝いに");
   await ui.pick("おまかせ");
   await ui.pick("〜3,000円");
-  await ui.pick("安全・安心");
+  await ui.pick("作り手の安心");
   await tick(20);
   assert.equal(ui.$("dx-result").hidden, false);
   assert.equal(ui.$("dx-persona-title").textContent, "はじめてのおもちゃ");
@@ -734,7 +734,7 @@ test("GA4 (navi-brain#169 対策 4): 共有リンクから「だれに」を選�
   await ui.pick("3歳");
   await ui.pick("つくる・組み立てる");
   await ui.pick("〜3,000円");
-  await ui.pick("安全・安心");
+  await ui.pick("作り手の安心");
   ui.$("dx-multi-next").click();
   await tick(20);
   const names = events.map((e) => e.n);
@@ -768,7 +768,7 @@ test("LINEに保存: 出産祝いは年齢を持たず、タイプは「はじ�
   await ui.pick("出産祝いに");
   await ui.pick("おまかせ");
   await ui.pick("〜10,000円");
-  await ui.pick("安全・安心");
+  await ui.pick("作り手の安心");
   await tick(20);
   assert.equal(saveText(ui), "診断の結果を保存します\nおもちゃ診断：👶 はじめてのおもちゃ\n#omcha-navi-birth?w=birth&i=any&b=10000&p=safety");
 });

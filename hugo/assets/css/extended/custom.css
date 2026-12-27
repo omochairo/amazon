@@ -1034,11 +1034,7 @@ body.lightbox-lock { overflow: hidden; }
   .post-content .hero-score,
   .post-content .price-cta-grid,
   .post-content .price-card,
-  .post-content .hero-total-bar-fill,
-  .post-content .score-recap-card,
   .post-content .amazon-badge,
-  .post-content .hero-radar,
-  .post-content .radar-shape,
   .post-content .best-deal {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
@@ -1065,7 +1061,6 @@ body.lightbox-lock { overflow: hidden; }
   /* 改ページでカード・見出しが割れないように */
   .post-content .price-card,
   .post-content .hero-score,
-  .post-content .score-recap-card,
   .post-content .persona-fit,
   .post-content .best-deal,
   .post-content figure.product-hero-image {
@@ -2291,85 +2286,6 @@ html[data-theme="dark"] .post-content .price-cta-grid .price-search-fallback a:h
   color: #7c2d12;
   line-height: 1.5;
 }
-.post-content .hero-score .hero-total-bar {
-  margin: 10px 0 16px;
-}
-.post-content .hero-score .hero-total-bar-track {
-  background: #fff;
-  border: 1px solid #fde68a;
-  border-radius: 10px;
-  height: 26px;
-  overflow: hidden;
-  display: block;
-  position: relative;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
-}
-.post-content .hero-score .hero-total-bar-fill {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0 10px;
-  height: 100%;
-  width: var(--bar-w, 0%);
-  background: linear-gradient(90deg, #fbbf24 0%, #f97316 70%, #ea580c 100%);
-  border-radius: 9px;
-  transform-origin: left center;
-  animation: heroTotalBarGrow 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.post-content .hero-score .hero-total-bar-value {
-  color: #fff;
-  font-weight: 800;
-  font-size: 0.92rem;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
-  white-space: nowrap;
-}
-.post-content .hero-score .hero-total-bar-caption {
-  margin: 8px 2px 0;
-  font-size: 0.82rem;
-  line-height: 1.55;
-  color: #7c2d12;
-}
-.post-content .hero-score .hero-radar {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin: 4px 0 12px;
-}
-.post-content .hero-score .hero-radar svg {
-  width: 100%;
-  max-width: 420px;
-  height: auto;
-}
-.post-content .hero-score .hero-radar .radar-grid polygon {
-  fill: none;
-  stroke: #fcd34d;
-  stroke-width: 1;
-  opacity: 0.5;
-}
-.post-content .hero-score .hero-radar .radar-axes line {
-  stroke: #fcd34d;
-  stroke-width: 1;
-  opacity: 0.7;
-}
-.post-content .hero-score .hero-radar .radar-shape {
-  fill: rgba(249, 115, 22, 0.35);
-  stroke: #f97316;
-  stroke-width: 2;
-  transform-origin: 120px 120px;
-  animation: heroRadarDraw 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.post-content .hero-score .hero-radar .radar-labels text {
-  fill: #7c2d12;
-  font-weight: 700;
-}
-@keyframes heroTotalBarGrow {
-  from { width: 0; }
-  to { width: var(--bar-w, 0%); }
-}
-@keyframes heroRadarDraw {
-  from { transform: scale(0.2); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
-}
 .post-content .hero-score .hero-pros-cons {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -2412,100 +2328,6 @@ html[data-theme="dark"] .post-content .price-cta-grid .price-search-fallback a:h
 }
 
 /* ========== β v5.0 score rationale & review signals ========== */
-.post-content .score-recap {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-  margin: 16px 0 6px;
-}
-.post-content .score-recap-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  background: #fffdf5;
-  border: 1px solid #fde68a;
-  border-radius: 10px;
-  padding: 10px 8px;
-  text-align: center;
-}
-.post-content .score-recap-axis {
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: #92400e;
-  letter-spacing: 0.02em;
-}
-.post-content .score-recap-value {
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: #b45309;
-  line-height: 1;
-}
-.post-content .score-recap-value small {
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: #92400e;
-  margin-left: 1px;
-}
-.post-content .score-recap-bar {
-  width: 100%;
-  height: 6px;
-  margin-top: 2px;
-  background: #fef3c7;
-  border-radius: 999px;
-  overflow: hidden;
-}
-.post-content .score-recap-bar-fill {
-  display: block;
-  height: 100%;
-  width: var(--axis-w, 0%);
-  border-radius: 999px;
-  background: linear-gradient(90deg, #fbbf24, #f59e0b);
-}
-.post-content .score-recap.scroll-reveal .score-recap-bar-fill {
-  width: 0;
-}
-.post-content .score-recap.scroll-reveal.is-revealed .score-recap-bar-fill {
-  width: var(--axis-w, 0%);
-  transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.post-content .score-recap-note {
-  font-size: 0.85rem;
-  color: #6b7280;
-  margin: 4px 0 14px;
-}
-.post-content .score-rationale-intro {
-  margin: 14px 0 6px;
-  font-size: 0.95rem;
-  color: #1f2937;
-}
-.post-content .score-rationale-list {
-  margin: 14px 0;
-  padding-left: 20px;
-  font-size: 0.95rem;
-  line-height: 1.7;
-}
-.post-content .score-rationale-list .score-delta {
-  color: #92400e;
-  font-weight: 600;
-}
-.post-content details.score-axes-doc {
-  margin: 16px 0;
-  background: #fffdf5;
-  border: 1px solid #fde68a;
-  border-radius: 8px;
-  padding: 8px 14px;
-}
-.post-content details.score-axes-doc summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: #92400e;
-}
-.post-content details.score-axes-doc .score-axes-note {
-  font-size: 0.85rem;
-  color: #666;
-  margin: 8px 0 0;
-}
 
 /* #1369 スコア根拠 inline 展開: 算出ロジック導線 + フィードバック widget
    (score_explain.js が .score-breakdown-doc 直後に注入) */
@@ -2639,34 +2461,6 @@ html[data-theme="dark"] .post-content .hero-score .hero-total-value small {
 html[data-theme="dark"] .post-content .hero-score .hero-verdict {
   color: #fef3c7;
 }
-[data-theme="dark"] .post-content .hero-score .hero-total-bar-track,
-html[data-theme="dark"] .post-content .hero-score .hero-total-bar-track {
-  background: #1f1209;
-  border-color: #78350f;
-}
-[data-theme="dark"] .post-content .hero-score .hero-total-bar-caption,
-html[data-theme="dark"] .post-content .hero-score .hero-total-bar-caption {
-  color: #fef3c7;
-}
-[data-theme="dark"] .post-content .hero-score .hero-radar .radar-grid polygon,
-html[data-theme="dark"] .post-content .hero-score .hero-radar .radar-grid polygon {
-  stroke: #b45309;
-  opacity: 0.45;
-}
-[data-theme="dark"] .post-content .hero-score .hero-radar .radar-axes line,
-html[data-theme="dark"] .post-content .hero-score .hero-radar .radar-axes line {
-  stroke: #b45309;
-  opacity: 0.6;
-}
-[data-theme="dark"] .post-content .hero-score .hero-radar .radar-shape,
-html[data-theme="dark"] .post-content .hero-score .hero-radar .radar-shape {
-  fill: rgba(251, 146, 60, 0.45);
-  stroke: #fb923c;
-}
-[data-theme="dark"] .post-content .hero-score .hero-radar .radar-labels text,
-html[data-theme="dark"] .post-content .hero-score .hero-radar .radar-labels text {
-  fill: #fef3c7;
-}
 [data-theme="dark"] .post-content .hero-score .hero-pros,
 [data-theme="dark"] .post-content .hero-score .hero-cons,
 html[data-theme="dark"] .post-content .hero-score .hero-pros,
@@ -2690,53 +2484,6 @@ html[data-theme="dark"] .post-content .hero-score .hero-meta {
 [data-theme="dark"] .post-content .hero-score .hero-meta-row strong,
 html[data-theme="dark"] .post-content .hero-score .hero-meta-row strong {
   color: #fdba74;
-}
-[data-theme="dark"] .post-content .score-rationale-list .score-delta,
-html[data-theme="dark"] .post-content .score-rationale-list .score-delta {
-  color: #fdba74;
-}
-[data-theme="dark"] .post-content .score-recap-card,
-html[data-theme="dark"] .post-content .score-recap-card {
-  background: #1f1209;
-  border-color: #78350f;
-}
-[data-theme="dark"] .post-content .score-recap-axis,
-html[data-theme="dark"] .post-content .score-recap-axis {
-  color: #fde68a;
-}
-[data-theme="dark"] .post-content .score-recap-value,
-html[data-theme="dark"] .post-content .score-recap-value {
-  color: #fdba74;
-}
-[data-theme="dark"] .post-content .score-recap-value small,
-html[data-theme="dark"] .post-content .score-recap-value small {
-  color: #fde68a;
-}
-[data-theme="dark"] .post-content .score-recap-bar,
-html[data-theme="dark"] .post-content .score-recap-bar {
-  background: #3b2a16;
-}
-[data-theme="dark"] .post-content .score-recap-note,
-html[data-theme="dark"] .post-content .score-recap-note {
-  color: #d6d3d1;
-}
-[data-theme="dark"] .post-content .score-rationale-intro,
-html[data-theme="dark"] .post-content .score-rationale-intro {
-  color: #fef3c7;
-}
-[data-theme="dark"] .post-content details.score-axes-doc,
-html[data-theme="dark"] .post-content details.score-axes-doc {
-  background: #1f1209;
-  border-color: #78350f;
-  color: #fef3c7;
-}
-[data-theme="dark"] .post-content details.score-axes-doc summary,
-html[data-theme="dark"] .post-content details.score-axes-doc summary {
-  color: #fde68a;
-}
-[data-theme="dark"] .post-content details.score-axes-doc .score-axes-note,
-html[data-theme="dark"] .post-content details.score-axes-doc .score-axes-note {
-  color: #d6d3d1;
 }
 /* #1369 score_explain dark variants */
 [data-theme="dark"] .post-content .score-explain-link,
@@ -3009,15 +2756,6 @@ html[data-theme="dark"] .post-content .article-fb-thanks {
   .post-content .competitor-grid .competitor-card a[href][style*="background"]::after {
     animation: none;
     background: none;
-  }
-  .post-content .score-recap.scroll-reveal.is-revealed .score-recap-bar-fill,
-  .post-content .score-recap.scroll-reveal .score-recap-bar-fill {
-    transition: none;
-    width: var(--axis-w, 0%);
-  }
-  .post-content .hero-score .hero-total-bar-fill,
-  .post-content .hero-score .hero-radar .radar-shape {
-    animation: none;
   }
 }
 
@@ -5517,10 +5255,10 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
   border-radius: 3px;
   background: linear-gradient(90deg, #fbbf24 0%, #f59e0b 100%);
 }
-.score-minichart-row[data-axis="education"] .score-minichart-bar-fill { background: linear-gradient(90deg, #60a5fa, #2563eb); }
+.score-minichart-row[data-axis="learn"]     .score-minichart-bar-fill { background: linear-gradient(90deg, #60a5fa, #2563eb); }
 .score-minichart-row[data-axis="longevity"] .score-minichart-bar-fill { background: linear-gradient(90deg, #c084fc, #7c3aed); }
-.score-minichart-row[data-axis="cost"]      .score-minichart-bar-fill { background: linear-gradient(90deg, #34d399, #059669); }
-.score-minichart-row[data-axis="safety"]    .score-minichart-bar-fill { background: linear-gradient(90deg, #fbbf24, #d97706); }
+.score-minichart-row[data-axis="variety"]   .score-minichart-bar-fill { background: linear-gradient(90deg, #34d399, #059669); }
+.score-minichart-row[data-axis="maker"]     .score-minichart-bar-fill { background: linear-gradient(90deg, #fbbf24, #d97706); }
 .score-minichart-value { font-variant-numeric: tabular-nums; text-align: right; color: #1f2937; font-weight: 600; }
 
 /* feature-item (/cospa/ /deals/) は横幅が広いので 4 軸を 1 行にしない、
@@ -8387,7 +8125,6 @@ a.sale-notice-main::after {
 
 /* 🌟 内訳の節へ移した棒グラフとレーダー */
 .post-content .hero-score.score-visual { margin: 0 0 16px; }
-.post-content .hero-score.score-visual .hero-total-bar { margin-top: 0; }
 
 /* 購入ボタンの箱 */
 .post-content .buy-box {
@@ -9219,3 +8956,87 @@ a.sale-notice-main::after {
 .post-content .safety-words > strong { display: block; }
 .post-content .safety-words-mark { display: block; }
 [data-theme="dark"] .post-content .safety-words { background: #1f2937; border-color: #374151; }
+
+/* ========== navi-brain#293: 冒頭の箱の図 (.dp-*)。中身は scripts/decide_panel.py ==========
+   買い時の目盛り・点のもと・わが家に合う？・絵本の帯と、下の「知育スコアの内訳」の足し算の帯 */
+.post-content .decide-box, .post-content .dp-sum {
+  --dp-panel: #fff; --dp-ink: #1f2937; --dp-sub: #6b7280; --dp-ac: #ea580c; --dp-ac2: #fb923c;
+  --dp-grid: #e7d9bd; --dp-off: #e5e7eb; --dp-tile: #fff7ed; --dp-line: #fde68a;
+}
+[data-theme="dark"] .post-content .decide-box, [data-theme="dark"] .post-content .dp-sum {
+  --dp-panel: #1f1709; --dp-ink: #f3ead9; --dp-sub: #c9bfae; --dp-ac: #fb923c; --dp-ac2: #f97316;
+  --dp-grid: #5c4522; --dp-off: #4b4334; --dp-tile: #33260f; --dp-line: #7c3f12;
+}
+.post-content .dp-gauge { margin: 0; color: var(--dp-ink); }
+.post-content .dp-gauge-head { display: flex; gap: 8px; align-items: center; font-size: 0.86rem; line-height: 1.5; }
+.post-content .dp-gauge-text { word-break: auto-phrase; }
+.post-content .dp-gauge-text small { color: var(--dp-sub); font-size: 0.74rem; }
+.post-content .dp-nb { white-space: nowrap; }
+.post-content .dp-pill { flex: none; border-radius: 99px; padding: 2px 11px; color: #fff; background: #6b7280; font-size: 0.84rem; white-space: nowrap; }
+.post-content .dp-gauge--low .dp-pill { background: #15803d; }
+.post-content .dp-gauge--high .dp-pill { background: #b45309; }
+.post-content .dp-scale { position: relative; display: flex; gap: 2px; height: 9px; margin-top: 10px; }
+.post-content .dp-scale i { border-radius: 4px; width: 42%; background: #86c79a; }
+.post-content .dp-scale i:nth-of-type(2) { width: 16%; background: #c4bfb4; }
+.post-content .dp-scale i:nth-of-type(3) { background: #e9b872; }
+.post-content .dp-scale em { position: absolute; top: -4px; width: 17px; height: 17px; margin-left: -8px; border-radius: 50%; background: var(--dp-panel); border: 4px solid var(--dp-ink); }
+.post-content .dp-scale-marks, .post-content .dp-marks { display: flex; justify-content: space-between; font-size: 0.72rem; line-height: 1.4; color: var(--dp-sub); margin-top: 5px; }
+
+.post-content .dp-panels { display: grid; gap: 10px; margin-top: 12px; color: var(--dp-ink); }
+.post-content .dp-panel { background: var(--dp-panel); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.post-content .dp-panel .dp-title { margin: 0; font-weight: 700; font-size: 0.86rem; line-height: 1.5; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.post-content .dp-title small { font-weight: 400; color: var(--dp-sub); font-size: 0.74rem; }
+.post-content .dp-two { display: flex; gap: 8px; align-items: center; }
+.post-content .dp-radar { flex: none; }
+.post-content .dp-radar .g { fill: none; stroke: var(--dp-grid); stroke-width: 1; }
+.post-content .dp-radar .s { fill: var(--dp-ac2); fill-opacity: 0.38; stroke: var(--dp-ac); stroke-width: 2.2; }
+.post-content .dp-radar .n { fill: none; stroke: var(--dp-sub); stroke-width: 1.4; stroke-dasharray: 4 3; }
+.post-content .dp-radar .d { fill: var(--dp-ac); }
+.post-content .dp-radar .z { fill: var(--dp-panel); stroke: var(--dp-ac); stroke-width: 1.5; }
+.post-content .dp-rows { flex: 1; min-width: 0; }
+.post-content .dp-row { display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: center; column-gap: 6px; margin: 4px 0; }
+.post-content .dp-label { font-size: 0.78rem; font-weight: 700; white-space: nowrap; letter-spacing: -0.03em; }
+.post-content .dp-why { word-break: auto-phrase; grid-column: 1 / 3; font-size: 0.74rem; line-height: 1.35; color: var(--dp-sub); }
+.post-content .dp-none { justify-self: end; font-size: 0.7rem; line-height: 1.5; color: var(--dp-sub); border: 1px dashed var(--dp-sub); border-radius: 99px; padding: 0 7px; }
+.post-content .dp-dots { display: inline-flex; gap: 2px; justify-self: end; }
+.post-content .dp-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--dp-off); }
+.post-content .dp-dots i.on { background: var(--dp-ac); }
+.post-content .dp-note { margin: 8px 0 0; font-size: 0.78rem; line-height: 1.55; color: var(--dp-sub); }
+
+.post-content .dp-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 7px; }
+.post-content .dp-tile { display: flex; gap: 8px; align-items: center; background: var(--dp-tile); border-radius: 8px; padding: 6px 9px; line-height: 1.3; min-width: 0; }
+.post-content .dp-tile-icon { font-size: 1.35rem; line-height: 1; }
+.post-content .dp-tile small { display: block; font-size: 0.7rem; color: var(--dp-sub); }
+.post-content .dp-tile b { font-size: 0.84rem; }
+
+.post-content .dp-band { display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: baseline; margin: 9px 0 0; }
+.post-content .dp-band b { font-size: 0.84rem; }
+.post-content .dp-track { grid-column: 1 / 3; position: relative; height: 10px; border-radius: 5px; background: var(--dp-off); margin-top: 4px; }
+.post-content .dp-track i { position: absolute; top: 0; height: 10px; border-radius: 5px; background: var(--dp-ac); }
+.post-content .dp-track em { position: absolute; top: -3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--dp-ac); border: 3px solid var(--dp-panel); box-shadow: 0 0 0 1px var(--dp-ac); }
+.post-content .dp-marks { grid-column: 1 / 3; }
+
+.post-content .dp-sum { background: var(--dp-tile); border: 1px solid var(--dp-line); border-radius: 14px; padding: 14px 16px; margin: 0 0 18px; color: var(--dp-ink); }
+.post-content .dp-sum-bar { display: flex; height: 30px; gap: 2px; border-radius: 8px; overflow: hidden; }
+.post-content .dp-sum-bar i { flex: 1 1 0; min-width: 0; font-style: normal; font-size: 0.8rem; font-weight: 700; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.post-content .dp-sum-bar .b { background: var(--dp-ac); color: #fff; }
+.post-content .dp-sum-bar .p { background: var(--dp-ac2); }
+.post-content .dp-sum-bar .r { background: var(--dp-off); }
+[data-theme="dark"] .post-content .dp-sum-bar .b { background: #c2410c; }
+.post-content .dp-sum-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 3px; }
+.post-content .dp-sum-list li { word-break: auto-phrase; display: flex; gap: 10px; margin: 0; font-size: 0.86rem; line-height: 1.5; }
+.post-content .dp-sum-list b { flex: none; min-width: 3.4em; text-align: right; color: var(--dp-ac); }
+
+@media screen and (min-width: 700px) {
+  .post-content .dp-panels { grid-template-columns: 1fr 1fr; }
+  .post-content .dp-panels > :only-child { grid-column: 1 / -1; }
+  .post-content .dp-rows { max-width: 270px; }      /* 名前と丸が離れすぎないように */
+  .post-content .dp-book { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
+  .post-content .dp-book > .dp-title { grid-column: 1 / -1; }
+}
+/* PC では画像の右の列に 結論・買い時・ボタン、その下の全幅に図を 2 つ並べる */
+@media screen and (min-width: 900px) {
+  .post-content .decide-box:has(> .decide-box-main > .decide-box-image):has(> .dp-panels) { grid-template-rows: auto auto 1fr auto; }
+  .post-content .decide-box:has(> .decide-box-main > .decide-box-image):has(> .dp-panels) .decide-box-image { grid-row: 1 / 4; }
+  .post-content .decide-box:has(> .decide-box-main > .decide-box-image) > .dp-panels { grid-column: 1 / -1; }
+}

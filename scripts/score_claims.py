@@ -2,16 +2,15 @@
 
 記事ページに出る点数は build 時に ``score_calculator`` が計算する (build_post.py)。
 本文 (narrative) は記事生成 AI が書くので、点数と逆向きの言い切りが入りうる
-(「安全性の高さも魅力」なのに安全性 2.0、「自信を持って推せる一品です」なのに 59 点)。
+(「安全性の高さも魅力」なのに作り手を確かめられない、「自信を持って推せる一品です」なのに 58 点)。
 このモジュールはその食い違いを数え、数え方を 1 か所に置く。
 
 数える食い違い (どちらも build と同じ計算の点で判定する):
 
-(a) safety_claim — 安全性の軸が ``SAFETY_CLAIM_MAX_AXIS`` (2.6) 以下なのに、本文が
-    安全性を強く言い切っている。2.6 は「tier D で認証も無い」(2.0) から
-    「tier D + ST/CE 等の認証」(2.6) まで。ページの安全性バーが最低帯に見える範囲。
-(b) recommend_claim — 総合が ``LOW_TOTAL_MAX`` (60) 以下なのに、本文が強い推奨の
-    定型句を使っている。
+(a) safety_claim — 「作り手の確かさ」の軸が ``SAFETY_CLAIM_MAX_AXIS`` (2) 以下 (作り手を
+    裏付けられていない) なのに、本文が安全性を強く言い切っている。
+(b) recommend_claim — 総合が ``LOW_TOTAL_MAX`` 以下 (会社を確かめられない品の範囲) なのに、
+    本文が強い推奨の定型句を使っている。
 
 言い切りの語は誤検出を抑えるため、**それだけで読者が「安全だ」「強く推している」と
 受け取る強い表現**に絞る (SAFETY_CLAIM_PATTERNS / RECOMMEND_CLAIM_PATTERNS)。
@@ -22,7 +21,7 @@
 - 「最高の」「間違いなし」単独 — 推奨以外 (「最高の状態で」「喜ぶこと間違いなし」) に多い
 - 打ち消し・条件付き (「安全性が高いとは言えない」「安全性が高いかどうか」)
 
-build 時の自動の置き換え (soften_low_score_claims) は、総合が 60 以下の記事で次の 2 つをする。
+build 時の自動の置き換え (soften_low_score_claims) は、総合が LOW_TOTAL_MAX 以下の記事で次の 2 つをする。
 1. closing にある**完全一致の定型句**を中立の固定文にする (replace_low_score_closing)
 2. narrative の全セクションで、推奨を強める語 (「自信を持って」「迷わず」「間違いなく」)
    だけを外す (「自信を持っておすすめできます」→「おすすめできます」)。文の残りは変えない
@@ -37,13 +36,13 @@ from typing import Iterator, Optional
 
 import no_score_items
 from brand_normalizer import normalize as normalize_brand
-from score_calculator import ScoreResult, calculate, compute_ivs_axes
+from score_calculator import UNVERIFIED_MAX, ScoreResult, calculate, compute_ivs_axes
 
 # score_calculator が data/raw を読む既定の場所 (calculate の repo_root 既定と同じ)
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-SAFETY_CLAIM_MAX_AXIS = 2.6
-LOW_TOTAL_MAX = 60
+SAFETY_CLAIM_MAX_AXIS = 2          # 「作り手の確かさ」が 2 以下 = 裏付けが見つかっていない
+LOW_TOTAL_MAX = UNVERIFIED_MAX     # 会社を確かめられない品の範囲の上端
 
 # (a) 安全性の強い言い切り。(ラベル, 正規表現)。ラベルは集計のキー。
 SAFETY_CLAIM_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -122,8 +121,8 @@ class ScoreView:
     axes: dict
 
     @property
-    def safety(self) -> float:
-        return float(self.axes.get("safety", 5.0))
+    def maker(self) -> int:
+        return int(self.axes.get("maker", 5))
 
 
 @dataclass(frozen=True)
@@ -143,7 +142,7 @@ def compute_view(article: dict, repo_root: Optional[pathlib.Path] = None) -> Opt
     """build と同じ計算で点を出す。ブランドが無い記事は build も点を出さないので None。
 
     build はこのあと価格の日次観測で product の価格を上書きしてから計算するので、
-    生の記事 JSON から出す総合点はコスパの軸の分だけページとずれうる
+    生の記事 JSON から出す総合点はページとずれうる
     (安全性の軸はブランドと certifications だけで決まるのでずれない)。
     """
     product = article.get("product")
@@ -218,7 +217,7 @@ def find_claims(article: dict, view: Optional[ScoreView]) -> list[ClaimHit]:
     """点数と食い違う言い切りを返す。点が無い (view=None) 記事は空。"""
     if view is None:
         return []
-    check_safety = view.safety <= SAFETY_CLAIM_MAX_AXIS
+    check_safety = view.maker <= SAFETY_CLAIM_MAX_AXIS
     check_rec = view.total_100 <= LOW_TOTAL_MAX
     if not (check_safety or check_rec):
         return []
@@ -274,8 +273,8 @@ def iter_outside_sections(article: dict) -> Iterator[tuple[str, str]]:
 
 
 def find_outside_safety_claims(article: dict, view: Optional[ScoreView]) -> list[ClaimHit]:
-    """安全性の点が低い記事で、narrative の外に残る安全の言い切りを返す (#4828。数えるだけ)。"""
-    if view is None or view.safety > SAFETY_CLAIM_MAX_AXIS:
+    """作り手を裏付けられていない記事で、narrative の外に残る安全の言い切りを返す (#4828。数えるだけ)。"""
+    if view is None or view.maker > SAFETY_CLAIM_MAX_AXIS:
         return []
     return [ClaimHit("outside_safety_claim", label, section, phrase, sentence)
             for section, text in iter_outside_sections(article)

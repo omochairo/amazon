@@ -282,17 +282,17 @@
   }
 
   // #9781: 狭い列で切れないよう、<wbr> の位置でだけ 2 段に折り返す (score_minichart.html と同じ)
-  var AXIS_LABEL_WRAP = { "長く遊べる": "長く<wbr>遊べる" };
+  var AXIS_LABEL_WRAP = { "長く遊べる": "長く<wbr>遊べる", "作り手の確かさ": "作り手の<wbr>確かさ" };
 
   function _axisBar(label, icon, value) {
     if (!value && value !== 0) return "";
     var pct = Math.round((value / 5) * 100);
     return '<div class="score-minichart-row" data-axis="' + label + '">' +
            '  <span class="score-minichart-label">' + icon + " " + (AXIS_LABEL_WRAP[label] || label) + "</span>" +
-           '  <span class="score-minichart-bar" role="meter" aria-valuemin="0" aria-valuemax="5" aria-valuenow="' + value.toFixed(1) + '">' +
+           '  <span class="score-minichart-bar" role="meter" aria-valuemin="0" aria-valuemax="5" aria-valuenow="' + value + '">' +
            '    <span class="score-minichart-bar-fill" style="width: ' + pct + '%"></span>' +
            "  </span>" +
-           '  <span class="score-minichart-value">' + value.toFixed(1) + "</span>" +
+           '  <span class="score-minichart-value">' + value + "</span>" +
            "</div>";
   }
 
@@ -338,10 +338,10 @@
         return;
       }
       var html = "";
-      html += _axisBar("知育", "📚", Number(ax.education || 0));
-      html += _axisBar("長く遊べる", "🧸", Number(ax.longevity || 0));
-      html += _axisBar("コスパ", "💴", Number(ax.cost_performance || 0));
-      html += _axisBar("安全性", "🛡️", Number(ax.safety || 0));
+      html += _axisBar("作り手の確かさ", "🛡️", Number(ax.maker || 0));
+      html += _axisBar("学べる", "📚", Number(ax.learn || 0));
+      html += _axisBar("遊びの幅", "🎨", Number(ax.variety || 0));
+      html += _axisBar("長く遊べる", "🕰️", Number(ax.longevity || 0));
       rows.push('<td><div class="score-minichart compare-axes">' + html + "</div></td>");
     });
     rows.push("</tr>");

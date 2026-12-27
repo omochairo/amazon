@@ -94,6 +94,7 @@ class Env:
         self._photos = photos
         self._clock = clock
         self.python = python or sys.executable
+        self.facts_off = False  # 点の事実を読む AI が応答しなかった回は、残りの記事で呼ばない
 
     def now(self):
         return self._clock() if self._clock else dt.datetime.now(dt.timezone.utc)
@@ -731,15 +732,60 @@ def back_to_main(env, branch, paths=()):
     git(env, "branch", "-D", branch)
 
 
+FACTS_ONE_S, FACTS_REST_S, FACTS_REST_LIMIT = 240, 900, 40
+FACTS_GLOB = ":(glob)data/raw/per_asin/*/play_facts.json"   # 同じフォルダのほかの取得物は触らない
+
+
+def read_play_facts(env, asin):
+    """点に使う事実 (navi-brain#293) を読み、できたファイルのパスを返す。読めなければ空。
+
+    記事の PR は止めない。読めなかった分は毎日の状態の PR (score_evidence) が拾う。
+    1 品で 1 回だけ、上限 4 分。AI が応答しない回は、残りの記事では呼ばない (10 本でも待ちは 4 分まで)。
+    """
+    if env.facts_off:
+        return ""
+    try:
+        r = env.run([env.python, "scripts/play_facts.py", "fill", "--asin", asin], timeout=FACTS_ONE_S)
+        failed = r.returncode != 0
+    except Exception as e:  # noqa: BLE001 — 時間切れなど
+        failed = True
+        print(f"play_facts failed: {type(e).__name__}", file=sys.stderr)
+    rel = f"data/raw/per_asin/{asin}/play_facts.json"
+    made = os.path.exists(rel)
+    env.facts_off = failed or not made      # 答えが崩れて何も残らないときも、次の記事で待たない
+    return rel if made else ""
+
+
+def score_evidence(env):
+    """点の材料の取りこぼしを拾う (navi-brain#293)。触ったパスを返す。
+
+    記事レーン以外が出した記事・読めなかった記事の事実と、作り手の台帳 (実店舗での扱い・JAN) の増えた分。
+    """
+    paths = []
+    jobs = [("maker_evidence", "refresh", (), "data/maker_evidence.json", 120)]
+    if not env.facts_off:
+        jobs.append(("play_facts", "fill", ("--limit", str(FACTS_REST_LIMIT)), FACTS_GLOB, FACTS_REST_S))
+    for name, cmd, extra, path, limit in jobs:
+        try:
+            env.run([env.python, f"scripts/{name}.py", cmd, *extra], timeout=limit)
+        except Exception as e:  # noqa: BLE001 — 途中まで読めた分は 1 品 1 ファイルで残る
+            print(f"{name} failed: {type(e).__name__}", file=sys.stderr)
+        if git(env, "status", "--porcelain", "--", path).stdout.strip():
+            paths.append(path)
+    return paths
+
+
 def create_pr(env, asin, today, article, meta, state_dir):
     stamp = env.now().astimezone(JST).strftime("%Y%m%d%H%M")
     branch = f"add-article-{asin}-k8w-{stamp}"
     rel = f"data/articles/{today}-{asin}.json"
+    facts = ""
     try:
         fresh_branch(env, branch)
         with open(rel, "w", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(article, ensure_ascii=False, indent=2))
-        for args in (("add", "--", rel),
+        facts = read_play_facts(env, asin)
+        for args in (("add", "--", rel, *([facts] if facts else [])),
                      ("commit", "-m", f"data(article): {asin} の記事を追加 (k8-writer)"),
                      ("push", "-u", "origin", branch)):
             r = git(env, *args)
@@ -754,7 +800,7 @@ def create_pr(env, asin, today, article, meta, state_dir):
         url = (r.stdout or "").strip().splitlines()[-1] if (r.stdout or "").strip() else ""
         return url, branch
     finally:
-        back_to_main(env, branch, (rel,))
+        back_to_main(env, branch, (rel, f"data/raw/per_asin/{asin}/play_facts.json"))
 
 
 def record_origin(env, prs, run_id, state_dir):
@@ -965,6 +1011,7 @@ def publish_status(env, run_id, state_dir, status):
             print(f"series rewrite picks failed: {e}", file=sys.stderr)
             paths += [p for p in ("data/rewrite_queue", "data/analytics/rewrite_identity.jsonl")
                       if os.path.exists(p)]
+        paths += score_evidence(env)
         r = git(env, "add", "--", *paths)
         if r.returncode != 0:
             raise RuntimeError("git add failed")
@@ -981,7 +1028,8 @@ def publish_status(env, run_id, state_dir, status):
                     "K8 の記事レーンの出典の状態 (候補供給 P1b)。記事はあるが出典が足りなかった商品で、"
                     "今は引用できる出典が届くものは書き直しの待ちに入れる。"
                     "同じシリーズの型違いがあるのに選び方の節で触れていない記事も、"
-                    "今書ける待ちが少ない分だけ入れる (navi-brain#211 L3)。"])
+                    "今書ける待ちが少ない分だけ入れる (navi-brain#211 L3)。"
+                    "知育スコアの材料 (作り手の台帳・読んでいない記事の事実) の増えた分も入れる (navi-brain#293)。"])
         if r.returncode != 0:
             raise RuntimeError("gh pr create failed")
         url = (r.stdout or "").strip().splitlines()[-1]
@@ -990,7 +1038,7 @@ def publish_status(env, run_id, state_dir, status):
     finally:
         # 途中で落ちたときに、追跡外の印・初めての状態ファイルを作業ツリーに残さない
         # (残ると次の回の候補選びが読む)
-        back_to_main(env, branch, ("data/rewrite_queue", source_status.REPO_PATH))
+        back_to_main(env, branch, ("data/rewrite_queue", source_status.REPO_PATH, FACTS_GLOB))
 
 
 # ---------------------------------------------------------------- run

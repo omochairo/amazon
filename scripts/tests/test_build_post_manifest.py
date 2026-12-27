@@ -1,8 +1,7 @@
 """Smoke test for build_post manifest output (Issue #677).
 
 Runs build_post.main() against a tiny synthetic fixture and asserts that
-``data/build_manifest.json`` includes both ``by_asin`` records and the
-``media_exposure_metrics`` summary from score_calculator.
+``data/build_manifest.json`` includes the ``by_asin`` records.
 """
 from __future__ import annotations
 
@@ -104,11 +103,6 @@ class BuildManifestSmokeTest(unittest.TestCase):
         self.assertEqual(set(fallbacks), {"youtube", "news", "books", "omcha"})
         for v in fallbacks.values():
             self.assertIn(v, {"primary", "fallback_used", "missing"})
-        self.assertIn("media_exposure_metrics", m["summary"])
-        me = m["summary"]["media_exposure_metrics"]
-        self.assertGreaterEqual(me["total"], 1)
-        # Empty per-asin dir -> all missing (file 不在)
-        self.assertEqual(me["yt_missing"], me["total"])
 
 
 if __name__ == "__main__":
