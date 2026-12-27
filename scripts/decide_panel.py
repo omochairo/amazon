@@ -3,7 +3,7 @@
 K の決定 (2026-12-27): 文章を減らし、読者が選ぶための情報を図で見せる。
 
   gauge  買い時の目盛り。いまの Amazon の値段が、この 90 日の「ふだんの価格」より安いか高いか
-  axes   点のもと。4 軸の小さいレーダーと 5 つの丸、低いときはその理由
+  axes   分析結果。4 軸の小さいレーダーと 5 つの丸、低いときはその理由
   fit    わが家に合う？ 種類ごとに替える目安 (人数・時間・ピース数・大きさ・電池など)。**点には入れない**
   book   紙の絵本は点を付けないので、4 つの帯 (年齢・1 回の長さ・楽しみ方・読まれてきた年数)
 
@@ -12,6 +12,7 @@ K の決定 (2026-12-27): 文章を減らし、読者が選ぶための情報を
 """
 from __future__ import annotations
 
+import math
 import pathlib
 import re
 import statistics
@@ -63,7 +64,7 @@ def price_gauge(points: list[tuple[datetime, int]], price: int, checked_on: str 
             "diff": abs(diff), "pos": round(50 + ratio / _GAUGE_EDGE * 46, 1), "checked_on": checked_on}
 
 
-# ---------------------------------------------------------------- 点のもと
+# ---------------------------------------------------------------- 分析結果
 
 _RADAR = 122
 _R = _RADAR / 2 - 15
@@ -79,7 +80,7 @@ def _axis_note(key: str, bd: dict[str, int], labels: dict[str, Any]) -> str:
     """軸の横に出す短い言葉。書かれていないときは空 (「記載なし」と出す)。"""
     if key == "maker":
         if bd["maker_level"] == 3:
-            return "作り手を確認ずみ" + (f"・{labels.get('award') or '賞'}" if bd["award"] else "")
+            return "メーカーを確認ずみ" + (f"・{labels.get('award') or '賞'}" if bd["award"] else "")
         return "会社は分かる" if bd["maker_level"] == 2 else "会社を確かめられない"
     if key == "learn":
         return "・".join((labels.get("edu") or [])[:3])
@@ -116,6 +117,9 @@ def score_panel(sr: sc.ScoreResult, usual: dict[str, Any] | None) -> dict[str, A
         "size": _RADAR, "center": c, "lo": round(c - _R, 1), "hi": round(c + _R, 1),
         "rows": rows,
         "shape": _points(values),
+        # 走査線: 中心から真上までの線と、その後ろ 50 度の扇
+        "sweep": f"M{c:g} {c:g}V{c - _R:g}A{_R:g} {_R:g} 0 0 0 {c - _R * math.sin(math.radians(50)):.1f} "
+                 f"{c - _R * math.cos(math.radians(50)):.1f}Z",
         "grid": [_points([k] * 4) for k in (1, 2, 3, 4, 5)],
         "dots": [{"x": round(c + dx * _R * r["value"] / 5, 1), "y": round(c + dy * _R * r["value"] / 5, 1),
                   "known": bool(r["note"])} for (dx, dy), r in zip(_DIRS, rows)],

@@ -8147,6 +8147,18 @@ a.sale-notice-main::after {
   text-decoration: none;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
 }
+/* 画面に入るたびに、光の筋が 2 回だけ通って止まる (.is-shine は scroll_reveal.js)。動き続けさせないのは、
+   5 秒を超えて動くものには止める手段が要るため (WCAG 2.2.2)。検索だけの控えめなボタンには付けない */
+.post-content .buy-box .buy-box-primary:not(.buy-box-primary--muted) { position: relative; overflow: hidden; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .post-content .buy-box .buy-box-primary:not(.buy-box-primary--muted)::after {
+    content: ""; position: absolute; inset: 0 auto 0 0; width: 34%; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  .post-content .buy-box .buy-box-primary.is-shine::after { animation: buyShine 2s ease-in-out 0.8s 2; }
+}
+@keyframes buyShine { 45%, 100% { transform: translateX(340%) skewX(-18deg); } }
 /* Amazon のオレンジに白文字はコントラストが足りないので文字を黒にする */
 .post-content .buy-box .buy-box-primary--amazon { background: #ff9900; color: #111; }
 .post-content .buy-box .buy-box-primary--rakuten { background: #bf0000; }
@@ -8958,7 +8970,7 @@ a.sale-notice-main::after {
 [data-theme="dark"] .post-content .safety-words { background: #1f2937; border-color: #374151; }
 
 /* ========== navi-brain#293: 冒頭の箱の図 (.dp-*)。中身は scripts/decide_panel.py ==========
-   買い時の目盛り・点のもと・わが家に合う？・絵本の帯と、下の「知育スコアの内訳」の足し算の帯 */
+   買い時の目盛り・分析結果・わが家に合う？・絵本の帯と、下の「知育スコアの内訳」の足し算の帯 */
 .post-content .decide-box, .post-content .dp-sum {
   --dp-panel: #fff; --dp-ink: #1f2937; --dp-sub: #6b7280; --dp-ac: #ea580c; --dp-ac2: #fb923c;
   --dp-grid: #e7d9bd; --dp-off: #e5e7eb; --dp-tile: #fff7ed; --dp-line: #fde68a;
@@ -8987,7 +8999,7 @@ a.sale-notice-main::after {
 .post-content .dp-panel .dp-title { margin: 0; font-weight: 700; font-size: 0.86rem; line-height: 1.5; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .post-content .dp-title small { font-weight: 400; color: var(--dp-sub); font-size: 0.74rem; }
 .post-content .dp-two { display: flex; gap: 8px; align-items: center; }
-.post-content .dp-radar { flex: none; }
+.post-content .dp-radar { flex: none; overflow: visible; }
 .post-content .dp-radar .g { fill: none; stroke: var(--dp-grid); stroke-width: 1; }
 .post-content .dp-radar .s { fill: var(--dp-ac2); fill-opacity: 0.38; stroke: var(--dp-ac); stroke-width: 2.2; }
 .post-content .dp-radar .n { fill: none; stroke: var(--dp-sub); stroke-width: 1.4; stroke-dasharray: 4 3; }
@@ -9026,6 +9038,48 @@ a.sale-notice-main::after {
 .post-content .dp-sum-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 3px; }
 .post-content .dp-sum-list li { word-break: auto-phrase; display: flex; gap: 10px; margin: 0; font-size: 0.86rem; line-height: 1.5; }
 .post-content .dp-sum-list b { flex: none; min-width: 3.4em; text-align: right; color: var(--dp-ac); }
+
+/* 図の動き。scroll_reveal.js が、画面に入る前に .dp-wait、入ったときに .dp-play を付ける (1 回だけ。
+   レーダーは押すともう一度動く)。JS が無いとき・動きを減らす設定のときは、できあがりの図がそのまま出る */
+.post-content .dp-radar { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.post-content .dp-radar .w { fill: var(--dp-ac2); opacity: 0; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .post-content .dp-radar .s, .post-content .dp-radar .w { transform-box: view-box; transform-origin: center; }
+  .post-content .dp-radar .d, .post-content .dp-radar text { transform-box: fill-box; transform-origin: center; }
+  .post-content .dp-row:nth-child(1), .post-content .dp-radar :is(circle, text):nth-of-type(1) { --dp-t: 0s; }
+  .post-content .dp-row:nth-child(2), .post-content .dp-radar :is(circle, text):nth-of-type(2) { --dp-t: 0.3s; }
+  .post-content .dp-row:nth-child(3), .post-content .dp-radar :is(circle, text):nth-of-type(3) { --dp-t: 0.6s; }
+  .post-content .dp-row:nth-child(4), .post-content .dp-radar :is(circle, text):nth-of-type(4) { --dp-t: 0.9s; }
+  .post-content .dp-dots i:nth-child(2) { --dp-k: 0.07s; }
+  .post-content .dp-dots i:nth-child(3) { --dp-k: 0.14s; }
+  .post-content .dp-dots i:nth-child(4) { --dp-k: 0.21s; }
+  .post-content .dp-dots i:nth-child(5) { --dp-k: 0.28s; }
+
+  .post-content .dp-wait .dp-radar .s { transform: scale(0); }
+  .post-content .dp-wait .dp-radar .d { opacity: 0; }
+  .post-content .dp-wait .dp-dots i.on { background: var(--dp-off); }
+  .post-content .dp-wait .dp-sum-bar i { transform: scaleX(0); }
+  .post-content .dp-gauge.dp-wait .dp-scale em { left: 50% !important; }
+
+  .post-content .dp-play .dp-radar .w { animation: dpSweep 1.3s linear both; }
+  .post-content .dp-play .dp-radar .s { animation: dpGrow 0.8s cubic-bezier(0.34, 1.5, 0.64, 1) 0.6s both; }
+  .post-content .dp-play .dp-radar .d { animation: dpPop 0.4s ease-out calc(1s + var(--dp-t) / 4) both; }
+  .post-content .dp-play .dp-radar text { animation: dpHop 0.45s ease-out var(--dp-t) both; }
+  .post-content .dp-play .dp-dots i.on { animation: dpLight 0.35s ease-out calc(var(--dp-t) + var(--dp-k, 0s)) both; }
+  .post-content .dp-play .dp-sum-bar i { transform-origin: left; animation: dpBar 0.4s ease-out both; }
+  .post-content .dp-play .dp-sum-bar i:nth-child(2) { animation-delay: 0.35s; }
+  .post-content .dp-play .dp-sum-bar i:nth-child(3) { animation-delay: 0.55s; }
+  .post-content .dp-play .dp-sum-bar i:nth-child(4) { animation-delay: 0.75s; }
+  .post-content .dp-play .dp-sum-bar i:nth-child(n + 5) { animation-delay: 0.95s; }
+  .post-content .dp-gauge.dp-play .dp-scale em { animation: dpNeedle 0.9s cubic-bezier(0.34, 1.5, 0.64, 1) both; }
+}
+@keyframes dpSweep { 0% { transform: rotate(0); opacity: 0; } 12%, 80% { opacity: 0.5; } 100% { transform: rotate(360deg); opacity: 0; } }
+@keyframes dpGrow { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes dpPop { 0% { opacity: 0; transform: scale(0); } 60% { opacity: 1; transform: scale(1.9); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes dpHop { 40% { transform: scale(1.45); } }
+@keyframes dpLight { 0% { background: var(--dp-off); } 50% { background: var(--dp-ac); transform: scale(1.6); } 100% { background: var(--dp-ac); } }
+@keyframes dpBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes dpNeedle { from { left: 50%; } }
 
 @media screen and (min-width: 700px) {
   .post-content .dp-panels { grid-template-columns: 1fr 1fr; }
