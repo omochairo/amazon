@@ -74,7 +74,7 @@ def test_one_more_good_fact_never_lowers_the_score():
 
 
 def test_breakdown_adds_up_to_the_score():
-    """「点の内訳」の帯: 出発点 + 足した点 = 総合点、総合点 + 残り = 上端。"""
+    """「点の内訳」の帯: 基本点 + 足した点 = 総合点、総合点 + 残り = 上端。"""
     for bd in ALL:
         x = sc.explain(_result(bd))
         t = sc.total(bd)
@@ -84,6 +84,7 @@ def test_breakdown_adds_up_to_the_score():
         if x["rest"] and x["trusted"]:
             assert x["more"], bd      # 残りの点があるなら、何が増えれば足すのかを言える
         assert bool(x["cap"]) == (not x["trusted"])
+        assert "基本点" in x["base_word"], bd
 
 
 def test_low_reason_only_below_usual():

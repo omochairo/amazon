@@ -172,17 +172,17 @@ def _cap_reason(bd: dict[str, int], labels: dict[str, Any]) -> str:
 
 
 def _base_word(bd: dict[str, int], labels: dict[str, Any]) -> str:
-    """範囲の下端 (どの品も持っている点) の言葉。"""
+    """範囲の下端 (基本点) の言葉。下に並ぶ良い所と同じ形で、なぜその点から始まるかを言う。"""
     if bd["part"]:
-        return f"{_UNIT_PHRASE.get(str(labels.get('unit')), '本体が別に要る品')}の出発点"
-    return {maker_evidence.VERIFIED: "作り手を確かめられた品の出発点",
-            maker_evidence.COMPANY_ONLY: "会社が分かる品の出発点"}.get(bd["maker_level"], "どの品にも付く出発点")
+        return f"{_UNIT_PHRASE.get(str(labels.get('unit')), '本体が別に要る品')}の基本点"
+    return {maker_evidence.VERIFIED: "🛡️ メーカーを確認ずみ（基本点）",
+            maker_evidence.COMPANY_ONLY: "🛡️ 会社は分かる（基本点）"}.get(bd["maker_level"], "どの品にも付く基本点")
 
 
 def explain(sr: ScoreResult) -> dict[str, Any]:
     """点の内訳。``base + plus の合計 = 総合点``、``総合点 + rest = 上端``。
 
-    base_word = 出発点の言葉、plus = 数えた事実 [(軸のアイコン, 言葉, 点)]、more = 書かれていれば足せた事実の言葉、
+    base_word = 基本点の言葉、plus = 数えた事実 [(軸のアイコン, 言葉, 点)]、more = 書かれていれば足せた事実の言葉、
     rest = その分の点、cap = 上限を低くしている理由 (無ければ空)。"""
     bd, labels = sr.breakdown, sr.labels
     axes = compute_ivs_axes(bd)
