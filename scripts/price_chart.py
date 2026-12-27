@@ -7,6 +7,10 @@
 線の座標は price_spark.build_spark (品切れ・未観測の扱いの正本) のものをそのまま使い、ここでは
 目盛り・印・帯・言葉を足す。図は SVG を横に引き伸ばし、文字は HTML で重ねる (スマホでも PC でも
 文字の大きさが変わらないように)。位置はすべて図の幅・高さに対する % で渡す。
+
+期間は「1か月・3か月・最大」のタブで替える (K の決定 2026-12-27)。最初に見せるのは 3 か月。
+1 か月だと値段が動いていない品が 4 件に 1 件あり、最大だとスマホでは半分の品で線が詰まる。
+それでも線が詰まる期間は、数日ごとにまとめて、いちばん長かった値段の線と、最安〜最高の帯で描く。
 """
 from __future__ import annotations
 
@@ -23,6 +27,13 @@ _YT, _YB = ARTICLE_GEOM.plot_y_top, ARTICLE_GEOM.plot_y_bottom
 # 縦の幅は少なくとも値段の 1 割にする。数十円の動きを大きな上下に見せないため
 MIN_SPAN_RATIO = 0.10
 _MIN_BAND = 0.8          # 1 日だけの品切れも見える帯の幅 (%)
+
+RANGES = (("30", "1か月", 30), ("90", "3か月", 90))      # 「最大」は記録ぜんぶ
+_RANGE_ROOM = 1.2        # 記録がその期間の 1.2 倍より短いなら、「最大」とほぼ同じ図になるのでタブを出さない
+_PHONE_PX = 258          # スマホ (幅 375px) での図の幅
+_TIGHT_PX, _TIGHT_MAX = 8, 3    # 値段の変わり目が 8px より近い所が 3 か所あれば、詰まって読めない
+_GROUP_DAYS = (1, 3, 7, 14, 30)
+_VIEW_W, _VIEW_H = 1000, 400    # 線の座標の細かさ。見える縦横の比は CSS が決める
 
 
 def md(day: str | None, today: date | None = None) -> str:
@@ -68,6 +79,11 @@ def _x_ticks(start: datetime, end: datetime) -> list[dict[str, Any]]:
     return [t for t in out if 3 <= t["left"] <= 97]
 
 
+def _every(chart: dict[str, Any]) -> list[dict[str, Any]]:
+    """1 つの品の図ぜんぶ (短い期間のものと、最大のもの)。"""
+    return [*chart.get("short", []), chart]
+
+
 def set_out_of_stock(ph: dict[str, Any], day: str | None, today: date | None = None) -> None:
     """Amazon がいま在庫切れだと分かっているときの書き直し。
 
@@ -75,41 +91,130 @@ def set_out_of_stock(ph: dict[str, Any], day: str | None, today: date | None = N
     そのままでは買えないのに「いまが最安値」と言ってしまう。
     """
     chart = ph["chart"]
-    if ph["out_of_stock_now"] and not chart["flat"]:    # 文はもう在庫切れになっている。確かめた日だけ新しくする
-        if day:
-            chart["tiles"][0]["when"] = f"{md(day, today)} 確認"
-        return
     when = f"（{md(day, today)} 確認）" if day else ""
     if chart["flat"]:
         chart["text"], chart["checked"] = f"いまは在庫切れです。最後の値段は {yen(ph['latest_price'])}でした{when}", ""
         return
-    chart["headline"], chart["tone"] = f"いまは在庫切れです。最後の値段は {yen(ph['latest_price'])}でした", "oos"
-    chart["tiles"][0].update(value="在庫切れ", when=when.strip("（）"))
-    chart["marks"] = [m for m in chart["marks"] if m["kind"] != "now"]
+    for c in _every(chart):
+        if ph["out_of_stock_now"]:      # 文はもう在庫切れになっている。確かめた日だけ新しくする
+            if day:
+                c["tiles"][0]["when"] = f"{md(day, today)} 確認"
+            continue
+        c["headline"], c["tone"] = f"いまは在庫切れです。最後の値段は {yen(ph['latest_price'])}でした", "oos"
+        c["tiles"][0].update(value="在庫切れ", when=when.strip("（）"))
+        c["marks"] = [m for m in c["marks"] if m["kind"] != "now"]
 
 
-def _headline(ph: dict[str, Any], today: date | None) -> tuple[str, str]:
-    """(文, 色分け)。読んだ人が「今買ってよいか」を 1 文で分かるように。"""
-    lo, hi, now, days = ph["min_price"], ph["max_price"], ph["latest_price"], ph["span_days"]
+def _headline(ph: dict[str, Any], today: date | None, name: str, lo: int, hi: int, lo_day: str,
+              has_oos: bool) -> tuple[str, str]:
+    """(文, 色分け)。読んだ人が「今買ってよいか」を 1 文で分かるように。``name`` は短い期間の名前 (最大は空)。"""
+    low, now, days = ph["min_price"], ph["latest_price"], ph["span_days"]
     if ph["out_of_stock_now"]:
         return f"いまは在庫切れです。最後の値段は {yen(now)}（{md(ph['out_of_stock_since'], today)}）でした", "oos"
-    if lo == hi:
-        return f"この {days} 日、値段は {yen(now)}のまま。途中で在庫切れがありました", "usual"
-    if now <= lo:
+    if now <= low < ph["max_price"]:        # どの期間を見ていても、いちばん長い記録で言う
         return f"🏅 いまが、この {days} 日でいちばん安い値段です", "low"
+    span = f"この {name}" if name else f"この {days} 日"
+    if lo == hi:
+        return (f"{span}、買えた日の値段は {yen(now)}のまま。在庫切れの日もありました" if has_oos
+                else f"{span}、値段は {yen(now)}のまま動いていません"), "usual"
+    if now <= lo:       # 短い期間の中だけの最安。もっと安かった日があることも言う
+        return f"いまが、{span}でいちばん安い値段です。{md(ph['min_price_date'], today)} には {yen(low)}でした", "low"
     if now >= hi:
-        return f"いまは、この {days} 日でいちばん高い値段です。安い日は {yen(lo)}でした", "high"
-    return f"いちばん安かった {md(ph['min_price_date'], today)} より {yen(now - lo)}高い値段です", "usual"
+        return f"いまは、{span}でいちばん高い値段です。安い日は {yen(lo)}でした", "high"
+    return f"{span + 'で' if name else ''}いちばん安かった {md(lo_day, today)} より {yen(now - lo)}高い値段です", "usual"
+
+
+def _width(segment: dict[str, Any]) -> float:
+    xs = [float(p.split(",")[0]) for p in segment["points"].split()]
+    return xs[-1] - xs[0]
+
+
+def _clip(xy: list[tuple[float, float]], x0: float) -> list[tuple[float, float]]:
+    """折れ線の x0 より右だけ。"""
+    if xy[0][0] >= x0:
+        return xy
+    for i, ((xa, ya), (xb, yb)) in enumerate(zip(xy, xy[1:])):
+        if xb > x0:
+            return [(x0, ya + (yb - ya) * (x0 - xa) / (xb - xa)), *xy[i + 1:]]
+    return []
+
+
+def _is_tight(lines: list[list[tuple[float, float]]], xw: float, height: float) -> bool:
+    """スマホで、値段の変わり目が詰まって読めないか。図の高さの 1% に満たない動きは、目に見えないので数えない。"""
+    turns = [xa for xy in lines for (xa, ya), (xb, yb) in zip(xy, xy[1:]) if abs(ya - yb) > height * 0.01]
+    return sum((b - a) / xw * _PHONE_PX < _TIGHT_PX for a, b in zip(turns, turns[1:])) >= _TIGHT_MAX
+
+
+def _group(xy: list[tuple[float, float]], end: float, unit: float) -> tuple[list, list]:
+    """階段の線を右端から unit ごとにまとめる。(いちばん長く続いた値段の線, 最安〜最高の帯)。"""
+    runs = [(xa, xb, ya) for (xa, ya), (xb, _) in zip(xy, xy[1:]) if xb > xa]
+    line, upper, lower = [], [], []
+    a = xy[0][0]
+    # 幅の無い一瞬の値段 (丸めで同じ位置に重なった上下)。線には出ないが、帯には入れる
+    spikes = [(x, y) for (xa, _), (x, y), (xb, _) in zip(xy, xy[1:], xy[2:]) if xa == x == xb]
+    while a < xy[-1][0] - 1e-6:
+        b = min(end - unit * (math.ceil((end - a) / unit - 1e-6) - 1), xy[-1][0])
+        held: dict[float, float] = {}
+        for ra, rb, y in runs:
+            if min(rb, b) > max(ra, a):
+                held[y] = held.get(y, 0) + min(rb, b) - max(ra, a)
+        ys = [*held, *(y for x, y in spikes if a < x <= b)]
+        y = max(held, key=held.get)
+        line += [(a, y), (b, y)]
+        upper += [(a, min(ys)), (b, min(ys))]
+        lower += [(a, max(ys)), (b, max(ys))]
+        a = b
+    if line and line[-1][1] != xy[-1][1]:       # 右端は、最後の値段で終える
+        line.append(xy[-1])
+    return line, upper + lower[::-1]
 
 
 def build(ph: dict[str, Any], start: datetime, end: datetime, today: date | None = None) -> dict[str, Any]:
-    """``ph`` は build_post._attach_price_history の price_history (spark を含む)。"""
-    spark, lo, hi, now = ph["spark"], ph["min_price"], ph["max_price"], ph["latest_price"]
-    has_oos = any(s["state"] == SEG_OUT_OF_STOCK for s in spark["segments"])
-    checked = ph.get("last_checked_date") or ph["points"][-1]["date"]
-    if lo == hi and not has_oos:
-        return {"flat": True, "text": f"この {ph['span_days']} 日、Amazon の値段は {yen(now)}のまま動いていません",
-                "checked": md(checked, today)}
+    """``ph`` は build_post._attach_price_history の price_history (spark を含む)。
+
+    返すのは「最大」の図。短い期間の図は ``short`` に、最初に見せる期間は ``first`` に入れる。
+    """
+    # 図に幅が出ないほど短い在庫切れ (さっき切れたばかり) だけなら、図にせず 1 文で言う
+    has_oos = any(s["state"] == SEG_OUT_OF_STOCK and _width(s) >= 0.1 for s in ph["spark"]["segments"])
+    if ph["min_price"] == ph["max_price"] and not has_oos:
+        checked = ph.get("last_checked_date") or ph["points"][-1]["date"]
+        return {"flat": True, "checked": md(checked, today),
+                "text": f"この {ph['span_days']} 日、Amazon の値段は {yen(ph['latest_price'])}のまま動いていません"}
+    total = (end - start).total_seconds() / 86400
+    short = [_view(ph, end - timedelta(days=days), end, days / total, today, key, name)
+             for key, name, days in RANGES if total >= days * _RANGE_ROOM]
+    short = [c for c in short if c]
+    first = next((c["key"] for c in short if c["key"] == "90" and c["moved"]), "max")
+    return {**_view(ph, start, end, 1, today, "max", "最大"), "short": short, "first": first}
+
+
+def _view(ph: dict[str, Any], start: datetime, end: datetime, share: float, today: date | None,
+          key: str, name: str) -> dict[str, Any] | None:
+    """記録の右側 ``share`` の分だけの図。その期間に値段の記録が無ければ None (ずっと在庫切れ)。"""
+    spark, now = ph["spark"], ph["latest_price"]
+    xw = _XW * share
+    x0 = _X0 + _XW - xw
+    segments = [(s["state"], _clip([tuple(map(float, p.split(","))) for p in s["points"].split()], x0))
+                for s in spark["segments"]]
+    segments = [(state, xy) for state, xy in segments if xy]
+    drawn = [(state, xy) for state, xy in segments if state != SEG_OUT_OF_STOCK]
+    has_oos = len(drawn) < len(segments)
+
+    # (横の位置, 値段, 日付)。期間の左端では、その前から続いている値段を見る
+    pts = [(d["x"], p["price"], p["date"]) for d, p in zip(spark["dots"], ph["points"])]
+    seen = [p for p in pts if p[0] >= x0]
+    before = [p for p in pts if p[0] < x0]
+    if before and drawn:
+        first = drawn[0][1]
+        if first[0][0] <= x0 + 1e-6:
+            seen.insert(0, (x0, before[-1][1], start.astimezone(_JST).date().isoformat()))
+        else:       # 期間の始めは在庫切れ。期間より前の値段から伸びる縦の線は描かない
+            while len(first) > 1 and first[1][0] == first[0][0]:
+                del first[0]
+    if not seen or not drawn:
+        return None
+    lo, hi = min(p[1] for p in seen), max(p[1] for p in seen)
+    low, high = next(p for p in seen if p[1] == lo), next(p for p in seen if p[1] == hi)
 
     span = max(hi - lo, hi * MIN_SPAN_RATIO)
     mid = (hi + lo) / 2
@@ -119,58 +224,68 @@ def build(ph: dict[str, Any], start: datetime, end: datetime, today: date | None
 
     def svg_y(price: float) -> float:
         # build_spark の縦の決まり: 最安が _YB、最高が _YT、動きが無ければまん中
-        if hi == lo:
-            return (_YT + _YB) / 2 - (price - lo) / span * (_YB - _YT)
-        return _YT + (1 - (price - lo) / (hi - lo)) * (_YB - _YT)
+        a, b = ph["min_price"], ph["max_price"]
+        if a == b:
+            return (_YT + _YB) / 2 - (price - a) / span * (_YB - _YT)
+        return _YT + (1 - (price - a) / (b - a)) * (_YB - _YT)
 
     y0, y1 = svg_y(top), svg_y(bottom)
 
+    def pts(xy: list[tuple[float, float]]) -> str:
+        return " ".join(f"{round((x - x0) / xw * _VIEW_W)},{round((y - y0) / (y1 - y0) * _VIEW_H)}" for x, y in xy)
+
     def left(x: float) -> float:
-        return round((x - _X0) / _XW * 100, 1)
+        return round((x - x0) / xw * 100, 1)
 
     def top_of(price: float) -> float:
         return round((top - price) / (top - bottom) * 100, 1)
 
+    grouped = 0
+    if _is_tight([xy for state, xy in drawn if state != SEG_UNOBSERVED], xw, y1 - y0):
+        days = (end - start).total_seconds() / 86400
+        grouped = next((d for d in _GROUP_DAYS if d / days * _PHONE_PX >= _TIGHT_PX), _GROUP_DAYS[-1])
+        unit = grouped / days * xw
     lines, areas, bands = [], [], []
-    for seg in spark["segments"]:
-        xy = [tuple(map(float, p.split(","))) for p in seg["points"].split()]
-        if seg["state"] == SEG_OUT_OF_STOCK:
+    for state, xy in segments:
+        if state == SEG_OUT_OF_STOCK:
             a, b = left(xy[0][0]), left(xy[-1][0])
             w = max(b - a, _MIN_BAND)
             bands.append({"left": round(min(a, 100 - w), 1), "width": round(w, 1)})
-            continue
-        lines.append({"points": seg["points"], "gap": seg["state"] == SEG_UNOBSERVED})
-        areas.append(f"{seg['points']} {xy[-1][0]:g},{y1:.1f} {xy[0][0]:g},{y1:.1f}")
+        elif grouped and state != SEG_UNOBSERVED and xy[-1][0] - xy[0][0] > 0.05:
+            line, band = _group(xy, x0 + xw, unit)
+            lines.append({"points": pts(line), "gap": False})
+            areas.append(pts(band))
+        else:
+            lines.append({"points": pts(xy), "gap": state == SEG_UNOBSERVED})
+            if not grouped:
+                areas.append(pts([*xy, (xy[-1][0], y1), (xy[0][0], y1)]))
 
-    dots = spark["dots"]
-    prices = [p["price"] for p in ph["points"]]
-
-    def mark(kind: str, i: int) -> dict[str, Any]:
+    def mark(kind: str, label: str, x: float, price: int) -> dict[str, Any]:
         # 名前は線と重ならない側へ (安い日は下、高い日は上)。下に余白が無いときは上
-        y = top_of(prices[i])
-        return {"kind": kind, "name": {"low": "最安", "high": "最高"}[kind], "left": left(dots[i]["x"]), "top": y,
-                "under": kind == "low" and y < 88}
+        y = top_of(price)
+        return {"kind": kind, "name": label, "left": left(x), "top": y, "under": kind == "low" and y < 88}
 
     marks = []
     if lo != hi:
-        marks.append(mark("low", prices.index(lo)))
+        marks.append(mark("low", "最安", low[0], lo))
         if now != hi:       # いまが最高値なら、印は「いま」だけにする
-            marks.append(mark("high", prices.index(hi)))
+            marks.append(mark("high", "最高", high[0], hi))
     if not ph["out_of_stock_now"]:
         # 線は最後に確かめた日まで伸びているので、「いま」の印は線の右端に置く
-        last = next(s for s in reversed(spark["segments"]) if s["state"] != SEG_OUT_OF_STOCK)
-        marks.append({"kind": "now", "name": "いま", "under": False, "left": left(float(last["points"].split()[-1].split(",")[0])), "top": top_of(now)})
+        marks.append(mark("now", "いま", drawn[-1][1][-1][0], now))
 
-    text, tone = _headline(ph, today)
+    text, tone = _headline(ph, today, "" if key == "max" else name, lo, hi, low[2], has_oos)
+    checked = ph["out_of_stock_checked_date"] if ph["out_of_stock_now"] \
+        else ph.get("last_checked_date") or ph["points"][-1]["date"]
     tiles = [{"kind": "now", "name": "いま", "value": "在庫切れ" if ph["out_of_stock_now"] else yen(now),
-              "when": f"{md(ph['out_of_stock_checked_date'] if ph['out_of_stock_now'] else checked, today)} 確認"}]
+              "when": f"{md(checked, today)} 確認"}]
     if lo != hi:
-        max_date = next(p["date"] for p in ph["points"] if p["price"] == hi)
-        tiles += [{"kind": "low", "name": "最安値", "value": yen(lo), "when": md(ph["min_price_date"], today)},
-                  {"kind": "high", "name": "最高値", "value": yen(hi), "when": md(max_date, today)}]
+        tiles += [{"kind": "low", "name": "最安値", "value": yen(lo), "when": md(low[2], today)},
+                  {"kind": "high", "name": "最高値", "value": yen(hi), "when": md(high[2], today)}]
     return {
-        "flat": False, "headline": text, "tone": tone, "tiles": tiles,
-        "view": f"{_X0:g} {y0:.1f} {_XW:g} {y1 - y0:.1f}",
+        "flat": False, "key": key, "name": name, "headline": text, "tone": tone, "tiles": tiles,
+        "moved": lo != hi or has_oos, "grouped": grouped,
+        "view": f"0 0 {_VIEW_W} {_VIEW_H}",
         "lines": lines, "areas": areas, "bands": bands, "marks": marks,
         "has_gap": any(ln["gap"] for ln in lines),
         "y": [{"top": top_of(v), "text": f"{v:,}"} for v in range(bottom, top + 1, step)],
@@ -185,7 +300,7 @@ def add_usual(chart: dict[str, Any] | None, usual: int | None) -> None:
     """冒頭の買い時の目盛りと同じ「ふだんの価格」の線を足す。図の外に出る値は足さない。"""
     if not chart or chart["flat"] or not usual:
         return
-    bottom, top = chart["range"]
-    if bottom < usual < top:
-        chart["usual"] = {"top": round((top - usual) / (top - bottom) * 100, 1), "text": f"ふだん {yen(usual)}"}
-
+    for c in _every(chart):
+        bottom, top = c["range"]
+        if bottom < usual < top:
+            c["usual"] = {"top": round((top - usual) / (top - bottom) * 100, 1), "text": f"ふだん {yen(usual)}"}

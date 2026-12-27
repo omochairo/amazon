@@ -92,6 +92,8 @@ ARTICLE_GEOM = SparkGeom(
     legend_dash_len=16.0,
     legend_text_gap=4.0,
     legend_text="破線＝未観測期間",
+    # 図は price_chart が値幅に合わせて引き伸ばす。0.1 刻みだと、値幅の狭い期間で線が印からずれる
+    coord_precision=4,
 )
 
 # 一覧カード用 (#5167 で再設計)。

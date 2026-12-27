@@ -4765,6 +4765,22 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 .pc-switch input:focus-visible + label { outline: 3px solid #f59e0b; outline-offset: 2px; }
 #pc-keepa:checked ~ i { transform: translateX(100%); }
 
+/* 期間のタブ。選んだ期間の 1 枚だけを見せる。重ねて置くので、替えても下の文が動かない */
+.pc-r { position: absolute; opacity: 0; pointer-events: none; }
+.pc-ranges { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0 0 12px; border-bottom: 1px solid var(--pc-line); }
+.pc-ranges label {
+  margin-bottom: -1px; padding: 8px 4px; border-bottom: 3px solid transparent; text-align: center; cursor: pointer;
+  font-size: 0.85rem; font-weight: 700; line-height: 1.2; color: var(--pc-sub); transition: color 0.2s, border-color 0.2s;
+}
+.pc-r--30:checked ~ .pc-ranges label[for="pc-r30"], .pc-r--90:checked ~ .pc-ranges label[for="pc-r90"],
+.pc-r--max:checked ~ .pc-ranges label[for="pc-rmax"] { border-color: var(--pc-now); color: var(--pc-ink); }
+.pc-r--30:focus-visible ~ .pc-ranges label[for="pc-r30"], .pc-r--90:focus-visible ~ .pc-ranges label[for="pc-r90"],
+.pc-r--max:focus-visible ~ .pc-ranges label[for="pc-rmax"] { outline: 3px solid #f59e0b; outline-offset: -2px; }
+.pc-panes { display: grid; }
+.pc-pane { grid-area: 1 / 1; min-width: 0; opacity: 0; visibility: hidden; transition: opacity 0.3s; }
+.pc-r--30:checked ~ .pc-panes .pc-pane--30, .pc-r--90:checked ~ .pc-panes .pc-pane--90,
+.pc-r--max:checked ~ .pc-panes .pc-pane--max { opacity: 1; visibility: inherit; }
+
 /* 表 (当サイト) と裏 (Keepa) を重ね、スイッチでくるっと裏返す */
 .pc-stage { perspective: 1600px; }
 .pc-card { display: grid; transform-style: preserve-3d; transition: transform 0.75s cubic-bezier(0.4, 0.1, 0.2, 1); }
@@ -4805,6 +4821,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 .price-history-spark polyline { fill: none; stroke: var(--pc-now); stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .price-history-spark polyline.gap { stroke-dasharray: 4 5; opacity: 0.6; }
 .price-history-spark polygon { fill: var(--pc-now); opacity: 0.12; }
+.price-history-spark.is-grouped polygon { opacity: 0.26; }     /* 数日ごとの最安〜最高の帯 */
 .pc-mark {
   position: absolute; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border: 2px solid var(--pc-bg);
   border-radius: 50%; background: var(--c); pointer-events: none;
@@ -4822,6 +4839,7 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 .pc-legend span::before { content: ""; display: inline-block; width: 18px; margin-right: 6px; vertical-align: middle; border-top: 2px dotted var(--pc-sub); }
 .pc-legend .k-oos::before { height: 11px; border: 0; background: var(--pc-oos); }
 .pc-legend .k-gap::before { border-top: 2px dashed var(--pc-now); }
+.pc-legend .k-group::before { height: 11px; border: 0; background: var(--pc-now); opacity: 0.26; }
 
 /* 指やマウスでなぞると、その日の値段 (price_chart.js) */
 .pc-hair { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--pc-sub); pointer-events: none; }
@@ -4868,10 +4886,11 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 @media (max-width: 400px) {
   .post-content .pc-tile { padding: 7px 8px; }
   .pc-tile b { font-size: 0.95rem; }
-  .pc-switch label { min-width: 80px; }
+  .pc-switch label { min-width: 72px; padding: 8px; }
+  .pc-wide { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pc-card, .pc-face, .pc-switch i, .pc-switch label { transition: none; }
+  .pc-card, .pc-face, .pc-pane, .pc-switch i, .pc-switch label { transition: none; }
   .pc-play *, .pc-play .pc-mark::before { animation: none !important; }
 }
 /* 裏返しは :has() で動かす。使えない古いブラウザでは、スイッチを出さず当サイトの側だけ見せる */
