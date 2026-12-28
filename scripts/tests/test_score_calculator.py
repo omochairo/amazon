@@ -33,7 +33,7 @@ def _result(bd):
     t = sc.total(bd)
     return sc.ScoreResult(total_100=t, ivs_score=round(t / 20, 2), breakdown=bd,
                           labels={"edu": ["組み立て・数", "ことば", "想像", "手と体"][:bd["edu"]],
-                                  "awards": ["グッド・トイ2021"], "unit": "部品" if bd["part"] else "本体"})
+                                  "unit": "部品" if bd["part"] else "本体"})
 
 
 def test_axes_are_1_to_5_and_total_stays_in_range():
@@ -142,14 +142,14 @@ def test_calculate_from_files(tmp_path):
     assert sc.calculate(art, _brand("D"), repo_root=root).total_100 <= sc.UNVERIFIED_MAX
 
 
-def test_the_award_ledger_reaches_the_badge_but_not_the_score(tmp_path):
+def test_an_award_does_not_move_the_score_of_a_known_maker(tmp_path):
     asin, art = "B0TEST0009", {"product": {"asin": "B0TEST0009", "name": "積み木", "brand": "よい会社"}}
     ledger = {"makers": {"よい会社": {"company": "株式会社よい会社", "level": 3}}}
     before = sc.calculate(art, _brand("D"), repo_root=_repo(tmp_path / "a", asin, evidence=ledger))
-    after = sc.calculate(art, _brand("D"), repo_root=_repo(tmp_path / "b", asin, evidence={
-        **ledger, "goodtoy": {asin: 2021}, "records": {"よい会社": ["goodtoy"]}}))
+    won = _repo(tmp_path / "b", asin, evidence={**ledger, "records": {"よい会社": ["goodtoy"]}})
+    (won / "data" / "award_marks.json").write_text(json.dumps({"marks": {asin: [["goodtoy", 2021, "", 0]]}}), encoding="utf-8")
+    after = sc.calculate(art, _brand("D"), repo_root=won)
     assert (before.total_100, before.breakdown) == (after.total_100, after.breakdown)
-    assert before.labels["awards"] == [] and after.labels["awards"] == ["グッド・トイ2021"]
     big = sc.calculate(art, _brand("D"), repo_root=_repo(tmp_path / "c", asin, evidence={
         **ledger, "records": {"よい会社": ["member", "store"]}}))
     assert big.breakdown["proven"] == 1 and big.total_100 == before.total_100
@@ -211,7 +211,7 @@ def test_axis_names_in_the_reader_page():
     for n in (sc.TRUSTED_MIN, sc.UNVERIFIED_MAX):
         assert str(n) in text
     assert f"{sc.TRUSTED_MIN}〜{sc._TOP[3]} 点" in text and "〜100 点" not in text
-    assert f"{maker_evidence.GOODTOY}を {maker_evidence.GOODTOY_WINS} 回以上" in text
+    assert f"グッド・トイを {maker_evidence.GOODTOY_WINS} 回以上" in text
     assert f"{maker_evidence.PROVEN_RECORDS} つ以上" in text
 
 
@@ -224,5 +224,5 @@ def test_quiz_uses_existing_axes():
 def test_committed_evidence_is_readable():
     ev = maker_evidence.load(ROOT)
     assert ev["jan_prefixes"] and ev["makers"] and ev["awards"] and ev["store_listed"]
-    assert ev["goodtoy"] and ev["records"]
+    assert ev["records"]
     assert {e["level"] for e in ev["makers"].values()} <= {1, 2, 3}

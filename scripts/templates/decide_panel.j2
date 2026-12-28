@@ -10,9 +10,14 @@
 <span class="dp-dots" role="img" aria-label="5 段階の {{ value }}">{% for k in range(5) %}<i{% if k < value %} class="on"{% endif %}></i>{% endfor %}</span>
 {%- endmacro -%}
 
-{#- 分析結果: 受賞の印 (点には入れない)・小さいレーダー (点線 = 同じ種類のふつう)・5 つの丸。.w は画面に入ったとき 1 周する走査線 (custom.css) -#}
-{%- macro axes(a) -%}
-<div class="dp-panel dp-axes" data-wiki-skip><p class="dp-title">分析結果{% if a.usual %}<small>点線＝同じ種類のふつう</small>{% endif %}</p>{% if a.awards %}<p class="dp-award"><span aria-hidden="true">🏆</span> {{ a.awards|join("・") | e }} 受賞</p>{% endif %}<div class="dp-two"><svg class="dp-radar" viewBox="0 0 {{ a.size }} {{ a.size }}" width="{{ a.size }}" height="{{ a.size }}" role="img" aria-label="{% for r in a.rows %}{{ r.label }} {{ r.value }}/5{% if not loop.last %}、{% endif %}{% endfor %}">{% for g in a.grid %}<polygon class="g" points="{{ g }}"/>{% endfor %}<line class="g" x1="{{ a.lo }}" y1="{{ a.center }}" x2="{{ a.hi }}" y2="{{ a.center }}"/><line class="g" x1="{{ a.center }}" y1="{{ a.lo }}" x2="{{ a.center }}" y2="{{ a.hi }}"/><path class="w" d="{{ a.sweep }}"/><polygon class="s" points="{{ a.shape }}"/>{% if a.usual %}<polygon class="n" points="{{ a.usual }}"/>{% endif %}{% for d in a.dots %}<circle class="{{ 'd' if d.known else 'd z' }}" cx="{{ d.x }}" cy="{{ d.y }}" r="2.8"/>{% endfor %}{% for m in a.marks %}<text x="{{ m.x }}" y="{{ m.y }}" text-anchor="middle" font-size="13">{{ m.icon }}</text>{% endfor %}</svg><div class="dp-rows">{% for r in a.rows %}<div class="dp-row"><span class="dp-label">{{ r.icon }} {{ r.label }}</span>{% if r.note %}{{ dots(r.value) }}<span class="dp-why">{{ r.note | e | replace("手と体", "手と&#8288;体" | safe) }}</span>{% else %}<span class="dp-none">記載なし</span>{% endif %}</div>{% endfor %}</div></div>{% if a.low_reason %}<p class="dp-note">💡 点が低い理由：{{ a.low_reason | e }}</p>{% endif %}</div>
+{#- 受賞の印 (点には入れない)。大賞・1 位が先。4 つ目からは畳む -#}
+{%- macro awards(won) -%}
+{%- if won %}<div class="dp-awards">{% for w in won[:3] %}<p class="dp-award"><span aria-hidden="true">🏆</span> {{ w | e }}</p>{% endfor %}{% if won|length > 3 %}<details><summary>ほか {{ won|length - 3 }} つの受賞</summary>{% for w in won[3:] %}<p class="dp-award"><span aria-hidden="true">🏆</span> {{ w | e }}</p>{% endfor %}</details>{% endif %}</div>{% endif -%}
+{%- endmacro -%}
+
+{#- 分析結果: 受賞の印・小さいレーダー (点線 = 同じ種類のふつう)・5 つの丸。.w は画面に入ったとき 1 周する走査線 (custom.css) -#}
+{%- macro axes(a, won=[]) -%}
+<div class="dp-panel dp-axes" data-wiki-skip><p class="dp-title">分析結果{% if a.usual %}<small>点線＝同じ種類のふつう</small>{% endif %}</p>{{ awards(won) }}<div class="dp-two"><svg class="dp-radar" viewBox="0 0 {{ a.size }} {{ a.size }}" width="{{ a.size }}" height="{{ a.size }}" role="img" aria-label="{% for r in a.rows %}{{ r.label }} {{ r.value }}/5{% if not loop.last %}、{% endif %}{% endfor %}">{% for g in a.grid %}<polygon class="g" points="{{ g }}"/>{% endfor %}<line class="g" x1="{{ a.lo }}" y1="{{ a.center }}" x2="{{ a.hi }}" y2="{{ a.center }}"/><line class="g" x1="{{ a.center }}" y1="{{ a.lo }}" x2="{{ a.center }}" y2="{{ a.hi }}"/><path class="w" d="{{ a.sweep }}"/><polygon class="s" points="{{ a.shape }}"/>{% if a.usual %}<polygon class="n" points="{{ a.usual }}"/>{% endif %}{% for d in a.dots %}<circle class="{{ 'd' if d.known else 'd z' }}" cx="{{ d.x }}" cy="{{ d.y }}" r="2.8"/>{% endfor %}{% for m in a.marks %}<text x="{{ m.x }}" y="{{ m.y }}" text-anchor="middle" font-size="13">{{ m.icon }}</text>{% endfor %}</svg><div class="dp-rows">{% for r in a.rows %}<div class="dp-row"><span class="dp-label">{{ r.icon }} {{ r.label }}</span>{% if r.note %}{{ dots(r.value) }}<span class="dp-why">{{ r.note | e | replace("手と体", "手と&#8288;体" | safe) }}</span>{% else %}<span class="dp-none">記載なし</span>{% endif %}</div>{% endfor %}</div></div>{% if a.low_reason %}<p class="dp-note">💡 点が低い理由：{{ a.low_reason | e }}</p>{% endif %}</div>
 {%- endmacro -%}
 
 {#- lead: つなげて遊ぶ・電子・手ざわりの 3 つの組だけ、目安の上に出す問いと答え。別に要る物は足し算の形で見せる -#}
@@ -21,8 +26,8 @@
 {%- endmacro -%}
 
 {#- 紙の絵本: 点を付けない代わりの 4 つの帯 (どちら寄りか)。目印は中身で変わる絵。1 回の長さは、ページが多いほど長いいもむし -#}
-{%- macro book(bands) -%}
-<div class="dp-panel dp-book" data-wiki-skip><p class="dp-title">この絵本はどんな本？</p>{% for b in bands %}<div class="dp-band dp-band--{{ b.key }}"><span class="dp-label">{{ b.icon }} {{ b.label }}</span><b>{{ b.text | e }}</b><div class="dp-track" aria-hidden="true">{% if b.width is defined %}<i style="left:{{ b.left }}%;width:{{ b.width }}%"></i><em style="left:{{ b.left }}%">{{ b.faces[0] }}</em><em style="left:{{ b.left + b.width }}%">{{ b.faces[1] }}</em>{% else %}{% if b.worm %}<i style="width:{{ b.pos }}%"></i>{% endif %}<em style="left:{{ b.pos }}%">{{ b.mark }}</em>{% endif %}</div><div class="dp-marks" aria-hidden="true">{% for m in b.marks %}<span>{{ m }}</span>{% endfor %}</div></div>{% endfor %}</div>
+{%- macro book(bands, won=[]) -%}
+<div class="dp-panel dp-book" data-wiki-skip><p class="dp-title">この絵本はどんな本？</p>{{ awards(won) }}{% for b in bands %}<div class="dp-band dp-band--{{ b.key }}"><span class="dp-label">{{ b.icon }} {{ b.label }}</span><b>{{ b.text | e }}</b><div class="dp-track" aria-hidden="true">{% if b.width is defined %}<i style="left:{{ b.left }}%;width:{{ b.width }}%"></i><em style="left:{{ b.left }}%">{{ b.faces[0] }}</em><em style="left:{{ b.left + b.width }}%">{{ b.faces[1] }}</em>{% else %}{% if b.worm %}<i style="width:{{ b.pos }}%"></i>{% endif %}<em style="left:{{ b.pos }}%">{{ b.mark }}</em>{% endif %}</div><div class="dp-marks" aria-hidden="true">{% for m in b.marks %}<span>{{ m }}</span>{% endfor %}</div></div>{% endfor %}</div>
 {%- endmacro -%}
 
 {#- 点の内訳: 良い所を足して総合点になる帯。残りは薄い 1 本だけにして、低い理由は上限の 1 文で言う。

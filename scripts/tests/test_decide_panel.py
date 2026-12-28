@@ -53,7 +53,7 @@ def bd(level=3, edu=2, **kw):
 def result(b, **labels):
     t = sc.total(b)
     return sc.ScoreResult(total_100=t, ivs_score=t / 20, breakdown=b,
-                          labels={"edu": ["ことば", "想像"][:b["edu"]], "awards": [], "unit": "本体", "kind": "toy", **labels})
+                          labels={"edu": ["ことば", "想像"][:b["edu"]], "unit": "本体", "kind": "toy", **labels})
 
 
 def test_usual_needs_enough_verified_items():
@@ -139,10 +139,12 @@ def test_maker_note_and_award_badge():
                            (bd(2), 2, "会社は分かる"), (bd(1), 1, "会社を確かめられない")):
         row = dp.score_panel(result(b), None)["rows"][0]
         assert (row["key"], row["value"], row["note"]) == ("maker", value, note)
-    won = dp.score_panel(result(bd(), awards=["グッド・トイ2021", "キッズデザイン賞"]), None)
-    assert won["rows"] == dp.score_panel(result(bd()), None)["rows"]
-    assert "グッド・トイ2021・キッズデザイン賞 受賞" in str(m.axes(won))
-    assert "受賞" not in str(m.axes(dp.score_panel(result(bd()), None)))
+    panel, won = dp.score_panel(result(bd()), None), ["日本おもちゃ大賞2024 大賞", "グッド・トイ2021 受賞"]
+    assert "受賞" not in str(m.axes(panel)) and "dp-awards" not in str(m.book(dp.book_bands(BOOK, NOW)))
+    for html in (str(m.axes(panel, won)), str(m.book(dp.book_bands(BOOK, NOW), won))):
+        assert html.count('class="dp-award"') == 2 and "日本おもちゃ大賞2024 大賞</p>" in html and "<details>" not in html
+    many = str(m.axes(panel, [f"賞{i} 受賞" for i in range(7)]))
+    assert "ほか 4 つの受賞" in many and many.count('class="dp-award"') == 7
 
 
 @pytest.mark.parametrize("months, text", [(0, "0 か月〜"), (8, "8 か月〜"), (12, "1 歳〜"), (18, "18 か月〜"),

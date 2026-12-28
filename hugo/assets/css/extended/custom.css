@@ -9112,7 +9112,11 @@ a.sale-notice-main::after {
 .post-content .dp-title small { font-weight: 400; color: var(--dp-sub); font-size: 0.74rem; }
 .post-content .dp-two { display: flex; gap: 8px; align-items: center; }
 /* 受賞の印。点には入れず、ここで見せる (navi-brain#293) */
-.post-content .dp-panel .dp-award { display: table; margin: 6px 0 4px; padding: 2px 10px; border-radius: 99px; background: #fde68a; color: #5b3a00; font-size: 0.8rem; font-weight: 700; line-height: 1.5; word-break: auto-phrase; }
+.post-content .dp-awards { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 6px 0 4px; }
+.post-content .dp-panel .dp-award { margin: 0; padding: 2px 10px; border-radius: 99px; background: #fde68a; color: #5b3a00; font-size: 0.8rem; font-weight: 700; line-height: 1.5; word-break: auto-phrase; }
+.post-content .dp-awards details { flex-basis: 100%; font-size: 0.8rem; }
+.post-content .dp-awards summary { width: fit-content; padding: 4px 0; color: var(--dp-sub); cursor: pointer; }
+.post-content .dp-awards details .dp-award { width: fit-content; margin-top: 4px; }
 @media (max-width: 350px) { .post-content .dp-two { flex-direction: column; align-items: stretch; } .post-content .dp-radar { align-self: center; } }
 .post-content .dp-radar { flex: none; overflow: visible; }
 .post-content .dp-radar .g { fill: none; stroke: var(--dp-grid); stroke-width: 1; }
@@ -9243,7 +9247,7 @@ a.sale-notice-main::after {
   .post-content .dp-panels > :only-child { grid-column: 1 / -1; }
   .post-content .dp-rows { max-width: 270px; }      /* 名前と丸が離れすぎないように */
   .post-content .dp-book { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
-  .post-content .dp-book > .dp-title { grid-column: 1 / -1; }
+  .post-content .dp-book > :is(.dp-title, .dp-awards) { grid-column: 1 / -1; }
 }
 /* PC では画像の右の列に 結論・買い時・ボタン、その下の全幅に図を 2 つ並べる */
 @media screen and (min-width: 900px) {

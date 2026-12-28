@@ -760,13 +760,16 @@ def score_evidence(env):
     """点の材料の取りこぼしを拾う (navi-brain#293)。触ったパスを返す。
 
     記事レーン以外が出した記事・読めなかった記事の事実と、作り手の台帳 (実店舗での扱い・JAN・
-    会社の実績・公式の受賞) の増えた分。公式の名簿は 30 日に 1 回だけ取り直す。
+    会社の実績)・賞の一覧と受賞の印の増えた分。会員の名簿と賞の一覧は 30 日に 1 回だけ取り直す。
     """
     paths = []
     jobs = [("official_lists", "update", (), "data/official_lists.json", 120),
-            ("maker_evidence", "refresh", (), "data/maker_evidence.json", 120)]
+            ("awards", "update", (), "data/awards", 180)]
     if not env.facts_off:
         jobs.append(("play_facts", "fill", ("--limit", str(FACTS_REST_LIMIT)), FACTS_GLOB, FACTS_REST_S))
+    # 受賞の印は遊びの事実 (ゲームか) を、作り手の台帳は賞の一覧を使うので、この順に回す
+    jobs += [("award_match", "refresh", ("--no-ai",) if env.facts_off else (), "data/award_marks.json", 480),
+             ("maker_evidence", "refresh", (), "data/maker_evidence.json", 120)]
     for name, cmd, extra, path, limit in jobs:
         try:
             r = env.run([env.python, f"scripts/{name}.py", cmd, *extra], timeout=limit)
