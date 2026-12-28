@@ -9,7 +9,7 @@
 {{- $base := .File.BaseFileName | default "" -}}
 {{- $am := findRE "[A-Z0-9]{10}$" (upper $base) 1 -}}
 {{- if $am }}{{ $asin = index $am 0 }}{{ end -}}
-{{- $recalls := false -}}
+{{- $recalls := slice -}}
 {{- with site.Data.toy_safety }}{{ with .brand_recalls }}{{ if ne $brand "" }}{{ $recalls = index . $brand }}{{ end }}{{ end }}{{ end -}}
 {{- /* #2134: 各事例は任意の `asins` を持てる。指定時はその ASIN の商品ページにだけ出し、
        同じブランドの無関係な商品への誤表示を防ぐ。省略時はブランド全体に出す (後方互換)。 */ -}}
