@@ -583,3 +583,63 @@ def test_next_without_screen_file_is_unchanged(tmp_path, capsys):
     _ledger_with_csv(tmp_path, [
         {"query": "語", "raw_query": "語", "volume": 100.0}])
     assert _next_out(tmp_path, capsys, tmp_path / "none.jsonl") == ["語"]
+
+
+# --- next: 窓口で測り終えた語を新記事と種の予約から出さない (omcha-ops#944) ---------
+
+
+MONTHS = [{"month": "2026-11", "volume": 100}]
+
+
+def _next_with_desk(tmp_path, capsys, files, desk_rows, *extra):
+    q = tmp_path / "queue.d"
+    q.mkdir()
+    for name, words in files.items():
+        (q / name).write_text("# 予約\n" + "\n".join(words) + "\n", encoding="utf-8")
+    desk = tmp_path / "desk.jsonl"
+    desk.write_text("".join(json.dumps({"norm": K.normalize_key(r["keyword"]), **r},
+                                       ensure_ascii=False) + "\n" for r in desk_rows),
+                    encoding="utf-8")
+    capsys.readouterr()
+    _run(tmp_path, "next", "--queue-dir", str(q), "--screen", str(tmp_path / "none.jsonl"),
+         "--desk", str(desk), *extra)
+    return capsys.readouterr().out.splitlines()
+
+
+def test_next_skips_newpost_and_seed_words_measured_by_desk(tmp_path, capsys):
+    """月ごとの数まである語だけを外す。幅だけ・数字なしの語は測る。"""
+    out = _next_with_desk(
+        tmp_path, capsys,
+        {"001-newpost-x.txt": ["測った 語", "幅だけ", "数字なし", "月なし", "まだ"],
+         "070-seed-2026-12-28.txt": ["種"]},
+        [{"keyword": "測った　語", "date": _days_ago(1), "sv": 70, "monthly_searches": MONTHS},
+         {"keyword": "種", "date": _days_ago(1), "sv": 70, "monthly_searches": MONTHS},
+         {"keyword": "幅だけ", "date": _days_ago(1), "band": [10, 100]},
+         {"keyword": "数字なし", "date": _days_ago(1), "sv": None, "band": None},
+         {"keyword": "月なし", "date": _days_ago(1), "sv": 50}])
+    assert out == ["幅だけ", "数字なし", "月なし", "まだ"]
+
+
+def test_next_keeps_trip_words_measured_by_desk(tmp_path, capsys):
+    """出張の道具は台帳だけを読むので、窓口で測ってあっても出す。"""
+    out = _next_with_desk(
+        tmp_path, capsys, {"010-s1-x.txt": ["出張"]},
+        [{"keyword": "出張", "date": _days_ago(1), "sv": 70, "monthly_searches": MONTHS}])
+    assert out == ["出張"]
+
+
+def test_next_keeps_word_reserved_by_both_newpost_and_trip(tmp_path, capsys):
+    out = _next_with_desk(
+        tmp_path, capsys, {"001-newpost-x.txt": ["両方"], "010-s1-x.txt": ["両方"]},
+        [{"keyword": "両方", "date": _days_ago(1), "sv": 70, "monthly_searches": MONTHS}])
+    assert out == ["両方"]
+
+
+def test_next_desk_only_covers_japan_and_fresh_rows(tmp_path, capsys):
+    files = {"001-newpost-x.txt": ["語"]}
+    rows = [{"keyword": "語", "date": _days_ago(200), "sv": 70, "monthly_searches": MONTHS}]
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    assert _next_with_desk(tmp_path / "a", capsys, files, rows, "--loc-id", "2840") == ["語"]
+    assert _next_with_desk(tmp_path / "b", capsys, files, rows,
+                           "--refresh-stale", "--stale-days", "180") == ["語"]
