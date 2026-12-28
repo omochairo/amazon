@@ -1,4 +1,4 @@
-"""おもちゃと絵本の賞のデータベース (navi-brain#293)。
+"""おもちゃ・ゲーム・絵本の賞のデータベース (navi-brain#293)。
 
 ``data/awards/<賞>.json`` に、公表された受賞作の一覧を 1 件 1 行で持つ:
 
@@ -19,6 +19,12 @@
 日本おもちゃ大賞の公式の一覧は最新年の画像だけの PDF で、文字では読めない。そこで全部門を書き写している
 daivoy.com を読む。2026-12-28 に、2008〜2023 年を Wikipedia、2024 年をホビージャパン、2026 年を公式の PDF と
 おもちゃ情報net に突き合わせ、受賞作の食い違いが無いことを確かめた。2025 年は、大賞 8 件だけ確かめた。
+
+ボードゲームの賞は、日本語の題が付いた一覧でないと商品と突き合わせられないので、ぼくボドのまとめを読む。
+2026-12-28 に、キッズゲーム大賞 26 件とドイツゲーム賞 405 件をドイツ語版、日本ボードゲーム大賞 352 件を
+主催者 (ゆうもあ) の各年のページに突き合わせ、作品の食い違いは無かった。メンサセレクトは英語版 Wikipedia の一覧に、2013 年までの
+日本語の題だけを別のページから足す。どれも会社が書いていないので、AI が同じ品と答えたときだけ印が付く。
+当てはまる商品が 0〜1 品だった賞 (フランス年間ゲーム大賞・ゲームマーケット大賞・すごろくやゲーム大賞の大賞) は入れていない。
 """
 from __future__ import annotations
 
@@ -41,7 +47,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 REL_DIR = pathlib.Path("data") / "awards"
 MARKS_PATH = pathlib.Path("data") / "award_marks.json"
 RECHECK_DAYS = 30
-PLACES = 10                # 絵本の賞の順位は、ここまでを受賞とみなす
+PLACES = 10                # 絵本とゲームの賞の順位は、ここまでを受賞とみなす
 KEEP_RATE = 0.7            # 取り直して前のこの割合より減った年は、前の分を残す
 _JST = timezone(timedelta(hours=9))
 _FAILED = (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError)     # 通信か、ページの形
@@ -191,6 +197,112 @@ def _spieldesjahres(get: Get, years: list[int]) -> list[Row]:
                                     + urllib.parse.quote("ドイツ年間ゲーム大賞")))
 
 
+def parse_bokuboard(page: str) -> list[tuple[int, str, str, str]]:
+    """ぼくボドの年ごとの一覧。(年, 小見出し, 部門か順位, 商品名)。大賞の札が先、2 位からの表が後。"""
+    out = []
+    for year, part in re.findall(r'<section class="yr" id="y(\d{4})">(.*?)</section>', page, re.S):
+        part, head = re.sub(r'<span class="nm">(.*?)</span>', r"\1", part), ""
+        for m in re.finditer(r'<p class="r-h">(?P<head>.*?)</p>|<(?P<tag>article|li)\b.*?</(?P=tag)>', part, re.S):
+            if m["head"] is not None:
+                head = _text(m["head"])
+                continue
+            said = [_text(x) for x in re.findall(r'class="(?:cat|r-k)\b[^"]*">(.*?)</span>', m[0], re.S)]
+            names = [_text(x.replace("日本のゲーム", "")) for _, x in re.findall(
+                r'<(h4|p|a|span) class="(?:g-name|r-n|g-orig|r-o)"[^>]*>(.*?)</\1>', m[0], re.S)]
+            if said and names:
+                out.append((int(year), head if m["tag"] == "li" else "", "・".join(said), " / ".join(dict.fromkeys(n for n in names if n))))
+    return out
+
+
+def _boku_rank(head: str, said: str) -> Optional[str]:
+    """印に出す段階。受賞ではないもの (ノミネート・参考の順位・11 位から下) は None。"""
+    place = re.match(r"(\d+)位", said)
+    if re.search("ノミネート|参考", head + said) or place and int(place[1]) > PLACES:
+        return None
+    part = re.search(r"([^・]+部門)の\d+位から", head)       # 日本ボードゲーム大賞は 2007 年まで部門ごとの順位
+    if place:
+        return f"{part[1]} {said}" if part else said
+    if "投票部門 大賞" in said:
+        return "大賞"
+    if said.startswith("キッズ"):
+        return "キッズ部門 1位" if said == "キッズ部門" else "キッズ部門 入賞"
+    return said if re.search(r"[賞級]$", said) else f"{said}部門"
+
+
+def _boku(slug: str, only: Optional[str] = None) -> Callable[[Get, List[int]], List[Row]]:
+    """ぼくボドの、賞ごとの全部の年を載せた 1 ページ。only = この部門だけを、それ自体の賞として読む。"""
+    def read(get: Get, years: list[int]) -> list[Row]:
+        out: dict[tuple[int, str], Row] = {}               # 同じ年に同じ品が 2 度出たら、先 (上の段階) を残す
+        for year, head, said, name in parse_bokuboard(get(f"https://boku-boardgame.net/{slug}")):
+            rank = ("" if said == only else None) if only else _boku_rank(head, said)
+            if rank is not None:
+                out.setdefault((year, name.split(" / ")[0]), [year, rank, name, "", []])
+        return list(out.values())
+    return read
+
+
+def parse_mensa(raw: str) -> list[Row]:
+    """英語版 Wikipedia の表。題は英語だけ。"""
+    out: list[Row] = []
+    table = re.sub(r"<ref[^>]*/>|<ref.*?</ref>|<!--.*?-->", "", raw, flags=re.S).partition("\n|}")[0]
+    for row in re.split(r"\n\|-", table):
+        year = re.match(r"\s*\|\s*(\d{4})", row)
+        for name in re.findall(r"\n\*\s*(.*)", row) if year else ():
+            name = re.sub(r"\[\[(?:[^\]|]*\|)?([^\]]*)\]\]|''", r"\1", name)
+            out.append([int(year[1]), "", _text(re.sub(r"\[http[^\]]*\]|\s*\(.*\)\s*$", "", name)), "", []])
+    return out
+
+
+def mensa_names(page: str) -> dict[str, str]:
+    """英語の題 → 日本語の題 (「ラッシュアワー　Rush Hour」「禁断の砂漠（Forbidden Desert）」)。2013 年までの受賞作だけある。"""
+    out = {}
+    for line in re.split(r"<br\s*/?>|</?t[hdr]\b[^>]*>", page):
+        name = re.sub(r"\s*[（(]([^）)]*)[）)]$", r" \1", _text(line))
+        ja, *en = re.split(r"(?<=[^\x00-\x7f])\s(?=[!-~])", name, maxsplit=1)
+        if en:
+            out[_letters(en[0])] = ja
+    return out
+
+
+def _letters(s: str) -> str:
+    return re.sub(r"[\W_]+", "", s.lower())
+
+
+def _mensa(get: Get, years: list[int]) -> list[Row]:
+    rows = parse_mensa(get("https://en.wikipedia.org/w/index.php?action=raw&title=List_of_Mensa_Select_recipients"))
+    newest = max(r[0] for r in rows)                      # 載るのが 1 年以上遅れる。そのときは、いちばん新しい年を読み直す
+    rows = [r for r in rows if r[0] >= min(years[0], newest)]
+    if years[0] <= 2013:                                  # 初回だけ。あとは写しに残っている
+        ja = mensa_names(get("http://boardgame.minibird.jp/america/mensaselect"))
+        if not ja:
+            raise ValueError("メンサセレクトの日本語の題が読めない")
+        for r in rows:
+            r[2] = " / ".join(filter(None, (ja.get(_letters(r[2])), r[2])))
+    return rows
+
+
+def parse_jelly(page: str) -> Optional[str]:
+    """「2016年のジェリー大賞は「 ナンジャモンジャ 」に決定いたしました」。店ごとの 1 品 (店舗賞) は読まない。該当なしは空。"""
+    m = re.search(r"年の\s*「?\s*ジェリー大賞\s*」?\s*は(?:\s*「([^」]{1,80})」\s*に(?:決定|選)|[^「」]{0,20}該当なし)", _text(page))
+    return (m[1] or "").strip() if m else None
+
+
+def _jelly(get: Get, years: list[int]) -> list[Row]:
+    out: list[Row] = []
+    for y in range(max(2016, min(years) - 1), max(years) + 1):   # 去年が該当なしでも、何も読めないことにはしない
+        try:
+            name = parse_jelly(get(f"https://jellyjellycafe.com/award{y}"))
+        except OSError:
+            if y < max(years):                                # 今年の分は 12 月に出る
+                raise
+            continue
+        if name is None:
+            raise ValueError(f"ジェリー大賞 {y} 年のページの形が違う")
+        if name:
+            out.append([y, "", name, "", []])
+    return out
+
+
 _ERA = {"令和": 2018, "平成": 1988, "昭和": 1925}
 
 
@@ -267,6 +379,12 @@ AWARDS: Dict[str, Award] = {
     "toyaward": Award("日本おもちゃ大賞", False, 2008, _toyaward),
     "goodtoy": Award("グッド・トイ", False, 2000, _goodtoy),
     "spieldesjahres": Award("ドイツ年間ゲーム大賞", False, 1979, _spieldesjahres),
+    "kinderspiel": Award("ドイツ年間キッズゲーム大賞", False, 2001, _boku("spiel-des-jahres", "キッズ")),
+    "nihonboardgame": Award("日本ボードゲーム大賞", False, 2002, _boku("japan-boardgame-prize")),
+    "spielepreis": Award("ドイツゲーム賞", False, 1990, _boku("deutscher-spiele-preis")),
+    "goldengeek": Award("ゴールデンギーク賞", False, 2006, _boku("golden-geek-awards")),
+    "mensaselect": Award("メンサセレクト", False, 1990, _mensa),
+    "jelly": Award("ジェリー大賞", False, 2016, _jelly),
     "kidsdesign": Award("キッズデザイン賞", False, 2007, _kidsdesign),
     "gooddesign": Award("グッドデザイン賞", False, 1990, _gooddesign),
     "moe": Award("MOE絵本屋さん大賞", True, 2008, _ehon("moe-ehonyasan-taisho")),

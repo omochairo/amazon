@@ -61,6 +61,14 @@ def test_candidates(root, x, want):
     assert found(root, x) == want
 
 
+@pytest.mark.parametrize("name, text, want", [
+    ("ブロックス", "マテルゲーム ブロックス bgv45", True), ("ブロックス", "ナンバーブロックス", False), ("ブロックス", "ブロックストライゴン", False),
+    ("ザッツ・ノット・ア・ハット!", "ザッツ ノット ア ハット 日本語版", True), ("Set", "settle in", False), ("Set", "dominoset", False),
+    ("Set", "domino set 28", True), ("ごいた", "ポケモンごいた", True), ("セット", "ドミノセット 木のセット", True)])
+def test_a_game_title_has_to_be_a_word_of_its_own(name, text, want):
+    assert am._named(name, text) is want
+
+
 def answers(reply):
     """["same"] = どの組にも same と答える / 文字 = そのまま返す / 例外 = 止まっている。"""
     asked = []

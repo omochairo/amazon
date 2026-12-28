@@ -116,6 +116,15 @@ def _likeness(w: Win, name: frozenset, title: frozenset) -> tuple[float, float]:
     return len(like & name) / min(len(like), len(name)), len(like & title) / len(like)
 
 
+def _named(name: str, text: str) -> bool:
+    """ゲームの題が、ひと続きの言葉として入っているか。「ブロックス」は「ナンバーブロックス」には入っていない。"""
+    for m in re.finditer(r"[\W_]*".join(map(re.escape, me.key_of(name))), text):
+        around = text[max(0, m.start() - 1):m.start() + 1], text[m.end() - 1:m.end() + 1]
+        if not any(re.fullmatch(r"[ァ-ヶー]{2}|[a-z]{2}", a) for a in around):
+            return True
+    return False
+
+
 def candidates(x: dict[str, Any], wins: Wins) -> dict[str, list[Win]]:
     """"id" = 番号が同じ / "name" = 会社と名前が同じ / "ask" = AI に聞く。"""
     out: dict[str, list[Win]] = {"id": [w for i in (x["asin"], str(x["jan"] or "")) for w in wins.by_id.get(i, ())],
@@ -147,7 +156,9 @@ def candidates(x: dict[str, Any], wins: Wins) -> dict[str, list[Win]]:
         if max(_likeness(w, mine, title)) >= _LIKE_NAME:
             out["ask"].append(w)
     if x["game"]:                                        # 会社が書いていない一覧は、題がそのまま入っている品だけ
-        out["ask"] += [w for w in wins.no_maker if any(len(me.key_of(n)) >= 3 and me.key_of(n) in both for n, _ in w.like)]
+        texts = [me.nfkc(x[k]).lower() for k in ("name", "title")]
+        out["ask"] += [w for w in wins.no_maker if any(len(me.key_of(n)) >= 3 and me.key_of(n) in both and
+                                                       any(_named(n, t) for t in texts) for n, _ in w.like)]
     out["ask"] = [w for w in out["ask"] if w.award not in done]
     return out
 
