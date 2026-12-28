@@ -1,8 +1,8 @@
 """build_post.source_link: 出典のリンクの出し分け (#12830 の水平展開)。
 
 - Amazon・楽天・Yahoo!ショッピング → 紹介リンク (affiliate=True)。楽天・Yahoo の素の URL は包む
-- そのほかの通販サイト・価格比較サイト (kakaku.com) → None (名前だけ出す)
-- それ以外 (メーカー・ニュース・YouTube 等) → 素のリンク (affiliate=False)
+- 国内の大きな通販サイト・価格比較サイト (kakaku.com) → None (名前だけ出す)
+- それ以外 (メーカー・ニュース・YouTube・専門店・海外の店 等) → 素のリンク (affiliate=False)
 """
 import os
 import sys
