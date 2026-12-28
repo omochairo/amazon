@@ -5397,6 +5397,8 @@ def main() -> None:
         else (page_scores.DEFAULT_PATH if page_scores.is_production_build(args.src, args.dst) else None)
     )
     rendered_scores: dict[str, dict[str, Any]] = {}
+    # 一覧のカードに出す値段の図。商品ページのグラフと同じものを、同じ時に書き出す
+    card_charts: dict[str, dict[str, Any]] = {}
 
     # #5087: 他の処理より先に解決し、失敗するなら早期に落とす。テンプレへは
     # data["amazon_partner_tag"] として注入する (post.md.j2 の affiliate_url
@@ -6014,6 +6016,9 @@ def main() -> None:
             _score_asin = str(_resolve_page_asin(data.get("product"), slug) or "").upper()
             if _score_entry is not None and _score_asin:
                 rendered_scores[_score_asin] = _score_entry
+            card_chart = price_chart.card(data.get("price_history"))
+            if card_chart and _score_asin:
+                card_charts[_score_asin] = card_chart
             tag = "  [DRAFT: low quality]" if draft else ""
 
             if args.gate and evaluate_article is not None:
@@ -6038,6 +6043,9 @@ def main() -> None:
     if page_scores_out is not None:
         written = page_scores.write(rendered_scores, page_scores_out)
         print(f"page_scores: {len(rendered_scores)} ASIN(s) written to {written}")
+        # 点数と同じ条件 (本番と同じ入出力) のときだけ、同じ場所に書く
+        written = price_chart.write_cards(card_charts, page_scores_out.with_name("price_sparks.json"))
+        print(f"price_sparks: {len(card_charts)} ASIN(s) written to {written}")
 
     # #7954: 記事型ログ (差分行 or 月初スナップショット) の書き出し。
     format_log_rows_written = 0

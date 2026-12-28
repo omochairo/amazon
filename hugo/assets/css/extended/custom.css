@@ -4828,7 +4828,8 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 }
 .pc-mark::after {
   content: attr(data-name); position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding: 0 3px;
-  font-size: 0.72rem; line-height: 1.4; white-space: nowrap; color: var(--pc-ink); text-shadow: 0 0 3px var(--pc-bg), 0 0 3px var(--pc-bg), 0 0 3px var(--pc-bg);
+  font-size: 0.72rem; line-height: 1.4; white-space: nowrap; color: var(--pc-ink);
+  border-radius: 4px; background: var(--pc-bg);     /* 線の上に来ても読めるように */
 }
 .pc-mark.is-under::after { bottom: auto; top: 100%; }
 .pc-mark.is-left::after { left: 0; transform: none; }
@@ -5291,159 +5292,135 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 [data-theme="dark"] .post-content .same-price-card-meta strong { color: #fbbf24; }
 [data-theme="dark"] .post-content .same-price-more a { color: #93c5fd; }
 
-/* ---------- スコア内訳ミニチャート (#589) ---------- */
-/* 一覧カード (ホーム / /cospa/ / /deals/) に 4 軸を細バーで出す。
-   2.0-5.0 を 40-100% 幅に写像。0% は出さない (玩具は 0/5 にならない設計)。 */
-.score-minichart {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 12px;
-  margin: 6px 0 8px;
-  font-size: 0.72rem;
-  line-height: 1.3;
-  color: #4b5563;
-}
-.score-minichart-row {
-  display: grid;
-  grid-template-columns: 6.2em 1fr 1.8em;
-  align-items: center;
-  gap: 4px;
-}
-/* #9781: 省略 (…) せず、<wbr> の位置でだけ 2 段に折り返す (keep-all で他の位置では切らない)。 */
-.score-minichart-label { word-break: keep-all; overflow-wrap: normal; }
-.score-minichart-bar {
-  display: block;
-  height: 5px;
-  border-radius: 3px;
-  background: #e5e7eb;
-  overflow: hidden;
-}
-.score-minichart-bar-fill {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #fbbf24 0%, #f59e0b 100%);
-}
-.score-minichart-row[data-axis="learn"]     .score-minichart-bar-fill { background: linear-gradient(90deg, #60a5fa, #2563eb); }
-.score-minichart-row[data-axis="longevity"] .score-minichart-bar-fill { background: linear-gradient(90deg, #c084fc, #7c3aed); }
-.score-minichart-row[data-axis="variety"]   .score-minichart-bar-fill { background: linear-gradient(90deg, #34d399, #059669); }
-.score-minichart-row[data-axis="maker"]     .score-minichart-bar-fill { background: linear-gradient(90deg, #fbbf24, #d97706); }
-.score-minichart-value { font-variant-numeric: tabular-nums; text-align: right; color: #1f2937; font-weight: 600; }
-
-/* feature-item (/cospa/ /deals/) は横幅が広いので 4 軸を 1 行にしない、
-   product-card (ホーム) は狭いので 2x2 のままで OK。一覧の余白を圧迫しないよう
-   mobile では 1 列縦 stack に切り替える。 */
-@media (max-width: 540px) {
-  .score-minichart { grid-template-columns: 1fr; gap: 2px; }
-}
-
-[data-theme="dark"] .score-minichart { color: #cbd5e1; }
-[data-theme="dark"] .score-minichart-bar { background: #374151; }
-[data-theme="dark"] .score-minichart-value { color: #f1f5f9; }
-
-/* ---------- 一覧カードの指標エリア (スコア + 価格推移) ---------- */
-/* #5167: スコアの棒グラフと価格推移チャートを横並びにする。
-   縦に積むとカードが伸びて一覧の一覧性が落ちるため、余っている横幅を使って
-   「面積を増やさずに情報を増やす」。狭い画面では flex-wrap で自然に段落ちする。 */
+/* ---------- カードの指標: 知育スコアの 4 軸 (#589) と、値段の動き (#5225) ---------- */
+/* 広い画面では横に並び、カードが狭ければ下に続く。幅ごとの指定は持たない
+   (カードの幅は一覧ごとに 200〜900px と違い、画面の幅では決まらないため)。 */
 .card-metrics {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 4px 18px;
-  margin: 6px 0 8px;
+  gap: 12px 24px;
+  margin: 8px 0;
 }
-/* 棒に上限を付けた分、列を 1fr のままにすると行の右に間延びした余白が残る。
-   両ブロックとも内容幅にして左に寄せ、余白はカードの右に逃がす。 */
-.card-metrics > .score-minichart {
-  margin: 0;
-  flex: 0 1 auto;
-  grid-template-columns: repeat(2, max-content);
-}
-.card-metrics > .price-spark { flex: 0 1 auto; }
-/* #5167: 棒が横幅いっぱいまで伸びると、4軸の差より「長い棒」の印象だけが残る。
-   上限を付けて棒を短くし、代わりに数値を読ませる。 */
-.card-metrics .score-minichart-row { grid-template-columns: 5.6em minmax(36px, 76px) 1.8em; }
+.card-metrics:empty { display: none; }
+.card-metrics > .score-minichart { flex: 1 1 240px; max-width: 380px; margin: 0; }
+.card-metrics > .price-spark { flex: 1 1 270px; max-width: 440px; }
+.xmas-card-more .price-spark { max-width: 520px; margin: 10px 0 4px; }
 
-/* #5225: product_card (home グリッド / /posts/ / /brands/ / /tags/ / /categories/) は
-   カード幅が狭く、上の max-content 2列だと溢れる。ここだけスコアを従来の 2列 1fr に
-   戻し、チャートはその下にカード幅いっぱいで置く (横に並べる幅が無いため)。 */
-.product-card .card-metrics { display: block; }
-.product-card .card-metrics > .score-minichart {
+/* 名前と点が上の段、バーが下の段。名前が長くなっても、画面が狭くても、バーには重ならない。
+   ふだんは 2 列。1 列が 7rem を切るカードでは 1 列になる。 */
+.score-minichart {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin: 0 0 4px;
+  grid-template-columns: repeat(auto-fit, minmax(max(7rem, 50% - 9px), 1fr));
+  gap: 8px 18px;
+  margin: 6px 0 8px;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: #4b5563;
 }
-.product-card .card-metrics .score-minichart-row { grid-template-columns: 4.6em minmax(20px, 1fr) 1.8em; }
-/* カード幅いっぱいに伸ばさない。viewBox 比のまま高さも増え、home のカードで
-   72px のはずのチャートが 110px になってカードが 37px 伸びていた (実測)。
-   カードが 220px より狭い環境では max-width が効いて縮む。 */
-.product-card .price-spark-svg { width: 220px; max-width: 100%; }
-
-/* ---------- 一覧カードの価格推移ミニチャート ---------- */
-/* /price/ (price_dashboard_item.html) と /deals/ (feature-item.html) の両方から
-   partial "price_sparkline.html" で呼ばれる。CSS をどちらかのレイアウトの
-   <style> に置くと片方のページで無スタイルになるため、score-minichart と同じく
-   共通 CSS 側に置く。 */
-.price-spark { margin: 0; }
-.price-spark-svg {
+.score-minichart-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 4px 6px;
+}
+.score-minichart-label { word-break: auto-phrase; }
+.score-minichart-value { font-size: 1.05rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: #1f2937; }
+/* 5 つのますのうち、点の数だけ色が付く */
+.score-minichart-bar {
+  grid-column: 1 / -1;
   display: block;
-  width: 220px;
-  max-width: 100%;
-  height: auto;
-  overflow: visible;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #e5e7eb;
+  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 2px), transparent 0) 0 0 / calc(20% + 0.4px) 100%;
+  mask: linear-gradient(90deg, #000 calc(100% - 2px), transparent 0) 0 0 / calc(20% + 0.4px) 100%;
 }
-.price-spark-line {
-  fill: none;
-  stroke: #2563eb;
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-/* 未観測期間。商品ページ (#5120) と同じ「破線 = 記録が無い」表現に揃える。 */
-.price-spark-line.is-unobserved { stroke-dasharray: 3 3; stroke-opacity: 0.4; }
-/* 在庫切れ期間 (#5130 項目2)。「記録が無い」(破線) と「在庫が無いと分かっている」
-   (点線) は別の状態なので、線種を分けて区別できるようにする。 */
-.price-spark-line.is-out-of-stock {
-  stroke-dasharray: 1 3;
-  stroke-opacity: 0.35;
-  stroke-linecap: round;
-}
-.price-spark-area { fill: #2563eb; fill-opacity: 0.1; }
-.price-spark-grid { stroke: #e5e7eb; stroke-width: 1; }
-.price-spark-now { fill: #dc2626; }
-.price-spark-caption { font-size: 9px; fill: #6b7280; font-weight: 600; }
-.price-spark-ylabel,
-.price-spark-xlabel {
-  font-size: 9px;
-  fill: #6b7280;
-  font-variant-numeric: tabular-nums;
-}
+.score-minichart-bar > i { display: block; height: 100%; }
+.score-minichart-row[data-axis="maker"]     i { background: linear-gradient(90deg, #fbbf24, #d97706); }
+.score-minichart-row[data-axis="learn"]     i { background: linear-gradient(90deg, #60a5fa, #2563eb); }
+.score-minichart-row[data-axis="variety"]   i { background: linear-gradient(90deg, #34d399, #059669); }
+.score-minichart-row[data-axis="longevity"] i { background: linear-gradient(90deg, #c084fc, #7c3aed); }
 
-/* mobile では横並びに必要な幅 (約570px) が取れないので段落ちさせる。ただし
-   「そのまま縦に積む」と占有が増えてしまうので、積む代わりに次を効かせる:
-     - スコアは 1 列 4 行ではなく 2 列 2 行に畳む (縦を半分にする)
-     - チャートは親幅いっぱいに伸ばさない。伸ばすと viewBox の比率のまま
-       高さも増え、小さい図のはずが 100px 超になる
-   結果、mobile でもカードの縦は増えない。 */
-@media (max-width: 540px) {
-  .card-metrics { gap: 6px 12px; }
-  .card-metrics > .score-minichart {
-    flex: 1 1 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2px 10px;
-  }
-  .card-metrics .score-minichart-row { grid-template-columns: 4.8em minmax(24px, 1fr) 1.8em; }
-  .card-metrics > .price-spark { flex: 0 1 auto; }
-  .price-spark-svg { width: 220px; }
-}
+[data-theme="dark"] .score-minichart { color: #cbd5e1; }
+[data-theme="dark"] .score-minichart-bar { background: #3f3f56; }
+[data-theme="dark"] .score-minichart-value { color: #f1f5f9; }
 
-[data-theme="dark"] .price-spark-line { stroke: #60a5fa; }
-[data-theme="dark"] .price-spark-area { fill: #60a5fa; fill-opacity: 0.14; }
-[data-theme="dark"] .price-spark-grid { stroke: #374151; }
-[data-theme="dark"] .price-spark-now { fill: #f87171; }
-[data-theme="dark"] .price-spark-caption,
-[data-theme="dark"] .price-spark-ylabel,
-[data-theme="dark"] .price-spark-xlabel { fill: #9ca3af; }
+/* 値段の動き。色は商品ページのグラフと同じ (青 = いま、緑 = 最安、橙 = 最高) */
+.price-spark {
+  --ps-now: #2563eb; --ps-low: #15803d; --ps-high: #b45309;
+  --ps-ink: #1f2937; --ps-sub: #6b7280; --ps-line: #dbe3ee; --ps-bg: #f5f8fd; --ps-oos: rgba(107, 114, 128, 0.2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 10px;
+  margin: 0;
+  padding: 7px 10px 5px;
+  border-radius: var(--radius-sm);
+  background: var(--ps-bg);
+  color: var(--ps-ink);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+/* 値段が動いていない商品は 1 行だけ */
+.price-spark--flat { display: flex; flex-wrap: wrap; justify-content: space-between; padding: 7px 10px; font-weight: 700; }
+.price-spark--flat span + span { font-weight: 400; color: var(--ps-sub); }
+.price-spark--flat b { font-size: 0.85rem; font-weight: 800; color: var(--ps-ink); }
+.price-spark figcaption {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 8px;
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ps-ink);
+}
+.ps-chip { padding: 2px 8px; border-radius: 999px; background: var(--ps-low); color: #fff; font-size: 0.7rem; white-space: nowrap; }
+.ps-chip--oos { background: #6b7280; }
+.price-item:has(.price-item-lowest-badge) .ps-chip--low { display: none; }    /* 「🏅 過去最安値」の札がもうあるカード */
+.ps-plot { position: relative; min-height: 58px; border: solid var(--ps-line); border-width: 1px 0; }
+.ps-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ps-fill { -webkit-mask-image: linear-gradient(#000, rgba(0, 0, 0, 0.12)); mask-image: linear-gradient(#000, rgba(0, 0, 0, 0.12)); }
+.ps-fill path { fill: var(--ps-now); opacity: 0.38; }
+.ps-line path { fill: none; stroke: var(--ps-now); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.ps-line .ps-gap { opacity: 0.45; }                                        /* 値段を記録していない期間。小さい図で点線にすると、線が途切れて見える */
+.ps-line .ps-band { fill: var(--ps-now); stroke: none; opacity: 0.24; }    /* 数日ごとの最安〜最高 */
+.ps-oos { position: absolute; top: 0; bottom: 0; display: grid; place-items: center; background: var(--ps-oos); container-type: inline-size; }
+@container (min-width: 50px) { .ps-oos::after { content: "在庫切れ"; font-size: 0.68rem; font-style: normal; color: var(--ps-sub); } }
+.ps-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 2px solid var(--ps-bg); border-radius: 50%; background: var(--c); }
+.ps-now { --c: var(--ps-now); }
+.ps-low { --c: var(--ps-low); }
+.ps-high { --c: var(--ps-high); }
+.ps-dot.ps-now { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
+.ps-dot.ps-now::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; background: var(--c); opacity: 0; }
+.ps-prices { display: flex; flex-direction: column; justify-content: space-between; color: var(--ps-sub); }
+.ps-prices span { display: grid; grid-template-columns: 8px 2em 1fr; align-items: baseline; gap: 4px; white-space: nowrap; }
+.ps-prices span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.ps-prices b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ps-ink); }
+.ps-prices .ps-now { font-weight: 700; color: var(--ps-ink); }
+.ps-prices .ps-now b { font-size: 0.9rem; font-weight: 800; }
+.ps-days { display: flex; justify-content: space-between; padding-top: 3px; font-size: 0.68rem; font-variant-numeric: tabular-nums; color: var(--ps-sub); }
+
+[data-theme="dark"] .price-spark {
+  --ps-now: #60a5fa; --ps-low: #4ade80; --ps-high: #fbbf24;
+  --ps-ink: #e5e7eb; --ps-sub: #a3b1c6; --ps-line: #3a4660; --ps-bg: #1a2133; --ps-oos: rgba(148, 163, 184, 0.24);
+}
+[data-theme="dark"] .ps-chip { background: #166534; }
+[data-theme="dark"] .ps-chip--oos { background: #4b5563; }
+
+/* 画面に入ったら 1 回だけ動く (scroll_reveal.js)。JS が無ければ最初から出ている */
+@media (prefers-reduced-motion: no-preference) {
+  .cm-wait .score-minichart-bar > i { transform: scaleX(0); }
+  .cm-wait .ps-plot svg { clip-path: inset(-10% 100% -10% 0); }
+  .cm-wait .ps-dot, .cm-wait .ps-oos { opacity: 0; }
+  .cm-play .score-minichart-bar > i { transform-origin: left; animation: dpBar 0.7s ease-out both; }
+  .cm-play .ps-plot svg { animation: pc-draw 1.1s ease-out both; }
+  .cm-play .ps-dot, .cm-play .ps-oos { animation: pc-in 0.4s 0.9s ease-out both; }
+  .cm-play .ps-dot.ps-now::after { animation: pc-pulse 1.6s 1.3s ease-out 2; }
+}
 
 /* ---------- 比較モード (#588) ---------- */
 /* 一覧カードの「🆚 比較」トグル。product-card は <a> なので preventDefault 必須 (JS 側で対応)。
@@ -7824,6 +7801,47 @@ body:has(#compare-floating-bar) .favorites-wrapper {
 @media (max-width: 380px) {
   .header-nav #menu li a { font-size: 12.5px; padding: 5px 9px; }
 }
+
+/* 画面の明るさの切り替え (header.html)。ロゴの行の右端に、言葉の付いた 2 択で置く。
+   光っている側が今の明るさ。商品ページのグラフの切り替え (.pc-switch) と同じ見た目 */
+.logo { flex: 1 1 100%; flex-wrap: nowrap; }
+.logo a { white-space: nowrap; }
+.logo-switches { flex: none; margin-left: auto; min-height: 0; flex-wrap: nowrap; }
+.theme-switch {
+  position: relative; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; padding: 3px;
+  border-radius: 999px; background: #e6ebf3; line-height: 1;
+}
+.theme-switch button {
+  z-index: 1; display: flex; align-items: center; justify-content: center; gap: 4px; height: 34px; padding: 0 11px;
+  border-radius: 999px; font-size: 0.8rem; font-weight: 700; white-space: nowrap; color: #475569; cursor: pointer; transition: color 0.3s;
+}
+.theme-switch::before {
+  content: ""; position: absolute; inset: 3px auto 3px 3px; width: calc(50% - 3px); border-radius: 999px; background: #fff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28); transition: transform 0.4s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+[data-theme="light"] .theme-switch [data-theme-set="light"] { color: #9a3412; }
+[data-theme="dark"] .theme-switch { background: #33333c; }
+[data-theme="dark"] .theme-switch button { color: #cbd5e1; }
+[data-theme="dark"] .theme-switch::before { background: #4f46e5; transform: translateX(100%); }
+[data-theme="dark"] .theme-switch [data-theme-set="dark"] { color: #fff; }
+.theme-switch button:focus-visible { outline: 3px solid #f59e0b; outline-offset: 1px; }
+/* スマホでは、スイッチが入る分だけロゴを小さくする (サイト名の幅は、文字の大きさの約 10 倍) */
+@media (max-width: 460px) {
+  .logo { column-gap: 0.4rem; }
+  .logo a { font-size: clamp(16px, (100vw - 172px) / 10.2, 24px); }
+  .theme-switch button { gap: 1px; padding: 0 5px; font-size: 0.75rem; }
+}
+@media (max-width: 345px) {
+  .logo a { font-size: clamp(16px, (100vw - 126px) / 10.2, 24px); }
+  .theme-switch-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .theme-switch button { padding: 0 11px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-theme="light"] .theme-switch.is-hint::before { animation: theme-hint-light 1.5s 1.2s ease-in-out 1; }
+  [data-theme="dark"] .theme-switch.is-hint::before { animation: theme-hint-dark 1.5s 1.2s ease-in-out 1; }
+}
+@keyframes theme-hint-light { 25%, 45% { transform: translateX(34%); } 70% { transform: none; } 82% { transform: translateX(14%); } }
+@keyframes theme-hint-dark { 25%, 45% { transform: translateX(66%); } 70% { transform: translateX(100%); } 82% { transform: translateX(86%); } }
 
 /* ==========================================
    割引バッジ (#3332 価格OFFバッジのサイト全面展開)

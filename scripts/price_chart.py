@@ -14,7 +14,9 @@
 """
 from __future__ import annotations
 
+import json
 import math
+import pathlib
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -304,3 +306,95 @@ def add_usual(chart: dict[str, Any] | None, usual: int | None) -> None:
         bottom, top = c["range"]
         if bottom < usual < top:
             c["usual"] = {"top": round((top - usual) / (top - bottom) * 100, 1), "text": f"ふだん {yen(usual)}"}
+
+
+# ---- 一覧のカードに出す小さい図 (partials/price_spark_for.html) ----
+
+_CARD_W, _CARD_H = 300, 100
+CARD_FLAT_DAYS = 30     # 「ずっと同じ値段」と言える、記録のいちばん短い長さ
+
+
+def _card_path(points: str, close: bool = False, base: bool = False) -> str:
+    """``x,y x,y …`` (1000×400) を 300×100 の path にする。階段の線なので H / V だけで短く書ける。
+
+    ``base`` は線の下を図の底まで塗る形、``close`` はもう閉じた形 (帯) のとき。
+    """
+    pts: list[tuple[int, int]] = []
+    for p in points.split():
+        a, b = p.split(",")
+        x, y = round(int(a) * _CARD_W / _VIEW_W), round(int(b) * _CARD_H / _VIEW_H)
+        if len(pts) > 1:        # 同じ向きに続く点は、最後の 1 つだけ残す
+            (ax, ay), (bx, by) = pts[-2:]
+            if ay == by == y and (bx - ax) * (x - bx) >= 0 or ax == bx == x and (by - ay) * (y - by) >= 0:
+                pts.pop()
+        if not pts or pts[-1] != (x, y):
+            pts.append((x, y))
+    x0, y0 = px, py = pts[0]
+    out = [f"M{x0} {y0}"]
+    for x, y in pts[1:]:
+        out.append(f"H{x}" if y == py else f"V{y}" if x == px else f"L{x} {y}")
+        px, py = x, y
+    if base:
+        out.append(f"V{_CARD_H}H{x0}Z")
+    elif close:
+        out.append("Z")
+    return "".join(out)
+
+
+def card(ph: dict[str, Any] | None, today: date | None = None) -> dict[str, Any] | None:
+    """商品ページで最初に見える図を、カードの大きさに減らしたもの。出すものが無ければ None。
+
+    値段が動いていない商品は図にせず (横棒 1 本になる)、``flat`` に 1 行の文を入れる。
+    ``set_out_of_stock`` の後に呼ぶ (在庫切れの商品に「いま最安」と出さないため)。
+    """
+    chart = (ph or {}).get("chart")
+    if not chart:
+        return None
+    if chart["flat"]:
+        if ph["span_days"] < CARD_FLAT_DAYS or "在庫切れ" in chart["text"]:
+            return None
+        return {"flat": f"この {ph['span_days']} 日ずっと", "price": f"¥{ph['latest_price']:,}"}
+    c = next((s for s in _every(chart) if s["key"] == chart["first"]), chart)
+    tiles = {t["kind"]: t for t in c["tiles"]}
+    if "low" not in tiles:      # 在庫が切れただけで、値段は動いていない
+        return None
+    now = ph["latest_price"]
+    sold_out = tiles["now"]["value"] == "在庫切れ"
+    lo, hi = (int("".join(ch for ch in tiles[k]["value"] if ch.isdigit())) for k in ("low", "high"))
+
+    rows = [("high", "最高", hi), ("low", "最安", lo)]
+    if not sold_out:
+        # いまの値段が最高・最安と同じなら、1 行にまとめる
+        rows = [r for r in rows if r[2] != now] + [("now", "いま", now)]
+    rows.sort(key=lambda r: -r[2])
+    prices = [{"kind": k, "name": n, "value": f"¥{v:,}"} for k, n, v in rows]
+
+    chip = None
+    if sold_out:
+        chip = {"kind": "oos", "text": "在庫切れ"}
+    elif now <= ph["min_price"]:
+        chip = {"kind": "low", "text": "🏅 いま最安"}
+    elif now <= lo:
+        chip = {"kind": "low", "text": f"{c['name']}で最安"}
+
+    solid = [ln["points"] for ln in c["lines"] if not ln["gap"]]
+    gaps = [ln["points"] for ln in c["lines"] if ln["gap"]]
+    wide = [ln["points"] for ln in c["lines"] if len({p.split(",")[0] for p in ln["points"].split()}) > 1]
+    shown = {r[0] for r in rows}
+    return {
+        "from": md(c["from"], today), "to": md(c["to"], today),
+        "line": "".join(map(_card_path, solid)),
+        "gap": "".join(map(_card_path, gaps)),
+        "area": "".join(_card_path(p, base=True) for p in wide),
+        "band": "".join(_card_path(p, close=True) for p in c["areas"]) if c["grouped"] else "",
+        "oos": [[b["left"], b["width"]] for b in c["bands"]],
+        "dots": [{"kind": m["kind"], "left": m["left"], "top": m["top"]} for m in c["marks"] if m["kind"] in shown],
+        "prices": prices, "chip": chip,
+    }
+
+
+def write_cards(cards: dict[str, dict[str, Any]], path: pathlib.Path) -> pathlib.Path:
+    """``hugo/data/price_sparks.json``。キーは大文字の ASIN。図の無い商品はキーごと入れない。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"sparks": cards}, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+    return path

@@ -1,0 +1,15 @@
+{{- /*
+  JS で描くカード (並べ替え・検索・診断。utils/product-card.js) のための、値段の図の小分けファイル。
+  /card-charts/<ASIN の最後の 1 文字>.json = { "<ASIN>": "<figure …>" }
+
+  中身は HTML のカードと同じ partial (price_spark_for.html) の出力そのもの。JS の側に同じ図の描き方を
+  もう 1 つ持たないので、見た目が食い違わない。トップページを作るときに 1 回だけ書き出す (extend_footer.html)。
+*/ -}}
+{{- $by := dict -}}
+{{- range $asin, $_ := (site.Data.price_sparks.sparks | default dict) -}}
+  {{- $c := lower (substr $asin -1 1) -}}
+  {{- $by = merge $by (dict $c (merge (index $by $c | default dict) (dict $asin (partial "price_spark_for.html" $asin | string)))) -}}
+{{- end -}}
+{{- range $c, $charts := $by -}}
+  {{- (resources.FromString (printf "card-charts/%s.json" $c) ($charts | jsonify (dict "noHTMLEscape" true))).Publish -}}
+{{- end -}}

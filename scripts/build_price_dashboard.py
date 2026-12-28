@@ -337,11 +337,8 @@ def enrich_items(
         item.setdefault("ivs_axes", None)
         item.setdefault("reason", None)
 
-        # #5225: 価格推移チャートはここで埋め込まない。build_price_sparks.py が
-        # ASIN キーの hugo/data/price_sparks.json を作り、Hugo 側が partial
-        # "price_spark_for.html" で引く。一覧を作るスクリプトごとに enrich を
-        # 増やさないための SSOT 化 (/price/ /deals/ /cospa/ /brands/ /tags/ ...
-        # で採択条件がズレる事故も同時に防げる)。
+        # カードの値段の図はここで埋め込まない。build_post.py が書く hugo/data/price_sparks.json を
+        # partial "price_spark_for.html" が ASIN で引く (#5225)。
         meta = article_meta.get(item["asin"]) or {}
         path = meta.get("path")
         if not path:

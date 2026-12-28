@@ -80,6 +80,25 @@
     });
   }
 
+  // 一覧のカードのバーと値段の線: 画面に入ったときに 1 回だけ、左から描く (custom.css の .cm-play)
+  function initCardMetrics() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var cards = document.querySelectorAll('.card-metrics, .xmas-card-more .price-spark');
+    if (!cards.length) return;
+    var observer = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (!entry.isIntersecting) return;
+        observer.unobserve(entry.target);
+        entry.target.classList.remove('cm-wait');
+        entry.target.classList.add('cm-play');
+      });
+    }, { threshold: 0.2 });
+    cards.forEach(function(card) {
+      card.classList.add('cm-wait');
+      observer.observe(card);
+    });
+  }
+
   // 購入ボタン: 画面に入るたびに光の筋を 2 回だけ通す (出たら外し、次に入ったときにまた光る)
   function initShine() {
     var buttons = document.querySelectorAll('.buy-box-primary:not(.buy-box-primary--muted)');
@@ -95,6 +114,7 @@
   function init() {
     initReveal();
     initPanels();
+    initCardMetrics();
     initShine();
   }
 

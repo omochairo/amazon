@@ -20,8 +20,8 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 import amazon_condition  # noqa: E402
 import build_post  # noqa: E402
 import build_price_dashboard  # noqa: E402
-import build_price_sparks  # noqa: E402
 import legacy_used as L  # noqa: E402
+import price_chart  # noqa: E402
 import where_to_buy_format  # noqa: E402
 
 ASIN = "B07NVJLSVQ"
@@ -255,12 +255,13 @@ class ReadersTest(LanesMixin, unittest.TestCase):
         self.assertNotIn(4280, prices)
         self.assertIn(22724, prices)
 
-    def test_card_spark_draws_suspects_as_no_new(self):
-        sparks = build_price_sparks.build_sparks(self.watch_dir, self.h)
-        self.assertIn(ASIN, sparks)
-        self.assertNotIn("4,280", json.dumps(sparks[ASIN], ensure_ascii=False))
-        self.assertTrue(sparks[ASIN]["has_out_of_stock"])
-        self.assertEqual(sparks[ASIN]["min_price"], 22000)
+    def test_card_chart_excludes_suspects(self):
+        data = {"product": {"asin": ASIN}}
+        self.assertTrue(build_post._attach_price_history(data, self.h, self.w))
+        card = price_chart.card(data["price_history"])
+        self.assertNotIn("4,280", json.dumps(card, ensure_ascii=False))
+        self.assertEqual(card["chip"], {"kind": "oos", "text": "在庫切れ"})
+        self.assertTrue(card["oos"])
 
     def test_where_to_buy_note_ignores_suspects(self):
         note = where_to_buy_format.build_price_history_note(

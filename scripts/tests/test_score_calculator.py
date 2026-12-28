@@ -153,7 +153,7 @@ def test_price_reviews_and_media_do_not_move_the_score(tmp_path):
         sc.calculate(rich, _brand("B"), repo_root=root).total_100
 
 
-@pytest.mark.parametrize("path", ["hugo/layouts/partials/score_minichart.html", "hugo/assets/js/compare.js"])
+@pytest.mark.parametrize("path", ["hugo/layouts/partials/score_minichart.html", "hugo/assets/js/utils/product-card.js"])
 def test_axis_names_match_everywhere(path):
     """軸の名前・キーの正本は score_calculator.AXES。一覧のカードと比較表が同じ名前を使っていること。"""
     text = (ROOT / path).read_text(encoding="utf-8")
@@ -161,6 +161,17 @@ def test_axis_names_match_everywhere(path):
         assert f'"{label}"' in text and icon in text, label
         assert re.search(rf"\b(axes|ax)\.{key}\b", text), key
     assert not re.search(r"\b(axes|ax)\.(education|safety|cost_performance)\b", text)
+
+
+@pytest.mark.parametrize("path", ["hugo/layouts/partials/score_minichart.html", "hugo/assets/js/utils/product-card.js"])
+def test_axis_name_and_bar_never_share_a_line(path):
+    """名前 → 点 → バーの順に並べ、バーは CSS で 1 段を使い切る。名前が長くなってもバーに重ならない。"""
+    text = (ROOT / path).read_text(encoding="utf-8")
+    at = [text.index(f'class="score-minichart-{c}"') for c in ("label", "value", "bar")]
+    assert at == sorted(at)
+    css = (ROOT / "hugo/assets/css/extended/custom.css").read_text(encoding="utf-8")
+    bar = re.search(r"^\.score-minichart-bar \{(.*?)\}", css, re.S | re.M).group(1)
+    assert "grid-column: 1 / -1" in bar
 
 
 def test_axis_names_in_the_reader_page():
