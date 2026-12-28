@@ -17,7 +17,7 @@ THIS_DIR = pathlib.Path(__file__).resolve().parent
 REPO_ROOT = THIS_DIR.parent.parent  # amazon-clone/
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from prune_stale_branches import PROTECT_PREFIXES, select_targets  # type: ignore[import-not-found]
+from prune_stale_branches import KEEP_BRANCHES, PROTECT_PREFIXES, select_targets  # type: ignore[import-not-found]
 
 NOW = datetime(2026, 8, 9, tzinfo=timezone.utc)
 CUTOFF = NOW - timedelta(days=7)
@@ -77,3 +77,12 @@ def test_mixed_set_selects_only_the_safe_ones():
 
 def test_main_is_not_selected_even_if_listed():
     assert _sel([("main", OLD)], {"main"}) == []
+
+
+def test_kept_branches_survive_after_pr_is_closed():
+    """残すと決めたブランチは、閉じた PR の古いブランチでも消さない。"""
+    old = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    cutoff = datetime(2026, 6, 1, tzinfo=timezone.utc)
+    names = sorted(KEEP_BRANCHES) + ["feat/other"]
+    got = select_targets([(n, old) for n in names], set(names), set(), cutoff, 10)
+    assert [n for n, _ in got] == ["feat/other"]

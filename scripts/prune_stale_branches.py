@@ -21,6 +21,7 @@
   2. open な PR の head になっていない
   3. 最終コミットから --min-age-days 日以上経っている
   4. PROTECT_PREFIXES に一致しない (保険。条件 1 と二重に効かせる)
+  5. KEEP_BRANCHES に無い (閉じた PR でも残すと決めたブランチ)
 
 削除したブランチは PR ページの "Restore branch" から復元できる。
 
@@ -41,6 +42,12 @@ DEFAULT_REPO = "omochairo/amazon"
 # 条件 1 で既に除外されるが、事故の余地を残さないため明示する。
 # jules-lock/* を消すと Jules Lock Cleanup (#1495 系) の排他が壊れる。
 PROTECT_PREFIXES = ("jules-lock/", "gitlab/", "main", "master")
+# 入れずに閉じた PR のうち、中身を後で使うかもしれないので残すと決めたブランチ (完全一致)。
+# 要らなくなったら行を消せば、次の回で片づく。
+KEEP_BRANCHES = frozenset({
+    "omochairo/night-165-r1-point",  # #12922 (K 2026-12-28)
+    "feat/article-story-287",        # #14130 (K 2026-12-28)
+})
 
 
 def select_targets(
@@ -58,7 +65,7 @@ def select_targets(
     """
     out: List[Tuple[str, datetime]] = []
     for name, ts in branches:
-        if name.startswith(tuple(protect_prefixes)):
+        if name in KEEP_BRANCHES or name.startswith(tuple(protect_prefixes)):
             continue
         if name in open_heads or name not in deletable:
             continue
