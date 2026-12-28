@@ -550,7 +550,7 @@ def test_rewrites_are_picked_first_when_enabled(lane):
     lane.sites["B0REWRITE1"] = 2
     w = Writer([wresult(article("B0REWRITE1"))])
     lane.run(w, "--max-articles", "1", "--max-rewrites", "2", "--dry-run")
-    assert lane.seen["rewrite_cap"] == "2"
+    assert lane.seen["rewrite_cap"] == str(2 + wl.REWRITE_SPARES)
     assert "B0REWRITE1" not in lane.seen["existing"] and "B0DONE0001" in lane.seen["existing"]
     assert "B0LOCKED01" in lane.seen["existing"]
     assert [e["asin"] for e in events(lane, "write")] == ["B0REWRITE1"]
@@ -626,9 +626,81 @@ def test_second_stage_fills_with_rewrites(lane, monkeypatch):
     lane.sites[A1] = 1  # 新規は出典不足
     w = Writer([wresult(article("B0REWRITE1"))])
     assert lane.run(w, "--max-articles", "2", "--max-rewrites", "1") == 0
-    assert calls == ["1", "2"]  # 2 段目は残りの本数 (2) だけ書き直しを拾う
+    # 1 段目は枠 (1)、2 段目は残りの本数 (2)。どちらも出典不足の代わりの分を足して選ぶ
+    assert calls == [str(1 + wl.REWRITE_SPARES), str(2 + wl.REWRITE_SPARES)]
     assert [r["asin"] for r in events(lane, "pr")] == ["B0REWRITE1"]
     assert ledger(lane)[-1]["second_stage"] == 1
+
+
+def _rewrites(lane, n):
+    asins = [f"B0REWRITE{i}" for i in range(1, n + 1)]
+    lane.picked["origins"] = ([{"asin": a, "pool": "rewrite-queue", "source_keyword": None} for a in asins]
+                              + [{"asin": A1, "pool": "ranking", "source_keyword": None}])
+    return asins
+
+
+def test_rewrite_slots_are_refilled_when_sources_are_short(lane):
+    """出典不足の書き直しは枠に数えず、次の商品で埋める。埋まったら残りは開かない。"""
+    r = _rewrites(lane, 6)
+    lane.sites.update({r[0]: 0, r[1]: 0, r[3]: 0})
+    w = Writer([wresult(article(a)) for a in (r[2], r[4], A1)])
+    lane.run(w, "--max-articles", "3", "--max-rewrites", "2")
+    assert [e["asin"] for e in events(lane, "pr")] == [r[2], r[4], A1]
+    assert [e["asin"] for e in events(lane, "skip_sources")] == [r[0], r[1], r[3]]
+    assert r[5] not in _status(lane)  # 枠が埋まった後の商品は見ていない
+    assert _status(lane)[r[0]]["state"] == "article_short"
+
+
+def test_failed_rewrite_uses_a_slot(lane):
+    """書いて不合格だった書き直しは枠に数える (書き手の呼び出しを増やさない)。"""
+    r = _rewrites(lane, 3)
+    w = Writer([wresult(error="parse"), wresult(error="parse"), wresult(article(A1))])
+    lane.run(w, "--max-articles", "1", "--max-rewrites", "1")
+    assert [e["asin"] for e in events(lane, "failed")] == [r[0]]
+    assert [e["asin"] for e in events(lane, "pr")] == [A1]
+
+
+def test_only_the_first_rewrites_use_the_extra_search(lane, monkeypatch):
+    """別の検索は枠の数の商品まで。予備で開く書き直しには使わない。"""
+    r = _rewrites(lane, 4)
+    lane.sites.update(dict.fromkeys(r, 0))
+    got = {}
+
+    def fake_extra(env, ledger, searcher, asin, checked, need, stats, **kw):
+        got[asin] = searcher is not None
+        return checked
+
+    import extra_source_search
+    monkeypatch.setattr(extra_source_search, "searcher_from_env",
+                        lambda *a: SimpleNamespace(left=0, off={}, engines=lambda: []))
+    monkeypatch.setattr(wl, "extra_search", fake_extra)
+    lane.run(Writer([wresult(article(A1))]), "--max-articles", "1", "--max-rewrites", "2")
+    assert got == {r[0]: True, r[1]: True, r[2]: False, r[3]: False, A1: True}
+
+
+def test_spare_rewrites_do_not_shrink_the_backlog(lane, monkeypatch):
+    _rewrites(lane, 6)
+    caps = []
+    monkeypatch.setattr(wl, "backlog_origins", lambda env, rows, origins, ex, cap, *a, **k: caps.append(cap) or [])
+    lane.run(Writer([wresult(article("B0REWRITE1"))]), "--max-articles", "1", "--max-rewrites", "2",
+             "--max-prechecks", "30", "--max-backlog", "30")
+    assert caps[0] == 30 - (2 + 1) - 2 - wl.ARTICLE_RECHECKS  # 書き直しの枠 2 + 新記事の候補 1
+
+
+def test_second_stage_stops_after_failed_rewrites(lane, monkeypatch):
+    """2 段目も、落ちた書き直しを残りの本数に数える (予備まで書き手を呼び続けない)。"""
+    import article_pick
+    n = []
+
+    def fake_pick(existing, seed):
+        n.append(1)
+        return [] if len(n) == 1 else [{"asin": f"B0REWRITE{i}", "pool": "rewrite-queue", "source_keyword": None}
+                                       for i in range(1, 6)]
+
+    monkeypatch.setattr(article_pick, "pick_from_repo", fake_pick)
+    w = Writer([wresult(error="parse")] * 20)
+    lane.run(w, "--max-articles", "2", "--max-rewrites", "1")
+    assert len(events(lane, "failed")) == 2 and len(w.calls) == 4
 
 
 def test_article_short_becomes_writable_article(lane):

@@ -67,6 +67,11 @@ STATUS_BRANCH_PREFIX = "data/source-status-k8w-"
 LISTING_BRANCH_PREFIX = "data/listing-checks-k8w-"
 # 記事はあるが出典が足りない商品 (source_status の article_short) を 1 回で見直す上限 (候補供給 P1b)
 ARTICLE_RECHECKS = 10
+# 書き直しの枠 (--max-rewrites) より多く選んでおく数。事前チェックで出典不足と分かった商品の代わりに見る。
+# 枠の数だけ選ぶと、出典不足の商品に当たった日は書き直しが 0 本になる (2026-12-23〜28 は 7 件が出典不足で 1 本)。
+# 待ち 23 件のうち書けるのが 11 番目からだった (2026-12-29) ので、待ちをひととおり見られる数にする。
+# 出典不足だった商品は 30 日候補から外れるので、毎日この数を開くわけではない
+REWRITE_SPARES = 22
 # 2026-12-20 に hydrogen-high から替えた (費用が安い。同じプロンプト 2 本で検査はどちらも 100 点)
 DEFAULT_MODEL = "gemini-helium-high"
 # 出品の見比べのモデルの既定 (listing_review.LISTING_MODEL と同じ。枠の関門で見るためにここにも置く。
@@ -1749,11 +1754,14 @@ def cmd_run(args, env):
                 if arrived:
                     write_closed_rows(env, rows, state)  # 閉じた PR の一覧は pick が書く。選ばない回はここで書く
             else:
-                origins = pick(env, rows, state, run_id, args.asin, args.max_rewrites, exclude=skip)
+                spares = REWRITE_SPARES if args.max_rewrites > 0 else 0
+                origins = pick(env, rows, state, run_id, args.asin, args.max_rewrites + spares, exclude=skip)
             if not args.asin and not args.arrived_only and args.max_backlog > 0:
                 # D1: 出典が揃った未記事の商品を候補の後ろに足す (通常の候補を見終わってから見る)
                 # 事前チェックの上限は通常の候補・書き直し (2 段目)・記事の点検の分を残して使う
-                cap = min(args.max_backlog, args.max_prechecks - len(origins) - args.max_rewrites
+                # 書き直しの予備は数えない (枠が埋まれば開かない。開いた分は room が上限で止める)
+                spare = max(0, sum(o.get("pool") == "rewrite-queue" for o in origins) - args.max_rewrites)
+                cap = min(args.max_backlog, args.max_prechecks - (len(origins) - spare) - args.max_rewrites
                           - ARTICLE_RECHECKS)
                 try:
                     more = backlog_origins(env, rows, origins, skip, cap, status,
@@ -1806,31 +1814,48 @@ def cmd_run(args, env):
                 return True
 
             stopped = False
+            rewrites_left = args.max_rewrites
+            rewrites_seen = 0
             for origin in origins:
+                # 書き直しは、書き手を呼んだ商品だけを枠に数える (出典不足なら次の商品を見る)。
+                # 素材が届いた商品も枠に数えるが、枠が埋まっていても書く
+                is_rewrite = args.max_rewrites > 0 and origin.get("pool") == "rewrite-queue"
+                if is_rewrite and rewrites_left <= 0 and origin["asin"] not in arrived:
+                    continue
+                rewrites_seen += is_rewrite
                 if not room(hold=origin["asin"] not in arrived):  # 届いた商品は先頭にあり、空けた枠を使う
                     break
                 current = origin["asin"]
                 seen.add(origin["asin"])
+                calls_before = stats["calls"]
                 if process(env, ledger, locks, args, state, run_dir, origin, today, stats, prs,
-                           status=status, check_due=not args.asin, searcher=searcher) == "stop":
+                           status=status, check_due=not args.asin,
+                           # 別の検索は回数に限りがある。予備の分まで引くと新記事と在庫の分が残らない
+                           searcher=None if is_rewrite and rewrites_seen > args.max_rewrites else searcher) == "stop":
                     stopped = True
                     break
+                if is_rewrite and stats["calls"] > calls_before:
+                    rewrites_left -= 1
             # 2 段目 (候補供給 P1b, §4.7 M4): 新規の候補を見終わって本数に届かなければ、
             # 同じ回の残りの枠で書き直し待ちから拾う
             left = args.max_articles - done - stats["prs" if not args.dry_run else "passed"] - held()
             if not stopped and not args.asin and not args.arrived_only and args.max_rewrites > 0 and left > 0 and room():
-                more = [o for o in pick(env, rows, state, run_id, None, left, exclude=skip | seen)
+                more = [o for o in pick(env, rows, state, run_id, None, left + REWRITE_SPARES, exclude=skip | seen)
                         if o.get("pool") == "rewrite-queue" and o["asin"] not in seen]
-                stats["second_stage"] = len(more)
+                stats["second_stage"] = 0  # 見た商品の数
                 for origin in more:
-                    if not room():
+                    if left <= 0 or not room():
                         break
+                    stats["second_stage"] += 1
+                    calls_before = stats["calls"]
                     current = origin["asin"]
                     seen.add(origin["asin"])
                     if process(env, ledger, locks, args, state, run_dir, origin, today, stats, prs,
-                               status=status, searcher=searcher) == "stop":
+                               status=status, searcher=searcher if stats["second_stage"] <= args.max_rewrites
+                               else None) == "stop":
                         stopped = True
                         break
+                    left -= stats["calls"] > calls_before  # 落ちた分も数え、書き手を呼び続けない
             current = None
             if not stopped and not args.asin and not args.arrived_only:
                 recheck_articles(env, ledger, args, status, today, stats)
