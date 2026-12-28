@@ -91,9 +91,8 @@
     {{- partial "ranking-history-chart.html" (dict "asin" $asin "title" .Title) -}}
   {{- end }}
 
-  {{- /* #1358 B-5: おもちゃの安全とリコール確認パネル (商品ページのみ) */ -}}
-  {{- /* 誤飲・ST マーク・玩具のリコールの欄なので、点を付けない品 (紙の絵本・おもちゃではない品) には出さない (navi-brain#291) */ -}}
-  {{- if and $asin (not .Params.picture_book) (not .Params.no_score) }}
+  {{- /* #1358 B-5: 公表済みリコールの案内 (商品ページのみ。当たる商品が無ければ何も出ない) */ -}}
+  {{- if $asin }}
     {{- partial "toy_safety_panel.html" . -}}
   {{- end }}
 
