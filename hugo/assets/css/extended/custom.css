@@ -9113,7 +9113,7 @@ a.sale-notice-main::after {
 .post-content .dp-two { display: flex; gap: 8px; align-items: center; }
 /* 受賞の印。点には入れず、ここで見せる (navi-brain#293) */
 .post-content .dp-awards { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 6px 0 4px; }
-.post-content .dp-panel .dp-award { margin: 0; padding: 2px 10px; border-radius: 99px; background: #fde68a; color: #5b3a00; font-size: 0.8rem; font-weight: 700; line-height: 1.5; word-break: auto-phrase; }
+.post-content .dp-panel .dp-award { margin: 0; padding: 2px 10px; border-radius: 99px; background: #fde68a; color: #5b3a00; font-size: 0.8rem; font-weight: 700; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
 .post-content .dp-awards details { flex-basis: 100%; font-size: 0.8rem; }
 .post-content .dp-awards summary { width: fit-content; padding: 4px 0; color: var(--dp-sub); cursor: pointer; }
 .post-content .dp-awards details .dp-award { width: fit-content; margin-top: 4px; }

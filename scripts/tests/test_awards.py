@@ -60,6 +60,75 @@ def test_parse_spieldesjahres():
     assert got[0][2] == "スカイチーム / Sky Team" and got[1][2] == "世界の七不思議 / 7 Wonders"
 
 
+BOKU = """<section class="yr" id="y2014"><h3 class="yr-h"><b>2014</b>年</h3><article class="g c-v1"><span class="cat c-v1">投票部門 大賞</span>
+<h4 class="g-name"><span class="nm">宝石の</span><span class="nm">煌き</span></h4><p class="g-orig"><span>日本のゲーム</span>Splendor</p></article>
+<p class="r-h">投票部門の2位～10位</p><ol><li><span class="r-k">6位</span><a class="r-n" href="#x">犯人は踊る</a><span class=r-pt>9点</span></li>
+<li><span class="r-k">11位</span><span class="r-n">圏外</span></li></ol><p class="r-h">ゆうもあ賞のノミネート作品</p><ol><li>
+<span class="r-k minor">ノミネート</span><span class="r-n">候補</span></li></ol><p class="r-h">「同人ゲーム」カテゴリーの参考順位</p>
+<ol><li><span class="r-k">1位</span><span class="r-n">犯人は踊る</span></li><li><span class="r-k">2位</span><span class="r-n">参考</span></li></ol></section>
+<section class="yr" id="y2006"><p class="r-h">ノミネート</p><article class="g"><span class="cat">子どもゲーム部門 大賞</span><h4 class="g-name">レース</h4></article>
+<p class="r-h">海外ゲーム・入門者部門の2位から</p><li><span class="r-k">2位</span><span class="r-n">クラウド9</span></li></section>"""
+
+
+def test_boku_reads_prizes_and_leaves_out_nominees():
+    assert aw._boku("x")(lambda url: BOKU, []) == [
+        [2014, "大賞", "宝石の煌き / Splendor", "", []], [2014, "6位", "犯人は踊る", "", []],
+        [2006, "子どもゲーム部門 大賞", "レース", "", []], [2006, "入門者部門 2位", "クラウド9", "", []]]
+    assert aw._boku("x")(lambda url: "<html>工事中</html>", []) == []
+
+
+@pytest.mark.parametrize("said, want", [
+    ("参考", None), ("11位タイ", None), ("ゆうもあ賞", "ゆうもあ賞"), ("投票部門 大賞・ゆうもあ賞", "大賞"), ("10位", "10位"), ("11位", None), ("ノミネート", None),
+    ("キッズ部門", "キッズ部門 1位"), ("キッズ", "キッズ部門 入賞"), ("2人用", "2人用部門"), ("ライト級", "ライト級")])
+def test_boku_rank(said, want):
+    assert aw._boku_rank("", said) == want
+
+
+def test_boku_can_read_one_section_as_its_own_award():
+    page = "".join(f'<section class="yr" id="y2018"><article><span class="cat">{c}</span><h4 class="g-name">{n}</h4></article></section>'
+                   for c, n in (("大賞", "アズール"), ("キッズ", "きらめく財宝")))
+    assert aw._boku("x", "キッズ")(lambda url: page, []) == [[2018, "", "きらめく財宝", "", []]]
+
+
+def test_mensa_takes_japanese_names_only_on_the_first_run():
+    wiki = ("{| class\n!Year\n|-\n|1997\n|[[Chicago]]\n|\n* ''[[Rush Hour (board game)|Rush Hour]]''\n* ''Duo'' (game)\n"
+            "|-\n|2025<ref name=\"a\" />\n|[[Portland]]\n|\n* ''HUTAN''[http://x.example y]\n|}\n== External links ==\n* [http://x List]")
+    ja = "<th>1997年　メンサセレクト Mensa Select</th><td>ラッシュアワー　Rush Hour<br />　Sagarian<br />デュオ（Duo）</td>"
+    asked = []
+
+    def get(url):
+        asked.append(url)
+        return wiki if "wikipedia" in url else ja
+    assert aw._mensa(get, [1990, 2026]) == [[1997, "", "ラッシュアワー / Rush Hour", "", []], [1997, "", "デュオ / Duo", "", []],
+                                            [2025, "", "HUTAN", "", []]]
+    asked.clear()
+    for years in ([2025, 2026], [2027, 2028]):      # 一覧に載るのが遅れても「取れなかった」にしない
+        assert aw._mensa(get, years) == [[2025, "", "HUTAN", "", []]]
+    assert len(asked) == 2
+    with pytest.raises(ValueError):                 # 日本語の題が全部消えた写しで上書きしない
+        aw._mensa(lambda url: wiki if "wikipedia" in url else "<html>404</html>", [1990, 2026])
+
+
+def test_jelly_reads_only_the_grand_prize_and_waits_for_this_year():
+    pages = {2019: "<p>2019年の「ジェリー大賞」は「 ディセプション 」に決定いたしました！</p>",
+             2020: "<p>2020年のジェリー大賞は…… <strong>該当なし</strong> です！！</p><h3>渋谷本店賞</h3>",
+             2021: "<p>2021年のジェリー大賞は「<strong> スパイシー </strong>」に決定いたしました！！</p><h3>渋谷本店賞</h3><h4>別</h4>"}
+
+    def get(url):
+        y = int(url[-4:])
+        if y not in pages:
+            raise OSError("404")
+        return pages[y]
+    assert aw._jelly(get, [2021, 2022]) == [[2021, "", "スパイシー", "", []]]
+    del pages[2021]                                 # 去年は該当なし、今年はまだ。それでも「取れなかった」にしない
+    assert aw._jelly(get, [2020, 2021]) == [[2019, "", "ディセプション", "", []]]
+    with pytest.raises(OSError):
+        aw._jelly(get, [2021, 2022])
+    pages[2021] = "<p>作り替え中。2020年は該当なし</p>"
+    with pytest.raises(ValueError):
+        aw._jelly(get, [2021, 2022])
+
+
 def test_parse_ehon_reads_the_round_the_rank_and_the_isbn():
     assert aw.parse_ehon(EHON) == [[2025, "1位", "ねこ", "い書店", ["9784000000017"]],
                                    ["第12回", "大賞", "いぬ", "え社", ["9784000000024"]]]
@@ -168,3 +237,9 @@ def test_the_committed_lists_are_complete():
     assert {r[0] for r in toys} >= set(range(2008, 2027)) - {2020} and len(toys) >= 600
     assert {r[0] for r in aw.load("goodtoy")["rows"]} >= set(range(2000, 2027))
     assert not any("グランドモールトミカビル" in r[2] for r in toys)      # 受賞が取り消された品
+    kids = aw.load("kinderspiel")["rows"]
+    assert len(kids) == len({r[0] for r in kids}) >= 26 and [2003, "", "ねことねずみの大レース / Viva Topo!", "", []] in kids
+    assert {r[0] for r in aw.load("nihonboardgame")["rows"]} >= set(range(2002, 2026))
+    assert len(aw.load("mensaselect")["rows"]) >= 180 and len(aw.load("goldengeek")["rows"]) >= 180
+    assert [2016, "", "ナンジャモンジャ", "", []] in aw.load("jelly")["rows"]
+    assert all(sum(r[0] == y for r in aw.load("spielepreis")["rows"]) >= 10 for y in range(1990, 2027))
