@@ -1477,3 +1477,136 @@ def test_stock_ahead_is_off_for_dry_run_and_arrived_only(lane, monkeypatch):
     _run_ahead(lane, Writer([wresult(article(A1))]), "--dry-run")
     _run_ahead(lane, Writer([]), "--arrived-only")
     assert events(lane, "stock_ahead") == []
+
+
+# ---------------------------------------------------------------- 出典で繰り返し落ちた商品
+
+OLD1, OLD2, NEW1 = "https://old-one.example.com/a", "https://old-two.example.net/b", "https://new.example.org/c"
+
+
+def _fail(asin=A1, reasons=("quality_gate:sources_v5",), run_id="r1", **kw):
+    return {"ts": "2026-10-01T00:00:00Z", "jst_date": "2026-10-01", "run_id": run_id, "event": "failed",
+            "asin": asin, "reasons": list(reasons), **kw}
+
+
+def _spent_env(offered, cited=()):
+    return SimpleNamespace(spent={A1: {"offered": {wl.normalize_url(u) for u in offered},
+                                       "cited": {wl.normalize_url(u) for u in cited}}})
+
+
+def _usable(env, urls, need, asin=A1):
+    return wl.usable_sources(env, asin, ({}, {}, list(urls), ["x"] * len(urls)), need)[2]
+
+
+def test_spent_sources_counts_only_source_failures_since_last_pr(tmp_path):
+    f = _fail(offered=[OLD1], cited=[OLD1])
+    assert wl.spent_sources([f], tmp_path) == {}
+    assert wl.spent_sources([f, _fail(reasons=("parse",))], tmp_path) == {}
+    assert wl.spent_sources([f, {"event": "pr", "asin": A1}, f], tmp_path) == {}
+    # 渡した出典は全部の回の和、記事が使った出典は最後の回のもの
+    got = wl.spent_sources([f, _fail(reasons=("source_not_citable",), offered=[OLD2], cited=[])], tmp_path)
+    assert got == {A1: {"offered": {wl.normalize_url(OLD1), wl.normalize_url(OLD2)}, "cited": set()}}
+
+
+def test_spent_sources_reads_prompt_for_rows_without_offered(tmp_path):
+    rows = [_fail(run_id="r1"), _fail(run_id="r2")]
+    assert wl.spent_sources(rows, tmp_path) == {}  # 何を渡したか分からなければ今までどおり
+    d = tmp_path / "runs" / "r2" / A1
+    d.mkdir(parents=True)
+    # 書き手が使ってよいと伝えたもの (抜粋付き) だけを「渡した」と数える
+    (d / "prompt.txt").write_text(
+        f"   - {OLD1} (題)\n     抜粋 (システムが取得): x\n   - {OLD2} (題)\n     参考 (開いて確かめる): y\n"
+        f"   - {NEW1} (題)\n     システムからは開けなかった\n", encoding="utf-8")
+    assert wl.spent_sources(rows, tmp_path)[A1]["offered"] == {wl.normalize_url(OLD1)}
+
+
+def test_usable_sources_always_needs_a_new_page():
+    env = _spent_env([OLD1, OLD2], cited=[OLD1, OLD2])
+    assert _usable(env, [OLD1, OLD2], 2) == [OLD1]      # 渡し済みだけでは届かない
+    assert _usable(env, [OLD1], 1) == []
+    assert _usable(env, [OLD1, NEW1], 2) == [OLD1, NEW1]  # 使えた 1 サイト + 新しい 1 サイト
+    assert _usable(_spent_env([OLD1, OLD2]), [OLD1, OLD2, NEW1], 2) == [NEW1]
+    assert _usable(env, [OLD1, OLD2], 2, asin=A2) == [OLD1, OLD2]  # ほかの商品は変えない
+
+
+def _write_ledger(lane, rows):
+    lane.state.mkdir(parents=True, exist_ok=True)
+    with open(lane.state / "ledger.jsonl", "a", encoding="utf-8") as f:
+        f.writelines(json.dumps(r) + "\n" for r in rows)
+
+
+def test_repeated_source_failure_does_not_return_by_date(lane):
+    """2 回落ちてから何日たっても、渡し済みの出典だけなら書き手を呼ばない。"""
+    lane.picked["origins"] = lane.picked["origins"][:1]
+    _write_ledger(lane, [_fail(offered=CITABLE[:2], cited=CITABLE[:1])] * 2)
+    w = Writer([])
+    assert lane.run(w) == 0
+    assert w.calls == [] and [r["asin"] for r in events(lane, "skip_sources")] == [A1]
+    assert _status(lane)[A1]["state"] == "insufficient"
+    # 出典の不合格は日数の待ちに入れない (新しい出典が届いた日に書ける)
+    assert json.loads(Path(lane.seen["closed_path"]).read_text(encoding="utf-8")) == []
+
+
+def test_single_source_failure_is_retried_as_before(lane):
+    _write_ledger(lane, [_fail(offered=CITABLE[:2], cited=[])])
+    w = Writer([wresult(article(A1))])
+    lane.run(w, "--max-articles", "1")
+    assert len(events(lane, "pr")) == 1
+    rows = json.loads(Path(lane.seen["closed_path"]).read_text(encoding="utf-8"))
+    assert [r["title"] for r in rows] == [f"[k8-writer] 不合格: {A1}"]
+
+
+def test_forced_asin_ignores_repeated_failures(lane):
+    _write_ledger(lane, [_fail(offered=CITABLE[:2], cited=[])] * 2)
+    w = Writer([wresult(article(A1))])
+    lane.run(w, "--asin", A1)
+    assert len(events(lane, "pr")) == 1
+
+
+def test_new_page_brings_the_product_back(lane, monkeypatch):
+    _write_ledger(lane, [_fail(offered=[OLD1, OLD2], cited=[OLD1])] * 2)
+    urls = [OLD1, OLD2, CITABLE[0]]
+    monkeypatch.setattr(wl, "precheck", lambda asin, fetch, cand=None, page_blocks=None: (
+        {"third": [], "prior": []}, {u: ("ok", "x", ["33506"], 200) for u in urls}, urls, ["a", "b", "c"]))
+    seen = {}
+    monkeypatch.setattr(bjp, "citable_urls", lambda cand, excerpts: urls)
+
+    def check(env, wr, asin, today, allowed, citable):
+        seen["citable"] = list(citable)
+        return [], 97
+
+    monkeypatch.setattr(wl, "check_article", check)
+    lane.run(Writer([wresult(article(A1))]), "--max-articles", "1")
+    assert len(events(lane, "pr")) == 1
+    assert seen["citable"] == urls  # プロンプトに出る出典は、数に入れなくても使ってよい
+
+
+def test_second_source_failure_records_sources_and_marks_short(lane):
+    lane.picked["origins"] = lane.picked["origins"][:1]
+    _write_ledger(lane, [_fail(offered=CITABLE[:2], cited=[])])
+    lane.world.gate_rc = 2
+    lane.world.gate_out = "    - sources_v5: x\n"
+    lane.run(Writer([wresult(article(A1)), wresult(article(A1))]), "--max-articles", "1")
+    f = events(lane, "failed")[-1]
+    assert f["offered"] == sorted(CITABLE[:2]) == f["cited"]
+    st = _status(lane)[A1]
+    assert st["state"] == "insufficient" and st["sites"] == 1 and st["need"] == 2
+
+
+def test_other_paths_do_not_revive_spent_sources(lane):
+    """記事の点検 (recheck_articles) も、渡し済みの出典だけでは書き直し待ちに戻さない。"""
+    env = _spent_env(CITABLE[:2])
+    env.fetch, env.now = None, lambda: NOW
+    status = {a: {"state": "article_short", "checked_urls": [], "recheck_after": "2026-01-01"} for a in (A1, A2)}
+    wl.recheck_articles(env, wl.Ledger(lane.state, "r", env), SimpleNamespace(max_prechecks=9), status, TODAY,
+                        {"prechecked": 0})
+    assert status[A1]["state"] == "article_short" and status[A2]["state"] == "writable_article"
+
+
+def test_second_failure_of_a_rewrite_becomes_article_short(lane):
+    lane.picked["origins"] = [{"asin": A1, "pool": "rewrite-queue", "source_keyword": None}]
+    _write_ledger(lane, [_fail(offered=CITABLE[:2], cited=[])])
+    lane.world.gate_rc = 2
+    lane.world.gate_out = "    - sources_v5: x\n"
+    lane.run(Writer([wresult(article(A1)), wresult(article(A1))]), "--max-articles", "1", "--max-rewrites", "1")
+    assert _status(lane)[A1]["state"] == "article_short"
