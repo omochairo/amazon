@@ -1,51 +1,82 @@
 {
-  "fetched_at": "2026-12-21T01:08:22.874060+00:00",
+  "fetched_at": "2026-12-28T02:09:03.230636+00:00",
   "site_url": "https://navi.omcha.jp/",
   "sitemap": "https://navi.omcha.jp/sitemap.xml",
   "prefix": "/products/",
   "totals": {
-    "sitemap_urls": 3421,
+    "sitemap_urls": 3507,
     "inspected": 1800,
-    "errors": 0,
-    "indexed": 1169,
-    "not_indexed": 631
+    "errors": 8,
+    "indexed": 1257,
+    "not_indexed": 535
   },
   "by_coverage_state": {
-    "送信して登録されました": 1169,
-    "クロール済み - インデックス未登録": 522,
-    "検出 - インデックス未登録": 53,
-    "見つかりませんでした（404）": 29,
-    "URL が Google に認識されていません": 21,
-    "noindex タグによって除外されました": 6
+    "送信して登録されました": 1257,
+    "クロール済み - インデックス未登録": 444,
+    "検出 - インデックス未登録": 58,
+    "URL が Google に認識されていません": 26,
+    "noindex タグによって除外されました": 6,
+    "見つかりませんでした（404）": 1
   },
   "by_verdict": {
-    "PASS": 1169,
-    "NEUTRAL": 631
+    "PASS": 1257,
+    "NEUTRAL": 535
   },
   "by_robots_txt_state": {
-    "ALLOWED": 1726,
-    "ROBOTS_TXT_STATE_UNSPECIFIED": 74
+    "ALLOWED": 1708,
+    "ROBOTS_TXT_STATE_UNSPECIFIED": 84
   },
   "by_indexing_state": {
-    "INDEXING_ALLOWED": 1683,
-    "INDEXING_STATE_UNSPECIFIED": 111,
+    "INDEXING_ALLOWED": 1692,
+    "INDEXING_STATE_UNSPECIFIED": 94,
     "BLOCKED_BY_META_TAG": 6
   },
   "by_rich_verdict": {
-    "PASS": 1169,
-    "(none)": 631
+    "PASS": 1257,
+    "(none)": 535
   },
   "by_rich_type": {
-    "パンくずリスト": 1169,
-    "レビュー スニペット": 1169,
-    "商品スニペット": 1169
+    "パンくずリスト": 1257,
+    "商品スニペット": 1257,
+    "レビュー スニペット": 1254
   },
-  "rich_issues": {},
+  "rich_issues": {
+    "商品スニペット / WARNING: 項目「aggregateRating」がありません": 3,
+    "商品スニペット / WARNING: 項目「review」がありません": 3
+  },
   "target_selection": {
-    "watchlist_count": 633,
-    "rotation_offset": 363
+    "watchlist_count": 631,
+    "rotation_offset": 364
   },
   "not_indexed_urls": [
+    {
+      "url": "https://navi.omcha.jp/products/4772100180/",
+      "coverage_state": "検出 - インデックス未登録",
+      "verdict": "NEUTRAL",
+      "last_crawl_time": "(none)",
+      "google_canonical": "(none)"
+    },
+    {
+      "url": "https://navi.omcha.jp/products/4834002187/",
+      "coverage_state": "検出 - インデックス未登録",
+      "verdict": "NEUTRAL",
+      "last_crawl_time": "(none)",
+      "google_canonical": "(none)"
+    },
+    {
+      "url": "https://navi.omcha.jp/products/4834006875/",
+      "coverage_state": "クロール済み - インデックス未登録",
+      "verdict": "NEUTRAL",
+      "last_crawl_time": "2026-12-26T03:03:19Z",
+      "google_canonical": "(none)"
+    },
+    {
+      "url": "https://navi.omcha.jp/products/4834008533/",
+      "coverage_state": "URL が Google に認識されていません",
+      "verdict": "NEUTRAL",
+      "last_crawl_time": "(none)",
+      "google_canonical": "(none)"
+    },
     {
       "url": "https://navi.omcha.jp/products/b00000dmd2/",
       "coverage_state": "noindex タグによって除外されました",
@@ -68,25 +99,11 @@
       "google_canonical": "(none)"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0002hwtog/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-17T11:15:08Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0002hwtog/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0002hwuls/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-07-18T03:44:53Z",
       "google_canonical": "https://navi.omcha.jp/products/b0002hwuls/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0002hwunq/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-11T22:14:01Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0002hwunq/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0002hyhsw/",
@@ -166,18 +183,18 @@
       "google_canonical": "https://navi.omcha.jp/products/b000lvjslk/"
     },
     {
+      "url": "https://navi.omcha.jp/products/b000pgzhpc/",
+      "coverage_state": "クロール済み - インデックス未登録",
+      "verdict": "NEUTRAL",
+      "last_crawl_time": "2026-08-30T16:41:51Z",
+      "google_canonical": "https://navi.omcha.jp/products/b000pgzhpc/"
+    },
+    {
       "url": "https://navi.omcha.jp/products/b000ruy1oy/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-10-17T05:57:16Z",
       "google_canonical": "https://navi.omcha.jp/products/b000ruy1oy/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b000url296/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-30T03:43:10Z",
-      "google_canonical": "https://navi.omcha.jp/products/b000url296/"
     },
     {
       "url": "https://navi.omcha.jp/products/b001anx4sg/",
@@ -199,13 +216,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-09-23T16:54:25Z",
       "google_canonical": "https://navi.omcha.jp/products/b0020gd73o/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b002waz024/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-27T23:47:54Z",
-      "google_canonical": "https://navi.omcha.jp/products/b002waz024/"
     },
     {
       "url": "https://navi.omcha.jp/products/b003i4dtm6/",
@@ -271,25 +281,11 @@
       "google_canonical": "https://navi.omcha.jp/products/b004x389ps/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b006rebtu8/",
+      "url": "https://navi.omcha.jp/products/b0073rsvmc/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-04T13:16:36Z",
-      "google_canonical": "https://navi.omcha.jp/products/b006rebtu8/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b007igrv6u/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-12-01T16:36:59Z",
-      "google_canonical": "https://navi.omcha.jp/products/b007igrv6u/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b007re33xs/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-25T08:40:11Z",
-      "google_canonical": "https://navi.omcha.jp/products/b007re33xs/"
+      "last_crawl_time": "2026-09-10T00:27:49Z",
+      "google_canonical": "https://navi.omcha.jp/products/b0073rsvmc/"
     },
     {
       "url": "https://navi.omcha.jp/products/b007tc6nxu/",
@@ -297,13 +293,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-07-11T23:34:32Z",
       "google_canonical": "https://navi.omcha.jp/products/b007tc6nxu/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b008fgwy1e/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-27T07:06:33Z",
-      "google_canonical": "https://navi.omcha.jp/products/b008fgwy1e/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0093dp1h2/",
@@ -334,13 +323,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b00au56c5w/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b00cyh1vly/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-14T10:05:45Z",
-      "google_canonical": "https://navi.omcha.jp/products/b00cyh1vly/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b00d8t2vfm/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -360,13 +342,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-08-25T16:21:01Z",
       "google_canonical": "https://navi.omcha.jp/products/b00g46m45i/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b00ht5hd8g/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-25T21:07:26Z",
-      "google_canonical": "https://navi.omcha.jp/products/b00ht5hd8g/"
     },
     {
       "url": "https://navi.omcha.jp/products/b00i2elujg/",
@@ -390,13 +365,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b00ishl27c/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b00iud8uuq/",
-      "coverage_state": "検出 - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b00ixf31ri/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -411,25 +379,11 @@
       "google_canonical": "https://navi.omcha.jp/products/b00jl5yeqq/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b00jp15f2i/",
-      "coverage_state": "検出 - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b00judmgxm/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-08-06T16:12:38Z",
       "google_canonical": "https://navi.omcha.jp/products/b00judmgxm/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b00jzkyhoq/",
-      "coverage_state": "URL が Google に認識されていません",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
     },
     {
       "url": "https://navi.omcha.jp/products/b00ktyxk7w/",
@@ -450,7 +404,7 @@
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-08-18T01:28:05Z",
-      "google_canonical": "https://navi.omcha.jp/products/b00nam9noo/"
+      "google_canonical": "(none)"
     },
     {
       "url": "https://navi.omcha.jp/products/b00p871now/",
@@ -467,13 +421,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b00pesxdb6/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b00py3eyqo/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-22T11:44:52Z",
-      "google_canonical": "https://navi.omcha.jp/products/b00py3eyqo/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b00qfx2x4w/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -488,25 +435,11 @@
       "google_canonical": "https://navi.omcha.jp/products/b00rk1odh8/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b00sfi8ke2/",
-      "coverage_state": "検出 - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b00skgupt2/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-05-30T20:03:05Z",
       "google_canonical": "https://navi.omcha.jp/products/b00skgupt2/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b00staluac/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-02T17:31:14Z",
-      "google_canonical": "https://navi.omcha.jp/products/b00staluac/"
     },
     {
       "url": "https://navi.omcha.jp/products/b00v9ldhj0/",
@@ -649,13 +582,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b01mubacgi/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b01mz0c0ud/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-07T05:04:20Z",
-      "google_canonical": "https://navi.omcha.jp/products/b01mz0c0ud/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b01n1o0icf/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -682,13 +608,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-12-03T21:42:18Z",
       "google_canonical": "https://navi.omcha.jp/products/b01naekpww/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b01nci2jt8/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-31T01:07:49Z",
-      "google_canonical": "https://navi.omcha.jp/products/b01nci2jt8/"
     },
     {
       "url": "https://navi.omcha.jp/products/b06vxxll12/",
@@ -719,13 +638,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b06y13fhdm/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b06y14ccw3/",
-      "coverage_state": "検出 - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b06y2z5w72/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -747,13 +659,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b072bh4mlc/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b072l86xwf/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-09-06T06:47:59Z",
-      "google_canonical": "https://navi.omcha.jp/products/b072l86xwf/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b074vfv9n5/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -768,20 +673,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0758619gb/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b075892fsx/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-04T01:09:44Z",
-      "google_canonical": "https://navi.omcha.jp/products/b075892fsx/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b075k686f2/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-11T19:51:14Z",
-      "google_canonical": "https://navi.omcha.jp/products/b075k686f2/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b075mnmd8c/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -794,6 +685,13 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-09-09T12:16:04Z",
       "google_canonical": "https://navi.omcha.jp/products/b076jchw34/"
+    },
+    {
+      "url": "https://navi.omcha.jp/products/b077qnbjpp/",
+      "coverage_state": "クロール済み - インデックス未登録",
+      "verdict": "NEUTRAL",
+      "last_crawl_time": "2026-10-28T03:16:45Z",
+      "google_canonical": "https://navi.omcha.jp/products/b077qnbjpp/"
     },
     {
       "url": "https://navi.omcha.jp/products/b078wm314m/",
@@ -831,32 +729,11 @@
       "google_canonical": "https://navi.omcha.jp/products/b07b9pglf7/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b07bb7d6q2/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-19T20:04:48Z",
-      "google_canonical": "https://navi.omcha.jp/products/b07bb7d6q2/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b07c2y8h44/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-03T14:18:07Z",
-      "google_canonical": "https://navi.omcha.jp/products/b07c2y8h44/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b07cm7d8wm/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-09-20T05:20:53Z",
       "google_canonical": "https://navi.omcha.jp/products/b07cm7d8wm/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b07dkbr9db/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-31T13:24:47Z",
-      "google_canonical": "https://navi.omcha.jp/products/b07dkbr9db/"
     },
     {
       "url": "https://navi.omcha.jp/products/b07fkbgvyz/",
@@ -871,13 +748,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-10-15T06:56:34Z",
       "google_canonical": "https://navi.omcha.jp/products/b07fxxsp6w/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b07g9fym2j/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-24T06:15:45Z",
-      "google_canonical": "https://navi.omcha.jp/products/b07g9fym2j/"
     },
     {
       "url": "https://navi.omcha.jp/products/b07gcyy4m6/",
@@ -936,11 +806,25 @@
       "google_canonical": "(none)"
     },
     {
+      "url": "https://navi.omcha.jp/products/b07jqqjsxd/",
+      "coverage_state": "クロール済み - インデックス未登録",
+      "verdict": "NEUTRAL",
+      "last_crawl_time": "2026-12-11T01:27:34Z",
+      "google_canonical": "https://navi.omcha.jp/products/b07jqqjsxd/"
+    },
+    {
       "url": "https://navi.omcha.jp/products/b07k8vjb4t/",
       "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
+    },
+    {
+      "url": "https://navi.omcha.jp/products/b07kmmj5qx/",
+      "coverage_state": "クロール済み - インデックス未登録",
+      "verdict": "NEUTRAL",
+      "last_crawl_time": "2026-12-24T21:15:53Z",
+      "google_canonical": "https://navi.omcha.jp/products/b07kmmj5qx/"
     },
     {
       "url": "https://navi.omcha.jp/products/b07kxsr5lx/",
@@ -971,15 +855,8 @@
       "google_canonical": "https://navi.omcha.jp/products/b07ndwqfvp/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b07nvjlsvq/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-09-10T05:04:19Z",
-      "google_canonical": "https://navi.omcha.jp/products/b07nvjlsvq/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b07nww16p7/",
-      "coverage_state": "URL が Google に認識されていません",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -1004,13 +881,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-10-25T17:01:55Z",
       "google_canonical": "https://navi.omcha.jp/products/b07rnz8m7c/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b07rw6nnzv/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-15T12:52:59Z",
-      "google_canonical": "https://navi.omcha.jp/products/b07rw6nnzv/"
     },
     {
       "url": "https://navi.omcha.jp/products/b07sg4n2rx/",
@@ -1119,10 +989,10 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0837vp5x5/",
-      "coverage_state": "クロール済み - インデックス未登録",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-05T01:49:11Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0837vp5x5/"
+      "last_crawl_time": "(none)",
+      "google_canonical": "(none)"
     },
     {
       "url": "https://navi.omcha.jp/products/b083b81k48/",
@@ -1135,22 +1005,8 @@
       "url": "https://navi.omcha.jp/products/b083b9khg5/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-17T21:27:19Z",
+      "last_crawl_time": "2026-12-27T15:09:38Z",
       "google_canonical": "https://navi.omcha.jp/products/b083b9khg5/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b083bbqrnl/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-26T06:29:43Z",
-      "google_canonical": "https://navi.omcha.jp/products/b083bbqrnl/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b083bgs615/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-09-29T13:57:05Z",
-      "google_canonical": "https://navi.omcha.jp/products/b083bgs615/"
     },
     {
       "url": "https://navi.omcha.jp/products/b083jrzhfz/",
@@ -1181,13 +1037,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b083xbbck9/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b083ykvn9z/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-17T08:11:19Z",
-      "google_canonical": "https://navi.omcha.jp/products/b083ykvn9z/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0842gqrtd/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -1207,6 +1056,13 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-09-15T05:34:26Z",
       "google_canonical": "https://navi.omcha.jp/products/b084lftdsj/"
+    },
+    {
+      "url": "https://navi.omcha.jp/products/b0867bwv8y/",
+      "coverage_state": "クロール済み - インデックス未登録",
+      "verdict": "NEUTRAL",
+      "last_crawl_time": "2026-12-22T19:11:46Z",
+      "google_canonical": "https://navi.omcha.jp/products/b0867bwv8y/"
     },
     {
       "url": "https://navi.omcha.jp/products/b086hf27zf/",
@@ -1235,13 +1091,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-10-13T10:42:51Z",
       "google_canonical": "https://navi.omcha.jp/products/b087qd8snp/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b087wnkr5d/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-22T05:51:44Z",
-      "google_canonical": "https://navi.omcha.jp/products/b087wnkr5d/"
     },
     {
       "url": "https://navi.omcha.jp/products/b088c94qwv/",
@@ -1308,7 +1157,7 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b08g4jyyv1/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -1343,9 +1192,9 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b08jcmqyv3/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-26T09:25:28Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -1370,13 +1219,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b08ln5ksp2/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b08n5pvrvk/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-09-24T18:50:58Z",
-      "google_canonical": "https://navi.omcha.jp/products/b08n5pvrvk/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b08r55j3r3/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -1398,25 +1240,18 @@
       "google_canonical": "https://navi.omcha.jp/products/b08r77z7kk/"
     },
     {
+      "url": "https://navi.omcha.jp/products/b08s7kkh33/",
+      "coverage_state": "クロール済み - インデックス未登録",
+      "verdict": "NEUTRAL",
+      "last_crawl_time": "2026-11-23T05:23:25Z",
+      "google_canonical": "https://navi.omcha.jp/products/b08s7kkh33/"
+    },
+    {
       "url": "https://navi.omcha.jp/products/b08t2gtcn4/",
       "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b08tk2whtm/",
-      "coverage_state": "見つかりませんでした（404）",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-28T15:56:24Z",
-      "google_canonical": "(none)"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b08v8m219j/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-02T06:52:23Z",
-      "google_canonical": "https://navi.omcha.jp/products/b08v8m219j/"
     },
     {
       "url": "https://navi.omcha.jp/products/b08wc6szp4/",
@@ -1440,20 +1275,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b08wrpsmmr/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b08wwk77mh/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-09-15T16:44:32Z",
-      "google_canonical": "https://navi.omcha.jp/products/b08wwk77mh/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b08wwkwkrb/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-18T02:59:34Z",
-      "google_canonical": "https://navi.omcha.jp/products/b08wwkwkrb/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b08wwqz1jt/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -1461,18 +1282,18 @@
       "google_canonical": "https://navi.omcha.jp/products/b08wwqz1jt/"
     },
     {
+      "url": "https://navi.omcha.jp/products/b08wwwmkf3/",
+      "coverage_state": "クロール済み - インデックス未登録",
+      "verdict": "NEUTRAL",
+      "last_crawl_time": "2026-12-26T00:50:03Z",
+      "google_canonical": "https://navi.omcha.jp/products/b08wwwmkf3/"
+    },
+    {
       "url": "https://navi.omcha.jp/products/b08wx1zfkr/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-08-10T06:35:24Z",
       "google_canonical": "https://navi.omcha.jp/products/b08wx1zfkr/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b08wx5f37g/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-17T19:08:05Z",
-      "google_canonical": "https://navi.omcha.jp/products/b08wx5f37g/"
     },
     {
       "url": "https://navi.omcha.jp/products/b08xnldpsm/",
@@ -1489,15 +1310,8 @@
       "google_canonical": "https://navi.omcha.jp/products/b08z3bpyd3/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b08zhrnhw9/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-09T14:09:38Z",
-      "google_canonical": "https://navi.omcha.jp/products/b08zhrnhw9/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0933sv616/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -1517,13 +1331,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b093fbk8tt/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b095j52tng/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-07T21:30:53Z",
-      "google_canonical": "https://navi.omcha.jp/products/b095j52tng/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b096twpgwv/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -1532,9 +1339,9 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0975vqsph/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-28T04:10:02Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -1546,9 +1353,9 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b097gq2jj9/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-26T09:58:17Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -1566,20 +1373,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b09b67flpp/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b09cpmxjh8/",
-      "coverage_state": "URL が Google に認識されていません",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b09dcm58nq/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-17T08:06:15Z",
-      "google_canonical": "https://navi.omcha.jp/products/b09dcm58nq/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b09dg473kk/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -1595,9 +1388,9 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b09g5n37yc/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-26T18:10:48Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -1606,13 +1399,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-07-22T20:20:00Z",
       "google_canonical": "https://navi.omcha.jp/products/b09jywkjqc/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b09lh51scb/",
-      "coverage_state": "見つかりませんでした（404）",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-26T18:16:22Z",
-      "google_canonical": "(none)"
     },
     {
       "url": "https://navi.omcha.jp/products/b09pb9t6yg/",
@@ -1634,13 +1420,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-10-14T12:08:45Z",
       "google_canonical": "https://navi.omcha.jp/products/b09r4kq7nv/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b09rk3d7nk/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-28T12:29:48Z",
-      "google_canonical": "https://navi.omcha.jp/products/b09rk3d7nk/"
     },
     {
       "url": "https://navi.omcha.jp/products/b09sdw42yl/",
@@ -1728,7 +1507,7 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b09y9lnmp9/",
-      "coverage_state": "URL が Google に認識されていません",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -1749,24 +1528,10 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0b2qql3mw/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-27T16:55:42Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0b3d18yby/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-09T12:14:25Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0b3d18yby/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0b492r39n/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-19T18:44:13Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0b492r39n/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0b49r5xqm/",
@@ -1774,13 +1539,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-07-19T20:15:01Z",
       "google_canonical": "https://navi.omcha.jp/products/b0b49r5xqm/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0b5jzjzvv/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-09-20T12:46:09Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0b5jzjzvv/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0b5x37328/",
@@ -1825,13 +1583,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0b7j1939y/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0b8z3p4f5/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-12-19T09:34:32Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0b8z3p4f5/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0b9kxmfwn/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -1860,13 +1611,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0bd3wzg32/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0bdmtxgmb/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-03T19:01:17Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0bdmtxgmb/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0bfgqp5f6/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -1879,13 +1623,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-07-17T07:40:52Z",
       "google_canonical": "https://navi.omcha.jp/products/b0bfj8yd2m/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0bfvxtvsw/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-25T03:38:10Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0bfvxtvsw/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0bg9g52y4/",
@@ -1945,10 +1682,17 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0bjj4nvx1/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-28T11:39:07Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
+    },
+    {
+      "url": "https://navi.omcha.jp/products/b0bjtsx4vc/",
+      "coverage_state": "クロール済み - インデックス未登録",
+      "verdict": "NEUTRAL",
+      "last_crawl_time": "2026-12-26T14:24:42Z",
+      "google_canonical": "https://navi.omcha.jp/products/b0bjtsx4vc/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0bjw5nkl4/",
@@ -1966,7 +1710,7 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0bkktwjr4/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -1986,13 +1730,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0bkxgzrtx/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0blk2x8sv/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-30T22:44:49Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0blk2x8sv/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0blmr3psz/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -2000,25 +1737,11 @@
       "google_canonical": "https://navi.omcha.jp/products/b0blmr3psz/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0bpsrt9sk/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-07T11:28:34Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0bpsrt9sk/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0bq9xyfcm/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-10-17T04:59:26Z",
       "google_canonical": "https://navi.omcha.jp/products/b0bq9xyfcm/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0bqb2mb97/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-13T17:26:16Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0bqb2mb97/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0bqhkdb5f/",
@@ -2036,7 +1759,7 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0bqj4npbb/",
-      "coverage_state": "URL が Google に認識されていません",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -2082,13 +1805,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-10-27T14:10:53Z",
       "google_canonical": "https://navi.omcha.jp/products/b0bskzffdg/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0bsl7xwpc/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-26T15:11:13Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0bsl7xwpc/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0bsn8r2f4/",
@@ -2161,15 +1877,8 @@
       "google_canonical": "https://navi.omcha.jp/products/b0bxdc8qcd/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0bxdl9lhk/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-13T00:57:05Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0bxdl9lhk/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0bxrms1g5/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -2183,17 +1892,10 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0by2hlw37/",
-      "coverage_state": "URL が Google に認識されていません",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0byrltdvc/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-27T06:36:15Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0byrltdvc/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0byrm1b9r/",
@@ -2232,7 +1934,7 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0c1y4v8sf/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -2245,32 +1947,11 @@
       "google_canonical": "https://navi.omcha.jp/products/b0c1y5wjyq/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0c27vxw8n/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-23T15:39:11Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0c27vxw8n/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0c27x4nmj/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-08-21T06:53:45Z",
       "google_canonical": "https://navi.omcha.jp/products/b0c27x4nmj/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0c2zfzl8t/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-30T04:31:35Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0c2zfzl8t/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0c42kvvg8/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-17T17:08:05Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0c42kvvg8/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0c4nct1z6/",
@@ -2285,13 +1966,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-08-14T17:23:07Z",
       "google_canonical": "https://navi.omcha.jp/products/b0c4ttzhh2/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0c4y72dbx/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-08T22:06:05Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0c4y72dbx/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0c53kxjjm/",
@@ -2322,13 +1996,6 @@
       "google_canonical": "(none)"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0c6lncyqx/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-28T06:51:30Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0c6lncyqx/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0c7k2ddkk/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -2357,25 +2024,11 @@
       "google_canonical": "https://navi.omcha.jp/products/b0c84yl9mt/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0c8hk543g/",
-      "coverage_state": "URL が Google に認識されていません",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0c8hm1f94/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-07-29T17:53:56Z",
       "google_canonical": "https://navi.omcha.jp/products/b0c8hm1f94/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0c8tljqlw/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-23T22:05:49Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0c8tljqlw/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0c8yj7ry4/",
@@ -2404,13 +2057,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-10-14T02:13:30Z",
       "google_canonical": "https://navi.omcha.jp/products/b0c9tjqpwj/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0cb2k5b7d/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-27T08:29:18Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0cb2k5b7d/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0cbll5whh/",
@@ -2456,9 +2102,9 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0cgtdg2lv/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-26T18:00:07Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -2511,13 +2157,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0chm2btqr/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0chm2hm1q/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-17T17:13:34Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0chm2hm1q/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0chyzhjq6/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -2526,16 +2165,16 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0chz3pcy1/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-28T15:28:54Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
       "url": "https://navi.omcha.jp/products/b0cj2cvxd3/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-28T02:02:46Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -2549,7 +2188,7 @@
       "url": "https://navi.omcha.jp/products/b0cjhxt334/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-25T03:02:44Z",
+      "last_crawl_time": "2026-12-27T07:11:44Z",
       "google_canonical": "https://navi.omcha.jp/products/b0cjhxt334/"
     },
     {
@@ -2568,9 +2207,9 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0cl6qj8qh/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-27T22:09:27Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -2617,14 +2256,14 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0cm962c94/",
-      "coverage_state": "URL が Google に認識されていません",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
       "url": "https://navi.omcha.jp/products/b0cmcw78zg/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -2635,20 +2274,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0cnbsymz5/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-08T18:31:33Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0cnbsymz5/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0cncpwshf/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-31T20:22:00Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0cncpwshf/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0cnjqkm85/",
@@ -2684,13 +2309,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-10-07T16:36:36Z",
       "google_canonical": "https://navi.omcha.jp/products/b0cq12fl1h/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0cqsgnj38/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-25T15:53:02Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0cqsgnj38/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0cqy911zp/",
@@ -2770,13 +2388,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0cvmwmbs3/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0cvq5ddgc/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-13T10:46:35Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0cvq5ddgc/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0cvs7k49s/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -2833,13 +2444,6 @@
       "google_canonical": "(none)"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0d17942zj/",
-      "coverage_state": "検出 - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0d1dn8sl7/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -2847,24 +2451,10 @@
       "google_canonical": "https://navi.omcha.jp/products/b0d1dn8sl7/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0d1q697m6/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-17T11:42:23Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0d1q697m6/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0d1qkpd1z/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-09-25T18:56:22Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0d1qkpd1z/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0d1v3rzsz/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-28T04:02:13Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -2890,13 +2480,6 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0d2kzwr8w/",
-      "coverage_state": "URL が Google に認識されていません",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0d2mzy2jl/",
       "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
@@ -2952,20 +2535,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0d5y595sv/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0d62ffk77/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-12T19:40:30Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0d62ffk77/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0d6gly7dw/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-04T03:37:34Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0d6gly7dw/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0d6qn4yxv/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -2980,13 +2549,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0d7l5ljnd/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0d7zt9qzz/",
-      "coverage_state": "検出 - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0d86j115z/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -2995,9 +2557,9 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0d91k28j3/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-28T15:50:14Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -3009,9 +2571,9 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0d97snhbs/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-28T11:32:44Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -3051,21 +2613,14 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0db7bytql/",
-      "coverage_state": "URL が Google に認識されていません",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
       "url": "https://navi.omcha.jp/products/b0dbkyqyv4/",
-      "coverage_state": "見つかりませんでした（404）",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-28T13:55:29Z",
-      "google_canonical": "(none)"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0dcffjf5p/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -3086,7 +2641,7 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0df724wkx/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -3113,15 +2668,8 @@
       "google_canonical": "https://navi.omcha.jp/products/b0dg37g2ck/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0dgwsbnsj/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-06T11:24:10Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0dgwsbnsj/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0dhrqmrq2/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -3132,13 +2680,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-10-21T01:09:20Z",
       "google_canonical": "https://navi.omcha.jp/products/b0dhscjpzd/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0dhshnmtz/",
-      "coverage_state": "検出 - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
     },
     {
       "url": "https://navi.omcha.jp/products/b0dhtpgl4k/",
@@ -3162,20 +2703,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0djgxv3l4/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0djnnhscb/",
-      "coverage_state": "検出 - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0djp9xf6j/",
-      "coverage_state": "検出 - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0dk5kdb3s/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -3184,7 +2711,7 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0dk7y2rt1/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -3209,13 +2736,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-07-29T21:15:47Z",
       "google_canonical": "https://navi.omcha.jp/products/b0dlfqgklf/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0dljfft89/",
-      "coverage_state": "見つかりませんでした（404）",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-29T06:14:43Z",
-      "google_canonical": "(none)"
     },
     {
       "url": "https://navi.omcha.jp/products/b0dlkk3vc1/",
@@ -3260,13 +2780,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0dnypl3dm/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0dnztpxd1/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-25T02:01:52Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0dnztpxd1/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0dpzrstg5/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -3288,13 +2801,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0dqsryhh8/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0dqyssps6/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-08T01:06:59Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0dqyssps6/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0dr7ysd84/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -3307,20 +2813,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-08-02T02:08:29Z",
       "google_canonical": "https://navi.omcha.jp/products/b0drbgyks6/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0dshn4s36/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-11T11:21:55Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0dshn4s36/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0dskcp1ty/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-07T05:29:56Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0dskcp1ty/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0dt15vqf8/",
@@ -3373,7 +2865,7 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0dwdgp8dm/",
-      "coverage_state": "URL が Google に認識されていません",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -3391,13 +2883,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-09-16T23:40:01Z",
       "google_canonical": "(none)"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0dws3zff7/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-19T09:32:54Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0dws3zff7/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0dwxxnqcy/",
@@ -3433,13 +2918,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-07-25T03:15:52Z",
       "google_canonical": "https://navi.omcha.jp/products/b0dxzp8xjp/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0dy75ds1s/",
-      "coverage_state": "見つかりませんでした（404）",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-27T21:56:31Z",
-      "google_canonical": "(none)"
     },
     {
       "url": "https://navi.omcha.jp/products/b0dy7c8sky/",
@@ -3527,7 +3005,7 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0f487686q/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -3561,13 +3039,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0f59v411v/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0f5gcyrq4/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-17T03:38:10Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0f5gcyrq4/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0f8hrzqw9/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -3583,9 +3054,9 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0f99n8ctd/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-24T16:24:52Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -3632,7 +3103,7 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0fd97q14h/",
-      "coverage_state": "URL が Google に認識されていません",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -3650,20 +3121,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-09-25T08:48:27Z",
       "google_canonical": "https://navi.omcha.jp/products/b0fdh2kmwn/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0fdjqh3ww/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-24T12:20:24Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0fdjqh3ww/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0fdw5k35t/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-13T09:39:41Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0fdw5k35t/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0fdxbfctj/",
@@ -3688,30 +3145,23 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0ffg5cbdq/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-27T20:30:09Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0ffgc32ky/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-17T06:59:35Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0ffgc32ky/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0ffgj8p3q/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-27T19:30:14Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
       "url": "https://navi.omcha.jp/products/b0ffhkgg78/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-26T17:15:52Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -3720,13 +3170,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-09-22T03:46:41Z",
       "google_canonical": "https://navi.omcha.jp/products/b0ffllknwm/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0ffrzsy2s/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-04T11:36:10Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0ffrzsy2s/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0ffs5dnz5/",
@@ -3746,19 +3189,19 @@
       "url": "https://navi.omcha.jp/products/b0fh6496b5/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-07-17T21:14:53Z",
+      "last_crawl_time": "2026-12-27T07:11:37Z",
       "google_canonical": "https://navi.omcha.jp/products/b0fh6496b5/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0fhkmxbfc/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-27T17:59:37Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
       "url": "https://navi.omcha.jp/products/b0fhknx22d/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -3767,8 +3210,8 @@
       "url": "https://navi.omcha.jp/products/b0fj1n4k58/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-07T00:12:46Z",
-      "google_canonical": "(none)"
+      "last_crawl_time": "2026-12-27T07:11:54Z",
+      "google_canonical": "https://navi.omcha.jp/products/b0fj1n4k58/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0fl2d665r/",
@@ -3790,13 +3233,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-07-11T21:54:43Z",
       "google_canonical": "https://navi.omcha.jp/products/b0fm7nr8v3/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0fm8v4h6x/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-22T00:53:20Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0fm8v4h6x/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0fmqf6rbk/",
@@ -3841,20 +3277,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0fnm3jgfz/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0fnm4t59k/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-02T22:55:48Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0fnm4t59k/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0fnm52bvw/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-09-11T03:03:35Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0fnm52bvw/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0fpwrxqty/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -3863,7 +3285,7 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0fpxcccpt/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -3897,13 +3319,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0fpxg94xq/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0fpxgph6p/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-09-02T02:08:59Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0fpxgph6p/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0fqlrjlkj/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -3930,20 +3345,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-10-22T03:06:17Z",
       "google_canonical": "https://navi.omcha.jp/products/b0fv2sbjzg/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0fvbht5tf/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-09-14T07:43:48Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0fvbht5tf/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0fwcdyxrq/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-12-06T03:22:27Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0fwcdyxrq/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0fwr9nsfn/",
@@ -3982,9 +3383,9 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0fy6q3hpj/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-28T11:30:54Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -4017,16 +3418,16 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0g2y5tq2k/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
       "url": "https://navi.omcha.jp/products/b0g33njtc4/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-28T06:38:06Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -4035,13 +3436,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-08-08T08:02:21Z",
       "google_canonical": "https://navi.omcha.jp/products/b0g3my8q4w/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0g3nbcmk7/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-09-20T02:48:05Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0g3nbcmk7/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0g3nhtfng/",
@@ -4058,13 +3452,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0g5n5g3xf/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0g63zzvdn/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-27T05:51:09Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0g63zzvdn/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0g79j7x45/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -4079,15 +3466,8 @@
       "google_canonical": "https://navi.omcha.jp/products/b0g9hbmxbp/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0gbtc7mjv/",
-      "coverage_state": "URL が Google に認識されていません",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0gchyjrx1/",
-      "coverage_state": "URL が Google に認識されていません",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -4115,9 +3495,9 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0gfsdpt5l/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-29T00:09:32Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -4149,13 +3529,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0gjxxkldl/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0gkznbsn2/",
-      "coverage_state": "検出 - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0gl1m8j8s/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -4175,13 +3548,6 @@
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-07-09T18:16:14Z",
       "google_canonical": "(none)"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0gn697g4m/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-08-18T20:32:33Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0gn697g4m/"
     },
     {
       "url": "https://navi.omcha.jp/products/b0gn6bzv7x/",
@@ -4212,25 +3578,11 @@
       "google_canonical": "(none)"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0gq2wldbc/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-10-14T17:43:10Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0gq2wldbc/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0gr39dwvd/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "2026-10-16T23:22:40Z",
       "google_canonical": "https://navi.omcha.jp/products/b0gr39dwvd/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0gs1pylqm/",
-      "coverage_state": "見つかりませんでした（404）",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-26T16:35:29Z",
-      "google_canonical": "(none)"
     },
     {
       "url": "https://navi.omcha.jp/products/b0gs4m7t5b/",
@@ -4303,20 +3655,6 @@
       "google_canonical": "https://navi.omcha.jp/products/b0gvw6v3dw/"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0gvxzrsfv/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-12-06T08:29:50Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0gvxzrsfv/"
-    },
-    {
-      "url": "https://navi.omcha.jp/products/b0gwgpchlh/",
-      "coverage_state": "クロール済み - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-11-12T14:49:30Z",
-      "google_canonical": "https://navi.omcha.jp/products/b0gwgpchlh/"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0gwm9ztyx/",
       "coverage_state": "クロール済み - インデックス未登録",
       "verdict": "NEUTRAL",
@@ -4332,9 +3670,9 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0gxd9f831/",
-      "coverage_state": "見つかりませんでした（404）",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
-      "last_crawl_time": "2026-06-28T15:26:45Z",
+      "last_crawl_time": "(none)",
       "google_canonical": "(none)"
     },
     {
@@ -4388,7 +3726,7 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0h87c4nw7/",
-      "coverage_state": "URL が Google に認識されていません",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -4430,7 +3768,7 @@
     },
     {
       "url": "https://navi.omcha.jp/products/b0hg8hm1lq/",
-      "coverage_state": "URL が Google に認識されていません",
+      "coverage_state": "検出 - インデックス未登録",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -4443,15 +3781,8 @@
       "google_canonical": "(none)"
     },
     {
-      "url": "https://navi.omcha.jp/products/b0hlc7lgdt/",
-      "coverage_state": "URL が Google に認識されていません",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
-    },
-    {
       "url": "https://navi.omcha.jp/products/b0hpf23nhb/",
-      "coverage_state": "検出 - インデックス未登録",
+      "coverage_state": "URL が Google に認識されていません",
       "verdict": "NEUTRAL",
       "last_crawl_time": "(none)",
       "google_canonical": "(none)"
@@ -4470,21 +3801,21 @@
       "url": "https://navi.omcha.jp/",
       "coverage_state": "送信して登録されました",
       "verdict": "PASS",
-      "last_crawl_time": "2026-12-20T06:04:26Z",
+      "last_crawl_time": "2026-12-27T14:03:53Z",
       "google_canonical": "https://navi.omcha.jp/"
     },
     {
       "url": "https://navi.omcha.jp/posts/",
       "coverage_state": "送信して登録されました",
       "verdict": "PASS",
-      "last_crawl_time": "2026-12-16T11:56:17Z",
+      "last_crawl_time": "2026-12-26T04:57:35Z",
       "google_canonical": "https://navi.omcha.jp/posts/"
     },
     {
       "url": "https://navi.omcha.jp/brands/",
       "coverage_state": "送信して登録されました",
       "verdict": "PASS",
-      "last_crawl_time": "2026-11-25T02:13:48Z",
+      "last_crawl_time": "2026-12-27T23:46:16Z",
       "google_canonical": "https://navi.omcha.jp/brands/"
     },
     {
@@ -4498,28 +3829,28 @@
       "url": "https://navi.omcha.jp/diagnosis/",
       "coverage_state": "送信して登録されました",
       "verdict": "PASS",
-      "last_crawl_time": "2026-12-16T01:39:19Z",
+      "last_crawl_time": "2026-12-28T00:11:03Z",
       "google_canonical": "https://navi.omcha.jp/diagnosis/"
     },
     {
       "url": "https://navi.omcha.jp/cospa/",
       "coverage_state": "送信して登録されました",
       "verdict": "PASS",
-      "last_crawl_time": "2026-12-19T23:44:48Z",
+      "last_crawl_time": "2026-12-24T13:18:15Z",
       "google_canonical": "https://navi.omcha.jp/cospa/"
     },
     {
       "url": "https://navi.omcha.jp/deals/",
       "coverage_state": "送信して登録されました",
       "verdict": "PASS",
-      "last_crawl_time": "2026-12-20T05:28:38Z",
+      "last_crawl_time": "2026-12-25T08:21:09Z",
       "google_canonical": "https://navi.omcha.jp/deals/"
     },
     {
       "url": "https://navi.omcha.jp/price/",
       "coverage_state": "送信して登録されました",
       "verdict": "PASS",
-      "last_crawl_time": "2026-12-20T18:35:17Z",
+      "last_crawl_time": "2026-12-27T13:37:41Z",
       "google_canonical": "https://navi.omcha.jp/price/"
     },
     {
@@ -4533,7 +3864,7 @@
       "url": "https://navi.omcha.jp/toys-age-0/",
       "coverage_state": "送信して登録されました",
       "verdict": "PASS",
-      "last_crawl_time": "2026-12-10T14:23:05Z",
+      "last_crawl_time": "2026-12-27T07:46:00Z",
       "google_canonical": "https://navi.omcha.jp/toys-age-0/"
     },
     {
@@ -4568,7 +3899,7 @@
       "url": "https://navi.omcha.jp/toys-age-6/",
       "coverage_state": "送信して登録されました",
       "verdict": "PASS",
-      "last_crawl_time": "2026-12-16T15:40:52Z",
+      "last_crawl_time": "2026-12-26T10:20:45Z",
       "google_canonical": "https://navi.omcha.jp/toys-age-6/"
     },
     {
@@ -4608,10 +3939,10 @@
     },
     {
       "url": "https://navi.omcha.jp/birthday-age-6/",
-      "coverage_state": "検出 - インデックス未登録",
-      "verdict": "NEUTRAL",
-      "last_crawl_time": "(none)",
-      "google_canonical": "(none)"
+      "coverage_state": "送信して登録されました",
+      "verdict": "PASS",
+      "last_crawl_time": "2026-12-27T07:39:58Z",
+      "google_canonical": "https://navi.omcha.jp/birthday-age-6/"
     },
     {
       "url": "https://navi.omcha.jp/craft-science-toys/",
@@ -4624,7 +3955,7 @@
       "url": "https://navi.omcha.jp/english-toys/",
       "coverage_state": "送信して登録されました",
       "verdict": "PASS",
-      "last_crawl_time": "2026-12-13T19:24:05Z",
+      "last_crawl_time": "2026-12-27T16:58:37Z",
       "google_canonical": "https://navi.omcha.jp/english-toys/"
     },
     {
@@ -4666,14 +3997,14 @@
       "url": "https://navi.omcha.jp/programming-toys/",
       "coverage_state": "送信して登録されました",
       "verdict": "PASS",
-      "last_crawl_time": "2026-11-30T10:41:58Z",
+      "last_crawl_time": "2026-12-27T07:39:59Z",
       "google_canonical": "https://navi.omcha.jp/programming-toys/"
     },
     {
       "url": "https://navi.omcha.jp/ride-on-toys/",
       "coverage_state": "送信して登録されました",
       "verdict": "PASS",
-      "last_crawl_time": "2026-12-16T22:49:27Z",
+      "last_crawl_time": "2026-12-27T22:13:43Z",
       "google_canonical": "https://navi.omcha.jp/ride-on-toys/"
     },
     {
@@ -4684,7 +4015,40 @@
       "google_canonical": "https://navi.omcha.jp/shape-toys/"
     }
   ],
-  "errors": [],
+  "errors": [
+    {
+      "url": "https://navi.omcha.jp/products/b003q3jps6/",
+      "error": "<HttpError 500 when requesting https://searchconsole.googleapis.com/v1/urlInspection/index:inspect?alt=json returned \"Internal error encountered.\". Details: \"Internal error encountered.\">"
+    },
+    {
+      "url": "https://navi.omcha.jp/products/b0059ankk8/",
+      "error": "<HttpError 500 when requesting https://searchconsole.googleapis.com/v1/urlInspection/index:inspect?alt=json returned \"Internal error encountered.\". Details: \"Internal error encountered.\">"
+    },
+    {
+      "url": "https://navi.omcha.jp/products/b00aypdb2k/",
+      "error": "<HttpError 500 when requesting https://searchconsole.googleapis.com/v1/urlInspection/index:inspect?alt=json returned \"Internal error encountered.\". Details: \"Internal error encountered.\">"
+    },
+    {
+      "url": "https://navi.omcha.jp/products/b01maw7qy9/",
+      "error": "<HttpError 500 when requesting https://searchconsole.googleapis.com/v1/urlInspection/index:inspect?alt=json returned \"Internal error encountered.\". Details: \"Internal error encountered.\">"
+    },
+    {
+      "url": "https://navi.omcha.jp/products/b01ncusc7v/",
+      "error": "<HttpError 500 when requesting https://searchconsole.googleapis.com/v1/urlInspection/index:inspect?alt=json returned \"Internal error encountered.\". Details: \"Internal error encountered.\">"
+    },
+    {
+      "url": "https://navi.omcha.jp/products/b07bz5f798/",
+      "error": "<HttpError 500 when requesting https://searchconsole.googleapis.com/v1/urlInspection/index:inspect?alt=json returned \"Internal error encountered.\". Details: \"Internal error encountered.\">"
+    },
+    {
+      "url": "https://navi.omcha.jp/products/b083k4kf6c/",
+      "error": "<HttpError 500 when requesting https://searchconsole.googleapis.com/v1/urlInspection/index:inspect?alt=json returned \"Internal error encountered.\". Details: \"Internal error encountered.\">"
+    },
+    {
+      "url": "https://navi.omcha.jp/products/b084dh6crc/",
+      "error": "<HttpError 500 when requesting https://searchconsole.googleapis.com/v1/urlInspection/index:inspect?alt=json returned \"Internal error encountered.\". Details: \"Internal error encountered.\">"
+    }
+  ],
   "circuit_breaker": {
     "tripped": false,
     "threshold": 8
