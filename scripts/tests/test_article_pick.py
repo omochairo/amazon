@@ -438,6 +438,19 @@ class RecentlyFailedTest(unittest.TestCase):
                for d in (31, 40)]
         self.assertEqual(article_pick.recently_failed(old, self.now), (set(), set()))
 
+    def test_non_article_prs_are_not_counted(self):
+        # #14098: 重複した書き直しの予約 PR を閉じただけで、題に並んだ 11 商品が止まった
+        rows = [{"title": "chore(rewrite): idle-fill rewrite of B0D93GZT3W,B0FJ759242 (#812)",
+                 "closedAt": self._ago(1)},
+                {"title": "data: refresh B0DATA0001", "closedAt": self._ago(1)},
+                {"title": "fix(prices): B0FIX00001 の価格", "closedAt": self._ago(1)}]
+        self.assertEqual(article_pick.recently_failed(rows * 2, self.now), (set(), set()))
+        for title in ("feat(article): add article JSON for B0FYCTJF5Z", "Add article for B0FYCTJF5Z",
+                      "article: create 2026-10-31-B0FYCTJF5Z.json", "[k8-writer] 記事生成: B0FYCTJF5Z",
+                      "[k8-writer] 不合格: B0FYCTJF5Z"):
+            cooling, _ = article_pick.recently_failed([{"title": title, "closedAt": self._ago(1)}], self.now)
+            self.assertEqual(cooling, {"B0FYCTJF5Z"}, title)
+
     def test_exclude_reads_file_and_is_fail_open(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "closed.json")
