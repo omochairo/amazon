@@ -56,10 +56,6 @@ def test_yahoo_store_is_wrapped_with_vc():
     "https://www.biccamera.com/bc/item/1/",
     "https://www.toysrus.co.jp/s1/",
     "https://dshopping.docomo.ne.jp/products?product_code=x&sku=x",
-    "https://homy.lt/lv/products/x",
-    "https://www.rakufun.com/goods_detail/RAKUTEN/x",
-    "https://scubastore.com/kidinn/en/x/1/p",
-    "https://japan-figure.com/ja/products/x",
 ])
 def test_other_shops_and_price_compare_are_unlinked(url):
     assert build_post.source_link(url) is None
@@ -71,6 +67,11 @@ def test_other_shops_and_price_compare_are_unlinked(url):
     "https://ja.wikipedia.org/wiki/x",
     "https://notkakaku.com/x",
     "https://www.docomo.ne.jp/x",
+    # 海外・小さな店は、確かめられるようリンクを残す (K 2026-12-29)
+    "https://homy.lt/lv/products/x",
+    "https://www.rakufun.com/goods_detail/RAKUTEN/x",
+    "https://scubastore.com/kidinn/en/x/1/p",
+    "https://japan-figure.com/ja/products/x",
 ])
 def test_others_stay_plain_links(url):
     assert build_post.source_link(url) == {"url": url, "affiliate": False}
