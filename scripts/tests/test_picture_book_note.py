@@ -14,10 +14,10 @@ def test_note_for_cloth_book():
             "browse_nodes": [{"id": "2189087051", "name": "布のおもちゃ", "root": "おもちゃ"}]}
     note = _picture_book_note(item)
     assert "絵本の形をしたおもちゃの書き分け" in note
-    # 材料に無いことは書かせない・洗えるか・誤飲
+    # 材料に無いことは書かせない・洗えるか。誤飲の注意は頼まない (navi-brain#287)
     assert "推測で埋めない" in note
     assert "洗える" in note
-    assert "誤飲" in note
+    assert "誤飲" not in note
 
 
 def test_no_note_for_other_toys():
