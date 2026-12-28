@@ -86,3 +86,5 @@ def test_list_file():
         for old, new in sentences.items():
             assert old and old == old.strip() and new == new.strip() and old != new, asin
             assert not new or old.endswith("。") == new.endswith("。"), asin
+            # 差し替えた文が別の行にもう一度かからない (同じ FAQ は faq と faq_merged の両方から通る)
+            assert hs._rewrite(new, sentences) == new and new not in sentences, asin
