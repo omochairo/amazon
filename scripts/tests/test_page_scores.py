@@ -17,7 +17,7 @@ import page_scores  # noqa: E402
 from score_calculator import ScoreResult  # noqa: E402
 
 
-BD = {"maker_level": 3, "award": 0, "edu": 2, "split": 1, "vary": 0, "step": 0, "end": 0, "part": 0}
+BD = {"maker_level": 3, "proven": 0, "edu": 2, "split": 1, "vary": 0, "step": 0, "end": 0, "part": 0}
 
 
 def _e(total, ivs=None):

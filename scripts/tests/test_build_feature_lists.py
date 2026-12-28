@@ -38,7 +38,7 @@ import price_overlay  # noqa: E402
 # 知育スコアを再計算する (session 58: list / 詳細ページの score 乖離解消)。
 # 本テストは集計ロジック単体を検証するのが目的なので、テスト中は recalc を
 # 「JSON 上の ivs_score / ivs_detail.total_100 をそのまま返す」スタブに差し替える。
-_ZERO_BREAKDOWN = {"maker_level": 1, **{k: 0 for k in ("award", "edu", "split", "vary", "step", "end", "part")}}
+_ZERO_BREAKDOWN = {"maker_level": 1, **{k: 0 for k in ("proven", "edu", "split", "vary", "step", "end", "part")}}
 
 
 class _StubScoreResult:

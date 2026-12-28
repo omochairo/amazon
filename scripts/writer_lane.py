@@ -759,15 +759,19 @@ def read_play_facts(env, asin):
 def score_evidence(env):
     """点の材料の取りこぼしを拾う (navi-brain#293)。触ったパスを返す。
 
-    記事レーン以外が出した記事・読めなかった記事の事実と、作り手の台帳 (実店舗での扱い・JAN) の増えた分。
+    記事レーン以外が出した記事・読めなかった記事の事実と、作り手の台帳 (実店舗での扱い・JAN・
+    会社の実績・公式の受賞) の増えた分。公式の名簿は 30 日に 1 回だけ取り直す。
     """
     paths = []
-    jobs = [("maker_evidence", "refresh", (), "data/maker_evidence.json", 120)]
+    jobs = [("official_lists", "update", (), "data/official_lists.json", 120),
+            ("maker_evidence", "refresh", (), "data/maker_evidence.json", 120)]
     if not env.facts_off:
         jobs.append(("play_facts", "fill", ("--limit", str(FACTS_REST_LIMIT)), FACTS_GLOB, FACTS_REST_S))
     for name, cmd, extra, path, limit in jobs:
         try:
-            env.run([env.python, f"scripts/{name}.py", cmd, *extra], timeout=limit)
+            r = env.run([env.python, f"scripts/{name}.py", cmd, *extra], timeout=limit)
+            if r.returncode:
+                print(f"{name} failed: {(r.stderr or '').strip()[-200:]}", file=sys.stderr)
         except Exception as e:  # noqa: BLE001 — 途中まで読めた分は 1 品 1 ファイルで残る
             print(f"{name} failed: {type(e).__name__}", file=sys.stderr)
         if git(env, "status", "--porcelain", "--", path).stdout.strip():
