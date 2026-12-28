@@ -4318,9 +4318,10 @@ SOURCE_PRICE_COMPARE_HOSTS = frozenset({"kakaku.com"})
 # 他人のタグが付いているかもしれない短縮リンクと、閉じたモールはリンクを外す
 SOURCE_UNLINK_HOSTS = frozenset({
     "amzn.to", "amzn.asia", "paypaymall.yahoo.co.jp",
-    # 認証の出典に足した販売店 (#14600)。source_sites.RETAIL_SITE_HOSTS に足すと品質ゲートの
-    # 「非販売の出典」の数え方まで変わるので、表示だけのこちらに置く
-    "dshopping.docomo.ne.jp", "homy.lt", "rakufun.com", "scubastore.com", "japan-figure.com",
+    # source_sites.RETAIL_SITE_HOSTS に足すと品質ゲートの「非販売の出典」の数え方まで変わるので、
+    # 表示だけのこちらに置く。足すのは読者がそのまま買いに行きそうな国内の大きな通販だけ。
+    # 専門店・小さな店・海外の店は、読者が記載を確かめられるようリンクを残す (K 2026-12-29)
+    "dshopping.docomo.ne.jp",
 })
 
 

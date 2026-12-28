@@ -1,8 +1,8 @@
 """build_post.source_link: 出典のリンクの出し分け (#12830 の水平展開)。
 
 - Amazon・楽天・Yahoo!ショッピング → 紹介リンク (affiliate=True)。楽天・Yahoo の素の URL は包む
-- そのほかの通販サイト・価格比較サイト (kakaku.com) → None (名前だけ出す)
-- それ以外 (メーカー・ニュース・YouTube 等) → 素のリンク (affiliate=False)
+- 国内の大きな通販サイト・価格比較サイト (kakaku.com) → None (名前だけ出す)
+- それ以外 (メーカー・ニュース・YouTube・専門店・海外の店 等) → 素のリンク (affiliate=False)
 """
 import os
 import sys
@@ -56,10 +56,6 @@ def test_yahoo_store_is_wrapped_with_vc():
     "https://www.biccamera.com/bc/item/1/",
     "https://www.toysrus.co.jp/s1/",
     "https://dshopping.docomo.ne.jp/products?product_code=x&sku=x",
-    "https://homy.lt/lv/products/x",
-    "https://www.rakufun.com/goods_detail/RAKUTEN/x",
-    "https://scubastore.com/kidinn/en/x/1/p",
-    "https://japan-figure.com/ja/products/x",
 ])
 def test_other_shops_and_price_compare_are_unlinked(url):
     assert build_post.source_link(url) is None
@@ -71,6 +67,11 @@ def test_other_shops_and_price_compare_are_unlinked(url):
     "https://ja.wikipedia.org/wiki/x",
     "https://notkakaku.com/x",
     "https://www.docomo.ne.jp/x",
+    # 海外・小さな店は、確かめられるようリンクを残す (K 2026-12-29)
+    "https://homy.lt/lv/products/x",
+    "https://www.rakufun.com/goods_detail/RAKUTEN/x",
+    "https://scubastore.com/kidinn/en/x/1/p",
+    "https://japan-figure.com/ja/products/x",
 ])
 def test_others_stay_plain_links(url):
     assert build_post.source_link(url) == {"url": url, "affiliate": False}
