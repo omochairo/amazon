@@ -44,7 +44,7 @@
     },
     "narrative": {
       "type": "object",
-      "required": ["lead", "why_this_product", "gift_appeal", "daily_use", "safety_note", "closing"],
+      "required": ["lead", "why_this_product", "gift_appeal", "daily_use", "closing"],
       "properties": {
         "lead": { "type": "string", "minLength": 120 },
         "why_this_product": { "$ref": "#/definitions/narrativeSection" },

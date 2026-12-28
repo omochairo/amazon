@@ -128,12 +128,13 @@ LEAD_FORBIDDEN_PATTERNS = [
     r"でしょうか[。\s]+本記事",  # 「〜なのでしょうか。本記事では…」型のメタ説明
 ]
 
+# safety_note (安全性) は任意 (navi-brain#287)。必須で 120 字を求めると、書くことの無い商品にも
+# 「3歳未満のきょうだいがいる家庭では保管場所を分けて」型の注意文をひねり出す。無くても字数が少なくても減点しない (形は schema が見る)。
 REQUIRED_NARRATIVE_KEYS = [
     "lead",
     "why_this_product",
     "gift_appeal",
     "daily_use",
-    "safety_note",
     "closing",
 ]
 
@@ -142,7 +143,6 @@ NARRATIVE_MIN_CHARS = {
     "why_this_product": 150,
     "gift_appeal": 120,
     "daily_use": 150,
-    "safety_note": 120,
     "closing": 120,
 }
 
