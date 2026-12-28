@@ -17,8 +17,8 @@
 ペアレンティングアワード 0・ウッドデザイン賞 1) は入れていない。
 
 日本おもちゃ大賞の公式の一覧は最新年の画像だけの PDF で、文字では読めない。そこで全部門を書き写している
-daivoy.com を読む。2026-12-28 に、2008〜2023 年を Wikipedia、2024 年をホビージャパン、2025 年をおもちゃ情報net、
-2026 年を公式の PDF と突き合わせ、受賞作の食い違いが無いことを確かめた。
+daivoy.com を読む。2026-12-28 に、2008〜2023 年を Wikipedia、2024 年をホビージャパン、2026 年を公式の PDF と
+おもちゃ情報net に突き合わせ、受賞作の食い違いが無いことを確かめた。2025 年は、大賞 8 件だけ確かめた。
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ RECHECK_DAYS = 30
 PLACES = 10                # 絵本の賞の順位は、ここまでを受賞とみなす
 KEEP_RATE = 0.7            # 取り直して前のこの割合より減った年は、前の分を残す
 _JST = timezone(timedelta(hours=9))
-_FAILED = (OSError, http.client.HTTPException, ValueError, KeyError)
+_FAILED = (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError)     # 通信か、ページの形
 
 Row = List[Any]                       # [年, 段階, 商品名, 会社, [番号]]
 Get = Callable[..., str]
@@ -90,7 +90,10 @@ def _toyaward(get: Get, years: list[int]) -> list[Row]:
     newest = out[0][0] if out else 0
     for y in years:
         if y < newest and y != 2020:                          # 2020 年は賞が無かった。今年の分は latest にだけある
-            out += parse_toyaward(get(f"https://daivoy.com/toy-awards-{y}/"))
+            rows = parse_toyaward(get(f"https://daivoy.com/toy-awards-{y}/"))
+            if not rows:
+                raise ValueError(f"日本おもちゃ大賞 {y} 年の一覧の形が違う")
+            out += rows
     return out
 
 
@@ -204,11 +207,11 @@ def _round(head: str) -> Any:
 
 
 def parse_ehon(page: str) -> list[Row]:
-    """絵本屋ピクトブックの賞のページ。本ごとに ISBN がある。"""
+    """絵本屋ピクトブックの賞のページ。本ごとに ISBN がある。題は h4 で、表紙の画像が無い本だけ p。"""
     out: list[Row] = []
     head = rank = ""
     first = re.search(r"<h2[^>]*wp-block-heading", page)
-    for m in re.finditer(r"<h2[^>]*>(.*?)</h2>|<h3[^>]*>(.*?)</h3>|/book/isbn-(\d{13})/.*?<h4 class=\"title\">(.*?)</h4>"
+    for m in re.finditer(r"<h2[^>]*>(.*?)</h2>|<h3[^>]*>(.*?)</h3>|/book/isbn-(\d{13})/(?:(?!/book/isbn-|<h[23]).)*?<(?:h4|p) class=\"title\">(.*?)</(?:h4|p)>"
                          r"\s*<div class=\"metadata\">(.*?)<div class=\"target-age|(この絵本特集をシェア)",
                          page[first.start() if first else 0:], re.S):
         if m.group(6):
@@ -244,7 +247,9 @@ def _ehon(slug: str) -> Callable[[Get, List[int]], List[Row]]:
         page = get(url)
         last = max([int(x) for x in re.findall(r"\?page=(\d+)", page)] + [1])
         out = parse_ehon(page)
-        for p in range(2, (last if len(years) > 2 else min(last, 2)) + 1):      # 新しい回が前にある
+        for p in range(2, last + 1):                          # 新しい回が前にある
+            if len({r[0] for r in out}) > len(years):         # いちばん古い回は、次の頁に続いているかもしれない
+                return [r for r in out if r[0] != out[-1][0]]
             out += parse_ehon(get(f"{url}?page={p}"))
         return out
     return read

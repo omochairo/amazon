@@ -768,7 +768,7 @@ def score_evidence(env):
     if not env.facts_off:
         jobs.append(("play_facts", "fill", ("--limit", str(FACTS_REST_LIMIT)), FACTS_GLOB, FACTS_REST_S))
     # 受賞の印は遊びの事実 (ゲームか) を、作り手の台帳は賞の一覧を使うので、この順に回す
-    jobs += [("award_match", "refresh", ("--no-ai",) if env.facts_off else (), "data/award_marks.json", 360),
+    jobs += [("award_match", "refresh", ("--no-ai",) if env.facts_off else (), "data/award_marks.json", 480),
              ("maker_evidence", "refresh", (), "data/maker_evidence.json", 120)]
     for name, cmd, extra, path, limit in jobs:
         try:

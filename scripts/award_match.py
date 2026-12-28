@@ -35,6 +35,7 @@ import play_facts
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 KEEP_RATE = 0.7            # 作り直して印が前のこの割合より減ったら、前の分を残す
 AI_BUDGET_S = 240          # 1 回で AI に聞く時間。残りは次の回
+AI_WAIT_S = 60             # 1 組の答えを待つ時間 (ふだん 2〜3 秒)。3 回試すので、固まっても 240+200 秒で終わり、答えを書き残せる
 ANSWERS = ("same", "series", "other")
 
 # どの品にも付く言葉。似ているかを測るときは外す
@@ -81,7 +82,7 @@ class Wins:
 
     def near(self, x: dict[str, Any]) -> list[Win]:
         """会社が同じ受賞。会社の名前は、ブランドか Amazon の題のどこかにあればよい。"""
-        where, own = me.key_of(x["raw"] + x["title"]), me.key_of(x["brand"].canonical)
+        where, own = me.key_of(x["raw"]) + "\n" + me.key_of(x["title"]), me.key_of(x["brand"].canonical)
         found = [*self.by_company.get(x["brand"].canonical, ()),
                  *(w for m, ws in self.by_maker.items() if m in where or len(own) >= 3 and m.startswith(own) for w in ws)]
         return list({w.key: w for w in found}.values())
@@ -95,6 +96,7 @@ def load_wins(repo_root: Optional[pathlib.Path] = None) -> Wins:
             out.append(Win(key, year, rank, name, tuple(k for k in map(me.key_of, makers) if len(k) >= 2),
                            frozenset(map(me.company_key, makers)), frozenset(ids),
                            tuple((n, _grams(_plain(n))) for n in name.split(" / "))))
+    out.sort(key=lambda w: awards.is_top(w.rank))         # 同じ品が大賞と優秀賞の両方にあれば、後に置いた大賞が残る
     return Wins(out)
 
 
@@ -210,7 +212,7 @@ def _pick(found: list[tuple[int, Win, bool]]) -> list[awards.Row]:
         rank = (how, series, not awards.is_top(w.rank), -awards.year_no(w.year))
         if w.award not in best or rank < best[w.award][0]:
             best[w.award] = (rank, w, series)
-    return [[w.award, w.year, w.rank, int(series)] for _, w, series in best.values()]
+    return [[w.award, w.year, w.rank, int(series)] for _, w, series in (best[k] for k in awards.AWARDS if k in best)]
 
 
 def refresh(repo_root: Optional[pathlib.Path] = None, ask: Optional[Callable[..., str]] = None,
@@ -270,7 +272,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--no-ai", action="store_true", help="番号と名前だけで決まる分だけ")
     ap.add_argument("--budget", type=float, default=AI_BUDGET_S, help="AI に聞く秒数")
     a = ap.parse_args(argv)
-    print("award_match:", refresh(ask=None if a.no_ai else play_facts.ollama(), budget=a.budget))
+    print("award_match:", refresh(ask=None if a.no_ai else play_facts.ollama(timeout=AI_WAIT_S), budget=a.budget))
     return 0
 
 

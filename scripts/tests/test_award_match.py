@@ -80,6 +80,14 @@ def run(root, monkeypatch, items, reply):
     return got, asked, json.loads((root / aw.MARKS_PATH).read_text(encoding="utf-8"))
 
 
+def test_the_top_prize_wins_when_one_item_took_two(root):
+    """電池式と知育の両方の部門で、大賞と優秀賞をとった品がある。"""
+    rows = [[2024, "大賞", "ことばずかん", "㈱アガツマ", []], [2024, "優秀賞", "ことばずかん", "㈱アガツマ", []]]
+    aw.write("toyaward", {"checked_on": "2026-12-28", "rows": rows}, root)
+    got = am.candidates(item("B0A", "ことばずかん", "アガツマ"), am.load_wins(root))["name"]
+    assert [w.rank for w in got] == ["大賞"]
+
+
 def test_the_same_pair_is_never_asked_twice(root, monkeypatch):
     items = [item("B0MAG00001", "マグビルド スロープセット", "キットウェル"), item("B0PIKA0001", "ぴょこぷにゅ ピカチュウ", "タカラトミー")]
     got, asked, d = run(root, monkeypatch, items, ["same"])

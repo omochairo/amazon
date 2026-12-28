@@ -72,6 +72,26 @@ def test_ehon_rank(rank, part, want):
     assert aw._ehon_rank(rank, part) == want
 
 
+def test_parse_ehon_does_not_take_the_title_of_the_next_book():
+    """表紙の画像が無い本は題が p にある。題が読めない本に、次の本の題を付けない。"""
+    first = '<h4 class="title">ねこ</h4>'
+    assert aw.parse_ehon(EHON.replace(first, '<p class="title">ねこ</p>')) == aw.parse_ehon(EHON)
+    assert [(r[2], r[4]) for r in aw.parse_ehon(EHON.replace(first, ""))] == [("いぬ", ["9784000000024"])]
+
+
+def test_a_round_cut_at_the_page_end_is_not_read():
+    """新しい 2 回分だけ取り直すとき、頁の終わりで切れた回で前の写しを減らさない。"""
+    def page(*years):
+        return '<a href="?page=2"></a><a href="?page=3"></a>' + "".join(EHON.partition("<h2>")[0].replace("2025", str(y)) for y in years)
+    asked = []
+
+    def get(url):
+        asked.append(url)
+        return page(2025, 2024) if len(asked) == 1 else page(2023)
+    got = aw._ehon("x")(get, [2025, 2026])
+    assert {r[0] for r in got} == {2025, 2024} and len(asked) == 2
+
+
 def test_places_after_ten_are_not_prizes():
     assert aw.parse_ehon(EHON.replace("第1位", "第17位"))[0][2] == "いぬ"
 
