@@ -92,6 +92,7 @@ def test_flat_price_and_just_out_of_stock(tmp_path):
     # 最後の値段のすぐ後に在庫切れになると、線の幅に在庫切れの帯が残らず 1 文の形になる
     ph = _history(tmp_path, (100, 3000), (50, 3000), (0.01, 3000), (0, None))
     assert ph["out_of_stock_now"] and ph["chart"]["flat"]
+    assert price_chart.card(ph) is None
     price_chart.set_out_of_stock(ph, "2026-12-27", date(2026, 12, 27))
     assert ph["chart"]["text"] == "いまは在庫切れです。最後の値段は 3,000 円でした（12/27 確認）"
 

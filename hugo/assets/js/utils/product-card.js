@@ -72,15 +72,17 @@
   }
 
   // 初めて出てくる商品の値段の図は、小分けのファイルから取る (partials/card_charts.html が書く)。
-  // 取れなくても、図が無いだけでカードは使える
+  // 取れなくても、図が無いだけでカードは使える。待つ間は同じ高さの場所を取っておき、下のカードを動かさない
   var files = {};
   function addChart(box, asin) {
     if (!asin || !box || typeof fetch !== "function") return;
     var name = asin.slice(-1).toLowerCase();
     files[name] = files[name] || fetch("/card-charts/" + name + ".json", { credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : {}; })
-      .catch(function () { return {}; });
+      .catch(function () { delete files[name]; return {}; });   // 次に描くときに取り直す
+    box.insertAdjacentHTML("beforeend", '<span class="cm-hold"></span>');
     files[name].then(function (charts) {
+      box.querySelector(".cm-hold").remove();
       if (charts[asin]) box.insertAdjacentHTML("beforeend", charts[asin]);
     });
   }

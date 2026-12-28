@@ -2,7 +2,13 @@
   // IntersectionObserver がサポートされていない環境では機能させない
   if (!('IntersectionObserver' in window)) return;
 
+  // 見出しなどのフェードインは商品ページだけ (extend_footer.html が data-reveal を付ける)。
+  // 一覧や特集は見出しやカードが何百もあるので、読み飛ばす人を待たせない
+  var script = document.currentScript;
+  var reveal = !!script && script.hasAttribute('data-reveal');
+
   function initReveal() {
+    if (!reveal) return;
     // フェードインさせたい主要なブロック要素
     var targets = document.querySelectorAll(
       '.post-content h2, ' +

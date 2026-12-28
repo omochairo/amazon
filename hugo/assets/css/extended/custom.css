@@ -5304,7 +5304,8 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 }
 .card-metrics:empty { display: none; }
 .card-metrics > .score-minichart { flex: 1 1 240px; max-width: 380px; margin: 0; }
-.card-metrics > .price-spark { flex: 1 1 270px; max-width: 440px; }
+.card-metrics > .price-spark, .cm-hold { flex: 1 1 270px; max-width: 440px; }
+.cm-hold { height: 111px; }
 .xmas-card-more .price-spark { max-width: 520px; margin: 10px 0 4px; }
 
 /* 名前と点が上の段、バーが下の段。名前が長くなっても、画面が狭くても、バーには重ならない。

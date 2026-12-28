@@ -33,10 +33,11 @@
 <script defer src="{{ $navClick.RelPermalink }}" integrity="{{ $navClick.Data.Integrity }}" crossorigin="anonymous"></script>
 {{- end }}
 
-{{- /* 図と購入ボタンの動き — 全ページで読み込む (一覧のカードのバーと値段の線も、画面に入ったときに動く)。 */ -}}
+{{- /* 図と購入ボタンの動き — 全ページで読み込む (一覧のカードのバーと値段の線も、画面に入ったときに動く)。
+       見出しなどのフェードインは、data-reveal の付く商品ページだけ。 */ -}}
 {{- $reveal := resources.Get "js/scroll_reveal.js" | resources.Minify | resources.Fingerprint "sha256" }}
 {{- if $reveal }}
-<script defer src="{{ $reveal.RelPermalink }}" integrity="{{ $reveal.Data.Integrity }}" crossorigin="anonymous"></script>
+<script defer {{ if and .IsPage (eq .Section "posts") }}data-reveal {{ end }}src="{{ $reveal.RelPermalink }}" integrity="{{ $reveal.Data.Integrity }}" crossorigin="anonymous"></script>
 {{- end }}
 
 {{- $breadcrumbAgeClick := resources.Get "js/breadcrumb_age_click.js" | resources.Minify | resources.Fingerprint "sha256" }}

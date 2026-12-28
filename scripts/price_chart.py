@@ -351,7 +351,7 @@ def card(ph: dict[str, Any] | None, today: date | None = None) -> dict[str, Any]
     if not chart:
         return None
     if chart["flat"]:
-        if ph["span_days"] < CARD_FLAT_DAYS or "在庫切れ" in chart["text"]:
+        if ph["span_days"] < CARD_FLAT_DAYS or ph["out_of_stock_now"] or "在庫切れ" in chart["text"]:
             return None
         return {"flat": f"この {ph['span_days']} 日ずっと", "price": f"¥{ph['latest_price']:,}"}
     c = next((s for s in _every(chart) if s["key"] == chart["first"]), chart)

@@ -15,6 +15,7 @@ import path from "node:path";
 const SRC = readFileSync(path.resolve(
   path.dirname(fileURLToPath(import.meta.url)), "../../hugo/assets/js/utils/product-card.js"), "utf8");
 
+const HOLD = '<span class="cm-hold"></span>';
 const AXES = { maker: 3, learn: 5, variety: 4, longevity: 2 };
 
 // drawn: 最初から HTML にあるカード { ASIN: .card-metrics の中身 }。files: { "/card-charts/1.json": {...} }
@@ -27,7 +28,11 @@ function load(drawn = {}, files = {}) {
     document: {
       querySelectorAll: (sel) => (sel.includes(".card-metrics") ? metrics : []),
       createElement: () => {
-        const box = { added: "", insertAdjacentHTML(_, html) { box.added += html; } };
+        const box = {
+          added: "",
+          insertAdjacentHTML(_, html) { box.added += html; },
+          querySelector: () => ({ remove() { box.added = box.added.replace(HOLD, ""); } }),
+        };
         return { box, setAttribute() {}, querySelector: (q) => (q === ".card-metrics" ? box : null), innerHTML: "" };
       },
     },
@@ -70,7 +75,10 @@ test("初めて出てくる商品の図を、最後の 1 文字のファイル�
     "/card-charts/x.json": { B00000001X: "<figure>1</figure>", B00000002X: "<figure>2</figure>" }, "/card-charts/9.json": "offline",
   });
   const cards = ["b00000001x", "b00000002x", "b00000003x", "b000000009", "b000000007"].map((a) => renderProductCard(item(a, AXES)));
+  assert.deepEqual(cards.map((c) => c.box.added), Array(5).fill(HOLD));     // 届くまで場所を取っておく
   await new Promise((r) => setTimeout(r, 5));
   assert.deepEqual(cards.map((c) => c.box.added), ["<figure>1</figure>", "<figure>2</figure>", "", "", ""]);
   assert.deepEqual(asked, ["/card-charts/x.json", "/card-charts/9.json", "/card-charts/7.json"]);
+  renderProductCard(item("b000000009", AXES));    // 通信に失敗したファイルは、次に描くときに取り直す
+  assert.equal(asked.length, 4);
 });

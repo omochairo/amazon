@@ -36,11 +36,12 @@ function makeEl(radar = null) {
   return el;
 }
 
-function load({ reduced = false, withIO = true } = {}) {
+function load({ reduced = false, withIO = true, article = false } = {}) {
   const radar = makeEl();
   const panel = makeEl(radar);
   const button = makeEl();
   const card = makeEl();
+  const heading = makeEl();
   const observers = [];
   class IO {
     constructor(cb) { this.cb = cb; this.targets = new Set(); observers.push(this); }
@@ -53,15 +54,21 @@ function load({ reduced = false, withIO = true } = {}) {
   const sandbox = {
     document: {
       readyState: "complete",
-      querySelectorAll: (sel) => (sel.includes(".dp-axes") ? [panel] : sel.includes(".card-metrics") ? [card] : sel.includes(".buy-box-primary") ? [button] : []),
+      currentScript: { hasAttribute: (name) => article && name === "data-reveal" },
+      querySelectorAll: (sel) => (sel.includes(".post-content h2") ? [heading] : sel.includes(".dp-axes") ? [panel] : sel.includes(".card-metrics") ? [card] : sel.includes(".buy-box-primary") ? [button] : []),
     },
     matchMedia: () => ({ matches: reduced }),
   };
   if (withIO) sandbox.IntersectionObserver = IO;
   sandbox.window = sandbox;
   vm.runInNewContext(SRC, sandbox);
-  return { panel, radar, button, card, see };
+  return { panel, radar, button, card, heading, see };
 }
+
+test("見出しのフェードインは商品ページだけ", () => {
+  assert.ok(load({ article: true }).heading.has("scroll-reveal"));
+  assert.ok(!load().heading.has("scroll-reveal"));
+});
 
 test("図は画面に入ったときに 1 回だけ動く", () => {
   const { panel, see } = load();
