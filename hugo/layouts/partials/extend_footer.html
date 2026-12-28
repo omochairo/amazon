@@ -33,6 +33,13 @@
 <script defer src="{{ $navClick.RelPermalink }}" integrity="{{ $navClick.Data.Integrity }}" crossorigin="anonymous"></script>
 {{- end }}
 
+{{- /* 図と購入ボタンの動き — 全ページで読み込む (一覧のカードのバーと値段の線も、画面に入ったときに動く)。
+       見出しなどのフェードインは、data-reveal の付く商品ページだけ。 */ -}}
+{{- $reveal := resources.Get "js/scroll_reveal.js" | resources.Minify | resources.Fingerprint "sha256" }}
+{{- if $reveal }}
+<script defer {{ if and .IsPage (eq .Section "posts") }}data-reveal {{ end }}src="{{ $reveal.RelPermalink }}" integrity="{{ $reveal.Data.Integrity }}" crossorigin="anonymous"></script>
+{{- end }}
+
 {{- $breadcrumbAgeClick := resources.Get "js/breadcrumb_age_click.js" | resources.Minify | resources.Fingerprint "sha256" }}
 {{- if $breadcrumbAgeClick }}
 <script defer src="{{ $breadcrumbAgeClick.RelPermalink }}" integrity="{{ $breadcrumbAgeClick.Data.Integrity }}" crossorigin="anonymous"></script>
@@ -70,6 +77,7 @@
 
 {{- /* #1365 Layer 1-③ 前回の診断バナー — ホーム限定 (mount は index.html のみ)。 */ -}}
 {{- if .IsHome }}
+  {{- partial "card_charts.html" . }}
   {{- $lastDiag := resources.Get "js/last_diagnosis.js" | resources.Minify | resources.Fingerprint "sha256" }}
   {{- if $lastDiag }}
 <script defer src="{{ $lastDiag.RelPermalink }}" integrity="{{ $lastDiag.Data.Integrity }}" crossorigin="anonymous"></script>
@@ -101,10 +109,6 @@
   {{- $wiki := resources.Get "js/wiki_tooltip.js" | resources.Minify | resources.Fingerprint "sha256" }}
   {{- if $wiki }}
 <script defer src="{{ $wiki.RelPermalink }}" integrity="{{ $wiki.Data.Integrity }}" crossorigin="anonymous"></script>
-  {{- end }}
-  {{- $reveal := resources.Get "js/scroll_reveal.js" | resources.Minify | resources.Fingerprint "sha256" }}
-  {{- if $reveal }}
-<script defer src="{{ $reveal.RelPermalink }}" integrity="{{ $reveal.Data.Integrity }}" crossorigin="anonymous"></script>
   {{- end }}
   {{- /* 商品ページの「値段の動き」: 線を描く動き・なぞった日の値段・Keepa に記録が無い品の後始末 */ -}}
   {{- $priceChart := resources.Get "js/price_chart.js" | resources.Minify | resources.Fingerprint "sha256" }}

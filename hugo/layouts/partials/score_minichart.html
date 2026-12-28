@@ -1,25 +1,26 @@
 {{- /*
-  #589: Score breakdown mini-chart shown on list cards.
+  #589: 一覧のカードに出す知育スコアの 4 軸。
   Expects context = a dict map with int keys maker / learn / variety / longevity
   (each 1-5, score_calculator.compute_ivs_axes / AXES が正本。名前は
-  scripts/tests/test_score_axes_names.py がそろっているかを確かめる)。
+  scripts/tests/test_score_calculator.py がそろっているかを確かめる)。
   Renders only when all 4 are present; otherwise nothing (点を付けない品)。
+
+  名前と点を上の段、バーを下の段に置く。横に並べると、名前が長くなったときに
+  バーへ重なる (2026-12-27 に名前を替えて、すべての一覧で重なった)。
+  JS で描くカードと比較表 (utils/product-card.js の axisBars) も同じ形。
 */ -}}
 {{- $axes := . -}}
 {{- if and $axes.maker $axes.learn $axes.variety $axes.longevity -}}
-<div class="score-minichart" aria-label="知育スコア内訳">
+<div class="score-minichart" role="group" aria-label="知育スコア内訳">
   {{- range slice
-    (dict "key" "maker"     "label" "作り手の確かさ" "wrap" "作り手の<wbr>確かさ" "icon" "🛡️" "value" $axes.maker)
+    (dict "key" "maker"     "label" "作り手の確かさ" "icon" "🛡️" "value" $axes.maker)
     (dict "key" "learn"     "label" "学べる" "icon" "📚" "value" $axes.learn)
     (dict "key" "variety"   "label" "遊びの幅" "icon" "🎨" "value" $axes.variety)
-    (dict "key" "longevity" "label" "長く遊べる" "wrap" "長く<wbr>遊べる" "icon" "🕰️" "value" $axes.longevity) -}}
-    {{- $pct := mul (div (float .value) 5.0) 100 -}}
+    (dict "key" "longevity" "label" "長く遊べる" "icon" "🕰️" "value" $axes.longevity) -}}
     <div class="score-minichart-row" data-axis="{{ .key }}">
-      {{- /* #9781: 狭いカードで「長く…」に切れていたので、切らずに 2 段にする。
-             折り返すのは wrap の <wbr> の位置だけ (アイコンの後ろは &nbsp;)。 */}}
-      <span class="score-minichart-label">{{ .icon }}&nbsp;{{ with .wrap }}{{ . | safeHTML }}{{ else }}{{ .label }}{{ end }}</span>
-      <span class="score-minichart-bar" role="meter" aria-valuemin="0" aria-valuemax="5" aria-valuenow="{{ .value }}"><span class="score-minichart-bar-fill" style="width: {{ printf "%.0f" $pct }}%"></span></span>
+      <span class="score-minichart-label">{{ .icon }} {{ .label }}</span>
       <span class="score-minichart-value">{{ .value }}</span>
+      <span class="score-minichart-bar" role="meter" aria-label="{{ .label }}" aria-valuemin="0" aria-valuemax="5" aria-valuenow="{{ .value }}"><i style="width:{{ mul .value 20 }}%"></i></span>
     </div>
   {{- end }}
 </div>

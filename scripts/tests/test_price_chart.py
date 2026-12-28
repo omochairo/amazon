@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import sys
 from datetime import date, datetime, timedelta, timezone
 
@@ -91,6 +92,7 @@ def test_flat_price_and_just_out_of_stock(tmp_path):
     # 最後の値段のすぐ後に在庫切れになると、線の幅に在庫切れの帯が残らず 1 文の形になる
     ph = _history(tmp_path, (100, 3000), (50, 3000), (0.01, 3000), (0, None))
     assert ph["out_of_stock_now"] and ph["chart"]["flat"]
+    assert price_chart.card(ph) is None
     price_chart.set_out_of_stock(ph, "2026-12-27", date(2026, 12, 27))
     assert ph["chart"]["text"] == "いまは在庫切れです。最後の値段は 3,000 円でした（12/27 確認）"
 
@@ -258,3 +260,92 @@ def test_group_keeps_a_spike_on_the_boundary():
     line, band = price_chart._group(xy, 296.0, 14.0)
     assert {y for _, y in line} == {50.0} and min(y for _, y in band) == 20.0
     assert (line[0][0], line[-1][0]) == (52.0, 296.0)
+
+
+# ---- 一覧のカードに出す小さい図 (price_chart.card) ----
+
+def _card(tmp_path, *recs):
+    return price_chart.card(_history(tmp_path, *recs))
+
+
+def _ys(path):
+    """path の中の y 座標 (M x y / V y / L x y)。"""
+    out = []
+    for cmd, args in re.findall(r"([MHVLZ])([\d ]*)", path):
+        nums = [int(n) for n in args.split()]
+        out += nums[1:] if cmd in "ML" else nums if cmd == "V" else []
+    return out
+
+
+def test_card_is_one_line_when_the_price_never_moved(tmp_path):
+    ph = _history(tmp_path, (40, 1500), (15, 1500), (0, 1500))
+    assert price_chart.card(ph) == {"flat": "この 40 日ずっと", "price": "¥1,500"}
+    price_chart.set_out_of_stock(ph, None)
+    assert price_chart.card(ph) is None                             # 買えない品に「ずっと同じ値段」と言わない
+
+
+def test_card_is_none_without_enough_records(tmp_path):
+    assert _card(tmp_path, (20, 1500), (10, 1500), (0, 1500)) is None
+    assert price_chart.card(None) is None and price_chart.card({}) is None
+
+
+def test_card_is_none_when_only_the_stock_changed(tmp_path):
+    assert _card(tmp_path, (30, 1500), (20, None), (15, 1500), (0, 1500)) is None
+
+
+def test_card_lists_prices_from_high_to_low(tmp_path):
+    c = _card(tmp_path, (30, 1500), (15, 1900), (0, 1700))
+    assert [(p["kind"], p["value"]) for p in c["prices"]] == [("high", "¥1,900"), ("now", "¥1,700"), ("low", "¥1,500")]
+    assert c["chip"] is None and sorted(d["kind"] for d in c["dots"]) == ["high", "low", "now"]
+
+
+def test_card_at_the_lowest_price(tmp_path):
+    c = _card(tmp_path, (30, 1900), (15, 1700), (0, 1500))
+    assert c["chip"] == {"kind": "low", "text": "🏅 いま最安"}
+    assert [p["kind"] for p in c["prices"]] == ["high", "now"]      # 最安の行は「いま」と同じなので省く
+
+
+def test_card_at_the_highest_price(tmp_path):
+    c = _card(tmp_path, (30, 1500), (15, 1700), (0, 1900))
+    assert c["chip"] is None and [p["kind"] for p in c["prices"]] == ["now", "low"]
+
+
+def test_card_out_of_stock(tmp_path):
+    c = _card(tmp_path, (30, 1500), (20, 1700), (15, 1900), (5, None), (0, None))
+    assert c["chip"]["text"] == "在庫切れ" and c["oos"]
+    assert [p["kind"] for p in c["prices"]] == ["high", "low"] and "now" not in [d["kind"] for d in c["dots"]]
+
+
+def test_card_checked_out_of_stock_by_the_daily_lane(tmp_path):
+    ph = _history(tmp_path, (30, 1900), (15, 1700), (0, 1500))
+    price_chart.set_out_of_stock(ph, None)
+    assert price_chart.card(ph)["chip"]["kind"] == "oos"            # 「いま最安」とは出さない
+
+
+def test_card_shows_the_same_period_as_the_product_page(tmp_path):
+    recs = [(200, 3000), (150, 2000)] + [(d, 2400 + d % 3 * 100) for d in range(60, -1, -4)]
+    ph = _history(tmp_path, *recs)
+    chart, card = ph["chart"], price_chart.card(ph)
+    first = next(c for c in price_chart._every(chart) if c["key"] == chart["first"])
+    assert (card["from"], card["to"]) == (price_chart.md(first["from"]), price_chart.md(first["to"]))
+
+
+def test_card_line_stays_inside_the_box_and_the_area_closes(tmp_path):
+    c = _card(tmp_path, (90, 1500), (60, 1500), (30, 1900), (15, 1200), (0, 1700))
+    assert c["gap"] and c["line"]                                   # 記録の無い期間と、有る期間
+    assert all(0 <= y <= 100 for y in _ys(c["line"] + c["gap"] + c["area"]))
+    assert c["area"].endswith("Z") and "V100H" in c["area"]
+    now = next(d for d in c["dots"] if d["kind"] == "now")
+    assert abs(now["top"] - _ys(c["line"])[-1]) <= 1 and now["left"] == 100
+
+
+def test_card_path_is_short_but_keeps_spikes():
+    # 1000x400 → 300x100。同じ向きに続く点は 1 つに、行って戻る (1 日だけ安い) 動きは残す
+    assert price_chart._card_path("0,0 100,0 500,0 500,200 1000,200") == "M0 0H150V50H300"
+    assert price_chart._card_path("0,0 500,0 500,400 500,0 1000,0") == "M0 0H150V100V0H300"
+    assert price_chart._card_path("0,0 1000,0", base=True) == "M0 0H300V100H0Z"
+
+
+def test_cards_file_is_read_by_upper_case_asin(tmp_path):
+    out = price_chart.write_cards({"B0X": {"line": "M0 0"}}, tmp_path / "data" / "price_sparks.json")
+    assert json.loads(out.read_text(encoding="utf-8")) == {"sparks": {"B0X": {"line": "M0 0"}}}

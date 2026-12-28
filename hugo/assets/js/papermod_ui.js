@@ -85,16 +85,29 @@
      同上。元は {{ if not site.Params.disableThemeToggle }} で括られていた。
      ガードが無いと param を true にした瞬間に全ページで TypeError になる
      (しかもこのブロックは束ねた 3 つの最後なので、気づきにくい)。 */
-    var themeToggle = document.getElementById("theme-toggle");
-    if (themeToggle) themeToggle.addEventListener("click", () => {
-        const html = document.querySelector("html");
-        if (html.dataset.theme === "dark") {
-            html.dataset.theme = 'light';
-            lsSet("pref-theme", 'light');
-        } else {
-            html.dataset.theme = 'dark';
-            lsSet("pref-theme", 'dark');
+    var themeSwitch = document.getElementById("theme-toggle");
+    if (themeSwitch) {
+        const html = document.documentElement;
+        const buttons = themeSwitch.querySelectorAll("[data-theme-set]");
+        // 選ばれている側を読み上げに伝え、Alt + T はいつも「もう片方」に効かせる
+        const mark = () => buttons.forEach((b) => {
+            const on = b.dataset.themeSet === html.dataset.theme;
+            b.setAttribute("aria-pressed", String(on));
+            if (on) b.removeAttribute("accesskey"); else b.setAttribute("accesskey", "t");
+        });
+        buttons.forEach((b) => b.addEventListener("click", () => {
+            html.dataset.theme = b.dataset.themeSet;
+            lsSet("pref-theme", b.dataset.themeSet);
+            themeSwitch.classList.remove("is-hint");
+            mark();
+        }));
+        mark();
+        // まだ選んだことが無い人には、つまみを 1 回だけ揺らして「動かせる」ことを見せる (3 ページまで)
+        const seen = parseInt(lsGet("theme-hint") || "0", 10) || 0;
+        if (!lsGet("pref-theme") && seen < 3) {
+            lsSet("theme-hint", String(seen + 1));
+            themeSwitch.classList.add("is-hint");
         }
-    })
+    }
 
 })();

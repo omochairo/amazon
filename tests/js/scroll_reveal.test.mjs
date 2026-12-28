@@ -4,6 +4,7 @@
 //   A. 図は画面に入るまで .dp-wait、入ったら .dp-play になり、2 度目の交差では動かし直さない
 //   B. レーダーを押すと、もう一度動く
 //   C. 動きを減らす設定・IntersectionObserver の無い環境では .dp-wait を付けない (図が隠れたままにならない)
+//   E. 一覧のカードのバーと値段の線も A・C と同じ (.cm-wait → .cm-play)
 //   D. 購入ボタンは画面に入るたびに .is-shine が付き、出ると外れる
 //
 // 実行: node --test tests/js/
@@ -35,10 +36,12 @@ function makeEl(radar = null) {
   return el;
 }
 
-function load({ reduced = false, withIO = true } = {}) {
+function load({ reduced = false, withIO = true, article = false } = {}) {
   const radar = makeEl();
   const panel = makeEl(radar);
   const button = makeEl();
+  const card = makeEl();
+  const heading = makeEl();
   const observers = [];
   class IO {
     constructor(cb) { this.cb = cb; this.targets = new Set(); observers.push(this); }
@@ -51,15 +54,21 @@ function load({ reduced = false, withIO = true } = {}) {
   const sandbox = {
     document: {
       readyState: "complete",
-      querySelectorAll: (sel) => (sel.includes(".dp-axes") ? [panel] : sel.includes(".buy-box-primary") ? [button] : []),
+      currentScript: { hasAttribute: (name) => article && name === "data-reveal" },
+      querySelectorAll: (sel) => (sel.includes(".post-content h2") ? [heading] : sel.includes(".dp-axes") ? [panel] : sel.includes(".card-metrics") ? [card] : sel.includes(".buy-box-primary") ? [button] : []),
     },
     matchMedia: () => ({ matches: reduced }),
   };
   if (withIO) sandbox.IntersectionObserver = IO;
   sandbox.window = sandbox;
   vm.runInNewContext(SRC, sandbox);
-  return { panel, radar, button, see };
+  return { panel, radar, button, card, heading, see };
 }
+
+test("見出しのフェードインは商品ページだけ", () => {
+  assert.ok(load({ article: true }).heading.has("scroll-reveal"));
+  assert.ok(!load().heading.has("scroll-reveal"));
+});
 
 test("図は画面に入ったときに 1 回だけ動く", () => {
   const { panel, see } = load();
@@ -94,4 +103,14 @@ test("購入ボタンは画面に入るたびに光る", () => {
   assert.ok(!button.has("is-shine"));
   see(button, true);
   assert.ok(button.has("is-shine"));
+});
+
+test("カードのバーと値段の線は、画面に入ったときに 1 回だけ動く", () => {
+  const { card, see } = load();
+  assert.ok(card.has("cm-wait"));
+  see(card, false);
+  assert.ok(card.has("cm-wait") && !card.has("cm-play"));
+  see(card, true);
+  assert.ok(card.has("cm-play") && !card.has("cm-wait"));
+  for (const opts of [{ reduced: true }, { withIO: false }]) assert.ok(!load(opts).card.has("cm-wait"));
 });

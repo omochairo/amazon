@@ -1,26 +1,36 @@
 {{- /*
-  ASIN から価格推移ミニチャートを引いて描く (#5225)。
+  カードに出す「Amazonの値段の動き」(#5225 → 2026-12-28 に作り直し)。
 
   Expects context = ASIN 文字列 (大小どちらでもよい)。
-  データは scripts/build_price_sparks.py が作る hugo/data/price_sparks.json。
+  データは build_post.py が hugo/data/price_sparks.json に書く (price_chart.card)。
+  商品ページで最初に見える図と同じ記録・同じ期間なので、カードと商品ページで言うことが食い違わない。
 
-  カードを描くテンプレートはどれも ASIN を持っているので、この partial 1つで
-  home / /posts/ / /brands/ / /tags/ / /categories/ / /cospa/ / hub / /ranking/ /
-  /deals/ / /price/ の全部に同じチャートを出せる。
+  カードを描くテンプレートはどれも ASIN を持っているので、この partial 1 つで
+  home / /posts/ / /brands/ / /tags/ / /cospa/ / hub / /ranking/ / /deals/ / /price/ /
+  クリスマスの全部に同じ図が出る。値段が動いていない商品は「この 90 日ずっと ¥1,500」の 1 行だけ
+  (待っても安くならないと分かる)。記録が足りない・記事が無い商品は何も出さない。
 
-  引けなければ何も出さない (fail-soft):
-    - price_sparks.json が未生成 (このステップが落ちてもページはビルドできる)
-    - その ASIN の観測が足りない (3点未満 / 価格の種類が1種類)
-    - ASIN が無いカード (楽天ランキングの未マッチ商品など)
-
-  商品ページ (/products/<asin>/) はこれを使わない。あちらは build_post.py が
-  ARTICLE_GEOM で別に描く (目的が違う。#5167 参照)。
+  図は横に引き伸ばし、文字は HTML で置く (カードの幅が変わっても文字の大きさが変わらない)。
+  右の「最高・いま・最安」は値段の高い順。丸の色は図の印と同じで、凡例を兼ねる。
+  1 ページに最大 150 枚並ぶので、id は使わず、説明は aria-label の 1 か所だけに書く。
 */ -}}
 {{- $asin := upper (. | default "") -}}
 {{- if $asin -}}
-  {{- with site.Data.price_sparks -}}
-    {{- with index (.sparks | default dict) $asin -}}
-      {{- partial "price_sparkline.html" . -}}
-    {{- end -}}
-  {{- end -}}
+{{- with site.Data.price_sparks -}}
+{{- with index (.sparks | default dict) $asin -}}
+{{- if .flat -}}
+<p class="price-spark price-spark--flat"><span>📈 Amazonの値段</span><span>{{ .flat }} <b>{{ .price }}</b></span></p>
+{{- else -}}
+<figure class="price-spark" role="img" aria-label="Amazonの値段の動き（{{ .from }}〜{{ .to }}）{{ range .prices }}、{{ .name }} {{ .value }}{{ end }}{{ with .chip }}、{{ .text }}{{ end }}">
+<figcaption>📈 Amazonの値段の動き{{ with .chip }}<b class="ps-chip ps-chip--{{ .kind }}">{{ .text }}</b>{{ end }}</figcaption>
+<div class="ps-plot"><svg class="ps-fill" viewBox="0 0 300 100" preserveAspectRatio="none"><path d="{{ .area }}"/></svg>
+{{- range .oos }}<i class="ps-oos" style="left:{{ index . 0 }}%;width:{{ index . 1 }}%"></i>{{ end -}}
+<svg class="ps-line" viewBox="0 0 300 100" preserveAspectRatio="none">{{ with .band }}<path class="ps-band" d="{{ . }}"/>{{ end }}{{ with .line }}<path d="{{ . }}"/>{{ end }}{{ with .gap }}<path class="ps-gap" d="{{ . }}"/>{{ end }}</svg>
+{{- range .dots }}<i class="ps-dot ps-{{ .kind }}" style="left:{{ .left }}%;top:{{ .top }}%"></i>{{ end }}</div>
+<div class="ps-prices">{{ range .prices }}<span class="ps-{{ .kind }}">{{ .name }}<b>{{ .value }}</b></span>{{ end }}</div>
+<div class="ps-days"><span>{{ .from }}</span><span>{{ .to }}</span></div>
+</figure>
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}

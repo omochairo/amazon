@@ -281,21 +281,6 @@
     return (m / 12).toFixed(1) + "歳〜";
   }
 
-  // #9781: 狭い列で切れないよう、<wbr> の位置でだけ 2 段に折り返す (score_minichart.html と同じ)
-  var AXIS_LABEL_WRAP = { "長く遊べる": "長く<wbr>遊べる", "作り手の確かさ": "作り手の<wbr>確かさ" };
-
-  function _axisBar(label, icon, value) {
-    if (!value && value !== 0) return "";
-    var pct = Math.round((value / 5) * 100);
-    return '<div class="score-minichart-row" data-axis="' + label + '">' +
-           '  <span class="score-minichart-label">' + icon + " " + (AXIS_LABEL_WRAP[label] || label) + "</span>" +
-           '  <span class="score-minichart-bar" role="meter" aria-valuemin="0" aria-valuemax="5" aria-valuenow="' + value + '">' +
-           '    <span class="score-minichart-bar-fill" style="width: ' + pct + '%"></span>' +
-           "  </span>" +
-           '  <span class="score-minichart-value">' + value + "</span>" +
-           "</div>";
-  }
-
   function _renderCompareTable(items) {
     if (!items.length) {
       return '<p class="compare-empty">比較する商品が選択されていません。商品一覧から「比較」ボタンで追加してください。</p>';
@@ -332,16 +317,13 @@
 
     rows.push('<tr class="compare-row compare-row--axes"><th scope="row">スコア内訳</th>');
     items.forEach(function (it) {
-      var ax = it.ivs_axes || {};
-      if (!Object.keys(ax).length) { // 点を付けない品 (紙の絵本など。navi-brain#291)
+      // 一覧のカードと同じバー (utils/product-card.js)。点を付けない品は空で返る (navi-brain#291)
+      var ns = window.OmochaUtils || {};
+      var html = ns.axisBars ? ns.axisBars(it.ivs_axes) : "";
+      if (!html) {
         rows.push('<td><span class="compare-score-empty">—</span></td>');
         return;
       }
-      var html = "";
-      html += _axisBar("作り手の確かさ", "🛡️", Number(ax.maker || 0));
-      html += _axisBar("学べる", "📚", Number(ax.learn || 0));
-      html += _axisBar("遊びの幅", "🎨", Number(ax.variety || 0));
-      html += _axisBar("長く遊べる", "🕰️", Number(ax.longevity || 0));
       rows.push('<td><div class="score-minichart compare-axes">' + html + "</div></td>");
     });
     rows.push("</tr>");

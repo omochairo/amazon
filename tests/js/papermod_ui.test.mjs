@@ -4,6 +4,7 @@
 //   - 行き先のあるページ内リンクは、遷移を止めてスクロールし、# を履歴に積む
 //   - 行き先の無いリンク (href="#"、id の無い見出し、壊れた % 表記) では例外を出さず、
 //     既定の動作に任せる (以前は null.scrollIntoView() で TypeError になっていた)
+//   - 画面の明るさの 2 つのボタンは、押した側に替わる (下のほうのテスト)
 //   - role="button" の <a> (カテゴリナビの開閉 chip) には付けない
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -17,7 +18,7 @@ const SRC = readFileSync(
                "../../hugo/assets/js/papermod_ui.js"), "utf8");
 
 // hrefs: ページ内リンクの href。ids: ページに存在する id。
-function setup({ hrefs, ids, reducedMotion = false, menu = null, storage = {} }) {
+function setup({ hrefs, ids, reducedMotion = false, menu = null, storage = {}, theme = null }) {
   const scrolled = [];
   const pushed = [];
   const replaced = [];
@@ -35,7 +36,8 @@ function setup({ hrefs, ids, reducedMotion = false, menu = null, storage = {} })
     };
   });
   const doc = {
-    getElementById: (id) => (id === "menu" ? menu : ids.includes(id)
+    documentElement: theme ? theme.html : undefined,
+    getElementById: (id) => (id === "menu" ? menu : id === "theme-toggle" && theme ? theme.box : ids.includes(id)
       ? { scrollIntoView: (opt) => scrolled.push([id, opt]) } : null),
     querySelectorAll(sel) { selector = sel; return anchors; },
     querySelector: () => null,
@@ -103,4 +105,50 @@ test("localStorage に触れると例外になる環境でも、ページ内リ�
   assert.equal(anchors[0].click(), true);
   assert.equal(scrolled[0][0], "spec");
   assert.doesNotThrow(() => menu.onscroll());
+});
+
+// ---- 画面の明るさの切り替え (header.html の #theme-toggle) ----
+function themeSwitch(now, saved = {}) {
+  const button = (name) => {
+    const attrs = {};
+    return {
+      attrs, dataset: { themeSet: name },
+      setAttribute: (k, v) => { attrs[k] = v; },
+      removeAttribute: (k) => { delete attrs[k]; },
+      addEventListener(type, fn) { this.click = fn; },
+    };
+  };
+  const classes = new Set();
+  const light = button("light"), dark = button("dark");
+  const html = { dataset: { theme: now } };
+  const box = {
+    querySelectorAll: () => [light, dark],
+    classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+  };
+  const storage = { getItem: (k) => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } };
+  setup({ hrefs: [], ids: [], storage, theme: { html, box } });
+  return { light, dark, html, saved, hint: () => classes.has("is-hint") };
+}
+
+test("明るさ: 押した側に替わり、選んだことを覚え、読み上げとショートカットも追いつく", () => {
+  const s = themeSwitch("light");
+  assert.equal(s.light.attrs["aria-pressed"], "true");
+  assert.equal(s.dark.attrs.accesskey, "t");
+  s.dark.click();
+  assert.equal(s.html.dataset.theme, "dark");
+  assert.equal(s.saved["pref-theme"], "dark");
+  assert.deepEqual([s.light.attrs["aria-pressed"], s.dark.attrs["aria-pressed"]], ["false", "true"]);
+  assert.deepEqual([s.light.attrs.accesskey, s.dark.attrs.accesskey], ["t", undefined]);
+  s.dark.click();                                  // 選ばれている側を押しても変わらない
+  assert.equal(s.html.dataset.theme, "dark");
+});
+
+test("明るさ: つまみを揺らすのは、まだ選んだことが無い人の 3 ページ目まで", () => {
+  const saved = {};
+  for (let page = 1; page <= 4; page++) assert.equal(themeSwitch("light", saved).hint(), page <= 3);
+  assert.equal(themeSwitch("dark", { "pref-theme": "dark" }).hint(), false);
+  const s = themeSwitch("light");
+  assert.ok(s.hint());
+  s.dark.click();
+  assert.ok(!s.hint());
 });
