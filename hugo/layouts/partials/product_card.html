@@ -72,7 +72,7 @@
       <div class="product-card-badges">
         {{- if ne $discountBadge "" }}{{ $discountBadge }}{{ end -}}
         {{- if $score100 }}
-        <span class="product-card-score {{ $tierClass }}" title="知育スコア (100点満点)">
+        <span class="product-card-score {{ $tierClass }}" title="知育スコア (50〜96点)">
           🏆 <strong>{{ $score100 }}</strong><span class="product-card-score-suffix">点</span>
           {{- if gt $minPrice 0 }}<span class="product-card-score-price">最安 &yen;{{ lang.FormatNumber 0 $minPrice }}</span>{{ end -}}
         </span>

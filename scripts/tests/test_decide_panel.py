@@ -47,13 +47,13 @@ def test_same_words_as_the_price_page():
 
 
 def bd(level=3, edu=2, **kw):
-    return {"maker_level": level, "edu": edu, **{k: 0 for k in ("award", "split", "vary", "step", "end", "part")}, **kw}
+    return {"maker_level": level, "edu": edu, **{k: 0 for k in ("proven", "split", "vary", "step", "end", "part")}, **kw}
 
 
 def result(b, **labels):
     t = sc.total(b)
     return sc.ScoreResult(total_100=t, ivs_score=t / 20, breakdown=b,
-                          labels={"edu": ["ことば", "想像"][:b["edu"]], "award": "", "unit": "本体", "kind": "toy", **labels})
+                          labels={"edu": ["ことば", "想像"][:b["edu"]], "awards": [], "unit": "本体", "kind": "toy", **labels})
 
 
 def test_usual_needs_enough_verified_items():
@@ -130,6 +130,19 @@ def test_templates_render_and_bar_adds_up():
     g = dp.price_gauge(points(), 2000, TODAY, NOW)
     assert "いつもより安い" in str(m.gauge(g, ["楽天"], "")) and "2026-12-26 時点" in str(m.gauge(g, [], ""))
     assert "まねっこ" in str(m.book(dp.book_bands(BOOK, NOW)))
+
+
+def test_maker_note_and_award_badge():
+    """受賞は点でも軸でもなく、印で見せる (K 2026-12-28)。実績の厚い会社は 5、確かめられた会社は 4。"""
+    m = Environment(loader=FileSystemLoader(str(SCRIPTS / "templates")), autoescape=False).get_template("decide_panel.j2").module
+    for b, value, note in ((bd(proven=1), 5, "実績の厚いメーカー"), (bd(), 4, "メーカーを確認ずみ"),
+                           (bd(2), 2, "会社は分かる"), (bd(1), 1, "会社を確かめられない")):
+        row = dp.score_panel(result(b), None)["rows"][0]
+        assert (row["key"], row["value"], row["note"]) == ("maker", value, note)
+    won = dp.score_panel(result(bd(), awards=["グッド・トイ2021", "キッズデザイン賞"]), None)
+    assert won["rows"] == dp.score_panel(result(bd()), None)["rows"]
+    assert "グッド・トイ2021・キッズデザイン賞 受賞" in str(m.axes(won))
+    assert "受賞" not in str(m.axes(dp.score_panel(result(bd()), None)))
 
 
 @pytest.mark.parametrize("months, text", [(0, "0 か月〜"), (8, "8 か月〜"), (12, "1 歳〜"), (18, "18 か月〜"),

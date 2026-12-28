@@ -66,7 +66,7 @@ class FakeWorld:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text("{}", encoding="utf-8")
             return proc(self.facts_rc, "", "AI が応答しません")
-        if "maker_evidence.py" in " ".join(argv):
+        if any(x in " ".join(argv) for x in ("maker_evidence.py", "official_lists.py")):
             return proc()
         raise AssertionError(f"unexpected command {argv}")
 

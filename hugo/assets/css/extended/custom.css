@@ -9111,6 +9111,8 @@ a.sale-notice-main::after {
 .post-content .dp-panel .dp-title { margin: 0; font-weight: 700; font-size: 0.86rem; line-height: 1.5; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .post-content .dp-title small { font-weight: 400; color: var(--dp-sub); font-size: 0.74rem; }
 .post-content .dp-two { display: flex; gap: 8px; align-items: center; }
+/* 受賞の印。点には入れず、ここで見せる (navi-brain#293) */
+.post-content .dp-panel .dp-award { display: table; margin: 6px 0 4px; padding: 2px 10px; border-radius: 99px; background: #fde68a; color: #5b3a00; font-size: 0.8rem; font-weight: 700; line-height: 1.5; word-break: auto-phrase; }
 @media (max-width: 350px) { .post-content .dp-two { flex-direction: column; align-items: stretch; } .post-content .dp-radar { align-self: center; } }
 .post-content .dp-radar { flex: none; overflow: visible; }
 .post-content .dp-radar .g { fill: none; stroke: var(--dp-grid); stroke-width: 1; }

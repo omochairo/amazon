@@ -1,15 +1,15 @@
-"""知育スコア (50〜100 点) と 4 つの軸 (1〜5) を、確かめられた事実の数だけから計算する (navi-brain#293 案3)。
+"""知育スコア (50〜96 点) と 4 つの軸 (1〜5) を、確かめられた事実の数だけから計算する (navi-brain#293 案3)。
 
 1 つの事実は 1 つの軸にだけ入り、どの事実も 1 段 = 4 点。重みは無い。
 
-  作り手の確かさ  確かめられない 1 / 会社だけ分かる 2 / 裏付けあり 4 / さらにこの品が受賞 5
+  作り手の確かさ  確かめられない 1 / 会社だけ分かる 2 / 裏付けあり 4 / さらに実績の厚い会社 5
   学べる          学べる分野の数 0〜3 → 2〜5
   遊びの幅        3 から。別々の遊び方があれば +1、やるたびに変われば +1
   長く遊べる      飾る・使い切りが中心 1 / くり返し遊べる 3 / 難しさや年齢の段階あり 5
 
 総合点は「作り手の裏付け」で範囲が決まり、範囲の中は段の数で決まる。範囲どうしは重ならない。
 
-  裏付けあり 68〜100 / 会社だけ分かる 59〜67 / 確かめられない 50〜58。部品・付属品は 1 つ下の範囲
+  裏付けあり 68〜96 / 会社だけ分かる 59〜67 / 確かめられない 50〜58。部品・付属品は 1 つ下の範囲
 
 裏付けの無い品と部品は、ほかの 3 軸も 3 が上限。根拠が売り手の説明だけなので、良い点は
 確かめられるまで数えない。
@@ -20,6 +20,11 @@
   1 か所を直すと別の所が崩れた。いまは事実を 1 つ直すと 1 つの軸だけが 4 点動く
 - 範囲を分けているのは、会社を確かめられない安い品が、高いメーカー品より上に出ないようにするため
   (2026-05-15 に「安全性」の点を入れた理由と同じ。3,357 品の総当たりで 0%)
+- 作り手の 4 と 5 は、点の範囲も段も同じ。大手に 4 点を足すと 1,800 品以上が動くのに、別の AI に点を
+  見せずに選ばせた組との合い方は良くならなかった (2026-12-28)
+- この品の受賞は点に入れず、印 (``labels["awards"]``) として見せる。賞は会社の確かさではなく、応募しない
+  会社の品には付かない。足していた 4 点を外しても、選ばせた組との合い方は変わらなかった
+- 100 点は付けない。完璧なおもちゃは無いので、4 つの軸がどれも上まで届いた品で 96 点 (K 2026-12-28)
 - 値段・動画やニュースの数・取扱店の数は入れない。値段は毎日動き、動画の数は品の良さではない
 - 点の内訳 (``explain``) は計算そのものなので、読者への説明と点が食い違わない
 
@@ -39,11 +44,11 @@ import play_facts
 from brand_normalizer import NormalizedBrand
 
 STEP_POINTS = 4
-MAX_STEPS = 8          # 学べる 3 + 遊びの幅 2 + 長く遊べる 2 + 受賞 1
+MAX_STEPS = 7          # 学べる 3 + 遊びの幅 2 + 長く遊べる 2
 GATED_STEPS = 2        # 裏付けの無い品・部品で届く段の数 (学べる 1 + 長く遊べる 1)
 FLOOR = 50
 # 範囲の上端。添字は「作り手の段階」、部品はその 1 つ下。いちばん下の部品だけは 50 点で固定
-_TOP = {3: 100, 2: 67, 1: 58, 0: FLOOR}
+_TOP = {3: 96, 2: 67, 1: 58, 0: FLOOR}
 
 # 裏付けのある本体は必ずこの点以上、それ以外は必ずこの点未満になる。
 # 特集・まとめに載せてよい品かは、この線で決める (前の計算の「80 点以上」にあたる)
@@ -59,7 +64,7 @@ AXES = (("maker", "🛡️", "作り手の確かさ"), ("learn", "📚", "学べ
 EDU_LABELS = {"STEM": "組み立て・数", "言語": "ことば", "想像": "想像", "運動": "手と体"}
 
 # breakdown の要素。どれも整数
-BREAKDOWN_KEYS = ("maker_level", "award", "edu", "split", "vary", "step", "end", "part")
+BREAKDOWN_KEYS = ("maker_level", "proven", "edu", "split", "vary", "step", "end", "part")
 
 
 @dataclass
@@ -67,7 +72,7 @@ class ScoreResult:
     total_100: int
     ivs_score: float
     breakdown: dict[str, int] = field(default_factory=dict)
-    # 表示にだけ使う言葉 (点には影響しない): edu = 学べる分野の名前 / award = 賞の名前 /
+    # 表示にだけ使う言葉 (点には影響しない): edu = 学べる分野の名前 / awards = この品の賞の名前 /
     # unit = 部品の種類 / kind = 種類 (toy・game・puzzle・figure)
     labels: dict[str, Any] = field(default_factory=dict)
 
@@ -83,7 +88,7 @@ def compute_ivs_axes(breakdown: dict[str, int]) -> dict[str, int]:
     """ページ・カード・比較・診断に出す 4 軸 (1〜5)。"""
     b = breakdown
     level = b["maker_level"]
-    maker = 5 if b["award"] and level == 3 else {3: 4, 2: 2}.get(level, 1)
+    maker = {3: 5 if b["proven"] else 4, 2: 2}.get(level, 1)
     axes = {"maker": maker,
             "learn": 2 + min(3, b["edu"]),
             "variety": 3 + b["split"] + b["vary"],
@@ -94,9 +99,9 @@ def compute_ivs_axes(breakdown: dict[str, int]) -> dict[str, int]:
 
 
 def steps(breakdown: dict[str, int]) -> int:
-    """軸の段を足した数 (0〜8)。総合点はここからしか作らない。"""
+    """作り手のほかの 3 軸の段を足した数 (0〜7)。総合点は、これと作り手の範囲からしか作らない。"""
     a = compute_ivs_axes(breakdown)
-    return (a["learn"] - 2) + (a["variety"] - 3) + (a["longevity"] - 1) // 2 + (a["maker"] == 5)
+    return (a["learn"] - 2) + (a["variety"] - 3) + (a["longevity"] - 1) // 2
 
 
 def score_range(breakdown: dict[str, int]) -> tuple[int, int]:
@@ -109,7 +114,6 @@ def score_range(breakdown: dict[str, int]) -> tuple[int, int]:
 def total(breakdown: dict[str, int]) -> int:
     low, top = score_range(breakdown)
     limit = MAX_STEPS if is_trusted(breakdown) else GATED_STEPS
-    # 賞を受けた部品でも、範囲の上には出ない
     return max(low, top - STEP_POINTS * (limit - min(limit, steps(breakdown))))
 
 
@@ -139,18 +143,19 @@ def calculate(
     play = facts.get("play") or {}
     name = str(product.get("name") or "")
     unit = play_facts.unit_of(name, features)
-    level = maker_evidence.level_of(asin, brand, str(product.get("brand") or ""), item.get("jan_code"), root)
-    award = maker_evidence.award_of(asin, level, str(item.get("title") or ""), features, root)
+    maker = (brand, str(product.get("brand") or ""), item.get("jan_code"), root)
+    level = maker_evidence.level_of(asin, *maker)
+    awards = maker_evidence.awards_of(asin, level, str(item.get("title") or ""), features, root)
     edu_raw = product.get("edu_domains")
     edu = [d for d in dict.fromkeys(edu_raw if isinstance(edu_raw, list) else []) if d in EDU_LABELS]
-    bd = {"maker_level": level, "award": int(bool(award)), "edu": len(edu),
+    bd = {"maker_level": level, "proven": int(maker_evidence.is_proven(level, *maker)), "edu": len(edu),
           "split": int(bool(play.get("split"))), "vary": int(bool(play.get("vary"))),
           "step": int(bool(play.get("step"))),
           "end": int(bool(play.get("end")) or play_facts.is_single_use(name)),
           "part": int(unit != play_facts.BODY)}
     t = total(bd)
     return ScoreResult(total_100=t, ivs_score=round(t / 20.0, 2), breakdown=bd,
-                       labels={"edu": [EDU_LABELS[d] for d in edu], "award": award, "unit": unit,
+                       labels={"edu": [EDU_LABELS[d] for d in edu], "awards": awards, "unit": unit,
                                "kind": str(facts.get("kind") or "toy")})
 
 
@@ -209,16 +214,8 @@ def explain(sr: ScoreResult) -> dict[str, Any]:
         if is_trusted(bd):
             if long_ < 2:
                 more.append("難しさの段階")
-            if bd["award"]:
-                plus.append((icon["maker"], f"{labels.get('award') or '賞'}を受賞", STEP_POINTS))
-            else:
-                more.append("受賞")
-        else:
-            if not long_:
-                more.append("くり返し遊べること")
-            # 賞を受けた部品: 範囲に空きがあるときだけ点になる
-            if bd["award"] and low + sum(p for _, _, p in plus) < sr.total_100:
-                plus.append((icon["maker"], f"{labels.get('award') or '賞'}を受賞", STEP_POINTS))
+        elif not long_:
+            more.append("くり返し遊べること")
         if not is_trusted(bd) and not learn:
             more.append("学べる分野")
     return {"base": low, "base_word": _base_word(bd, labels), "plus": plus, "more": more,

@@ -115,7 +115,7 @@
     if (score100) {
       scoreHtml =
         '<div class="product-card-badges">' +
-          '<span class="product-card-score ' + tierClass + '" title="知育スコア (100点満点)">' +
+          '<span class="product-card-score ' + tierClass + '" title="知育スコア (50〜96点)">' +
             '🏆 <strong>' + score100 + '</strong>' +
             '<span class="product-card-score-suffix">点</span>' +
             priceSuffix +

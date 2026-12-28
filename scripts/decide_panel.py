@@ -83,7 +83,7 @@ def _axis_note(key: str, bd: dict[str, int], labels: dict[str, Any]) -> str:
     """軸の横に出す短い言葉。書かれていないときは空 (「記載なし」と出す)。"""
     if key == "maker":
         if bd["maker_level"] == 3:
-            return "メーカーを確認ずみ" + (f"・{labels.get('award') or '賞'}" if bd["award"] else "")
+            return "実績の厚いメーカー" if bd["proven"] else "メーカーを確認ずみ"
         return "会社は分かる" if bd["maker_level"] == 2 else "会社を確かめられない"
     if key == "learn":
         return "・".join((labels.get("edu") or [])[:3])
@@ -118,7 +118,7 @@ def score_panel(sr: sc.ScoreResult, usual: dict[str, Any] | None) -> dict[str, A
     values = [r["value"] for r in rows]
     out = {
         "size": _RADAR, "center": c, "lo": round(c - _R, 1), "hi": round(c + _R, 1),
-        "rows": rows,
+        "rows": rows, "awards": list(sr.labels.get("awards") or []),
         "shape": _points(values),
         # 走査線: 中心から真上までの線と、その後ろ 50 度の扇
         "sweep": f"M{c:g} {c:g}V{c - _R:g}A{_R:g} {_R:g} 0 0 0 {c - _R * math.sin(math.radians(50)):.1f} "

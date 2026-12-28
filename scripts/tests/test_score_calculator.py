@@ -17,7 +17,7 @@ import play_facts  # noqa: E402
 import score_calculator as sc  # noqa: E402
 from brand_normalizer import NormalizedBrand  # noqa: E402
 
-FLAGS = ("award", "split", "vary", "step", "end", "part")
+FLAGS = ("proven", "split", "vary", "step", "end", "part")
 
 
 def _all():
@@ -33,7 +33,7 @@ def _result(bd):
     t = sc.total(bd)
     return sc.ScoreResult(total_100=t, ivs_score=round(t / 20, 2), breakdown=bd,
                           labels={"edu": ["組み立て・数", "ことば", "想像", "手と体"][:bd["edu"]],
-                                  "award": "賞" if bd["award"] else "", "unit": "部品" if bd["part"] else "本体"})
+                                  "awards": ["グッド・トイ2021"], "unit": "部品" if bd["part"] else "本体"})
 
 
 def test_axes_are_1_to_5_and_total_stays_in_range():
@@ -41,7 +41,8 @@ def test_axes_are_1_to_5_and_total_stays_in_range():
         assert set(sc.compute_ivs_axes(bd)) == {k for k, _, _ in sc.AXES}
         assert all(v in (1, 2, 3, 4, 5) for v in sc.compute_ivs_axes(bd).values())
         low, top = sc.score_range(bd)
-        assert 50 <= low <= sc.total(bd) <= top <= 100
+        assert 50 <= low <= sc.total(bd) <= top <= 96      # 100 点は付けない (K 2026-12-28)
+    assert max(sc.total(bd) for bd in ALL) == 96 and sc.TRUSTED_MIN == 68
 
 
 def test_cutoff_means_verified_maker_and_whole_toy():
@@ -64,7 +65,7 @@ def test_unknown_maker_never_beats_company_or_verified():
 def test_one_more_good_fact_never_lowers_the_score():
     for bd in ALL:
         t = sc.total(bd)
-        for k in ("award", "split", "vary", "step"):
+        for k in ("proven", "split", "vary", "step"):
             if not bd[k]:
                 assert sc.total({**bd, k: 1}) >= t, (bd, k)
         if bd["edu"] < 4:
@@ -85,6 +86,22 @@ def test_breakdown_adds_up_to_the_score():
             assert x["more"], bd      # 残りの点があるなら、何が増えれば足すのかを言える
         assert bool(x["cap"]) == (not x["trusted"])
         assert "基本点" in x["base_word"], bd
+
+
+def test_a_proven_company_changes_the_axis_but_not_the_score():
+    """実績の厚い会社は軸が 5 になるだけ。大手というだけで点は上がらない。確かめられない品では何も起きない。"""
+    for bd in ALL:
+        plain, proven = {**bd, "proven": 0}, {**bd, "proven": 1}
+        assert sc.total(plain) == sc.total(proven)
+        a, b = sc.compute_ivs_axes(plain), sc.compute_ivs_axes(proven)
+        assert b["maker"] - a["maker"] == (1 if bd["maker_level"] == 3 else 0)
+        assert {k: v for k, v in a.items() if k != "maker"} == {k: v for k, v in b.items() if k != "maker"}
+
+
+def test_an_award_is_a_badge_not_a_point():
+    for bd in ALL:
+        x = sc.explain(_result(bd))
+        assert not any("受賞" in w for w in [*x["more"], *(w for _, w, _ in x["plus"])])
 
 
 def test_low_reason_only_below_usual():
@@ -123,6 +140,19 @@ def test_calculate_from_files(tmp_path):
     assert r.breakdown["vary"] == r.breakdown["step"] == 1
     assert r.total_100 == sc.total(r.breakdown) and r.ivs_score == round(r.total_100 / 20, 2)
     assert sc.calculate(art, _brand("D"), repo_root=root).total_100 <= sc.UNVERIFIED_MAX
+
+
+def test_the_award_ledger_reaches_the_badge_but_not_the_score(tmp_path):
+    asin, art = "B0TEST0009", {"product": {"asin": "B0TEST0009", "name": "積み木", "brand": "よい会社"}}
+    ledger = {"makers": {"よい会社": {"company": "株式会社よい会社", "level": 3}}}
+    before = sc.calculate(art, _brand("D"), repo_root=_repo(tmp_path / "a", asin, evidence=ledger))
+    after = sc.calculate(art, _brand("D"), repo_root=_repo(tmp_path / "b", asin, evidence={
+        **ledger, "goodtoy": {asin: 2021}, "records": {"よい会社": ["goodtoy"]}}))
+    assert (before.total_100, before.breakdown) == (after.total_100, after.breakdown)
+    assert before.labels["awards"] == [] and after.labels["awards"] == ["グッド・トイ2021"]
+    big = sc.calculate(art, _brand("D"), repo_root=_repo(tmp_path / "c", asin, evidence={
+        **ledger, "records": {"よい会社": ["member", "store"]}}))
+    assert big.breakdown["proven"] == 1 and big.total_100 == before.total_100
 
 
 def test_part_and_single_use_come_from_the_name_every_time(tmp_path):
@@ -180,6 +210,9 @@ def test_axis_names_in_the_reader_page():
         assert f"{icon} {label}" in text
     for n in (sc.TRUSTED_MIN, sc.UNVERIFIED_MAX):
         assert str(n) in text
+    assert f"{sc.TRUSTED_MIN}〜{sc._TOP[3]} 点" in text and "〜100 点" not in text
+    assert f"{maker_evidence.GOODTOY}を {maker_evidence.GOODTOY_WINS} 回以上" in text
+    assert f"{maker_evidence.PROVEN_RECORDS} つ以上" in text
 
 
 def test_quiz_uses_existing_axes():
@@ -191,4 +224,5 @@ def test_quiz_uses_existing_axes():
 def test_committed_evidence_is_readable():
     ev = maker_evidence.load(ROOT)
     assert ev["jan_prefixes"] and ev["makers"] and ev["awards"] and ev["store_listed"]
+    assert ev["goodtoy"] and ev["records"]
     assert {e["level"] for e in ev["makers"].values()} <= {1, 2, 3}
