@@ -282,6 +282,14 @@ def test_suggest_skips_product_names_and_generic_words_13706():
     assert suggest(gsc, set())["candidates"] == []
 
 
+def test_suggest_skips_sound_book_14598():
+    # #14598: 音の出る絵本の種類の名前で、ブランドではない
+    gsc = _make_gsc(by_query=[
+        {"query": "サウンドブック", "impressions": 18, "clicks": 0, "ctr": 0.0, "position": 5.0}
+    ])
+    assert suggest(gsc, set())["candidates"] == []
+
+
 def test_suggest_skips_rejected_brand_exact_match_only():
     # #9362: 供給側で却下済みの brand (Ghbunuz) は大小無視の完全一致で落とす。
     # 部分一致では落とさない (短い却下名が別ブランドを巻き込まないように)
