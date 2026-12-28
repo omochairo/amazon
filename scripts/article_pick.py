@@ -410,6 +410,10 @@ FAILED_PR_COOLDOWN_DAYS = 14
 # 窓の中でこの回数以上 close された ASIN は、素材を取り直すまで戻さず人に回す。
 FAILED_PR_REPEAT_WINDOW_DAYS = 30
 FAILED_PR_REPEAT_LIMIT = 2
+# 記事を作る PR ではないもの (書き直しの予約・データの更新など)。題に ASIN が並ぶので、閉じると
+# 記事が落ちたのと取り違える (#14098: 重複した書き直しの予約を 1 本閉じ、11 商品が 14 日止まった)
+NON_ARTICLE_TITLE_RE = re.compile(
+    r"^\s*(?:chore|data|fix|docs|test|refactor|ci|perf|revert|deps|build|style)(?:\([^)]*\))?!?:", re.I)
 
 
 def _parse_ts(value):
@@ -424,7 +428,8 @@ def recently_failed(closed_prs, now, material_updated=None):
     """マージされずに close された記事 PR から、pick に戻さない ASIN を返す (#9239)。
 
     closed_prs: ``gh pr list --state closed --search is:unmerged --json title,closedAt``
-    の行。ASIN はタイトルから拾う (03 が open PR を除外するのと同じ)。
+    の行。ASIN はタイトルから拾う (03 が open PR を除外するのと同じ)。記事を作る PR でない題
+    (NON_ARTICLE_TITLE_RE) は数えない。
     material_updated: ASIN -> 事前収集を最後に取り直した時刻 (無ければ None)。
     最後の close より後に取り直していれば、入力が変わったので回数に関わらず戻す
     (B0C6THPT89 は 2 回とも素材の収集前に close され、その後の収集で揃った)。
@@ -439,7 +444,7 @@ def recently_failed(closed_prs, now, material_updated=None):
         if not isinstance(pr, dict):
             continue
         ts = _parse_ts(pr.get("closedAt"))
-        if ts is None or ts < window:
+        if ts is None or ts < window or NON_ARTICLE_TITLE_RE.match(str(pr.get("title") or "")):
             continue
         for a in set(re.findall(r"B0[A-Z0-9]{8}", str(pr.get("title") or "").upper())):
             closes.setdefault(a, []).append(ts)

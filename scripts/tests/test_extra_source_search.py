@@ -390,3 +390,38 @@ def test_report_line():
             {"event": "extra_search_off", "run_id": "r", "engines": {"exa": "no_key"}, "ts": wl.iso(NOW)},
             {"event": "run_end", "run_id": "r", "extra_searched": 4, "extra_ok": 1, "ts": wl.iso(NOW)}]
     assert "4 商品・届いた 1・使えなかった検索: exa (no_key)" in wl.build_report(rows, None, NOW)
+
+
+def test_spent_sources_do_not_count_in_the_search(repo):
+    """繰り返し落ちた商品は、渡し済みの出典を除いた数で足りるかを見て、別の検索に回る。"""
+    post = Post(exa=[E1], keenable=[K1])
+    env = SimpleNamespace(fetch=lambda u, timeout=0: page(GOOD), now=lambda: JST_NOW,
+                          spent={ASIN: {"offered": {wl.normalize_url(E1)}, "cited": set()}})
+    checked = (bjp.source_candidates(ASIN, no_web=True), {}, [], [])
+    out = wl.extra_search(env, wl.Ledger(repo / "state", "r", env), searcher(repo, post), ASIN, checked, 1, {})
+    assert [c[0] for c in post.calls] == ["exa", "keenable"]  # E1 だけでは足りない
+    assert out[2] == [K1] and len(out[3]) == 1
+
+
+def test_new_page_is_kept_when_saved_sources_are_full(repo):
+    """前からある出典で枠 (KEEP_MAX) が埋まっていても、同じサイトでも、今回見つけたページを残す。"""
+    old = [{"url": f"https://old{i}.example{i}.com/x", "title": "t", "engine": "exa"} for i in range(es.KEEP_MAX)]
+    old[0]["url"] = E1.rsplit("/", 1)[0] + "/old"
+    (repo / "state" / es.SOURCES_NAME).write_text(json.dumps({ASIN: {"engines": {}, "sources": old}}), encoding="utf-8")
+    env = SimpleNamespace(fetch=lambda u, timeout=0: page(GOOD), now=lambda: JST_NOW,
+                          spent={ASIN: {"offered": {wl.normalize_url(s["url"]) for s in old}, "cited": set()}})
+    out = wl.extra_search(env, wl.Ledger(repo / "state", "r", env), searcher(repo, Post(exa=[E1, E2])), ASIN,
+                          (bjp.source_candidates(ASIN, no_web=True), {}, [], []), 2, {})
+    assert sorted(out[2]) == sorted([E1, E2]) and len(out[3]) == 2
+
+
+def test_backfill_brings_back_a_spent_product_only_with_a_new_page(repo, monkeypatch):
+    monkeypatch.setattr(wl, "required_non_sales_sites", lambda asin: 1)
+    env = SimpleNamespace(fetch=lambda u, timeout=0: page(GOOD), now=lambda: JST_NOW,
+                          spent={ASIN: {"offered": {wl.normalize_url(E1)}, "cited": set()}})
+    for found, state in ((E1, "insufficient"), (E2, "writable")):
+        (repo / "state" / es.SOURCES_NAME).unlink(missing_ok=True)
+        status = {ASIN: {"state": "insufficient", "checked_urls": []}}
+        wl.backfill_sources(env, wl.Ledger(repo / "state", "r", env), searcher(repo, Post(exa=[found])), status,
+                            "2026-12-27", {})
+        assert (status[ASIN]["state"] == "writable") == (state == "writable"), found

@@ -58,6 +58,11 @@ URL_TRAIL = ".,)]」』、。）"
 LOCK_PREFIX = "jules-lock/"
 PR_TITLE = "[k8-writer] 記事生成: {asin}"
 FAILED_TITLE = "[k8-writer] 不合格: {asin}"
+# 出典が理由の不合格。この回数だけ続いた商品は、渡した出典を数に入れない (spent_sources)
+SOURCE_FAIL_REASONS = {"quality_gate:sources_v5", "source_not_citable"}
+SOURCE_FAIL_LIMIT = 2
+# プロンプトの出典の候補のうち、書き手が使ってよいもの (次の行が「抜粋」で始まる)
+OFFERED_RE = re.compile(r"^\s*- (https?://\S+).*\n\s+抜粋", re.M)
 STATUS_BRANCH_PREFIX = "data/source-status-k8w-"
 LISTING_BRANCH_PREFIX = "data/listing-checks-k8w-"
 # 記事はあるが出典が足りない商品 (source_status の article_short) を 1 回で見直す上限 (候補供給 P1b)
@@ -94,6 +99,7 @@ class Env:
         self._photos = photos
         self._clock = clock
         self.python = python or sys.executable
+        self.spent = {}  # 出典で繰り返し落ちた商品 (spent_sources)。cmd_run が台帳から入れる
         self.facts_off = False  # 点の事実を読む AI が応答しなかった回は、残りの記事で呼ばない
 
     def now(self):
@@ -294,14 +300,80 @@ def recent_skips(rows, now, days=SKIP_SOURCES_DAYS):
     return out
 
 
+def is_source_failure(row):
+    return row.get("event") == "failed" and bool(SOURCE_FAIL_REASONS & set(row.get("reasons") or ()))
+
+
+def spent_sources(rows, state_dir):
+    """出典が理由で SOURCE_FAIL_LIMIT 回以上落ちた商品と、書き手に渡し済みの出典。
+
+    戻り値は {asin: {"offered": 渡した URL の集合, "cited": 最後の記事が出典に挙げた URL の集合}}。
+    日数で戻すと同じ出典でまた落ちる (B00000IU6Z は同じ出典のまま 11-23 と 12-14 に落ちた) ので、
+    渡していない出典が届くまで書かせない (usable_sources)。記事の PR が出たら数え直す。
+    """
+    fails = {}
+    for r in rows:
+        if r.get("event") == "pr":
+            fails.pop(r.get("asin"), None)
+        elif r.get("asin") and is_source_failure(r):
+            fails.setdefault(r["asin"], []).append(r)
+    out = {}
+    for asin, rs in fails.items():
+        if len(rs) < SOURCE_FAIL_LIMIT:
+            continue
+        offered = set()
+        for r in rs:
+            if "offered" in r:
+                offered |= {normalize_url(u) for u in r["offered"]}
+                continue
+            try:  # 渡した出典を台帳に残す前の行。その回のプロンプトから読む
+                text = (Path(state_dir) / "runs" / str(r.get("run_id")) / asin
+                        / "prompt.txt").read_text(encoding="utf-8", errors="replace")
+                offered |= {normalize_url(u) for u in OFFERED_RE.findall(text)}
+            except OSError:
+                pass
+        if offered:  # 何を渡したか分からなければ、今までどおり日数で待たせる
+            out[asin] = {"offered": offered, "cited": {normalize_url(u) for u in rs[-1].get("cited") or ()}}
+    return out
+
+
+def usable_sources(env, asin, checked, need):
+    """事前チェックの結果 (4 つ組) から、渡しても記事にならなかった出典を除く。
+
+    書き手が出典に挙げたページは残すが、それだけでは要るサイト数に届かせない (最大 need - 1 サイト)。
+    渡していないページが 1 つも無ければ、必ず「足りない」になる。
+    """
+    spent = getattr(env, "spent", {}).get(asin)
+    if not spent:
+        return checked
+    import quality_gate
+    cand, excerpts, citable, _ = checked
+
+    def sites_of(urls):
+        return quality_gate._non_sales_sites([{"url": u} for u in urls])
+
+    fresh = [u for u in citable if normalize_url(u) not in spent["offered"]]
+    kept = []
+    for u in citable:
+        if u not in fresh and normalize_url(u) in spent["cited"] and len(sites_of(kept + [u])) < need:
+            kept.append(u)
+    good = [u for u in citable if u in fresh or u in kept]
+    return cand, excerpts, good, sites_of(good)
+
+
 def write_closed_rows(env, rows, state_dir):
-    """#9239 の冷却に、台帳の不合格 (書き直しても落ちた) を「マージされずに閉じた PR」として足す。"""
+    """#9239 の冷却に、台帳の不合格 (書き直しても落ちた) を「マージされずに閉じた PR」として足す。
+
+    出典で繰り返し落ちた商品 (env.spent) の出典の不合格は足さない。日数でなく、新しい出典が
+    届いたかで止める (届いた日に書ける)。
+    """
     closed = env.gh_json(["pr", "list", "-R", env.repo_slug, "--state", "closed",
                           "--search", "is:unmerged sort:updated-desc", "--limit", "300",
                           "--json", "title,closedAt"])
     out = list(closed) if isinstance(closed, list) else []
     for r in rows:
-        if r.get("event") == "failed" and r.get("asin"):
+        if r.get("event") == "failed" and r.get("asin") and not (
+                r["asin"] in env.spent and is_source_failure(r)):
             out.append({"title": FAILED_TITLE.format(asin=r["asin"]), "closedAt": r.get("ts")})
     path = Path(state_dir) / "closed_article_prs.json"
     path.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
@@ -478,6 +550,9 @@ def extra_search(env, ledger, searcher, asin, checked, need, stats, new_product=
         urls = [u for u, _ in new]
         opened.update(bjp._fetch_excerpts(asin, urls, fetch=env.fetch, page_blocks=page_blocks))
         passed = bjp.citable_urls({"third": new, "prior": [], "extra": set(urls), "asin": asin}, opened)
+        spent = getattr(env, "spent", {}).get(asin)
+        if spent:  # 渡し済みのページをもう一度見つけても、届いたことにしない
+            passed = [u for u in passed if normalize_url(u) not in spent["offered"]]
         good.extend(passed)
         return set(passed), len(quality_gate._non_sales_sites([{"url": u} for u in good])) >= need
 
@@ -491,6 +566,7 @@ def extra_search(env, ledger, searcher, asin, checked, need, stats, new_product=
         cand = bjp.source_candidates(asin, no_web=True)
         citable = bjp.citable_urls(cand, opened)
         sites = quality_gate._non_sales_sites([{"url": u} for u in citable])
+        cand, opened, citable, sites = usable_sources(env, asin, (cand, opened, citable, sites), need)
     except Exception as e:  # noqa: BLE001 — 探し直しが落ちても、足りない商品として今までどおり扱う
         ledger.add("error", asin=asin, stage="extra_search", error=type(e).__name__)
         return checked
@@ -1095,8 +1171,8 @@ def recheck_articles(env, ledger, args, status, today, stats):
             continue
         n += 1
         stats["prechecked"] += 1
-        cand, excerpts, citable, sites = precheck(asin, env.fetch, cand)
         need = required_non_sales_sites(asin)
+        cand, excerpts, citable, sites = usable_sources(env, asin, precheck(asin, env.fetch, cand), need)
         row = source_status.record(status, asin, sites=len(sites), need=need,
                                    checked_urls=checked_urls(cand, excerpts), today=today_d,
                                    new_product=need < 2, has_article=True)
@@ -1131,7 +1207,7 @@ def backfill_sources(env, ledger, searcher, status, today, stats, minutes=BACKFI
             continue  # 商品データが無い・出品終了。出典が届いても書けない
         try:
             need = required_non_sales_sites(asin)
-            before = precheck(asin, env.fetch)
+            before = usable_sources(env, asin, precheck(asin, env.fetch), need)
             after = extra_search(env, ledger, searcher, asin, before, need, stats, new)
         except Exception as ex:  # noqa: BLE001 — 1 商品の失敗で残りを止めない
             ledger.add("error", asin=asin, stage="backfill", error=type(ex).__name__)
@@ -1278,8 +1354,9 @@ def stock_ahead(env, ledger, args, rows, status, exclude, today, stats, closed_p
             continue  # もう素材がある。順番が来たら書ける
         checks += 1
         try:
-            cand, excerpts, _, sites = precheck(asin, env.fetch, bjp.source_candidates(asin, no_web=True))
             need = required_non_sales_sites(asin)
+            cand, excerpts, _, sites = usable_sources(
+                env, asin, precheck(asin, env.fetch, bjp.source_candidates(asin, no_web=True)), need)
             entry = source_status.record(
                 status, asin, sites=len(sites), need=need, checked_urls=checked_urls(cand, excerpts),
                 today=today_d, new_product=need < 2,
@@ -1385,7 +1462,8 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
     page_blocks = {}  # 開いたページの段落。書き手に渡す本文の抜き出しに使う
     need = required_non_sales_sites(asin)
     cand, excerpts, citable, sites = extra_search(
-        env, ledger, searcher, asin, precheck(asin, env.fetch, cand, page_blocks=page_blocks), need, stats,
+        env, ledger, searcher, asin,
+        usable_sources(env, asin, precheck(asin, env.fetch, cand, page_blocks=page_blocks), need), need, stats,
         new_product=need < 2, page_blocks=page_blocks)
     if status is not None:
         source_status.record(status, asin, sites=len(sites), need=need,
@@ -1400,6 +1478,9 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
         ledger.add("skip_sources", asin=asin, sites=len(sites), n_citable=len(citable),
                    n_candidates=len(excerpts))
         return ""
+    if asin in env.spent:
+        # 数に入れない出典もプロンプトには出るので、書き手が使ったときに検査で落とさない
+        citable = bjp.citable_urls(cand, excerpts)
     wait_days = getattr(args, "material_wait_days", 0)
     entry = status.get(asin) if status is not None else None
     if (isinstance(entry, dict) and check_due and not args.dry_run and not has_material
@@ -1442,6 +1523,7 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
     previous = feedback = None
     fails = []
     first_fails = []
+    last_article = {}
     for attempt in (1, 2):
         stats["calls"] += 1
         wr = write_once(env, ledger, prompt, asin, attempt, args, state_dir, previous, feedback, photos)
@@ -1470,6 +1552,7 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
                        detail=(wr.error_text or "")[-500:])
             return "stop" if wr.error == "auth" else ""
         else:
+            last_article = wr.article
             fails, score = check_article(env, wr, asin, today, allowed, citable)
             if not fails:
                 stats["passed"] += 1
@@ -1513,7 +1596,20 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
     stats["failed"] += 1
     details = feedback_text(fails)
     save(adir, "failed.txt", details)
-    ledger.add("failed", asin=asin, reasons=sorted({n for n, _ in fails}), details=details[:1500])
+    cited = {normalize_url(s["url"]) for s in last_article.get("sources") or []
+             if isinstance(s, dict) and isinstance(s.get("url"), str)}
+    ledger.add("failed", asin=asin, reasons=sorted({n for n, _ in fails}), details=details[:1500],
+               offered=sorted(citable), cited=[u for u in sorted(citable) if normalize_url(u) in cited])
+    if check_due:
+        env.spent = spent_sources(read_ledger(state_dir), state_dir)
+    if status is not None and asin in env.spent:
+        # 出典でまた落ちた。状態を「足りない」に直し、新しい出典の候補が出るか、別の検索
+        # (backfill_sources) で届くまで候補に戻さない
+        good = usable_sources(env, asin, (cand, excerpts, citable, sites), need)
+        source_status.record(status, asin, sites=len(good[3]), need=need, checked_urls=checked_urls(cand, excerpts),
+                             today=today_d, new_product=need < 2,
+                             has_article=origin.get("pool") == "rewrite-queue",
+                             first=source_status.first_seen(asin, cached=status.get(asin), use_git=need < 2))
     return ""
 
 
@@ -1625,6 +1721,8 @@ def cmd_run(args, env):
             except Exception as e:  # noqa: BLE001 — 見比べが落ちても記事は書く (価格は出ないまま)
                 ledger.add("error", stage="listing_review", error=type(e).__name__, detail=str(e)[:500])
         rows = read_ledger(state)
+        # 人が --asin で指定した商品は、繰り返し落ちていても書かせる
+        env.spent = {} if args.asin else spent_sources(rows, state)
         # 出典の状態 (候補供給 P1b)。K8 の写しが正。無ければリポジトリの写しから始める
         status = source_status.merge(source_status.load(source_status.REPO_PATH),
                                      source_status.load(status_path))

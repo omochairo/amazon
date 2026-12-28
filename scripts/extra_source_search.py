@@ -240,7 +240,7 @@ class Searcher:
         self.left -= 1
         known = set(known)
         row = self.store.get(asin) if isinstance(self.store.get(asin), dict) else {}
-        dates, sources = dict(row.get("engines") or {}), list(row.get("sources") or [])
+        dates, old, fresh = dict(row.get("engines") or {}), list(row.get("sources") or []), []
         done, errors, found = [], {}, 0
         for engine in due:
             try:
@@ -257,12 +257,14 @@ class Searcher:
             new = pick_new(rows, known)
             known.update(u for u, _ in new)
             passed, enough = check(new) if new else (set(), False)
-            sources += [{"url": u, "title": t[:120], "engine": engine} for u, t in new if u in passed]
+            fresh += [{"url": u, "title": t[:120], "engine": engine} for u, t in new if u in passed]
             found += len(passed)
             if enough:
                 break
         if done:
-            self.store[asin] = {"engines": dates, "sources": _one_per_site(sources)}
+            # 今回見つけたページを先に残す。前からある分で枠や同じサイトの 1 件が埋まっていると、
+            # 新しいページを見つけても捨てられ、書ける状態に戻れない
+            self.store[asin] = {"engines": dates, "sources": _one_per_site(fresh + old)}
             _save(self.path, self.store)
         self.sleep(0.2)
         return {"engines": done, "found": found, "errors": errors}
