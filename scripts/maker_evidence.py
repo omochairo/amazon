@@ -283,7 +283,7 @@ def match_goodtoy(rows: list[list[Any]], items: list[dict[str, Any]], read: dict
             if not (known or same):
                 continue
             words = sorted({w for w in (*brands, *makers) if len(w) >= 2}, key=len, reverse=True)
-            core, whole = _core(title, words), _key(title).removesuffix("シリーズ")
+            core, whole = _core(title, words), re.sub("シリーズ$", "", _key(title))
             if (same and len(core) >= 3 and core == _core(x["name"], words)
                     or known and len(whole) >= 3 and (whole in name if same else whole in spoken)):
                 out[x["asin"]] = max(year, out.get(x["asin"], 0))
