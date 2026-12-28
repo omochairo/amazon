@@ -125,6 +125,10 @@ header .logo a {
   font-size: 1.05rem;
 }
 
+/* 特集・ハブ・比較のページは md-content が付かず、箇条書きの左の余白が 0 (テーマの reset.css) のまま
+   丸印が画面の外に出る。記事と同じ余白にする。個別に余白を決めた一覧には勝たない強さで書く */
+:where(.post-content:not(.md-content)) ul:where(:not([class])) { padding-inline-start: 1.25rem; }
+
 .post-content h2 {
   font-family: 'M PLUS Rounded 1c', sans-serif !important;
   font-weight: 700;

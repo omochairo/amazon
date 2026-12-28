@@ -1061,7 +1061,7 @@ def _shrink_competitor_feature(text: str) -> str:
     """カード内の feature_comparison を 1 行プレビューに丸める。"""
     if not text:
         return ""
-    s = re.sub(r"\s+", " ", text).strip()
+    s = re.sub(r"\s+", " ", text.replace("**", "")).strip()     # 商品説明に入っている強調の記号は落とす
     # 「特徴：」プレフィックスは付けたまま受け取るのでそのまま縮める
     if len(s) <= _COMPETITOR_FEATURE_MAX:
         return s
