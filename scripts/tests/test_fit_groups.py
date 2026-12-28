@@ -137,7 +137,7 @@ def test_touch_does_not_borrow_words_from_rivals():
 def score(level=3):
     base = {"maker_level": level, "proven": 0, "edu": 2, "split": 0, "vary": 0, "step": 0, "end": 0, "part": 0}
     t = sc.total(base)
-    return sc.ScoreResult(total_100=t, ivs_score=round(t / 20, 2), breakdown=base, labels={"edu": [], "awards": [], "unit": "本体", "kind": "toy"})
+    return sc.ScoreResult(total_100=t, ivs_score=round(t / 20, 2), breakdown=base, labels={"edu": [], "unit": "本体", "kind": "toy"})
 
 
 def panel(tmp_path, article, facts, level=3, months=72):

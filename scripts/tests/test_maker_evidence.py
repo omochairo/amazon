@@ -18,7 +18,7 @@ def root(tmp_path):
     (tmp_path / "data").mkdir()
     (tmp_path / "data" / "maker_evidence.json").write_text(json.dumps({
         "jan_prefixes": {"4904810": "タカラトミー"}, "store_listed": ["B0STORE001"],
-        "makers": {"SHIMATARO": {"level": 2}, "よい会社": {"level": 3}}, "awards": {"B0AWARD001": "グッド・トイ"},
+        "makers": {"SHIMATARO": {"level": 2}, "よい会社": {"level": 3}}, "awards": {"B0AWARD001": "USAペアレンツ大賞 銀賞"},
     }, ensure_ascii=False), encoding="utf-8")
     return tmp_path
 
@@ -41,23 +41,13 @@ def test_level_of(root, asin, tier, raw, jan, want):
     assert me.level_of(asin, brand(tier, raw or "x"), raw, jan, root) == want
 
 
-def test_award_text_counts_only_for_verified_makers(root):
-    f = ["日本おもちゃ大賞 2024 優秀賞を受賞した積み木"]
-    assert me.awards_of("B0X", 3, "", f, root) == ["日本おもちゃ大賞"]
-    assert me.awards_of("B0X", 1, "", f, root) == []      # 売り手の書いた「受賞」だけでは印を付けない
-    assert me.awards_of("B0AWARD001", 3, "", [], root) == ["グッド・トイ"]
-    assert me.awards_of("B0X", 3, "", ["シリーズ累計で日本おもちゃ大賞を受賞"], root) == []
-    assert me.awards_of("B0X", 3, "", ["ドイツ年間ゲーム大賞2023推薦リスト入り＆フランスゲーム大賞にも"], root) == []
-    assert me.awards_of("B0X", 3, "日本おもちゃ大賞2024 ノミネート、優秀賞を争う", [], root) == []
-
-
-def test_official_year_replaces_the_plain_name(root):
-    p = root / "data" / "maker_evidence.json"
-    d = json.loads(p.read_text(encoding="utf-8"))
-    p.write_text(json.dumps({**d, "goodtoy": {"B0AWARD001": 2021, "B0BOTH0001": 2024}}, ensure_ascii=False), encoding="utf-8")
-    me._load.cache_clear()
-    assert me.awards_of("B0AWARD001", 3, "グッドトイ受賞 積み木", [], root) == ["グッド・トイ2021"]
-    assert me.awards_of("B0BOTH0001", 3, "", ["グッドデザイン賞を受賞"], root) == ["グッド・トイ2024", "グッドデザイン賞"]
+def test_awards_come_from_the_database_and_count_as_backing(root):
+    """データベースと合った品は年と段階まで出す。売り手の書いた「受賞」は見ない。"""
+    (root / "data" / "award_marks.json").write_text(json.dumps({"marks": {
+        "B0WON00001": [["goodtoy", 2021, "", 0], ["toyaward", 2024, "大賞", 0]]}}, ensure_ascii=False), encoding="utf-8")
+    assert me.awards_of("B0WON00001", root) == ["日本おもちゃ大賞2024 大賞", "グッド・トイ2021 受賞"]
+    assert me.awards_of("B0AWARD001", root) == ["USAペアレンツ大賞 銀賞"] and me.awards_of("B0X", root) == []
+    assert me.level_of("B0WON00001", brand(), "無名", None, root) == me.VERIFIED
 
 
 # ---------------------------------------------------------------- 実績の厚い会社
@@ -71,33 +61,13 @@ def test_company_key():
     assert me.company_key("（株）ふしぎ商会") == me.company_key("株式会社ふしぎ商会") == "ふしぎ商会"
 
 
-ROWS = [[2018, "スタッキングビーカー", "ダントーイ社（デンマーク）／株式会社ボーネルンド（東京都）"],
-        [2020, "ロジカルルートパズル", "株式会社 くもん出版（東京都）"], [2021, "ジスター", "株式会社GNO（長崎県）"],
-        [2023, "マグビルドシリーズ", "株式会社キットウェル（大阪府）"]]
-
-
-@pytest.mark.parametrize("x,read,want", [
-    (item("A", "ボーネルンド スタッキングビーカー", "ボーネルンド(BorneLund)"), {}, 2018),
-    (item("A", "くもん出版 ロジカルルートパズル", "くもん出版"), {}, 2020),
-    (item("A", "3Dロジカルルートパズル", "くもん出版"), {}, None),                  # 別の品
-    (item("A", "スタッキングビーカー", "無名の会社"), {}, None),                     # 会社が違う
-    (item("A", "ジスター 天才のはじまり", "ジスター (GESTAR)"), {}, None),
-    (item("A", "ジスター 天才のはじまり", "ジスター (GESTAR)"), {"A": "グッド・トイ"}, 2021),   # 読んで確かめた品
-    (item("A", "マグビルド スロープセット", "KitWell"), {"A": "グッド・トイ"}, 2023),
-    (item("A", "マグビルド スロープセット", "KitWell"), {"A": "日本おもちゃ大賞"}, None),
-    (item("A", "ミニジスターの箱", "無名の会社"), {"A": "グッド・トイ"}, None),      # 会社が違えば、名前の一部だけでは付けない
-])
-def test_match_goodtoy_needs_the_same_product_and_company(x, read, want):
-    assert me.match_goodtoy(ROWS, [x], read).get("A") == want
-
-
 def test_records_and_proven(root):
     items = [item("B0LEGO0001", "レゴ クラシック", "レゴ(LEGO)"), item("B0STORE001", "積み木", "アーテック"),
              item("B0SMALL001", "こま", "ふしぎ商会")]
     p = root / "data" / "maker_evidence.json"
     d = {**json.loads(p.read_text(encoding="utf-8")), "makers": {"ふしぎ商会": {"company": "株式会社ふしぎ商会", "level": 3}}}
     lists = {"members": ["(株)アーテック", "レゴジャパン(株)", "(株)ふしぎ商会", "(株)うちに記事の無い会社"],
-             "goodtoy": [[y, "こま", "株式会社すごろくや（東京都）"] for y in (2019, 2020, 2021)]}
+             "goodtoy": [[y, "", "こま", "株式会社すごろくや（東京都）", []] for y in (2019, 2020, 2021)]}
     p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     me._load.cache_clear()
     d["records"] = me.collect_records(lists, items, me.load(root))
@@ -139,13 +109,14 @@ def test_one_stray_barcode_does_not_join_two_companies(root):
 
 def test_refresh_keeps_the_old_part_when_it_suddenly_shrinks(root, monkeypatch, capsys):
     p = root / "data" / "maker_evidence.json"
-    old = {"goodtoy": {f"B0{i:08d}": 2020 for i in range(10)}, "records": {f"会社{i}": ["member"] for i in range(10)}}
+    old = {"records": {f"会社{i}": ["member"] for i in range(10)}}
     p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), **old}, ensure_ascii=False), encoding="utf-8")
-    monkeypatch.setattr(me.official_lists, "load", lambda r: {"members": ["(株)あ"], "goodtoy": [[2020, "こま", "あ"]]})
+    monkeypatch.setattr(me.official_lists, "load", lambda r: {"members": ["(株)あ"]})
+    monkeypatch.setattr(me.awards, "load", lambda k, r: {"rows": [[2020, "", "こま", "あ", []]]})
     me._load.cache_clear()
     me.refresh(root)      # 記事が 1 本も読めない日
     d = json.loads(p.read_text(encoding="utf-8"))
-    assert d["goodtoy"] == old["goodtoy"] and d["records"] == old["records"]
+    assert d["records"] == old["records"]
     assert "前のまま残す" in capsys.readouterr().err
 
 
@@ -165,7 +136,7 @@ def test_refresh_only_adds(root, monkeypatch):
     p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), "records": {"レゴ": ["member"]}},
                             ensure_ascii=False), encoding="utf-8")
     me._load.cache_clear()
-    assert me.refresh(root) == {"jan_prefixes": 1, "store_listed": 1, "goodtoy": 0, "records": 0}
+    assert me.refresh(root) == {"jan_prefixes": 1, "store_listed": 1, "records": 0}
     d = json.loads((root / "data" / "maker_evidence.json").read_text(encoding="utf-8"))
     assert d["jan_prefixes"] == {"4904810": "タカラトミー", "4900000": "新しい会社"}
     assert d["store_listed"] == ["B0STORE001", "B0STORE002"] and d["awards"] and d["makers"]

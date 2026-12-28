@@ -22,6 +22,7 @@ from typing import Any, Iterable
 
 import build_price_dashboard as dash
 import fit_groups
+import maker_evidence
 import play_facts
 import score_calculator as sc
 
@@ -118,7 +119,7 @@ def score_panel(sr: sc.ScoreResult, usual: dict[str, Any] | None) -> dict[str, A
     values = [r["value"] for r in rows]
     out = {
         "size": _RADAR, "center": c, "lo": round(c - _R, 1), "hi": round(c + _R, 1),
-        "rows": rows, "awards": list(sr.labels.get("awards") or []),
+        "rows": rows,
         "shape": _points(values),
         # 走査線: 中心から真上までの線と、その後ろ 50 度の扇
         "sweep": f"M{c:g} {c:g}V{c - _R:g}A{_R:g} {_R:g} 0 0 0 {c - _R * math.sin(math.radians(50)):.1f} "
@@ -412,12 +413,13 @@ def book_bands(guide: dict[str, Any] | None, now: datetime | None = None) -> lis
 def build(article: dict[str, Any], sr: sc.ScoreResult | None, *, asin: str, age_months: int | None,
           usual: dict[str, dict[str, Any]], book_guide: dict[str, Any] | None = None, brand: str = "",
           repo_root: pathlib.Path | None = None) -> dict[str, Any]:
+    won = maker_evidence.awards_of(asin, repo_root)
     if book_guide:
-        return {"axes": None, "lead": None, "fit": [], "book": book_bands(book_guide), "explain": None}
+        return {"awards": won, "axes": None, "lead": None, "fit": [], "book": book_bands(book_guide), "explain": None}
     facts = play_facts.load(asin, repo_root) or {}
     kind = facts.get("kind") or "toy"
     maker = brand if sr and sr.breakdown["maker_level"] == 3 else ""
     lead, fit = fit_panel(article, play_facts.amazon_item(asin, repo_root), facts, age_months, maker) if sr else (None, [])
-    return {"axes": score_panel(sr, usual.get(kind)) if sr else None,
+    return {"awards": won, "axes": score_panel(sr, usual.get(kind)) if sr else None,
             "lead": lead, "fit": fit if lead or len(fit) >= FIT_MIN else [],
             "book": [], "explain": sc.explain(sr) if sr else None}

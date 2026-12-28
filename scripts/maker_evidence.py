@@ -13,13 +13,15 @@
   jan_prefixes  表の会社の JAN から自動で作る (``refresh``)
   store_listed  トイザらスで見つかった ASIN (``data/raw/store_offers.json`` から自動で足す)
   makers        ブランド名 → 会社名と段階。人か AI が調べて確かめたもの
-  awards        ASIN → 賞の名前。商品名・説明・記事から拾って読んだもの。別の品・シリーズ・会社の賞の話は入れない
-  goodtoy       ASIN → 年。グッド・トイの公式の一覧 (official_lists.py) と、商品名も会社も合った品
+  awards        ASIN → 賞の名前。賞のデータベース (awards.py) に入れていない賞だけ。人か AI が読んで確かめたもの
   records       会社 → 外の記録の種類 (member = 日本玩具協会の会員 / store = トイザらスでの扱い /
                 goodtoy = グッド・トイの公式受賞が 3 回以上)
 
+この品の受賞は ``data/award_marks.json`` (award_match.py が賞のデータベースと突き合わせたもの) を見る。
+売り手が書いた「受賞」だけでは数えない。
+
 **jan_prefixes と store_listed の自動の更新は足すだけで、消さない。** 店の在庫が切れただけで点が
-下がらないようにするため。goodtoy と records は、公式の写しと記事から毎回作り直す。
+下がらないようにするため。records は、公式の写しと記事から毎回作り直す。
 
 **実績の厚い会社** (``is_proven``) は、裏付けがあり、表の S・A の会社か、外の記録が 2 種類以上ある会社。
 この品の受賞は会社の確かさには数えない (K 2026-12-28。数えていたころは、受賞した 1 品だけの会社が 5、
@@ -40,23 +42,17 @@ import sys
 import unicodedata
 from typing import Any
 
+import awards
 import official_lists
 from brand_normalizer import NormalizedBrand, normalize
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 REL_PATH = pathlib.Path("data") / "maker_evidence.json"
 VERIFIED, COMPANY_ONLY, UNKNOWN = 3, 2, 1
-GOODTOY = "グッド・トイ"
 PROVEN_TIERS = ("S", "A")
 PROVEN_RECORDS = 2         # 外の記録がこの数だけあれば、表の S・A と同じに扱う
 GOODTOY_WINS = 3           # 会社の実績と数える受賞の回数
 KEEP_RATE = 0.7            # 作り直して前のこの割合より減ったら、前の分を残す
-
-# 賞の名前。商品名か Amazon の説明にあるときだけ数える (記事の本文は書き手の AI の文なので使わない)
-_AWARD = re.compile(r"(日本おもちゃ大賞|グッド・?トイ|グッドデザイン賞|キッズデザイン賞|ドイツ年間ゲーム大賞|ウッドデザイン賞)"
-                    r"[^。、\n]{0,24}?(受賞|選定|大賞|優秀賞|に選ばれ|認定)")
-# 「シリーズが受賞」「受賞メーカー」のようにこの品の賞ではない書き方と、「推薦リスト入り」のように受賞ではない書き方
-_AWARD_OTHER = re.compile(r"(シリーズ|メーカー|ブランド|会社|当社|弊社|他の|歴代|推薦リスト|ノミネート|候補)")
 
 
 def _norm(s: Any) -> str:
@@ -71,7 +67,7 @@ def jan_prefix(jan: Any) -> str | None:
     return j[:9] if j[:3] in ("456", "457", "458", "459") else j[:7]
 
 
-_DICTS = ("jan_prefixes", "makers", "awards", "goodtoy", "records")
+_DICTS = ("jan_prefixes", "makers", "awards", "records")
 
 
 def check(data: Any) -> list[str]:
@@ -130,39 +126,21 @@ def _maker_entry(ev: dict[str, Any], *names: str) -> dict[str, Any] | None:
     return None
 
 
-def award_in_text(title: str, features: list[Any]) -> str:
-    """商品名か Amazon の説明に、この品の賞と読める書き方があれば賞の名前を返す。"""
-    for s in [title, *map(str, features)]:
-        m = _AWARD.search(s or "")
-        if m and not _AWARD_OTHER.search(s[max(0, m.start() - 12):m.end() + 12]):
-            return m.group(1)
-    return ""
-
-
 def level_of(asin: str, brand: NormalizedBrand, raw_brand: str, jan: Any,
              repo_root: pathlib.Path | None = None) -> int:
     if brand.tier in ("S", "A", "B", "C"):
         return VERIFIED
     ev = load(repo_root)
-    if (jan_prefix(jan) in ev["jan_prefixes"] or asin in ev["awards"] or asin in ev["goodtoy"]
-            or asin in ev["store_listed"]):
+    if jan_prefix(jan) in ev["jan_prefixes"] or asin in ev["store_listed"] or awards_of(asin, repo_root):
         return VERIFIED
     entry = _maker_entry(ev, raw_brand, brand.canonical)
     return int(entry["level"]) if entry else UNKNOWN
 
 
-def awards_of(asin: str, level: int, title: str, features: list[Any],
-              repo_root: pathlib.Path | None = None) -> list[str]:
-    """この品の賞の名前 (公式の一覧で確かめた分は年つき)。点には入れず、印として見せる。
-
-    説明文から読むのは、作り手をほかの方法で確かめられた品だけ (売り手が書いた「受賞」だけの品には印を付けない)。"""
-    ev = load(repo_root)
-    said = str(ev["awards"].get(asin) or "") or (award_in_text(title, features) if level == VERIFIED else "")
-    year = ev["goodtoy"].get(asin)
-    out = [f"{GOODTOY}{year}"] if year else []
-    if said and not (year and _norm(said) == _norm(GOODTOY)):
-        out.append(GOODTOY if _norm(said) == _norm(GOODTOY) else said)
-    return out
+def awards_of(asin: str, repo_root: pathlib.Path | None = None) -> list[str]:
+    """この品の受賞 (「日本おもちゃ大賞2024 大賞」など)。点には入れず、印として見せる。"""
+    other = load(repo_root)["awards"].get(asin)
+    return [awards.label(m) for m in awards.marks_of(asin, repo_root)] + ([str(other)] if other else [])
 
 
 # ---------------------------------------------------------------- 会社の実績
@@ -173,7 +151,7 @@ _LEGAL = re.compile(r"株式会社|有限会社|合同会社|\([^()]*\)")      #
 def company_key(name: Any) -> str:
     """会社の名前をそろえる。表にある会社は表の名前、無い会社は「株式会社」とかっこ書きを外した名前。"""
     b = normalize(str(name or ""))
-    return b.canonical if b.tier in ("S", "A", "B", "C") else _key(_LEGAL.sub("", _nfkc(name)))
+    return b.canonical if b.tier in ("S", "A", "B", "C") else key_of(_LEGAL.sub("", nfkc(name)))
 
 
 def company_of(brand: NormalizedBrand, raw_brand: str, jan: Any, ev: dict[str, Any]) -> str:
@@ -209,12 +187,12 @@ def _json(path: pathlib.Path) -> Any:
         return None
 
 
-def _nfkc(s: Any) -> str:
+def nfkc(s: Any) -> str:
     return unicodedata.normalize("NFKC", html.unescape(str(s or "")))
 
 
-def _key(s: Any) -> str:
-    return re.sub(r"[\W_]+", "", _nfkc(s).lower())
+def key_of(s: Any) -> str:
+    return re.sub(r"[\W_]+", "", nfkc(s).lower())
 
 
 def products(repo_root: pathlib.Path) -> list[dict[str, Any]]:
@@ -228,7 +206,8 @@ def products(repo_root: pathlib.Path) -> list[dict[str, Any]]:
         item = (_json(repo_root / "data" / "raw" / "per_asin" / p["asin"] / "amazon.json") or {}).get("item") or {}
         raw = str(p.get("brand") or "")
         out.append({"asin": p["asin"], "name": str(p.get("name") or ""), "raw": raw, "brand": normalize(raw),
-                    "title": str(item.get("title") or ""), "jan": item.get("jan_code")})
+                    "title": str(item.get("title") or ""), "jan": item.get("jan_code"),
+                    "features": [str(f) for f in item.get("features") or []] if isinstance(item.get("features"), list) else []})
     return out
 
 
@@ -247,46 +226,18 @@ def collect_prefixes(items: list[dict[str, Any]]) -> dict[str, str]:
     return out
 
 
-def _makers_in(s: str) -> list[str]:
+def makers_in(s: str) -> list[str]:
     """公式の一覧の会社の欄「ダントーイ社（デンマーク）／株式会社ボーネルンド（東京都）」を会社ごとに分ける。"""
-    s = _LEGAL.sub("", re.sub(r"\((?!株|有|同)[^)]*\)", "/", _nfkc(s)))
+    s = _LEGAL.sub("", re.sub(r"\((?!株|有|同)[^)]*\)", "/", nfkc(s)))
     names = (re.sub(r"社$", "", x.strip()) for x in re.split(r"[/、]", s))
-    return [n for n in names if len(_key(n)) >= 2]
+    return [n for n in names if len(key_of(n)) >= 2]
 
 
-def _core(name: str, words: list[str]) -> str:
+def core_of(name: str, words: list[str]) -> str:
     """商品名から会社・ブランドの名前を外した残り。"""
-    out = _key(name)
+    out = key_of(name)
     for w in words:
         out = out.replace(w, "")
-    return out
-
-
-def match_goodtoy(rows: list[list[Any]], items: list[dict[str, Any]], read: dict[str, str]) -> dict[str, int]:
-    """公式の一覧と、会社が合い、商品名もぴったり同じ品 → 受賞した年。
-
-    「NEW」「増量セット」などが付く品は、受賞した品と同じか分からないので入れない。``read`` (人か AI が読んで
-    グッド・トイの品と確かめた ASIN) は、一覧の名前が商品名に入っていれば年を付ける。会社の名前が合わないとき
-    (受賞は作った会社、出品は売る会社の名前) は、商品名の 1 語とぴったり同じときだけ。"""
-    wins = []
-    for year, title, maker in rows:
-        names = _makers_in(maker)
-        wins.append((year, title, {company_key(m) for m in names}, [_key(m) for m in names]))
-    out: dict[str, int] = {}
-    for x in items:
-        known = _norm(read.get(x["asin"])) == _norm(GOODTOY)
-        where, name = _key(x["raw"] + x["title"]), _key(x["name"])
-        spoken = {_key(w) for w in re.split(r"[\s()・]+", _nfkc(x["name"]))}
-        brands = {_key(w) for w in (x["raw"], x["brand"].canonical, *re.split(r"[()（）\s]+", x["raw"]))}
-        for year, title, companies, makers in wins:
-            same = x["brand"].canonical in companies or any(m in where for m in makers)
-            if not (known or same):
-                continue
-            words = sorted({w for w in (*brands, *makers) if len(w) >= 2}, key=len, reverse=True)
-            core, whole = _core(title, words), re.sub("シリーズ$", "", _key(title))
-            if (same and len(core) >= 3 and core == _core(x["name"], words)
-                    or known and len(whole) >= 3 and (whole in name if same else whole in spoken)):
-                out[x["asin"]] = max(year, out.get(x["asin"], 0))
     return out
 
 
@@ -303,7 +254,7 @@ def _same_company(items: list[dict[str, Any]], ev: dict[str, Any]) -> dict[str, 
     out = {}
     for c, n in seen.items():
         owner, k = n.most_common(1)[0]
-        if owner != c and k * 3 >= sum(n.values()) * 2 and (k >= 2 or _key(c) in _key(owner) or _key(owner) in _key(c)):
+        if owner != c and k * 3 >= sum(n.values()) * 2 and (k >= 2 or key_of(c) in key_of(owner) or key_of(owner) in key_of(c)):
             out[c] = owner
     return out
 
@@ -317,7 +268,7 @@ def collect_records(lists: dict[str, Any], items: list[dict[str, Any]], ev: dict
             got[company_of(x["brand"], x["raw"], x["jan"], ev)].add("store")
     for m in lists["members"]:
         got[company_key(m)].add("member")
-    wins = collections.Counter(k for _, _, maker in lists["goodtoy"] for k in {company_key(m) for m in _makers_in(maker)})
+    wins = collections.Counter(k for _, _, _, maker, _ in lists["goodtoy"] for k in {company_key(m) for m in makers_in(maker)})
     for c, n in wins.items():
         if n >= GOODTOY_WINS:
             got[c].add("goodtoy")
@@ -342,18 +293,17 @@ def refresh(repo_root: pathlib.Path | None = None) -> dict[str, int]:
     data = _json(path)
     if not isinstance(data, dict):
         raise RuntimeError(f"{REL_PATH} を読めないので更新しない")
-    items, lists = products(root), official_lists.load(root)
-    old = {k: len(data.get(k) or ()) for k in ("jan_prefixes", "store_listed", "goodtoy", "records")}
+    items = products(root)
+    lists = {"members": official_lists.load(root)["members"], "goodtoy": awards.load("goodtoy", root)["rows"]}
+    old = {k: len(data.get(k) or ()) for k in ("jan_prefixes", "store_listed", "records")}
     data["jan_prefixes"] = {**collect_prefixes(items), **(data.get("jan_prefixes") or {})}
     data["store_listed"] = sorted(collect_store_listed(root) | set(data.get("store_listed") or ()))
     if lists["members"] and lists["goodtoy"]:      # 公式の写しが無いときは、前のまま残す
-        fresh = {"goodtoy": match_goodtoy(lists["goodtoy"], items, data.get("awards") or {})}
-        fresh["records"] = collect_records(lists, items, _ready({**data, **fresh}))
-        for k, v in fresh.items():
-            if len(v) >= KEEP_RATE * old[k]:       # 急に減ったのは、写しか記事が欠けた日
-                data[k] = v
-            else:
-                print(f"maker_evidence: {k} が {old[k]} → {len(v)} に減ったので、前のまま残す", file=sys.stderr)
+        fresh = collect_records(lists, items, _ready(data))
+        if len(fresh) >= KEEP_RATE * old["records"]:      # 急に減ったのは、写しか記事が欠けた日
+            data["records"] = fresh
+        else:
+            print(f"maker_evidence: records が {old['records']} → {len(fresh)} に減ったので、前のまま残す", file=sys.stderr)
     write(data, path)
     return {k: len(data.get(k) or ()) - n for k, n in old.items()}
 

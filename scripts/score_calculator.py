@@ -22,7 +22,7 @@
   (2026-05-15 に「安全性」の点を入れた理由と同じ。3,357 品の総当たりで 0%)
 - 作り手の 4 と 5 は、点の範囲も段も同じ。大手に 4 点を足すと 1,800 品以上が動くのに、別の AI に点を
   見せずに選ばせた組との合い方は良くならなかった (2026-12-28)
-- この品の受賞は点に入れず、印 (``labels["awards"]``) として見せる。賞は会社の確かさではなく、応募しない
+- この品の受賞は点に入れず、印 (decide_panel.py の ``awards``) として見せる。賞は会社の確かさではなく、応募しない
   会社の品には付かない。足していた 4 点を外しても、選ばせた組との合い方は変わらなかった
 - 100 点は付けない。完璧なおもちゃは無いので、4 つの軸がどれも上まで届いた品で 96 点 (K 2026-12-28)
 - 値段・動画やニュースの数・取扱店の数は入れない。値段は毎日動き、動画の数は品の良さではない
@@ -72,7 +72,7 @@ class ScoreResult:
     total_100: int
     ivs_score: float
     breakdown: dict[str, int] = field(default_factory=dict)
-    # 表示にだけ使う言葉 (点には影響しない): edu = 学べる分野の名前 / awards = この品の賞の名前 /
+    # 表示にだけ使う言葉 (点には影響しない): edu = 学べる分野の名前 /
     # unit = 部品の種類 / kind = 種類 (toy・game・puzzle・figure)
     labels: dict[str, Any] = field(default_factory=dict)
 
@@ -145,7 +145,6 @@ def calculate(
     unit = play_facts.unit_of(name, features)
     maker = (brand, str(product.get("brand") or ""), item.get("jan_code"), root)
     level = maker_evidence.level_of(asin, *maker)
-    awards = maker_evidence.awards_of(asin, level, str(item.get("title") or ""), features, root)
     edu_raw = product.get("edu_domains")
     edu = [d for d in dict.fromkeys(edu_raw if isinstance(edu_raw, list) else []) if d in EDU_LABELS]
     bd = {"maker_level": level, "proven": int(maker_evidence.is_proven(level, *maker)), "edu": len(edu),
@@ -155,7 +154,7 @@ def calculate(
           "part": int(unit != play_facts.BODY)}
     t = total(bd)
     return ScoreResult(total_100=t, ivs_score=round(t / 20.0, 2), breakdown=bd,
-                       labels={"edu": [EDU_LABELS[d] for d in edu], "awards": awards, "unit": unit,
+                       labels={"edu": [EDU_LABELS[d] for d in edu], "unit": unit,
                                "kind": str(facts.get("kind") or "toy")})
 
 
