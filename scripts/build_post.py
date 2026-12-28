@@ -95,6 +95,7 @@ import build_price_dashboard
 import decide_panel
 import maker_evidence
 import family_games_page
+import hidden_sentences
 import indoor_play_page
 import magnet_blocks_page
 import ip_hubs
@@ -5507,6 +5508,8 @@ def main() -> None:
     stock_index = stock_status.load_stock_index()
     stock_title_applied = 0
     howto_faq_dropped = 0
+    hidden_list = hidden_sentences.load()
+    hidden_n = 0
     faq_merge_stats: dict[str, int] = {}
     # #7959 (#7955 C 改訂版): official_howto_block を出したページ数と、
     # そのうち reviewed steps 付きだった件数。
@@ -5660,6 +5663,8 @@ def main() -> None:
             _attach_omcha_related(data, per_asin_root)
             _attach_source_highlights(data, per_asin_root)
             _attach_internal_links(data, article_index, site_base_path)
+            # navi-brain#287 D: 一覧にある注意文を外す・差し替える (構造化データも同じ文から作るので、その前に)
+            hidden_n += hidden_sentences.apply(data, hidden_list.get(_resolve_page_asin(data.get("product"), slug)))
             # navi-brain#165 T2: 🆚 似た商品 / 💴 同じ価格帯 は自記事の点数 (fresh_sr) が
             # 要るので、下で fresh_sr を出した後に選ぶ (_fill_jsonld / 価格の補完は
             # competitive_analysis・same_price_band を読まない)。
@@ -6130,6 +6135,7 @@ def main() -> None:
         f"rewrite_identity (#165 T16): 元の題・商品名・date で出した記事 {rewrite_identity_applied} / "
         f"旧 slug の転送を足した記事 {rewrite_alias_pages}"
     )
+    print(f"hidden_sentences (navi-brain#287): {hidden_n} 箇所を外した・差し替えた / 一覧 {len(hidden_list)} 記事")
     print(f"howto_faq (#7957): {howto_faq_dropped} FAQ item(s) dropped (no reviewed official steps)")
     print(
         f"faq_merge (#11865): added={faq_merge_stats.get('added', 0)} "
