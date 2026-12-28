@@ -30,7 +30,9 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from brand_normalizer import normalize as normalize_brand  # noqa: E402
 from ranking_dates import resolve_entry_dates, today_jst  # noqa: E402
+import hub_order  # noqa: E402
 import price_overlay  # noqa: E402
+from score_calculator import TRUSTED_MIN_IVS  # noqa: E402
 from score_claims import LOW_TOTAL_MAX  # noqa: E402
 from build_feature_lists import (  # noqa: E402
     PRICE_BANDS,
@@ -89,7 +91,8 @@ _MUSIC_DENY = [
 # テーマ定義。exclude のいずれにもマッチせず、かつ include のいずれかにマッチする
 # (または all_of の全群にマッチする) 商品が候補。マッチは title+name+tags+keywords
 # +features+edu_domains を結合した小文字テキストへの部分文字列照合。keyword は
-# #2690 の spoke 実測を踏まえ精度優先。min_ivs は省略時 CLI 既定 (3.8) を使う。
+# #2690 の spoke 実測を踏まえ精度優先。min_ivs は省略時 CLI 既定
+# (作り手の裏付けがある本体 = score_calculator.TRUSTED_MIN_IVS) を使う。
 THEMES: dict[str, dict[str, Any]] = {
     "english": {
         "label": "英語",
@@ -141,15 +144,10 @@ THEMES: dict[str, dict[str, Any]] = {
         # 第 2 経路: 天然素材群 AND 教具形態群 の両方にマッチ (取りこぼし回収)。
         "all_of": [_MONTESSORI_WOOD, _MONTESSORI_FORM],
         "exclude": _MONTESSORI_DENY,
-        # テーマ既定 (3.8) だと適格 2 件で thin hub になるため 3.4 に個別緩和し 10 件
-        # 確保 (#3654 owner 承認)。閾値感度で 3.3 だと 21 件へ低スコアクラスタが流入
-        # するため 3.4 が「勝てるゾーンの品質」を保てる上限。
-        "min_ivs": 3.4,
     },
     "shape": {
         # 図形・空間認識 (#2690 iroya 型テーマ拡張・供給レディで実装)。マグ・フォーマー
-        # 等の磁石構成・立体パズル・タングラム・図形モザイクを束ねる情報型 hub。実測で
-        # ivs>=3.8 の適格が 17 件・14 ブランド揃うため min_ivs 緩和は不要。既存 math hub
+        # 等の磁石構成・立体パズル・タングラム・図形モザイクを束ねる情報型 hub。既存 math hub
         # (計算/数のみ) とは include が重ならず near-duplicate 化しない (重複は 4/17 と低い)。
         "label": "図形・空間",
         "include": [
@@ -648,7 +646,7 @@ def _matches(text: str, theme: dict[str, Any]) -> bool:
 
 
 def build_hub(records, text_index, theme, *, top_n, min_ivs):
-    """テーマにマッチする record を ivs_100 降順 (同点は安価優先) で top_n 束ねる。"""
+    """テーマにマッチする record を ivs_100 降順 (同点は hub_order の決まり) で top_n 束ねる。"""
     pool = []
     for rec in records:
         if rec.ivs_score is None or (rec.ivs_score < min_ivs):
@@ -657,7 +655,7 @@ def build_hub(records, text_index, theme, *, top_n, min_ivs):
         if not text or not _matches(text, theme):
             continue
         pool.append(rec)
-    pool.sort(key=lambda r: (-(r.ivs_100 or 0), r.best_price or 10**9))
+    pool.sort(key=_rank_key)
     return pool[:top_n]
 
 
@@ -686,8 +684,7 @@ def build_age_hub(records, min_months_index, hub, *, top_n, min_ivs,
     return pool[:top_n]
 
 
-def _rank_key(rec):
-    return (-(rec.ivs_100 or 0), rec.best_price or 10**9)
+_rank_key = hub_order.rank_key
 
 
 def _cap_per_brand(pool, brand_index, top_n, max_per_brand):
@@ -921,7 +918,7 @@ def select_xmas_items(records, min_months_index, brand_index, page, *, min_ivs,
             if bonus is not None:
                 s += bonus(rec)
             scored.append((s, rec))
-    scored.sort(key=lambda x: (-x[0], -(x[1].ivs_100 or 0), x[1].best_price or 10**9, x[1].asin))
+    scored.sort(key=lambda x: (-x[0], _rank_key(x[1]), x[1].asin))
     order = {rec.asin: pos for pos, (_, rec) in enumerate(scored)}
     picked, held, seen = [], [], []
     used: dict[str, int] = {}
@@ -1124,7 +1121,7 @@ def build_age_lineup(records, min_months_index, hub, exclude_asins):
 
     build_age_hub と異なり **min_ivs ゲートを適用しない** (低スコア長尾も網羅する
     = crawl discovery が目的)。top-24 curated (``exclude_asins``) を除いた残りを
-    ivs_100 降順 (同点は best_price 昇順) で返す。discontinued フラグ (旧
+    ivs_100 降順 (同点は hub_order の決まり) で返す。discontinued フラグ (旧
     ``is_purchase_unavailable`` 相当) は ArticleRecord に無いため適用しない
     (対象は live 記事のみなので許容)。
     """
@@ -1137,7 +1134,7 @@ def build_age_lineup(records, min_months_index, hub, exclude_asins):
         if mm is None or not (lo <= mm < hi):
             continue
         pool.append(rec)
-    pool.sort(key=lambda r: (-(r.ivs_100 or 0), r.best_price or 10**9))
+    pool.sort(key=_rank_key)
     return pool
 
 
@@ -1411,6 +1408,7 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
         "%d extreme outlier dropped",
         stats["market_rakuten"], stats["market_yahoo"], stats["market_extreme_dropped"],
     )
+    hub_order.annotate(records, articles_dir, today=today)
     generated_at = _now_iso()
     ranking_history = load_rank_history(history_path or Path("hugo/data/ranking/history.json"))
     out_hugo.mkdir(parents=True, exist_ok=True)
@@ -1434,7 +1432,7 @@ def run(articles_dir: Path, out_hugo: Path, *, top_n: int, min_ivs: float,
             return types_cache[asin]
         for key in themes:
             theme = THEMES[key]
-            # テーマ個別 min_ivs があれば優先 (#3654 montessori=3.4)。
+            # テーマ個別 min_ivs があれば優先 (いまは無い)。
             theme_min_ivs = theme.get("min_ivs", min_ivs)
             pool = dedupe_same_product(build_hub(records, text_index, theme,
                                                  top_n=len(records), min_ivs=theme_min_ivs))
@@ -1860,7 +1858,7 @@ def _write_kind_page(ip, section: str, records, mm_index, out_hugo: Path, genera
 
 
 def write_xmas_type_weights(articles_dir: Path, out_path: Path = XMAS_TYPE_WEIGHTS_PATH, *,
-                            min_ivs: float = 3.8, per_asin_dir: Path | None = None,
+                            min_ivs: float = TRUSTED_MIN_IVS, per_asin_dir: Path | None = None,
                             raw_root: Path | None = None, today: date | None = None) -> dict[str, Any]:
     """男の子・女の子のページのタイプの比率 (data/xmas_type_weights.json) を作り直す (月に 1 回)。
 
@@ -1895,7 +1893,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--articles-dir", default="data/articles", type=Path)
     parser.add_argument("--out-hugo", default="hugo/data/features", type=Path)
     parser.add_argument("--top-n", type=int, default=24)
-    parser.add_argument("--min-ivs", type=float, default=3.8)
+    parser.add_argument("--min-ivs", type=float, default=TRUSTED_MIN_IVS)
     parser.add_argument("--themes", nargs="*", default=list(THEMES.keys()),
                         choices=list(THEMES.keys()))
     parser.add_argument("--age-hubs", nargs="*", default=list(AGE_HUBS.keys()),

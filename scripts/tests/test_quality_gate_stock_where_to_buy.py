@@ -127,6 +127,23 @@ def test_unknown_state_with_stock_title_passes_when_body_has_sticky_marker():
     assert violations == []
 
 
+def test_unknown_state_with_stock_title_passes_with_dated_words_on_the_card():
+    title = "テスト商品はどこで買える？在庫と価格を毎日チェック（Amazon）"
+    card = ('<div class="price-card-label">Amazon</div><span class="amazon-badge badge-stock">🔥 残り1点</span>'
+            '<div class="price-card-when">12/27 確認</div>')
+    note = "\n価格は 2026-12-27 時点"
+    assert check_no_unknown_state_stock_title(title, ss.STATE_UNKNOWN, card + note) == []
+    # 在庫の言葉が無い・日付が無いカードは証拠にしない
+    for bad in (card.replace("🔥 残り1点", ""), card.replace("12/27 確認", "")):
+        assert check_no_unknown_state_stock_title(title, ss.STATE_UNKNOWN, bad + note)
+
+
+def test_preorder_is_a_stock_mention():
+    from quality_gate import check_stock_title_has_dated_conclusion
+    title = "テスト商品はどこで買える？在庫と価格を毎日チェック（Amazon）"
+    assert check_stock_title_has_dated_conclusion(title, "2026-12-27 時点、予約受付中・1/22 発売") == []
+
+
 def test_unknown_state_with_stock_title_fails_when_body_lacks_date():
     import where_to_buy_format as wtb  # noqa: E402 (local import)
 

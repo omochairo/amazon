@@ -65,8 +65,8 @@ def audit(src: pathlib.Path) -> dict:
         if view is None:
             totals["no_score"] += 1
             continue
-        if view.safety <= score_claims.SAFETY_CLAIM_MAX_AXIS:
-            totals["low_safety"] += 1
+        if view.maker <= score_claims.SAFETY_CLAIM_MAX_AXIS:
+            totals["low_maker"] += 1
         if view.total_100 <= score_claims.LOW_TOTAL_MAX:
             totals["low_total"] += 1
 
@@ -91,7 +91,7 @@ def audit(src: pathlib.Path) -> dict:
         rows.append({
             "slug": article.get("slug") or path.stem,
             "total_100": view.total_100,
-            "safety": view.safety,
+            "maker": view.maker,
             "replaced": replaced,
             "remaining": [
                 {"kind": h.kind, "label": h.label, "section": h.section,
@@ -106,7 +106,7 @@ def _print_summary(result: dict) -> None:
     t = collections.Counter(result["totals"])
     print(f"articles (ASIN ごとに最新): {t['articles']}  点なし (ブランド無し): {t['no_score']}"
           f"  計算失敗: {t['score_error']}  読めない: {t['unreadable']}")
-    print(f"安全性 <= {score_claims.SAFETY_CLAIM_MAX_AXIS}: {t['low_safety']} 件"
+    print(f"作り手の確かさ <= {score_claims.SAFETY_CLAIM_MAX_AXIS}: {t['low_maker']} 件"
           f" / 総合 <= {score_claims.LOW_TOTAL_MAX}: {t['low_total']} 件")
     print("食い違いのある記事 (置き換え前 -> build 時の置き換え後):")
     for k, name in (("safety_claim", "(a) 安全性の言い切り"),
@@ -136,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
             if not r["remaining"]:
                 continue
             for h in r["remaining"]:
-                print(f"{r['slug']}\t総合{r['total_100']}\t安全性{r['safety']}\t"
+                print(f"{r['slug']}\t総合{r['total_100']}\t作り手{r['maker']}\t"
                       f"{h['kind']}\t{h['section']}\t{h['phrase']}\t{h['sentence']}")
     if args.json_out:
         out = {

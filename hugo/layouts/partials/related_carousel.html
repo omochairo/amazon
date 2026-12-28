@@ -69,6 +69,8 @@
       {{- end -}}
     {{- end -}}
   {{- end -}}
+  {{- /* navi-brain#291: 紙の絵本のページには紙の絵本だけを並べる */ -}}
+  {{- if and $.Params.picture_book (not .Params.picture_book) -}}{{- $ok = false -}}{{- end -}}
   {{- if $ok -}}
   {{- $s := 0 -}}
   {{- if and $selfBrand .Params.brand (eq .Params.brand $selfBrand) -}}{{- $s = add $s 100 -}}{{- end -}}
@@ -177,13 +179,13 @@
 {{- if and $selfBrand $brandTerms (not $brandIsNoindex) (ge (len $brandSiblings) $hubMinSiblings) }}
 {{- $brandTerm := index $brandTerms 0 -}}
 <aside class="hub-banner" aria-label="{{ $selfBrand }} ブランドハブ">
-  <a class="hub-banner-link" href="{{ $brandTerm.RelPermalink }}">
+  <a class="hub-banner-link" data-nav-slot="product:banner" href="{{ $brandTerm.RelPermalink }}">
     <span class="hub-banner-icon" aria-hidden="true">📘</span>
     <span class="hub-banner-text">
-      <span class="hub-banner-title">「{{ $selfBrand }}」のおもちゃ完全ガイド</span>
+      <span class="hub-banner-title">{{ if .Params.picture_book }}「{{ $selfBrand }}」の本とおもちゃの一覧{{ else if .Params.no_score }}「{{ $selfBrand }}」の商品一覧{{ else }}「{{ $selfBrand }}」のおもちゃ完全ガイド{{ end }}</span>
       <span class="hub-banner-meta">
         全 {{ add (len $brandSiblings) 1 }} 件のレビュー
-        {{- if gt $brandMaxScore 0 }} ／ 最高スコア {{ $brandMaxScore }}点{{ end }}
+        {{- if and (gt $brandMaxScore 0) (not .Params.picture_book) (not .Params.no_score) }} ／ 最高スコア {{ $brandMaxScore }}点{{ end }}
       </span>
     </span>
     <span class="hub-banner-cta" aria-hidden="true">一覧を見る →</span>
@@ -213,7 +215,7 @@
   {{- end -}}
   {{- if eq $htitle "" -}}{{- $htitle = "知育スコアで選ぶおすすめランキング" -}}{{- end }}
 <aside class="hub-banner" aria-label="{{ $htitle }}">
-  <a class="hub-banner-link" href="{{ $url | relURL }}">
+  <a class="hub-banner-link" data-nav-slot="product:banner" href="{{ $url | relURL }}">
     <span class="hub-banner-icon" aria-hidden="true">🏆</span>
     <span class="hub-banner-text">
       <span class="hub-banner-title">{{ $htitle }}</span>
@@ -245,7 +247,7 @@
         {{- $gMeta = "ボードゲーム・かるた・カードゲームを人数・時間・最安値で比べる" -}}
       {{- end }}
 <aside class="hub-banner" aria-label="{{ $gTitle }}">
-  <a class="hub-banner-link" href="{{ $gHref | relURL }}">
+  <a class="hub-banner-link" data-nav-slot="product:banner" href="{{ $gHref | relURL }}">
     <span class="hub-banner-icon" aria-hidden="true">🎲</span>
     <span class="hub-banner-text">
       <span class="hub-banner-title">{{ $gTitle }}</span>
@@ -267,7 +269,7 @@
       {{- $iHref := "/indoor-play/" -}}
       {{- range .indoor_page.kinds }}{{ if eq .key $ik }}{{ $iHref = printf "/indoor-play/#indoor-%s" $ik }}{{ end }}{{ end }}
 <aside class="hub-banner" aria-label="室内遊具を比べる">
-  <a class="hub-banner-link" href="{{ $iHref | relURL }}">
+  <a class="hub-banner-link" data-nav-slot="product:banner" href="{{ $iHref | relURL }}">
     <span class="hub-banner-icon" aria-hidden="true">🛝</span>
     <span class="hub-banner-text">
       <span class="hub-banner-title">室内遊具 {{ len .items }}件の比較</span>
@@ -289,7 +291,7 @@
       {{- $mHref := "/magnet-blocks/" -}}
       {{- range .magnet_page.kinds }}{{ if eq .key $mk }}{{ $mHref = printf "/magnet-blocks/#magnet-%s" $mk }}{{ end }}{{ end }}
 <aside class="hub-banner" aria-label="マグネットブロックを比べる">
-  <a class="hub-banner-link" href="{{ $mHref | relURL }}">
+  <a class="hub-banner-link" data-nav-slot="product:banner" href="{{ $mHref | relURL }}">
     <span class="hub-banner-icon" aria-hidden="true">🧲</span>
     <span class="hub-banner-text">
       <span class="hub-banner-title">マグネットブロック {{ len .items }}件の比較</span>
@@ -329,7 +331,7 @@
   {{- end -}}
   {{- if eq $atitle "" -}}{{- $atitle = "年齢別の知育玩具ランキング" -}}{{- end }}
 <aside class="hub-banner" aria-label="{{ $atitle }}">
-  <a class="hub-banner-link" href="{{ . | relURL }}">
+  <a class="hub-banner-link" data-nav-slot="product:banner" href="{{ . | relURL }}">
     <span class="hub-banner-icon" aria-hidden="true">🎂</span>
     <span class="hub-banner-text">
       <span class="hub-banner-title">{{ $atitle }}</span>
@@ -360,7 +362,7 @@
     </div>
   </header>
   {{- if ne $ageText "" }}
-  <p class="related-carousel-lead">👶 <strong>この商品と同じ {{ $ageText }}〜向けのおもちゃはこちら。</strong>対象年齢が近い商品を中心に、ブランド・価格帯・遊びのタイプが似た比較レビューを自動でピックアップしました。</p>
+  <p class="related-carousel-lead">同じ {{ $ageText }}〜向けで、種類や値段が近い{{ if $.Params.picture_book }}絵本{{ else }}おもちゃ{{ end }}です。</p>
   {{- else }}
   <p class="related-carousel-lead">🔍 この商品とブランド・価格帯・遊びのタイプが近い比較レビューを自動でピックアップしました。</p>
   {{- end }}
@@ -368,7 +370,7 @@
     <div class="carousel-track">
       {{- range $top }}
         {{- $p := .page -}}
-        <a class="carousel-card" href="{{ $p.Permalink }}" aria-label="{{ $p.Params.product_name | default $p.Title }} の比較レビューを読む">
+        <a class="carousel-card" data-nav-slot="product:related" href="{{ $p.Permalink }}" aria-label="{{ $p.Params.product_name | default $p.Title }} の比較レビューを読む">
           <div class="carousel-card-image">
             {{- if $p.Params.product_image }}
               <img src="{{ $p.Params.product_image }}" alt="{{ $p.Params.product_name | default $p.Title }}" loading="lazy" referrerpolicy="no-referrer" width="200" height="200">
@@ -379,6 +381,8 @@
             {{- end }}
             {{- if $p.Params.ivs_score_100 }}
               <span class="carousel-card-score">🏆 {{ $p.Params.ivs_score_100 }}点</span>
+            {{- else if $p.Params.book_fun }}
+              <span class="carousel-card-score">{{ $p.Params.book_fun }}</span>
             {{- end }}
             {{- /* #3332 割引バッジ: score は右上固定・carousel-card には compare-toggle /
                    fav-toggle が inject されない (compare.js / favorites.js の対象セレクタ外)

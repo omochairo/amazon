@@ -6,7 +6,7 @@
   - 候補は意味の近傍 (semantic_related.json。向きを問わない) のうち、日次の観測で今 Amazon で
     買える (価格あり・在庫あり/残りわずか・新しい) 記事。年齢・種類の条件は関連のおすすめと同じ
   - 近い順に最大 4 件。🆚・🔁 に出したものは除き、1 件も無ければ節ごと出さない
-  - テンプレートは価格の節の後に、空行を置いた見出しで出し、カードに data-nav-slot="oos-alt"
+  - ページに出すのは「ほかの候補も見てみる」のカード (_build_next_cards が先に使う。test_next_cards.py)
 """
 from __future__ import annotations
 
@@ -194,33 +194,6 @@ class RecommendTest(unittest.TestCase):
         data = _oos_data()
         bp._recommend_in_stock_alternatives(data, idx, "", {"B00OK000001": 1}, {})  # 近傍のデータが無い
         self.assertEqual(data["oos_alternatives"], [])
-
-
-class TemplateTest(unittest.TestCase):
-    def test_rendered_after_price_section_with_nav_slot(self):
-        from test_build_post_buy_offer import AMZ, _data, _prices, _render
-        d = _data(_prices(AMZ, None, None))
-        d["oos_alternatives"] = [
-            {"asin": "B00CAND0001", "name": "近い商品1", "image": "", "internal_url": "/products/b00cand0001/",
-             "internal_ivs_score_100": 80, "price": 4980},
-            {"asin": "B00CAND0002", "name": "近い商品2", "image": "", "internal_url": "/products/b00cand0002/",
-             "internal_ivs_score_100": None, "price": 3000},
-        ]
-        md = _render(d)
-        self.assertIn("Amazon で品切れのあいだに選べる近い商品", md)
-        self.assertEqual(md.count('data-nav-slot="oos-alt"'), 2)
-        self.assertIn("／￥4,980", md)
-        self.assertIn('<span class="same-price-card-price">￥3,000', md)  # 点数が無いカードは価格だけ
-        self.assertNotIn("None", md.split("品切れのあいだに")[1].split("</section>")[0])
-        self.assertLess(md.index('id="price-compare"'), md.index("品切れのあいだに"))
-        # 直前の HTML ブロックに飲まれないよう、見出しの前は空行
-        self.assertRegex(md, r"\n\n### 🛒 Amazon で品切れのあいだに")
-
-    def test_not_rendered_without_cards(self):
-        from test_build_post_buy_offer import AMZ, _data, _prices, _render
-        md = _render(_data(_prices(AMZ, None, None)))
-        self.assertNotIn("品切れのあいだに", md)
-        self.assertNotIn("oos-alt", md)
 
 
 class MalformedInputTest(unittest.TestCase):

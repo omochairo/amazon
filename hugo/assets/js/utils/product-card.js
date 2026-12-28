@@ -40,6 +40,53 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
+  // 知育スコアの 4 軸。partials/score_minichart.html と同じ形 (名前が上の段、バーが下の段)。
+  // 名前・キーの正本は scripts/score_calculator.py の AXES (test_score_calculator.py が確かめる)
+  function axisBars(ax) {
+    ax = ax || {};
+    var rows = [
+      ["maker", "🛡️", "作り手の確かさ", ax.maker],
+      ["learn", "📚", "学べる", ax.learn],
+      ["variety", "🎨", "遊びの幅", ax.variety],
+      ["longevity", "🕰️", "長く遊べる", ax.longevity]
+    ];
+    if (!rows.every(function (r) { return Number(r[3]) > 0; })) return "";   // 点を付けない品 (navi-brain#291)
+    return rows.map(function (r) {
+      var v = Number(r[3]);
+      return '<div class="score-minichart-row" data-axis="' + r[0] + '">' +
+        '<span class="score-minichart-label">' + r[1] + " " + r[2] + '</span>' +
+        '<span class="score-minichart-value">' + v + '</span>' +
+        '<span class="score-minichart-bar" role="meter" aria-label="' + r[2] + '" aria-valuemin="0" aria-valuemax="5" aria-valuenow="' + v + '">' +
+        '<i style="width:' + v * 20 + '%"></i></span></div>';
+    }).join("");
+  }
+
+  // 最初から出ているカードの「4 軸と値段の図」を ASIN ごとに覚えておく。並べ替え・絞り込みは
+  // カードを全部描き直すので、同じ商品ならここから戻す。描き直しは一覧を空にしてから始まるので、
+  // 読み込んだときに覚える (defer なのでカードはもう在る)
+  var saved = {};
+  if (global.document && global.document.querySelectorAll) {
+    global.document.querySelectorAll(".product-card[data-asin] .card-metrics").forEach(function (m) {
+      saved[m.closest(".product-card").getAttribute("data-asin")] = m;
+    });
+  }
+
+  // 初めて出てくる商品の値段の図は、小分けのファイルから取る (partials/card_charts.html が書く)。
+  // 取れなくても、図が無いだけでカードは使える。待つ間は同じ高さの場所を取っておき、下のカードを動かさない
+  var files = {};
+  function addChart(box, asin) {
+    if (!asin || !box || typeof fetch !== "function") return;
+    var name = asin.slice(-1).toLowerCase();
+    files[name] = files[name] || fetch("/card-charts/" + name + ".json", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .catch(function () { delete files[name]; return {}; });   // 次に描くときに取り直す
+    box.insertAdjacentHTML("beforeend", '<span class="cm-hold"></span>');
+    files[name].then(function (charts) {
+      box.querySelector(".cm-hold").remove();
+      if (charts[asin]) box.insertAdjacentHTML("beforeend", charts[asin]);
+    });
+  }
+
   // item -> <a class="product-card"> 要素を返す。
   // 入力 item は /index.json のエントリ形 (permalink, image, title, product_name,
   // brand, age_min_months, ivs_score, ivs_score_100, price_*, tags[], date, unix_time)。
@@ -83,6 +130,19 @@
             priceSuffix +
           '</span>' +
         '</div>';
+    } else if (item.book_fun) {
+      // 紙の絵本は点を付けず、楽しみ方を出す (navi-brain#291)
+      scoreHtml =
+        '<div class="product-card-badges">' +
+          '<span class="product-card-score score-book" title="この絵本の楽しみ方">' +
+            escapeText(item.book_fun) +
+            priceSuffix +
+          '</span>' +
+        '</div>';
+    } else if (item.no_score && priceSuffix) {
+      // おもちゃではない品は最安値だけ (navi-brain#291)
+      scoreHtml = '<div class="product-card-badges"><span class="product-card-score score-book">' +
+        priceSuffix + '</span></div>';
     }
 
     var ageHtml = ageStr
@@ -105,6 +165,12 @@
       ? '<p class="card-reason">&#128161; ' + escapeText(item.card_reason) + '</p>'
       : "";
 
+    var asin = ((item.permalink || "").match(/\/products\/([a-z0-9]+)\//i) || ["", ""])[1].toUpperCase();
+    var bars = axisBars(item.ivs_axes);
+    var before = asin && saved[asin] ? saved[asin].innerHTML : "";
+    var metricsHtml = '<div class="card-metrics">' +
+      (before || (bars && '<div class="score-minichart" role="group" aria-label="知育スコア内訳">' + bars + '</div>')) + '</div>';
+
     var a = document.createElement("a");
     a.className = "product-card";
     a.href = item.permalink || "#";
@@ -121,15 +187,18 @@
         brandHtml +
         '<h3 class="product-card-title">' + escapeText(displayName) + '</h3>' +
         reasonHtml +
+        metricsHtml +
         '<div class="product-card-meta">' +
           '<time datetime="' + escapeAttr(dateStr) + '">' + escapeText(dateStr) + '</time>' +
           tagsHtml +
         '</div>' +
       '</div>';
+    if (!before) addChart(a.querySelector(".card-metrics"), asin);
     return a;
   }
 
   var ns = global.OmochaUtils || (global.OmochaUtils = {});
+  ns.axisBars = axisBars;
   ns.renderProductCard = renderProductCard;
   ns.scoreTierClass = scoreTierClass;
 })(typeof window !== "undefined" ? window : this);

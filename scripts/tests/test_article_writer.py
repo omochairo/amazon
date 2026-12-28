@@ -272,3 +272,17 @@ def test_agy_instruction_replaces_tail_only(tmp_path, monkeypatch):
     rewrite = seen["argv"][2]
     assert rewrite.startswith(custom) and "previous.txt" in rewrite and "feedback.txt" in rewrite
     assert "article JSON" not in rewrite
+
+
+def test_images_are_named_in_the_instruction(tmp_path, monkeypatch):
+    brain, ws = setup(tmp_path, monkeypatch)
+    seen = []
+
+    def runner(argv, **kw):
+        seen.append(argv[argv.index("--print") + 1])
+        return Proc(stdout=agy_json(json.dumps(ARTICLE)))
+
+    aw.write("p", workdir=str(ws), runner=runner, brain_dir=brain)
+    aw.write("p", workdir=str(ws), runner=runner, brain_dir=brain, images=["C:/ws/photo1.jpg", "C:/ws/photo2.jpg"])
+    assert "product photos" not in seen[0]
+    assert "C:/ws/photo1.jpg, C:/ws/photo2.jpg" in seen[1]

@@ -1,0 +1,32 @@
+{#- navi-brain#293 案3: 冒頭の箱に出す図。中身は scripts/decide_panel.py が決まった式で作る (AI の文は無い)。
+    出力は Markdown の中の HTML ブロックなので、途中に空行を入れない。 -#}
+
+{#- 買い時の目盛り。いまの Amazon の値段が、この 90 日の「ふだんの価格」のどちら側か -#}
+{%- macro gauge(g, shops, cheapest) -%}
+<div class="dp-gauge dp-gauge--{{ g.zone }}" data-wiki-skip><div class="dp-gauge-head"><b class="dp-pill">{{ g.word }}</b><span class="dp-gauge-text">Amazon <strong>{{ "{:,}".format(g.price) }} 円</strong> <small>{% if g.stock %}{{ g.stock }}・{% endif %}<span class="dp-nb">{{ g.checked_on }} 時点</span></small><br>{% if g.zone == 'usual' %}ふだんとほぼ同じ{% else %}ふだんより {{ "{:,}".format(g.diff) }} 円{{ '安い' if g.zone == 'low' else '高い' }}{% endif %}{% if cheapest %}・<strong>最安は{{ cheapest.label }} {{ "{:,}".format(cheapest.price) }} 円</strong>{% elif shops %}・{{ shops|join('・') }} にもあり{% endif %}</span></div><div class="dp-scale" aria-hidden="true"><i></i><i></i><i></i><em style="left:{{ g.pos }}%">{{ g.face }}</em></div><div class="dp-scale-marks"><span>安い</span><span>ふだん（90 日） {{ "{:,}".format(g.usual) }} 円</span><span>高い</span></div></div>
+{%- endmacro -%}
+
+{%- macro dots(value) -%}
+<span class="dp-dots" role="img" aria-label="5 段階の {{ value }}">{% for k in range(5) %}<i{% if k < value %} class="on"{% endif %}></i>{% endfor %}</span>
+{%- endmacro -%}
+
+{#- 分析結果: 小さいレーダー (点線 = 同じ種類のふつう) と 5 つの丸。.w は画面に入ったとき 1 周する走査線 (custom.css) -#}
+{%- macro axes(a) -%}
+<div class="dp-panel dp-axes" data-wiki-skip><p class="dp-title">分析結果{% if a.usual %}<small>点線＝同じ種類のふつう</small>{% endif %}</p><div class="dp-two"><svg class="dp-radar" viewBox="0 0 {{ a.size }} {{ a.size }}" width="{{ a.size }}" height="{{ a.size }}" role="img" aria-label="{% for r in a.rows %}{{ r.label }} {{ r.value }}/5{% if not loop.last %}、{% endif %}{% endfor %}">{% for g in a.grid %}<polygon class="g" points="{{ g }}"/>{% endfor %}<line class="g" x1="{{ a.lo }}" y1="{{ a.center }}" x2="{{ a.hi }}" y2="{{ a.center }}"/><line class="g" x1="{{ a.center }}" y1="{{ a.lo }}" x2="{{ a.center }}" y2="{{ a.hi }}"/><path class="w" d="{{ a.sweep }}"/><polygon class="s" points="{{ a.shape }}"/>{% if a.usual %}<polygon class="n" points="{{ a.usual }}"/>{% endif %}{% for d in a.dots %}<circle class="{{ 'd' if d.known else 'd z' }}" cx="{{ d.x }}" cy="{{ d.y }}" r="2.8"/>{% endfor %}{% for m in a.marks %}<text x="{{ m.x }}" y="{{ m.y }}" text-anchor="middle" font-size="13">{{ m.icon }}</text>{% endfor %}</svg><div class="dp-rows">{% for r in a.rows %}<div class="dp-row"><span class="dp-label">{{ r.icon }} {{ r.label }}</span>{% if r.note %}{{ dots(r.value) }}<span class="dp-why">{{ r.note | e | replace("手と体", "手と&#8288;体" | safe) }}</span>{% else %}<span class="dp-none">記載なし</span>{% endif %}</div>{% endfor %}</div></div>{% if a.low_reason %}<p class="dp-note">💡 点が低い理由：{{ a.low_reason | e }}</p>{% endif %}</div>
+{%- endmacro -%}
+
+{#- lead: つなげて遊ぶ・電子・手ざわりの 3 つの組だけ、目安の上に出す問いと答え。別に要る物は足し算の形で見せる -#}
+{%- macro fit(tiles, lead=None) -%}
+<div class="dp-panel dp-fit" data-wiki-skip><p class="dp-title">わが家に合う？</p>{% if lead %}<div class="dp-lead dp-lead--{{ lead.tone }} dp-lead--{{ lead.group }}{% if lead.slow %} dp-lead--slow{% endif %}"><p class="dp-ask">{{ lead.ask }}</p>{% if lead.answer %}<p class="dp-answer">{{ '✅' if lead.tone == 'ok' else '🛒' }} {{ lead.answer }}</p>{% endif %}{% if lead.chips %}<p class="dp-chips">{% for icon, word in lead.chips %}<span class="dp-chip">{% if lead.tone == 'need' and not loop.first %}<i>＋</i>{% endif %}<b><span aria-hidden="true">{{ icon }}</span> {{ word | e }}</b></span>{% endfor %}</p>{% endif %}{% if lead.sub %}<p class="dp-lead-sub">{{ lead.sub | e }}</p>{% endif %}</div>{% endif %}{% if tiles %}<div class="dp-tiles">{% for t in tiles %}<div class="dp-tile{% if t.name != '大きさ' and (t.value|length + t.sub|length > 22 or t.value|length > 14) %} dp-tile--wide{% endif %}"><span class="dp-tile-icon" aria-hidden="true">{{ t.icon }}</span><span><small>{{ t.name }}</small><b>{{ t.value | e }}</b>{% if t.sub %}<small>{{ t.sub | e }}</small>{% endif %}</span></div>{% endfor %}</div>{% endif %}</div>
+{%- endmacro -%}
+
+{#- 紙の絵本: 点を付けない代わりの 4 つの帯 (どちら寄りか)。目印は中身で変わる絵。1 回の長さは、ページが多いほど長いいもむし -#}
+{%- macro book(bands) -%}
+<div class="dp-panel dp-book" data-wiki-skip><p class="dp-title">この絵本はどんな本？</p>{% for b in bands %}<div class="dp-band dp-band--{{ b.key }}"><span class="dp-label">{{ b.icon }} {{ b.label }}</span><b>{{ b.text | e }}</b><div class="dp-track" aria-hidden="true">{% if b.width is defined %}<i style="left:{{ b.left }}%;width:{{ b.width }}%"></i><em style="left:{{ b.left }}%">{{ b.faces[0] }}</em><em style="left:{{ b.left + b.width }}%">{{ b.faces[1] }}</em>{% else %}{% if b.worm %}<i style="width:{{ b.pos }}%"></i>{% endif %}<em style="left:{{ b.pos }}%">{{ b.mark }}</em>{% endif %}</div><div class="dp-marks" aria-hidden="true">{% for m in b.marks %}<span>{{ m }}</span>{% endfor %}</div></div>{% endfor %}</div>
+{%- endmacro -%}
+
+{#- 点の内訳: 良い所を足して総合点になる帯。残りは薄い 1 本だけにして、低い理由は上限の 1 文で言う。
+    base + plus の合計 = 総合点 (score_calculator.explain が保証し、テストで固定) -#}
+{%- macro breakdown(x, total) -%}
+<div class="dp-sum" data-wiki-skip><div class="dp-sum-bar" role="img" aria-label="{{ total }} 点の内訳。基本点 {{ x.base }} 点{% for icon, word, n in x.plus %}、{{ word | e }} {{ n }} 点{% endfor %}"><i class="b" style="flex-grow:{{ x.base }}">{{ x.base }}</i>{% for icon, word, n in x.plus %}<i class="p" style="flex-grow:{{ n }}">{{ icon }}</i>{% endfor %}{% if total < 100 %}<i class="r" style="flex-grow:{{ 100 - total }}"></i>{% endif %}</div><ul class="dp-sum-list"><li><b>{{ x.base }} 点</b>{{ x.base_word }}</li>{% for icon, word, n in x.plus %}<li class="p"><b>＋{{ n }}</b>{{ icon }} {{ word | e }}</li>{% endfor %}</ul>{% if x.cap %}<p class="dp-note">💡 {{ x.cap | e }}（上限 {{ x.top }} 点）</p>{% elif x.more %}<p class="dp-note">あと {{ x.rest }} 点：{{ x.more[:3]|join('・') }}{% if x.more|length > 3 %}など{% endif %}</p>{% endif %}</div>
+{%- endmacro -%}

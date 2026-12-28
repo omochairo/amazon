@@ -178,23 +178,27 @@ build-site:
     - hugo version
     - pip install -r requirements.txt
   script:
-    # GSC 由来の入力 2 つは public の GitHub に置かず、private の置き場にある。GitHub の
+    # GSC 由来の入力 3 つは public の GitHub に置かず、private の置き場にある。GitHub の
     # 40-mirror-to-gitlab.yml がこのプロジェクトの analytics-data ブランチへ写している。
-    # 取れなくてもビルドは続ける (build_post は CTA の並びを既定に、build_age_concerns は空にするだけ)。
+    # 取れなくてもビルドは続ける (build_post は CTA の並びを既定に、build_age_concerns は空に、
+    # hub_order は同じ点の商品を「声がある → 安い」の順にするだけ)。ただし gsc_by_page が無いと
+    # まとめページの商品が一度に入れ替わるので、3 回まで試す (navi-brain#298)。
     - |
-      if git fetch --quiet --depth 1 origin analytics-data; then
-        for f in data/analytics/query_intent.json data/analytics/demand_gaps.json; do
+      got=""
+      for i in 1 2 3; do
+        if git fetch --quiet --depth 1 origin analytics-data; then got=1; break; fi
+        sleep 10
+      done
+      if [ -n "$got" ]; then
+        for f in data/analytics/query_intent.json data/analytics/demand_gaps.json data/analytics/history/gsc_by_page.jsonl; do
           git checkout FETCH_HEAD -- "$f" || echo "WARN $f が analytics-data に無い。無いままビルドする"
         done
       else
-        echo "WARN analytics-data を取れなかった。query_intent / demand_gaps 無しでビルドする"
+        echo "WARN analytics-data を取れなかった。query_intent / demand_gaps / gsc_by_page 無しでビルドする"
       fi
     - python scripts/build_post.py
     - python scripts/build_brand_hub_stats.py
     - python scripts/build_price_dashboard.py
-    # #5225: 全ページのカードに出す「Amazon価格の推移」チャート (ASIN キーの辞書)。
-    # 落ちても partial 側が fail-soft でチャートを出さないだけなのでページは焼ける。
-    - python scripts/build_price_sparks.py
     - python scripts/build_discounts.py
     - python scripts/build_age_concerns.py
     # #4007: /deals/ /cospa/ とテーマ/年齢 hub もビルド時派生にする。従来は

@@ -108,6 +108,15 @@ def test_fetch_page_statuses(server):
     assert sp.fetch_page(server + "/err", timeout=5).status == "unknown"
 
 
+def test_redirect_to_a_shop_is_marked_as_shop():
+    """短縮 URL の先が通販なら、非販売の出典にしない (2026-12-27 yahoo.jp → Yahoo!ショッピング)。"""
+    f = sp._redirected_to_shop
+    assert f("https://yahoo.jp/UY2gRY", "https://shopping.yahoo.co.jp/search/x/0/")
+    assert f("https://amzn.to/abc", "https://www.amazon.co.jp/dp/B000000000/")
+    assert not f("http://example-blog.jp/a", "https://www.example-blog.jp/a/")  # https・www への転送
+    assert not f("https://bit.ly/a", "https://toy.bandai.co.jp/item/1")  # 転送先が通販でない
+
+
 # ---- navi-brain#170 E1: 通販・卸の商品ページらしさ
 
 def test_looks_like_shop_cart_button_with_price():

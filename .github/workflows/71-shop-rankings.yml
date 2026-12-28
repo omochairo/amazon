@@ -1,0 +1,55 @@
+name: Shop Rankings
+# 楽天・Yahoo!ショッピングの売れ筋をカテゴリごとに 1 日 1 回集め、private の置き場 (navi-brain の
+# analytics-data ブランチ) に置く。集めるカテゴリも結果も public には置かない (scripts/fetch_shop_rankings.py)。
+# schedule は半日ほど遅れることがある。読む側は 7 日分をまとめて見るので、1 日の遅れは問題にしない。
+on:
+  schedule:
+    # 毎日 02:20 JST = 17:20 UTC
+    - cron: '20 17 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shop-rankings
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref_name || 'main' }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install requests
+        run: pip install --quiet requests
+
+      - name: Pull private analytics data
+        env:
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
+        run: python3 scripts/private_analytics.py pull
+
+      - name: Collect
+        id: collect
+        env:
+          RAKUTEN_APP_ID: ${{ secrets.RAKUTEN_APP_ID }}
+          RAKUTEN_ACCESS_KEY: ${{ secrets.RAKUTEN_ACCESS_KEY }}
+          YAHOO_CLIENT_ID: ${{ secrets.YAHOO_CLIENT_ID }}
+        run: python3 scripts/fetch_shop_rankings.py
+
+      # 片方の店が失敗した日も、取れた分は置く (上の step が赤いまま run も赤くなる)
+      - name: Push to the private store
+        if: ${{ !cancelled() && steps.collect.conclusion != 'skipped' }}
+        env:
+          PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
+        run: |
+          python3 scripts/private_analytics.py push -m "data(shop): daily rankings (run ${{ github.run_id }})"

@@ -105,7 +105,6 @@ jobs:
           python scripts/build_post.py
           python scripts/build_brand_hub_stats.py
           python scripts/build_price_dashboard.py
-          python scripts/build_price_sparks.py
           python scripts/build_discounts.py
           python scripts/build_age_concerns.py
           python scripts/build_feature_lists.py --top-n 40

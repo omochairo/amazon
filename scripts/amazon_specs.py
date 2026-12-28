@@ -8,6 +8,7 @@
 拾うのは種類ごとに意味のある項目だけ (種類の判定は toy_type.py):
 - ピース数: ブロック・積み木 / パズル
 - 遊べる人数・遊ぶ時間: ボードゲーム・カードゲーム (正規表現は family_games_page.py と同じ)
+- 本体の大きさ・重さ: 全種類。「本体サイズ」のように本体と分かるラベルの値だけ (箱・梱包の値は拾わない)
 
 迷うものは拾わない: ピース数の候補が 2 つ以上ある (「16ピース／20ピース」の
 ような複数の型の一覧) ときは None。
@@ -122,13 +123,120 @@ def types_of(item: dict[str, Any] | None, data: dict[str, Any]) -> list[str]:
     return found
 
 
+# --- 本体の大きさ・重さ (2026-12-27) ---------------------------------------
+# 「本体サイズ」のように本体と分かるラベルのすぐ後ろの値だけを拾う。ラベルが「サイズ」だけのものは、
+# 箱・カード・1 ピースの大きさのことがあるので拾わない。
+# ラベルの前に語が付くもの (「学習時計本体サイズ」「カードの商品サイズ」) も、どの部品か決められないので拾わない。
+_LABEL_HEAD = r"(?:^|[\s【\[(■●◆◇・※:、。/▼★☆✅>])"
+_BODY = r"(?:商品本体|製品本体|本体|商品|製品)(?:の)?"
+_LABEL_TAIL = r"\s*(?:\((?:約|cm|mm|kg|g|幅|奥行き?|高さ|[WDHL×xX*\s/・])+\))?\s*[】\]]?\s*[:/]?\s*"
+_N = r"\d{1,4}(?:\.\d+)?(?!\d)"
+_U = r"(?:cm|mm|センチ|ミリ)"
+_AX = r"(?:幅|横幅|横|奥行き?|高さ|縦|長さ|全長|全高|全幅|厚さ|厚み|直径|[WDHLT])"
+_ONE = rf"(?:約\s*)?(?:{_AX}\s*[:]?\s*)?(?:約\s*)?{_N}\s*(?:{_U})?\s*(?:\({_AX}\)|{_AX}(?![A-Za-z]))?"
+_VALUES = rf"(?P<v>{_ONE}(?:\s*[×xX*]\s*{_ONE}){{1,2}})"
+# (表に出すラベル, 正規表現)。上から順に見て、最初に値が 1 通りに決まったものを使う
+_SIZE_RES = (
+    ("本体サイズ", re.compile(
+        rf"{_LABEL_HEAD}{_BODY}(?:サイズ|寸法|外寸|外形寸法){_LABEL_TAIL}{_VALUES}", re.I)),
+    # パズルの「完成サイズ26×37.5cm」
+    ("完成サイズ", re.compile(
+        rf"{_LABEL_HEAD}(?:完成(?:品|時)?|出来上がり|仕上がり)(?:の)?サイズ{_LABEL_TAIL}{_VALUES}", re.I)),
+    # レゴの決まった書き方「サイズ – (約)高さ16cm x 長さ26cm x 幅8cm」。項目の頭にあるものだけ
+    # (「サイズ – 車:(約)高さ…」のように部品の名前が挟まるものは当たらない)
+    ("サイズ", re.compile(rf"^\s*サイズ\s*[–—-]\s*{_LABEL_TAIL}(?=高さ){_VALUES}", re.I)),
+)
+_WEIGHT_RE = re.compile(
+    rf"{_LABEL_HEAD}{_BODY}(?:重量|重さ){_LABEL_TAIL}"
+    rf"(?P<v>(?:約\s*)?{_N}\s*(?:kg|g|グラム|キロ))(?![A-Za-z])", re.I)
+# 値のすぐ後ろがこれなら、箱の値・複数の型・幅のある値の一部なので、その商品の値は決めない
+_VALUE_BAD_AFTER_RE = re.compile(
+    rf"\s*(?:[~〜×x*個枚本台]|[-–—/、,・]\s*(?:約|\d|{_AX}|大|中|小|[SML]サイズ|箱|パッケージ|各)"
+    r"|\(?\s*(?:パッケージ|外箱|化粧箱|個箱|箱|ケース|梱包|包装|収納時|折りたたみ|各|\d+\s*(?:個|枚|ピース|台)|[SML]サイズ))", re.I)
+# ラベルのすぐ前がこれなら、箱・付属品・複数の型のうちの 1 つの値
+_LABEL_BAD_BEFORE_RE = re.compile(r"(?:箱|パッケージ|梱包|包装|ケース|付属品?|パーツ|部品|タイプ|[SML]サイズ)[^。\n]{0,8}$")
+# 記事のどこかに大きさ・重さが既に書いてあるか
+_SIZE_WRITTEN_RE = re.compile(
+    rf"{_N}\s*{_U}?\s*(?:\({_AX}\))?\s*[×xX*]\s*(?:約\s*)?(?:{_AX}\s*)?{_N}\s*{_U}"
+    rf"|(?:サイズ|寸法|大きさ|外寸|全長|全高|全幅|直径|幅|高さ|奥行き?|長さ)[^\n。]{{0,12}}?{_N}\s*{_U}", re.I)
+_WEIGHT_WRITTEN_RE = re.compile(rf"(?:重さ|重量|本体)[^\n。]{{0,12}}?{_N}\s*(?:kg|g|グラム|キロ)(?![A-Za-z])", re.I)
+
+
+def _single_value(pattern: re.Pattern[str], item: dict[str, Any] | None) -> str | None:
+    """ラベル付きの値がちょうど 1 通りのときだけ返す。無ければ None、2 通り以上・迷う書き方は空文字。"""
+    found: dict[str, str] = {}
+    for s in _texts(item):
+        for m in pattern.finditer(s):
+            if _VALUE_BAD_AFTER_RE.match(s, m.end()) or _LABEL_BAD_BEFORE_RE.search(s[:m.start()]):
+                return ""
+            v = re.sub(r"\s+", "", m.group("v"))
+            if "約" in s[m.start():m.start("v")] and "約" not in v:
+                # 「(約)高さ16cm」「本体サイズ(約):」
+                v = "約" + v if v[0].isdigit() else v + "(約)"
+            found.setdefault(re.sub(r"約|\(約\)", "", v).lower(), v)
+    if not found:
+        return None
+    return next(iter(found.values())) if len(found) == 1 else ""
+
+
+def body_size(item: dict[str, Any] | None) -> tuple[str, str] | None:
+    """(ラベル, 値)。「本体サイズ」「約20×15×5cm」。単位の無い値・決めきれないものは None。"""
+    for label, pattern in _SIZE_RES:
+        v = _single_value(pattern, item)
+        if v == "":
+            return None          # 本体の値が決められない商品で、別の書き方の値に頼らない
+        if v and re.search(_U, v, re.I):
+            return label, re.sub(r"[xX*]", "×", v)
+    return None
+
+
+def body_weight(item: dict[str, Any] | None) -> str | None:
+    """「約450g」「1.2kg」。決めきれないものは None。"""
+    return _single_value(_WEIGHT_RE, item) or None
+
+
+def _article_text(data: dict[str, Any]) -> str:
+    """記事の中の文を全部つなぐ (出典の一覧は記事の文ではないので除く)。"""
+    out: list[str] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+        elif isinstance(node, str):
+            out.append(unicodedata.normalize("NFKC", node))
+
+    walk({k: v for k, v in data.items() if k != "sources"})
+    return "\n".join(out)
+
+
+def _body_lines(data: dict[str, Any], item: dict[str, Any]) -> list[str]:
+    """記事に大きさ・重さが無いときだけ、Amazon の商品情報にある本体の値を足す行。"""
+    specs = data.get("technical_specs") if isinstance(data.get("technical_specs"), dict) else {}
+    size = None if specs.get("dimensions") else body_size(item)
+    weight = None if specs.get("weight") else body_weight(item)
+    if not (size or weight):
+        return []
+    text = _article_text(data)
+    lines = []
+    if size and not _SIZE_WRITTEN_RE.search(text):
+        lines.append(f"{size[0]}: {size[1]}")
+    if weight and not _WEIGHT_WRITTEN_RE.search(text):
+        lines.append(f"本体の重さ: {weight}")
+    return lines
+
+
 def missing_spec_lines(data: dict[str, Any], item: dict[str, Any] | None) -> list[str]:
     """記事の technical_specs に無く、Amazon の商品情報から拾えた行 (「ピース数: 150ピース」)。"""
     if not isinstance(item, dict):
         return []
     types = set(types_of(item, data))
+    body = _body_lines(data, item)
     if not types & (PIECE_TYPES | GAME_TYPES):
-        return []
+        return body
     written = family_games_page._spec_strings(data)
     joined = "\n".join(written)
     lines: list[str] = []
@@ -145,7 +253,7 @@ def missing_spec_lines(data: dict[str, Any], item: dict[str, Any] | None) -> lis
             t = play_time(item)
             if t:
                 lines.append(f"遊ぶ時間: {t}")
-    return lines
+    return lines + body
 
 
 def with_amazon_specs(data: dict[str, Any], item: dict[str, Any] | None) -> dict[str, Any]:

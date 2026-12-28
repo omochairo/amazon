@@ -41,16 +41,16 @@ def test_alternatives_low_score_and_excludes_self_and_shown_articles():
     data["same_price_band"] = {"cards": [{"asin": "BAND"}]}
     idx = {"SELF": entry("SELF"), "SHOWN": entry("SHOWN", 99), "BAND": entry("BAND", 98)}
     idx.update({f"C{i}": entry(f"C{i}", 90 - i) for i in range(1, 5)})
-    bp._recommend_alternatives(data, idx, "", 60)
+    bp._recommend_alternatives(data, idx, "", 58)
     assert len(data["alternatives"]) == 3
     assert not ({"SELF", "SHOWN", "BAND"} & {c["asin"] for c in data["alternatives"]})
-    bp._recommend_alternatives(data, idx, "", 61)
+    bp._recommend_alternatives(data, idx, "", 59)
     assert data["alternatives"] == []
 
 
 def test_alternatives_requires_three_candidates():
     data = article()
-    bp._recommend_alternatives(data, {"SELF": entry("SELF"), "A": entry("A"), "B": entry("B")}, "", 60)
+    bp._recommend_alternatives(data, {"SELF": entry("SELF"), "A": entry("A"), "B": entry("B")}, "", 58)
     assert data["alternatives"] == []
 
 
@@ -61,7 +61,7 @@ def test_next_steps_links_character_hub_without_hub_index():
         data = article()
         data["product"]["name"] = "アンパンマン おしゃべりパソコン"
         bp._recommend_next_steps(data, {"SELF": entry("SELF")}, "", feature_root=root)
-        assert {"label": "アンパンマンのおもちゃの選び方", "url": "/anpanman-toys/"} in data["next_steps"]
+        assert {"label": "アンパンマンのおもちゃの選び方", "url": "/anpanman-toys/", "key": "ip-anpanman"} in data["next_steps"]
         other = article()
         bp._recommend_next_steps(other, {"SELF": entry("SELF")}, "", feature_root=root)
         assert all("選び方" not in x["label"] for x in other["next_steps"])

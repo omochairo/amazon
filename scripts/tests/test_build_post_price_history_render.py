@@ -1,7 +1,7 @@
 """#5120 追補: price-history-block が実際に生成 markdown で1行に収まること、
-checked_daily (「毎日巡回」表記) / change_count (「値動きをN回とらえました」)
-文面、および観測点テーブル (<details>) が build_post.main() のエンドツーエンド
-経路で正しく組み立つことを確認する。
+観測点テーブル (<details>) と、値動き・在庫切れごとの出し分けが build_post.main() の
+エンドツーエンド経路で正しく組み立つことを確認する。文や座標の細かい決まりは
+test_price_chart.py。
 
 price-history-block はインライン HTML としてテンプレに埋め込まれているため、
 改行が混ざるとブロックの外側 (markdown の地の文パーサ) に解釈されてしまい
@@ -141,7 +141,7 @@ class _RenderFixtureMixin:
         self.assertEqual(len(out_files), 1, msg=f"dst listing: {list(dst.iterdir())}")
         content = out_files[0].read_text(encoding="utf-8")
 
-        start = content.find('<div class="price-history-block">')
+        start = content.find('<div class="price-history-block ')
         self.assertNotEqual(start, -1, msg="price-history-block not rendered")
 
         # ブロック全体 (対応する閉じタグ </div> まで) を1行に収める。内部に
@@ -161,84 +161,53 @@ class _RenderFixtureMixin:
 
 
 class PriceHistoryBlockRenderTest(_RenderFixtureMixin, unittest.TestCase):
-    def test_checked_daily_with_changes(self):
-        # 25日ギャップを1本含めて legend/dashed セグメントも一緒に踏む。
-        # 1680 -> 1750 (変化) -> 1900 (変化) -> 1900 (変化なし) = change_count 2。
+    def test_changes_draw_a_chart_with_keepa_on_the_back(self):
         recs = [_rec(25, 1680), _rec(20, 1750), _rec(5, 1900), _rec(0, 1900)]
         today = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
         block = self._run_and_extract_block(recs, {_ASIN: {"p": 1900, "ts": today}})
 
-        self.assertIn("毎日巡回", block)
-        self.assertIn("最終確認", block)
-        self.assertIn("値動きを2回とらえました", block)
-        self.assertIn("破線＝未観測期間", block)  # 25日ギャップを1本含めたので凡例が出る
-        self.assertIn('viewBox="0 0 300 90"', block)
-        self.assertIn("<circle", block)
-        self.assertIn("<title>", block)
-        self.assertIn("<desc>", block)
-        self.assertNotIn("回計測しました", block)  # 「計測回数」と誤読される言い方をしない
+        self.assertIn("pc--flip", block)
+        self.assertRegex(block, r'id="pc-own" value="own" checked')      # 初めは当サイトの記録
+        self.assertIn("graph.keepa.com/pricehistory.png", block)
+        self.assertIn("この 25 日でいちばん高い値段です", block)
+        self.assertIn("<polyline", block)
+        self.assertIn("当サイトが毎日確かめ", block)
 
-        # 観測点テーブル: <details> の中に古い順で全4行。
-        details_start = block.find('<details class="price-history-table">')
-        self.assertNotEqual(details_start, -1)
-        self.assertIn("記録した4件の価格を表で見る", block)
-        self.assertNotIn("計測した", block)  # 「計測回数」と誤読される言い方をしない
-        table_html = block[details_start:]
-        rows = re.findall(r"<tr><td>([\d-]+)</td><td>¥([\d,]+)</td></tr>", table_html)
-        self.assertEqual(len(rows), 4)
-        dates = [r[0] for r in rows]
-        self.assertEqual(dates, sorted(dates))  # 古い順
-        self.assertEqual(rows[0][1], "1,680")
-        self.assertEqual(rows[-1][1], "1,900")
+        # 観測点テーブル: <details> の中に古い順で全4行。グラフをなぞる表示もこの表を読む
+        self.assertIn("値段の記録を表で見る（4 件）", block)
+        rows = re.findall(r"<tr><td>([\d-]+)</td><td>¥([\d,]+)</td></tr>",
+                          block[block.index('<details class="price-history-table">'):])
+        self.assertEqual([r[1] for r in rows], ["1,680", "1,750", "1,900", "1,900"])
+        self.assertEqual([r[0] for r in rows], sorted(r[0] for r in rows))
         self.assertIn('<th scope="col">日付</th>', block)
         self.assertIn('<th scope="col">価格</th>', block)
 
-    def test_checked_daily_without_changes(self):
+    def test_no_change_is_one_sentence(self):
         recs = [_rec(20, 1500), _rec(10, 1500), _rec(0, 1500)]
         today = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
         block = self._run_and_extract_block(recs, {_ASIN: {"p": 1500, "ts": today}})
+        self.assertIn("pc--flat", block)
+        self.assertIn("この 20 日、Amazon の値段は 1,500 円のまま動いていません", block)
+        self.assertNotIn("<polyline", block)
+        self.assertNotIn("pc-switch", block)
 
-        self.assertIn("毎日巡回", block)
-        self.assertIn("最終確認", block)
-        self.assertIn("値動きはありませんでした", block)
-        self.assertNotIn("とらえました", block)
-        self.assertNotIn("回計測しました", block)
+    def test_short_record_shows_keepa_first(self):
+        block = self._run_and_extract_block([_rec(3, 1500), _rec(0, 1600)], None)
+        self.assertIn("pc--keepa", block)
+        self.assertIn("graph.keepa.com/pricehistory.png", block)
+        self.assertNotIn("pc-switch", block)
 
-    def test_weekly_fallback_has_no_change_count_wording(self):
-        # latest.json 無し -> checked_daily=False -> 従来どおり週次表現。
-        recs = [_rec(20, 1000), _rec(10, 1100), _rec(0, 1200)]
-        block = self._run_and_extract_block(recs, None)
-
-        self.assertIn("週1巡回", block)
-        self.assertIn("約週1回の巡回で記録した参考値です", block)
-        self.assertNotIn("とらえました", block)
-        self.assertNotIn("値動きは", block)
-        self.assertNotIn("最終確認", block)
-
-    def test_weekly_fallback_with_changes_still_no_change_count(self):
-        # checked_daily=False のときは change_count が >0 でも「回数」に触れない。
-        recs = [_rec(20, 1000), _rec(10, 1500), _rec(0, 1600)]
-        block = self._run_and_extract_block(recs, None)
-
-        self.assertIn("週1巡回", block)
-        self.assertNotIn("とらえました", block)
-        self.assertNotIn("値動きは", block)
+    def test_weekly_record_says_weekly(self):
+        block = self._run_and_extract_block([_rec(20, 1000), _rec(10, 1100), _rec(0, 1200)], None)
+        self.assertIn("およそ週 1 回", block)
+        self.assertNotIn("毎日", block)
 
     def test_duplicate_date_price_rows_are_deduped_in_rendered_table(self):
-        # 週次/日次2レーンが同じ日に同じ価格を別時刻で記録した状態を模す
-        # (5日前の行を2つ、同日・同価格)。SVG のドットは4つのまま、表だけ
-        # 3行に間引かれ、<summary> の件数も間引き後の行数と一致すること。
+        # 週次/日次2レーンが同じ日に同じ価格を別時刻で記録した状態を模す (5日前の行を2つ)
         recs = [_rec(20, 1000), _rec(5, 1200), _rec(5, 1200), _rec(0, 1300)]
         block = self._run_and_extract_block(recs, None)
-
-        self.assertIn("記録した3件の価格を表で見る", block)
-        self.assertEqual(block.count("<circle"), 4)  # SVG 側は間引かない
-        rows = re.findall(r"<tr><td>([\d-]+)</td><td>¥([\d,]+)</td></tr>", block)
-        self.assertEqual(len(rows), 3)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        self.assertIn("値段の記録を表で見る（3 件）", block)
+        self.assertEqual(len(re.findall(r"<tr><td>([\d-]+)</td><td>¥([\d,]+)</td></tr>", block)), 3)
 
 
 def _oos_rec(days_ago: int, message: str = "現在在庫切れです。") -> dict:
@@ -249,40 +218,30 @@ def _oos_rec(days_ago: int, message: str = "現在在庫切れです。") -> dic
 class OutOfStockRenderTest(_RenderFixtureMixin, unittest.TestCase):
     """#5130 項目2/3: 在庫切れ期間が実際の markdown で区別されて出ること。"""
 
-    def test_trailing_out_of_stock_renders_dotted_run_and_honest_prose(self):
+    def test_trailing_out_of_stock_is_told_honestly(self):
         recs = [_rec(25, 1680), _rec(20, 1750), _rec(6, 1900), _oos_rec(1)]
-        # latest.json は在庫切れなので価格を持たない (延長の 3 条件は成立しない)。
         today = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
         block = self._run_and_extract_block(recs, {_ASIN: {"ts": today}})
+        self.assertIn("いまは在庫切れです。最後の値段は 1,900 円", block)
+        self.assertNotIn("いちばん安い値段です", block)
+        self.assertNotIn("pc-mark--now", block)
+        self.assertIn('class="pc-oos"', block)
+        self.assertIn("在庫切れの期間", block)
+        self.assertIn("値段の記録を表で見る（3 件）", block)       # 表は値段の表なので在庫切れの行は出さない
 
-        # 本文: 「直近の計測値は ¥X です」と言い切らない。
-        self.assertNotIn("直近の計測値は", block)
-        self.assertIn("を最後に価格が記録できていません", block)
-        self.assertIn("現在在庫切れです。", block)
-        # 「今の価格が過去最安」の主張はしない。
-        self.assertNotIn("過去最安値", block)
-        # 図: 在庫切れの点線セグメントと凡例。
-        self.assertIn('stroke-dasharray="1 3"', block)
-        self.assertIn("点線＝在庫切れ期間", block)
-        self.assertIn("点線区間は在庫切れが観測された期間", block)
-        # 表には在庫切れ行を出さない (価格の表なので)。
-        self.assertIn("記録した3件の価格を表で見る", block)
-
-    def test_in_stock_block_is_unchanged(self):
-        """在庫切れが無いページは #5120 の出力のまま (点線も在庫切れ文言も出ない)。"""
-        recs = [_rec(25, 1680), _rec(20, 1750), _rec(5, 1900), _rec(0, 1900)]
-        today = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
-        block = self._run_and_extract_block(recs, {_ASIN: {"p": 1900, "ts": today}})
-        self.assertIn("直近の計測値は", block)
-        self.assertNotIn('stroke-dasharray="1 3"', block)
-        self.assertNotIn("在庫切れ", block)
-        self.assertIn("破線＝未観測期間", block)
-
-    def test_interior_out_of_stock_marks_the_hold_but_keeps_prose(self):
-        """復帰済みの在庫切れは線種だけで示し、本文は従来どおり。"""
+    def test_interior_out_of_stock_is_a_band(self):
         recs = [_rec(25, 1680), _oos_rec(20), _rec(12, 1750), _rec(0, 1900)]
         today = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
         block = self._run_and_extract_block(recs, {_ASIN: {"p": 1900, "ts": today}})
-        self.assertIn("直近の計測値は", block)
-        self.assertIn('stroke-dasharray="1 3"', block)
-        self.assertIn("点線＝在庫切れ期間", block)
+        self.assertEqual(block.count('class="pc-oos"'), 1)
+        self.assertIn("pc-mark--now", block)
+
+    def test_no_band_without_out_of_stock(self):
+        recs = [_rec(25, 1680), _rec(20, 1750), _rec(5, 1900), _rec(0, 1900)]
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+        block = self._run_and_extract_block(recs, {_ASIN: {"p": 1900, "ts": today}})
+        self.assertNotIn("在庫切れ", block)
+
+
+if __name__ == "__main__":
+    unittest.main()

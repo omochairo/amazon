@@ -20,7 +20,12 @@
   件数上限 (termListMaxItems, 既定 240) の根拠は config.toml のコメント参照。
   並びが ivs_score_100 降順なので、上限で落ちるのはスコア下位から。
 */ -}}
-{{- $pages := (.Pages.ByParam "ivs_score_100").Reverse -}}
+{{- /* 点の無いページ (紙の絵本。navi-brain#291) は、そのまま並べると降順で先頭に来るので後ろに回す */ -}}
+{{- $scored := where .Pages "Params.ivs_score_100" "!=" nil -}}
+{{- $pages := ($scored.ByParam "ivs_score_100").Reverse -}}
+{{- if lt (len $scored) (len .Pages) -}}
+  {{- $pages = $pages | append (where .Pages "Params.ivs_score_100" "==" nil) -}}
+{{- end -}}
 {{- $max := int (site.Params.termListMaxItems | default 240) -}}
 {{- if and (gt $max 0) (gt (len $pages) $max) -}}
   {{- $pages = first $max $pages -}}

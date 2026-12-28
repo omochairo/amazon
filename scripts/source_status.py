@@ -39,7 +39,7 @@ NEW_RECHECK_DAYS = (14, 30, 60)
 WAIT_STATES = ("insufficient", "waiting_new", "article_short")
 # 体験談素材の待ち (#4841 B)。record が行を作り直しても引き継ぐ項目
 MATERIAL_KEYS = ("material_requested", "material_wait_until", "material_pool",
-                 "material_source_keyword")
+                 "material_source_keyword", "material_ahead")
 # 素材の待ちを数える状態 (出典が届いていて、書ける)。後の事前チェックで出典が足りなくなった
 # 商品は、出典の状態の待ちに従う (先頭に戻さない・マイニングにも頼まない)
 MATERIAL_STATES = ("writable", "writable_article")
@@ -204,12 +204,18 @@ def material_waiting(entry, today: dt.date) -> bool:
 
 
 def request_material(entry: dict, today: dt.date, days: int, pool: str = "",
-                     source_keyword=None) -> dict:
-    """書くのを見送り、マイニングに素材を頼む印を付ける (#4841 B)。1 商品 1 回だけ。"""
+                     source_keyword=None, ahead: bool = False) -> dict:
+    """書くのを見送り、マイニングに素材を頼む印を付ける (#4841 B)。1 商品 1 回だけ。
+
+    ahead: 書く順番が来る前に在庫の素材を頼んでおく印 (navi-brain#287)。急いで書く理由は無いので、
+    素材が届いても・待ちが明けても先頭には戻さない (在庫の候補の中で先に並ぶだけ)。
+    """
     entry["material_requested"] = today.isoformat()
     entry["material_wait_until"] = (today + dt.timedelta(days=int(days))).isoformat()
     entry["material_pool"] = pool or ""
     entry["material_source_keyword"] = source_keyword
+    if ahead:
+        entry["material_ahead"] = True
     return entry
 
 
@@ -218,6 +224,7 @@ def material_ready(status: dict, today: dt.date) -> list[str]:
     out = []
     for asin, e in (status or {}).items():
         if (not isinstance(e, dict) or not e.get("material_requested")
+                or e.get("material_ahead")
                 or e.get("state") not in MATERIAL_STATES or material_waiting(e, today)):
             continue
         out.append((e.get("material_wait_until") or "", asin))
@@ -225,13 +232,13 @@ def material_ready(status: dict, today: dt.date) -> list[str]:
 
 
 def material_requested_asins(status: dict) -> list[str]:
-    """素材を頼まれていて、まだ書いていない ASIN (待ちの期限が近い順)。マイニングが先に掘る。"""
+    """素材を頼まれていて、まだ書いていない ASIN (待ちの期限が近い順。先に頼んだ在庫は後ろ)。マイニングが先に掘る。"""
     out = []
     for asin, e in (status or {}).items():
         if (isinstance(e, dict) and e.get("material_requested")
                 and e.get("state") in MATERIAL_STATES):
-            out.append((e.get("material_wait_until") or "", asin))
-    return [a for _, a in sorted(out)]
+            out.append((bool(e.get("material_ahead")), e.get("material_wait_until") or "", asin))
+    return [a for *_, a in sorted(out)]
 
 
 def waiting_asins(status: dict, today: dt.date) -> set[str]:

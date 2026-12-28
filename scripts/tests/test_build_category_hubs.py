@@ -24,6 +24,7 @@ SCRIPTS_DIR = os.path.dirname(THIS_DIR)
 if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
+import score_calculator  # noqa: E402
 import build_category_hubs as bch  # noqa: E402
 from build_feature_lists import ArticleRecord  # noqa: E402
 
@@ -214,23 +215,15 @@ class KotobaThemeTest(unittest.TestCase):
         self.assertTrue(bch._matches("言葉遊び カードゲーム", theme))
 
 
-class ThemeMinIvsOverrideTest(unittest.TestCase):
-    def test_montessori_override_present(self):
-        # #3654: montessori だけ 3.4 に緩和され、他テーマは既定を継承する。
-        self.assertEqual(bch.THEMES["montessori"]["min_ivs"], 3.4)
-        self.assertNotIn("min_ivs", bch.THEMES["english"])
-
-    def test_run_uses_theme_min_ivs(self):
-        # ivs=3.5 の木製教具は既定 3.8 では落ち、montessori override 3.4 で拾われる。
-        records = [_rec("W1", 3.5, 70, 1200)]
-        text = {"W1": "木製 の 紐通し おもちゃ"}
-        theme = bch.THEMES["montessori"]
-        got = bch.build_hub(records, text, theme,
-                            top_n=10, min_ivs=theme.get("min_ivs", 3.8))
-        self.assertEqual([r.asin for r in got], ["W1"])
-        # 既定 3.8 なら同じ record は落ちる (override が効いている証明)。
-        dropped = bch.build_hub(records, text, theme, top_n=10, min_ivs=3.8)
-        self.assertEqual(dropped, [])
+class DefaultCutoffTest(unittest.TestCase):
+    def test_every_theme_uses_the_verified_maker_line(self):
+        # navi-brain#293: 載せる下限は「作り手を確かめられた本体」(68 点) の 1 本だけ。
+        # テーマごとに緩めない (緩めると、確かめられない品がそのテーマにだけ混ざる)。
+        self.assertFalse([k for k, t in bch.THEMES.items() if "min_ivs" in t])
+        text = {"OK": "木製 の 紐通し おもちゃ", "NG": "木製 の 紐通し おもちゃ"}
+        got = bch.build_hub([_rec("OK", 3.4, 68, 1200), _rec("NG", 3.35, 67, 900)], text,
+                            bch.THEMES["montessori"], top_n=10, min_ivs=score_calculator.TRUSTED_MIN_IVS)
+        self.assertEqual([r.asin for r in got], ["OK"])
 
 
 class BuildHubTest(unittest.TestCase):

@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from score_calculator import AXES  # noqa: E402
 
 NARRATIVE_DIR = Path("data/series_compare")
 MIN_IN_STOCK = 2
@@ -314,8 +315,7 @@ POSTS_DIR = Path("hugo/content/posts")
 GALLERY_MAX = 5
 OMCHA_MAX = 3
 OMCHA_FILL = 2
-IVS_AXES = (("education", "📚 知育効果"), ("longevity", "🕰️ 長く遊べる"),
-            ("safety", "🛡️ 安全性"), ("cost_performance", "💰 コスパ"))
+IVS_AXES = tuple((k, f"{icon} {label}") for k, icon, label in AXES)
 # 良いところ・気になるところから外す語。価格・在庫は日によって変わり、価格はページの表とカードが出す
 _PROSCONS_DROP = re.compile(r"価格|円|高め|高価|安い|安価|在庫|品切|入手|Amazon|楽天|Yahoo|コスパ|最安|セール")
 _YT_ID = re.compile(r"(?:[?&]v=|youtu\.be/|/embed/)([A-Za-z0-9_-]{11})")
@@ -439,7 +439,7 @@ def _score_bars(picked) -> tuple[list[dict[str, Any]], list[str]]:
             continue
         top = max(vals)
         bars.append({"label": label, "rows": [
-            {"model": m, "value": f"{v:.1f}", "pct": round(v / 5 * 100, 1), "top": v == top, "color": i % 4 + 1}
+            {"model": m, "value": f"{v:g}", "pct": round(v / 5 * 100, 1), "top": v == top, "color": i % 4 + 1}
             for i, ((m, _), v) in enumerate(zip(picked, vals))]})
     return bars, same
 

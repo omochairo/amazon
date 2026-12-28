@@ -29,12 +29,12 @@
       <button class="carousel-arrow next" aria-label="右にスクロール">›</button>
     </div>
   </header>
-  <p class="future-age-lead">お子さまの成長に合わせた「次のステップ」。今より対象年齢が少し上のおもちゃをまとめました。</p>
+  <p class="future-age-lead">対象年齢が少し上の{{ if $.Params.picture_book }}絵本{{ else }}おもちゃ{{ end }}です。</p>
   <div class="carousel-wrapper">
     <div class="carousel-track">
       {{- range $top }}
         {{- $p := .page -}}
-        <a class="carousel-card" href="{{ $p.Permalink }}" aria-label="{{ $p.Params.product_name | default $p.Title }} の比較レビューを読む">
+        <a class="carousel-card" data-nav-slot="product:next-age" href="{{ $p.Permalink }}" aria-label="{{ $p.Params.product_name | default $p.Title }} の比較レビューを読む">
           <div class="carousel-card-image">
             {{- if $p.Params.product_image }}
               <img src="{{ $p.Params.product_image }}" alt="{{ $p.Params.product_name | default $p.Title }}" loading="lazy" referrerpolicy="no-referrer" width="200" height="200">
@@ -45,6 +45,8 @@
             {{- end }}
             {{- if $p.Params.ivs_score_100 }}
               <span class="carousel-card-score">🏆 {{ $p.Params.ivs_score_100 }}点</span>
+            {{- else if $p.Params.book_fun }}
+              <span class="carousel-card-score">{{ $p.Params.book_fun }}</span>
             {{- end }}
             {{- /* #3563 フィードバックB: related_carousel.html と同じ OFF% バッジを表示し、
                    記事内の商品カード面 (関連レビュー/成長先取り/同価格帯) 間で

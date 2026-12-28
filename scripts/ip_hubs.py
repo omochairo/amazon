@@ -31,9 +31,11 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hub_order  # noqa: E402
 import price_overlay  # noqa: E402
 import toy_type  # noqa: E402
 import xmas_page  # noqa: E402
+from score_calculator import AXES as SCORE_AXES, TRUSTED_MIN_IVS  # noqa: E402
 from candidate_priority import load_character_terms  # noqa: E402
 
 # キー → 表示名・character_terms.yaml の正規化名・URL。
@@ -262,7 +264,7 @@ IP_HUBS: dict[str, dict[str, Any]] = {
 }
 
 # 上位・節に載せる知育スコアの下限 (0-5)。全ラインナップ節には下限をかけない。
-IP_MIN_IVS = 3.4
+IP_MIN_IVS = TRUSTED_MIN_IVS
 IP_TOP_N = 12
 AGE_SECTION_MAX = 4
 TYPE_SECTION_MAX = 3
@@ -280,11 +282,9 @@ AGE_BUCKETS = [
 
 NARRATIVE_DIR = Path("data/hub_narratives")
 
-# 観点別の「いちばん」(仕様 v2 §13.9 部品 1)。表示名は score_minichart.html と同じ。
-AXES = (("education", "知育"), ("longevity", "長く遊べる"),
-        ("safety", "安全性"), ("cost_performance", "コスパ"))
-# 1 位の値を持つ商品がこれより多い観点は出さない。安全性・コスパは満点が数十〜百数十件並び
-# (アンパンマン 58 / 175 件、2026-11-25)、「いちばん」と呼べないため
+# 観点別の「いちばん」(仕様 v2 §13.9 部品 1)。軸の名前は score_calculator.py が正本。
+AXES = tuple((k, label) for k, _, label in SCORE_AXES)
+# 1 位の値を持つ商品がこれより多い観点は出さない (「いちばん」と呼べないため)
 AXIS_BEST_MAX_TIES = 3
 AXIS_BEST_MIN_POOL = 5
 SERIES_TABLE_MIN = 2
@@ -340,8 +340,7 @@ def _amazon_item(per_asin_dir: Path, asin: str) -> dict[str, Any] | None:
     return item if isinstance(item, dict) else None
 
 
-def _rank_key(rec):
-    return (-(rec.ivs_100 or 0), rec.best_price or 10**9)
+_rank_key = hub_order.rank_key
 
 
 def _bucket(mm: int | None) -> str | None:
@@ -1007,7 +1006,7 @@ def build_prompt(key: str, records, raw_index, mm_index, *, per_asin_dir: Path, 
             "target_age": p.get("target_age"),
             "types": [toy_type.label(t) for t in toy_type.classify_article(raw, _amazon_item(per_asin_dir, r.asin))],
             "score_100": r.ivs_100,
-            "score_axes": {k: axes.get(k) for k in ("education", "longevity", "safety", "cost_performance")},
+            "score_axes": {k: axes.get(k) for k, _ in AXES},
             "price_band": _price_band(r.best_price),
             "pros": list(p.get("pros") or [])[:4],
             "cons": list(p.get("cons") or [])[:3],
@@ -1055,6 +1054,7 @@ def _load_context(articles_dir: Path, per_asin_dir: Path, raw_root: Path):
     from build_feature_lists import _dedupe_by_asin, load_articles, overlay_current_prices
     records = _dedupe_by_asin(load_articles(articles_dir))
     overlay_current_prices(records, per_asin_dir, raw_root=raw_root)
+    hub_order.annotate(records, articles_dir)
     return records, load_raw_articles(articles_dir), bch.build_min_months_index(articles_dir)
 
 

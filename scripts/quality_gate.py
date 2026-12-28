@@ -33,6 +33,8 @@ import json
 import pathlib
 import re
 import sys
+import unicodedata
+import urllib.parse
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -709,6 +711,14 @@ def _is_sales_source(src: dict) -> bool:
     return any(h in url for h in _SALES_PAGE_HOSTS)
 
 
+def _is_amazon_source(src: dict) -> bool:
+    try:
+        host = urllib.parse.urlsplit(str(src.get("url") or "")).hostname or ""
+    except ValueError:
+        return False
+    return host == "amazon.co.jp" or host.endswith(".amazon.co.jp")
+
+
 # 検索エンジン結果ページ自体は独立した第三者ソースになり得ない (PR #325 後継)
 # Jules が「検索した URL をそのまま src に貼る」手抜きを禁止する
 _SEARCH_ENGINE_URL_PATTERNS = (
@@ -744,12 +754,17 @@ def _normalize_url(url: str) -> str:
     return u
 
 
-def check_certifications(data: dict) -> CheckResult:
+def check_certifications(
+    data: dict, per_asin_root: pathlib.Path | str | None = None,
+) -> CheckResult:
     """v5: product.certifications が list。空配列も可。フィールド無しは skip.
 
     追加 (P2): certifications が非空のとき、その cert 名を本文で主張している
     claim を探し、その claim の supporting_source_ids が空または全販売ページ
     だけだった場合は failure とする (§6.5.6 ハルシネーション防止)。
+
+    例外: claim が Amazon の商品ページを出典に挙げ、取得済みの Amazon の商品データに
+    その cert が明記されているなら、販売ページだけでもよい (_amazon_stated_certs)。
     """
     product = data.get("product") or {}
     if "certifications" not in product:
@@ -779,6 +794,7 @@ def check_certifications(data: dict) -> CheckResult:
             f"certifications {certs} 主張だが本文 claim 内に cert 名を含む裏付け記述が無い",
         )
 
+    amazon_stated = _amazon_stated_certs(data, per_asin_root)
     bad = []
     for cl in mentioning:
         sids = cl.get("supporting_source_ids") or []
@@ -787,6 +803,9 @@ def check_certifications(data: dict) -> CheckResult:
             bad.append((cl.get("claim", "")[:60], "sources=空"))
             continue
         if all(_is_sales_source(s) for s in srcs):
+            if (all(c in amazon_stated for c in certs if c in cl["claim"])
+                    and any(_is_amazon_source(s) for s in srcs)):
+                continue
             bad.append((cl.get("claim", "")[:60], f"全販売ページ ({len(srcs)}件)"))
     if bad:
         first = bad[0]
@@ -924,7 +943,7 @@ def check_score_claim_consistency(data: dict) -> CheckResult:
     first = hits[0]
     # quality_census.normalize_reason は ";" より前を集計キーにするので、可変部は後ろへ
     head = f"点数と食い違う言い切り {kinds}"
-    tail = (f"; 総合 {view.total_100} / 安全性 {view.safety}: "
+    tail = (f"; 総合 {view.total_100} / 作り手の確かさ {view.maker}: "
             f"{first.section}「{first.phrase}」 ほか {len(hits) - 1} 件")
     if notes:
         tail += f" ({'; '.join(notes)})"
@@ -1484,7 +1503,7 @@ _CERT_HTML_TOKENS: dict[str, tuple[str, ...]] = {
     "EN71": ("EN71", "EN 71", "EN-71"),
     "ASTM": ("ASTM",),
     "CE": ("CE承認", "CE認証", "CEマーク", "CE基準", "CE適合", "CE標準", "EN71",
-           "安全基準CE", "CE（ヨーロッパ"),
+           "安全基準CE", "CE（ヨーロッパ", "dispone de marcado CE/"),
     "ST": ("STマーク", "ST基準", "ST規格", "ST認証", "日本玩具協会", "玩具安全基準"),
     "PSC": ("PSCマーク", "PSC認証", "PSC基準", "PSC適合", "消費生活用製品安全法"),
     "KC": ("KCマーク", "KC認証", "KC基準"),
@@ -1537,7 +1556,131 @@ def _fetch_url_text(url: str, *, cache: dict[str, str | None], timeout: float = 
         return None
 
 
-def check_cert_sources_content(data: dict, *, fetch_enabled: bool = True) -> CheckResult:
+# 取得済みの Amazon の商品データ (商品名・特長) に明記があれば裏付けとして認める認証。
+# ST だけにする。海外の無名ブランドが商品名に並べがちな CE / EN71 / ASTM 等は認めない
+# (特長の文で合格・取得と書いてあるものは、下の _amazon_feature_certs が別の条件で見る)。
+# 語は「STマーク」等の直接のものだけ。「日本玩具協会」「玩具安全基準」だけでは取得と言えない。
+_AMAZON_EVIDENCE_TOKENS = {"ST": ("STマーク", "ST基準", "ST規格", "ST認証")}
+# 語にすぐ続く否定・「相当」。離れた否定 (「STマーク取得 電池なし」) は ST の否定と読まない。
+_AMAZON_CERT_NEGATION_RE = re.compile(
+    r"(?:認証|取得|適合|合格|表示|記載|表記|確認|付き|付|の|は|が|を|に|も|\s)*"
+    r"(?:なし|無し|ない|無い|なく|無く|ありません|ございません|未|不|非|対象外|相当|準拠|同等|"
+    r"でき(?:ません|ない|ず)|(?:して|いて|受けて)(?:い|お)?(?:ません|ない|らず|りません))")
+
+
+# ST 以外の認証 (2026-12-27)。出典のページを開けず「未検証」のまま合格していた記事を、手持ちの
+# Amazon の商品データで確かめるために使う。ST より条件を厳しくする:
+#   - 商品名は見ない (海外の無名ブランドが認証の名前を並べるのは商品名なので)。特長の文だけ
+#   - 語があるだけでは認めない。すぐ後ろの「合格・適合・取得」か、直前の「安全基準」の見出しが要る
+#     (「食品衛生法に準じた塗料」は合格ではないので認めない)
+#   - 使うのは check_cert_sources_content だけ。非販売の出典を 1 件は挙げる決まり (#313) は緩めない
+_AMAZON_FEATURE_CERT_RES = {
+    "CE": re.compile(r"(?<![A-Za-z])CE(?![A-Za-z])"),
+    "EN71": re.compile(r"(?<![A-Za-z])EN[ -]?71(?!\d)"),
+    "ASTM": re.compile(r"(?<![A-Za-z])ASTM(?![A-Za-z])"),
+    "食品衛生法": re.compile(r"食品衛生法"),
+}
+_AMAZON_CERT_POSITIVE_RE = re.compile(r"合格|適合|取得|クリア|認証|検査済")
+_AMAZON_CERT_DENIED_RE = re.compile(
+    r"ません|ない|無い|なし|無し|なく|無く|ておらず|未|不適合|不合格|非対応|対象外|相当|同等|予定|申請中|準備中|準じ|準拠")
+# 合格・否定の語は、次に別の認証の名前が出るまでの間だけを見る (「CEと違い、STマークに合格」を CE の合格と読まない)
+_ANY_CERT_NAME_RE = re.compile(r"(?<![A-Za-z])(?:CE|EN[ -]?71|ASTM|PSC|FSC|KC|ST(?=マーク|基準|規格|認証))(?![A-Za-z])|食品衛生")
+
+
+def _amazon_feature_certs(data: dict, per_asin_root: pathlib.Path | str | None = None) -> set[str]:
+    """Amazon の商品データの特長に、合格・取得と書いてある ST 以外の認証。"""
+    product = data.get("product")
+    asin = product.get("asin") if isinstance(product, dict) else None
+    item = product_image.load_amazon_item(per_asin_root, asin) or {}
+    features = item.get("features")
+    stated = set()
+    for text in features if isinstance(features, list) else []:
+        if not isinstance(text, str):
+            continue
+        for part in re.split(r"[。\n]", unicodedata.normalize("NFKC", text)):
+            for cert, pattern in _AMAZON_FEATURE_CERT_RES.items():
+                for m in pattern.finditer(part):
+                    before, after = part[max(0, m.start() - 25):m.start()], part[m.end():]
+                    other = _ANY_CERT_NAME_RE.search(after)
+                    after = after[:other.start()] if other else after
+                    if _AMAZON_CERT_DENIED_RE.search(after) or re.search(r"(?:非|未)(?:対応|取得)?[の: ]*$", before):
+                        continue
+                    if (_AMAZON_CERT_POSITIVE_RE.search(after[:30])
+                            or re.search(r"安全基準\s*[】\]:]", before)):
+                        stated.add(cert)
+    return stated
+
+
+def _amazon_stated_certs(data: dict, per_asin_root: pathlib.Path | str | None = None) -> set[str]:
+    """data/raw/per_asin/<ASIN>/amazon.json の商品名・特長に明記されている認証。
+
+    2026-12-26: 商品名に「玩具安全基準合格 STマーク認証」とある商品 (B0009J58TU) が、
+    非販売ページに語が無いだけで落ちた。このデータは API で取ったもので書き手は触れないので、
+    「書き手が無関係な出典を形だけ挙げる」のを防ぐ目的 (#313) は損なわない。
+    """
+    product = data.get("product")
+    asin = product.get("asin") if isinstance(product, dict) else None
+    item = product_image.load_amazon_item(per_asin_root, asin) or {}
+    features = item.get("features")
+    texts = [item.get("title"), *(features if isinstance(features, list) else [])]
+    parts = [
+        part for t in texts if isinstance(t, str) for part in re.split(r"[。\n]", t)
+    ]
+    stated = set()
+    for cert, tokens in _AMAZON_EVIDENCE_TOKENS.items():
+        for part in parts:
+            if any(
+                not _AMAZON_CERT_NEGATION_RE.match(part, m.end())
+                and not part[:m.start()].endswith(("非", "未"))
+                for tok in tokens for m in re.finditer(re.escape(tok), part)
+            ):
+                stated.add(cert)
+                break
+    return stated
+
+
+def _cert_statements(data: dict) -> tuple:
+    """記事の中の認証に関する記述。変更の前後でこれが同じなら、認証の主張は変わっていない。
+
+    見るのは、ASIN・申告した cert・cert の語を含む文 (場所は問わない。出典の一覧は除く)・
+    cert を主張する claim が挙げる出典の URL。
+    """
+    product = data.get("product") if isinstance(data.get("product"), dict) else {}
+    def items(v: Any) -> list:
+        return v if isinstance(v, list) else []
+
+    certs = sorted(c for c in items(product.get("certifications")) if isinstance(c, str) and c)
+    tokens = {t for toks in _CERT_HTML_TOKENS.values() for t in toks} | set(certs)
+    sentences: set[str] = set()
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+        elif isinstance(node, str):
+            sentences.update(
+                x.strip() for x in re.split(r"[。\n]", node) if any(t in x for t in tokens))
+
+    walk({k: v for k, v in data.items() if k != "sources"})
+    urls = {
+        str(s.get("id")): s.get("url") for s in items(data.get("sources")) if isinstance(s, dict)
+    }
+    refs = sorted(
+        (c["claim"], sorted(str(urls.get(str(i), i)) for i in items(c.get("supporting_source_ids"))))
+        for c in items(data.get("claims"))
+        if isinstance(c, dict) and isinstance(c.get("claim"), str)
+        and any(cert in c["claim"] for cert in certs)
+    )
+    return product.get("asin"), certs, sorted(sentences), refs
+
+
+def check_cert_sources_content(
+    data: dict, *, fetch_enabled: bool = True,
+    per_asin_root: pathlib.Path | str | None = None, base: dict | None = None,
+) -> CheckResult:
     """v5 §6.5.6 補強 (P0.5): cert claim の supporting 第三者 source HTML を
     fetch して cert 名 (or alias) トークンが本文に出現するか検証する。
 
@@ -1548,6 +1691,9 @@ def check_cert_sources_content(data: dict, *, fetch_enabled: bool = True) -> Che
     判定:
     - certifications 空 → skip
     - fetch_enabled=False → skip (local dryrun 用)
+    - base (変更前の同じ記事) があり、認証の記述が変わっていない → skip。
+      出典のページは後から変わるので、価格の追記のような無関係な PR を止めない
+    - Amazon の商品データに明記されている cert (_amazon_stated_certs・_amazon_feature_certs) → OK
     - cert ごとに claim を抽出 → 非販売 supporting source HTML を順次 fetch
     - 1 source でも cert token を含めば、その cert は OK
     - 全 fetch 成功かつ cert token 0 件 → fail
@@ -1561,6 +1707,9 @@ def check_cert_sources_content(data: dict, *, fetch_enabled: bool = True) -> Che
         return CheckResult("cert_sources_content", True, 1.0, "no certifications (skipped)")
     if not fetch_enabled:
         return CheckResult("cert_sources_content", True, 1.0, "network disabled (skipped)")
+    if isinstance(base, dict) and _cert_statements(base) == _cert_statements(data):
+        return CheckResult("cert_sources_content", True, 1.0, "認証の記述に変更なし (skipped)")
+    amazon_stated = _amazon_stated_certs(data, per_asin_root) | _amazon_feature_certs(data, per_asin_root)
 
     claims = data.get("claims") or []
     sources_by_id = {
@@ -1573,6 +1722,8 @@ def check_cert_sources_content(data: dict, *, fetch_enabled: bool = True) -> Che
     failed_certs: list[tuple[str, str]] = []  # (cert, reason)
 
     for cert in certs:
+        if cert in amazon_stated:
+            continue
         tokens = _CERT_HTML_TOKENS.get(cert, (cert,))
         mentioning = [
             c for c in claims
@@ -1941,7 +2092,13 @@ _STOCK_DATE_STAMP_RE = re.compile(r"\d{4}-\d{2}-\d{2}\s*時点")
 
 # 在庫状況に触れている語 (取得日時の近傍にこれが無いと「日付はあるが在庫の
 # 話をしていない」ケースを見逃すため、日付とは別に存在確認する)。
-_STOCK_MENTION_RE = re.compile(r"(在庫あり|在庫切れ|残り\d+点|取扱|発送)")
+_STOCK_MENTION_RE = re.compile(r"(在庫あり|在庫切れ|残り\d+点|取扱|発送|予約受付中)")
+
+# 価格カード (Amazon) に、在庫の言葉と確かめた日が並んでいること。カードの在庫の言葉は、
+# 値段と別の日に見たものなら「残り9点（12/24）」のように日付が付く (price_box.sync_stock)。
+_CARD_DATED_STOCK_RE = re.compile(
+    r'price-card-label">Amazon</div>[^\n]*?(?:在庫あり|在庫切れ|残り\d+点|発送|予約受付中)'
+    r'[^\n]*?price-card-when">[\d/]+ 確認')
 
 # 実店舗の在庫を断定する表現。チェーン名 + 断定語がセットで出たら fail する。
 _PHYSICAL_STORE_NAMES = (
@@ -1999,7 +2156,9 @@ def check_no_unknown_state_stock_title(
     ``STICKY_UNKNOWN_MARKER`` (「取得できていません」) つきの dated な文で
     書く。このマーカーと日付スタンプの両方が本文にあれば、「今日は unknown
     だが固定済みで、最終観測を日付つきで開示している」ことの機械的な証拠に
-    なるため、unknown を理由に fail させない。
+    なるため、unknown を理由に fail させない。買い時の目盛りの「在庫の確認は
+    12/24（残り9点）」(``STICKY_LAST_SEEN``) と、価格カードの在庫の言葉＋確かめた日も
+    同じ開示として扱う。
     """
     violations: list[str] = []
     if state != stock_status.STATE_UNKNOWN or not any(
@@ -2009,7 +2168,8 @@ def check_no_unknown_state_stock_title(
 
     body = body_md or ""
     sticky_ok = (
-        where_to_buy_format.STICKY_UNKNOWN_MARKER in body
+        (any(m in body for m in (where_to_buy_format.STICKY_UNKNOWN_MARKER, where_to_buy_format.STICKY_LAST_SEEN))
+         or bool(_CARD_DATED_STOCK_RE.search(body)))
         and bool(_STOCK_DATE_STAMP_RE.search(body))
     )
     if not sticky_ok:
@@ -2191,6 +2351,7 @@ def evaluate_article(
     cert_fetch: bool = True,
     stock_index: "stock_status.StockIndex | None" = None,
     tag_corpus: collections.Counter | None = None,
+    base: dict | None = None,
 ) -> ArticleReport:
     data = json.loads(json_path.read_text(encoding="utf-8"))
     slug = data.get("slug", json_path.stem)
@@ -2225,7 +2386,7 @@ def evaluate_article(
     report.checks.append(check_persona_fit_counts(data))
     report.checks.append(check_source_uniqueness(data))
     report.checks.append(check_sources_v5(data))
-    report.checks.append(check_cert_sources_content(data, fetch_enabled=cert_fetch))
+    report.checks.append(check_cert_sources_content(data, fetch_enabled=cert_fetch, base=base))
     report.checks.append(check_edu_domains(data))
     report.checks.append(check_tag_granularity(data, tag_corpus))
     report.checks.append(check_prices_verified(data))
@@ -2239,6 +2400,17 @@ def evaluate_article(
     report.checks.append(check_howto_title_promise(data))
     report.checks.append(check_target_age_vs_amazon(data))
     return report
+
+
+def _load_base(base_src: str | None, name: str) -> dict | None:
+    """変更前の記事。無い (新しい記事)・読めないときは None (= 省かずに検査する)。"""
+    if not base_src:
+        return None
+    try:
+        base = json.loads((pathlib.Path(base_src) / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return base if isinstance(base, dict) else None
 
 
 def main() -> int:
@@ -2257,6 +2429,11 @@ def main() -> int:
     parser.add_argument(
         "--no-cert-fetch", action="store_true",
         help="cert HTML content check の HTTP fetch を無効化 (local dryrun 用)",
+    )
+    parser.add_argument(
+        "--base-src", default=None,
+        help="変更前の記事 JSON を同じファイル名で置いたディレクトリ。認証の記述が"
+             "変わっていない記事は cert HTML content check を省く",
     )
     parser.add_argument(
         "--tag-corpus", default="data/articles/",
@@ -2320,6 +2497,7 @@ def main() -> int:
             jp, schema, md_candidate if md_candidate.exists() else None,
             rakuten_idx=rakuten_idx, yahoo_idx=yahoo_idx,
             cert_fetch=not args.no_cert_fetch,
+            base=_load_base(args.base_src, jp.name),
             # 以前は stock_index を読むだけで渡しておらず、unknown-state の検査
             # (check_stock_where_to_buy の 3) が CLI からは一度も走っていなかった。
             # latest.json が無い/壊れているときの空 index は渡さない (全 ASIN が

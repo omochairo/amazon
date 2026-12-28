@@ -211,7 +211,7 @@ def test_backlog_error_does_not_stop_run(lane, monkeypatch):
         raise OSError("disk")
 
     monkeypatch.setattr(sb, "candidates", boom)
-    assert lane.run(Writer([wresult(article("B0AAAAAAA1"))]), "--max-articles", "2") == 0
+    assert lane.run(Writer([wresult(article("B0AAAAAAA1"))]), "--max-articles", "2", "--stock-ahead", "0") == 0
     assert [p["asin"] for p in events(lane, "pr")] == ["B0AAAAAAA1"]
     assert [e["stage"] for e in events(lane, "error")] == ["backlog"]
     assert events(lane, "run_end")[-1]["backlog"] == 0
@@ -268,6 +268,6 @@ def test_backlog_cluster_order_and_origin(lane, monkeypatch):
     got = []
     orig = wl.backlog_origins
     monkeypatch.setattr(wl, "backlog_origins", lambda *a, **k: got.extend(orig(*a, **k)) or [])
-    lane.run(Writer([wresult(article("B0AAAAAAA1"))]), "--max-articles", "1")
+    lane.run(Writer([wresult(article("B0AAAAAAA1"))]), "--max-articles", "1", "--stock-ahead", "0")
     assert seen == {"B0AAAAAAA2": 0, "B0AAAAAAA4": 1, "B0AAAAAAA5": 0}
     assert [o.get("cluster") for o in got] == ["urgent", None]

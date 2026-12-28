@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hub_order  # noqa: E402
 import table_labels  # noqa: E402
 import xmas_page  # noqa: E402
 from xmas_page import PlayType  # noqa: E402
@@ -263,7 +264,7 @@ def select_band(records, raw_index: dict[str, dict[str, Any]], mm_index: dict[st
         if kind is None:
             continue
         scored.append((game_score(rec, mm, band), rec, kind.key))
-    scored.sort(key=lambda x: (-x[0], -(x[1].ivs_100 or 0), x[1].best_price or 10**9, x[1].asin))
+    scored.sort(key=lambda x: (-x[0], hub_order.rank_key(x[1]), x[1].asin))
     order = {rec.asin: i for i, (_, rec, _) in enumerate(scored)}
 
     picked: list = []
@@ -362,7 +363,7 @@ def build_oshogatsu(records, raw_index: dict[str, dict[str, Any]], mm_index: dic
         if not isinstance(price, (int, float)) or price <= 0 or price > BUDGET_MAX:
             continue
         pool.append((rec, _norm(rec.name), _text(raw)))
-    pool.sort(key=lambda x: (-(x[0].ivs_100 or 0), x[0].asin))
+    pool.sort(key=lambda x: (hub_order.rank_key(x[0]), x[0].asin))
     from build_category_hubs import _name_key, _same_product  # 循環 import を避けて呼ぶときに読む
     out = []
     for play in OSHOGATSU_PLAYS:

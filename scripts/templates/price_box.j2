@@ -1,0 +1,57 @@
+{#- 商品ページの「価格を比べる」の欄の部品 (K の決定 2026-12-27)。言葉と行は scripts/price_box.py、
+    グラフの位置は scripts/price_chart.py が作る。
+    出力は Markdown の中の HTML ブロックなので、途中に空行を入れない。 -#}
+
+{#- 冒頭の箱の下の 1 行: 残り n 点・在庫切れ -#}
+{#- p にすると、本文の Amazon リンクを大きなボタンにする決まり (custom.css の p a[href*="amazon.co.jp"]) に当たる -#}
+{%- macro low(l) -%}
+<div class="stock-line stock-line--{{ l.kind }}">{% if l.url %}<a href="{{ l.url }}" target="_blank" rel="noopener nofollow sponsored" data-cta-slot="low-stock">{{ l.text }} <span class="stock-line-go">見る →</span></a>{% else %}{{ l.text }}{% endif %}</div>
+{%- endmacro -%}
+
+{#- お店の表: カードの 3 店のほかに店があるときだけ (price_box.table が空なら呼ばない) -#}
+{%- macro shops(rows) -%}
+<div class="shop-list" data-wiki-skip><p class="shop-list-title">🏪 お店ごとの値段</p><table class="shop-table"><thead><tr><th scope="col">お店</th><th scope="col">値段</th><th scope="col">在庫</th></tr></thead><tbody>{% for r in rows %}<tr{% if r.oos %} class="is-oos"{% endif %}><td><a href="{{ r.url }}" target="_blank" rel="noopener nofollow sponsored" data-cta-slot="stock-table">{{ r.name }}{% if r.mall %}<small>{{ r.mall }}店</small>{% endif %}</a></td><td>{{ "{:,}".format(r.price) }} 円{% if r.checked %}<small>{{ r.checked }} 確認</small>{% endif %}</td><td>{{ r.word }}</td></tr>{% endfor %}</tbody></table></div>
+{%- endmacro -%}
+
+{#- Keepa の画像。1 年分にして、当サイトの記録 (2026-07 から) より前も見られるようにする。
+    記録の無い品では頼んだ大きさと違う「Sorry」の画像が返るので、price_chart.js がそれを見て隠す -#}
+{%- macro keepa(asin, name) -%}
+{%- set base = "https://graph.keepa.com/pricehistory.png?domain=co.jp&asin=" ~ asin ~ "&range=365&amazon=1&new=1&used=0" -%}
+<figure class="pc-keepa"><picture><source media="(min-width: 700px)" srcset="{{ base }}&width=720&height=400"><img src="{{ base }}&width=360&height=340" width="360" height="340" alt="{{ name | e }} の Amazon 価格推移グラフ（この1年・Keepa）" loading="lazy" decoding="async"></picture><figcaption>この 1 年の値段（<a href="https://keepa.com/#!product/5-{{ asin }}" target="_blank" rel="noopener nofollow">Keepa</a> 提供）</figcaption></figure>
+{%- endmacro -%}
+
+{%- macro plot(c) -%}
+<p class="pc-head pc-head--{{ c.tone }}">{{ c.headline }}</p><ul class="pc-tiles">{% for t in c.tiles %}<li class="pc-tile pc-tile--{{ t.kind }}"><span>{{ t.name }}</span><b>{{ t.value }}</b><small>{{ t.when }}</small></li>{% endfor %}</ul><div class="pc-plot" data-from="{{ c.from }}" data-to="{{ c.to }}" data-low="{{ c.range[0] }}" data-high="{{ c.range[1] }}"><div class="pc-y" aria-hidden="true">{% for y in c.y %}<span style="top:{{ y.top }}%">{{ y.text }}</span>{% endfor %}</div><div class="pc-area">{% for y in c.y %}<i class="pc-grid" style="top:{{ y.top }}%"></i>{% endfor %}{% for b in c.bands %}<i class="pc-oos" style="left:{{ b.left }}%;width:{{ b.width }}%"></i>{% endfor %}{% if c.usual %}<i class="pc-usual" style="top:{{ c.usual.top }}%"></i>{% endif %}<svg class="price-history-spark{% if c.grouped %} is-grouped{% endif %}" viewBox="{{ c.view }}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Amazon の値段の動き。{{ c.headline }}">{% for a in c.areas %}<polygon points="{{ a }}"/>{% endfor %}{% for l in c.lines %}<polyline points="{{ l.points }}"{% if l.gap %} class="gap"{% endif %}/>{% endfor %}</svg>{% for m in c.marks %}<b class="pc-mark pc-mark--{{ m.kind }}{% if m.under %} is-under{% endif %}{% if m.left < 6 %} is-left{% elif m.left > 94 %} is-right{% endif %}" data-name="{{ m.name }}" style="left:{{ m.left }}%;top:{{ m.top }}%"></b>{% endfor %}</div><div class="pc-x" aria-hidden="true">{% for x in c.x %}<span style="left:{{ x.left }}%">{{ x.text }}</span>{% endfor %}</div></div>{% if c.usual or c.bands or c.has_gap or c.grouped %}<p class="pc-legend">{% if c.grouped %}<span class="k-group">{% if c.grouped == 1 %}1 日の中{% elif c.grouped == 7 %}1 週間ごと{% else %}{{ c.grouped }} 日ごと{% endif %}の最安〜最高</span>{% endif %}{% if c.usual %}<span class="k-usual">{{ c.usual.text }}</span>{% endif %}{% if c.bands %}<span class="k-oos">在庫切れの期間</span>{% endif %}{% if c.has_gap %}<span class="k-gap">記録の無い期間</span>{% endif %}</p>{% endif %}
+{%- endmacro -%}
+
+{#- 期間のタブ。ラジオボタンを前に置き、CSS だけで替わる (JS が無くても動く) -#}
+{%- macro own(c) -%}
+{%- set views = c.short + [c] -%}
+{%- if views|length > 1 -%}
+{% for v in views %}<input type="radio" name="pc-range" id="pc-r{{ v.key }}" class="pc-r pc-r--{{ v.key }}" aria-label="グラフの期間: {{ v.name }}"{% if v.key == c.first %} checked{% endif %}>{% endfor %}<div class="pc-ranges">{% for v in views %}<label for="pc-r{{ v.key }}">{{ v.name }}</label>{% endfor %}</div><div class="pc-panes">{% for v in views %}<div class="pc-pane pc-pane--{{ v.key }}">{{ plot(v) }}</div>{% endfor %}</div>
+{%- else -%}
+{{ plot(c) }}
+{%- endif -%}
+{%- endmacro -%}
+
+{#- 記録の中身。グラフの指でなぞる表示 (price_chart.js) もこの表を読む -#}
+{%- macro records(ph) -%}
+<details class="price-history-table"><summary>値段の記録を表で見る（{{ ph.table_rows|length }} 件）</summary><table><thead><tr><th scope="col">日付</th><th scope="col">価格</th></tr></thead><tbody>{% for pt in ph.table_rows %}<tr{% if pt.at %} data-at="{{ pt.at }}"{% endif %}><td>{{ pt.date }}</td><td>¥{{ "{:,}".format(pt.price) }}</td></tr>{% endfor %}</tbody></table><p class="price-history-note">{% if ph.checked_daily %}当サイトが毎日確かめ、値段が動いた日と、およそ 1 週間ごとに記録しています。{% else %}当サイトがおよそ週 1 回確かめた記録です。{% endif %}{% if ph.legacy_condition_note %}<br>いちばん安い ¥{{ "{:,}".format(ph.min_price) }}（{{ ph.min_price_date }}）は、新品と中古を分けて記録し始める前（2026年12月4日まで）のもので、中古の値段かもしれません。{% endif %}</p></details>
+{%- endmacro -%}
+
+{#- 値段の動き。自前の記録がある品は表が自前・裏が Keepa。無い品は Keepa だけ。動いていない品は 1 文 -#}
+{%- macro chart(asin, name, ph) -%}
+{%- set c = ph.chart if ph else None -%}
+{%- if c and c.flat -%}
+<div class="price-history-block pc pc--flat"><p class="pc-flat">📈 {{ c.text }}{% if c.checked %}（{{ c.checked }} 確認）{% endif %}。</p><details class="pc-more"><summary>この 1 年のグラフを見る（Keepa）</summary>{{ keepa(asin, name) }}</details></div>
+{%- elif c -%}
+<div class="price-history-block pc pc--flip"><div class="pc-bar"><p class="price-history-label">📈 Amazon の値段<span class="pc-wide">の動き</span></p><div class="pc-switch" role="radiogroup" aria-label="グラフの切り替え"><input type="radio" name="pc-side" id="pc-own" value="own" checked><label for="pc-own">当サイト</label><input type="radio" name="pc-side" id="pc-keepa" value="keepa"><label for="pc-keepa">Keepa</label><i aria-hidden="true"></i></div></div><div class="pc-stage"><div class="pc-card"><div class="pc-face pc-face--own">{{ own(c) }}</div><div class="pc-face pc-face--keepa">{{ keepa(asin, name) }}</div></div></div>{{ records(ph) }}</div>
+{%- else -%}
+<div class="price-history-block pc pc--keepa"><p class="price-history-label">📈 Amazon の値段の動き</p>{{ keepa(asin, name) }}</div>
+{%- endif -%}
+{%- endmacro -%}
+
+{#- 実店舗で探すとき。検索で来る店の名前と、伝えると早い JAN コード・商品名 -#}
+{%- macro in_store(s) -%}
+<details class="in-store" data-wiki-skip><summary>🏬 トイザらス・イオンなど、お店で探すとき</summary><div class="in-store-body"><p>お店の人にこれを見せると早いです。</p><dl>{% if s.jan %}<div><dt>JANコード</dt><dd class="in-store-jan">{{ s.jan }}</dd></div>{% endif %}<div><dt>商品名</dt><dd>{{ s.name | e }}</dd></div></dl><p>お店ごとの在庫は、行く前に電話で聞くと確実です（このサイトで分かるのは、通販の在庫です）。</p></div></details>
+{%- endmacro -%}

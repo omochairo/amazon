@@ -310,6 +310,34 @@
     update();
   }
 
+  // 「ここにもボタンがある」の合図: 冒頭の購入ボタンが画面に無く、このバーが出ている間に、カートを
+  // 1 回 1.3 秒だけ走らせる。最初は約 1 秒後、次からは 15 秒おき、1 ページで 3 回まで。押したら終わり
+  function _setupNudge(bar) {
+    var buy = _q(".m-sticky-buy", bar);
+    if (!buy || !("IntersectionObserver" in global)) return;
+    if (global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var mainVisible = false;
+    var main = _q(".buy-box .buy-box-primary");
+    if (main) {
+      new IntersectionObserver(function (entries) {
+        mainVisible = entries[entries.length - 1].isIntersecting;
+      }, { threshold: 0 }).observe(main);
+    }
+    var wait = 1;
+    var left = 3;
+    var timer = setInterval(function () {
+      // offsetWidth が 0 = PC 幅でバー自体が出ていない
+      if (mainVisible || bar.hasAttribute("hidden") || document.hidden || !buy.offsetWidth) return;
+      if (--wait > 0) return;
+      wait = 15;
+      buy.classList.remove("is-nudge");
+      void buy.offsetWidth; // 付け直しで最初から動かす
+      buy.classList.add("is-nudge");
+      if (--left <= 0) clearInterval(timer);
+    }, 1000);
+    buy.addEventListener("click", function () { clearInterval(timer); });
+  }
+
   function boot() {
     try {
       var bar = _byId("mobile-sticky-cta");
@@ -326,6 +354,7 @@
       syncAll();
       setTimeout(syncAll, 200);
       _setupVisibility(bar);
+      _setupNudge(bar);
     } catch (e) { /* never break page */ }
   }
 

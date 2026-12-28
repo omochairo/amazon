@@ -38,17 +38,14 @@ import price_overlay  # noqa: E402
 # 知育スコアを再計算する (session 58: list / 詳細ページの score 乖離解消)。
 # 本テストは集計ロジック単体を検証するのが目的なので、テスト中は recalc を
 # 「JSON 上の ivs_score / ivs_detail.total_100 をそのまま返す」スタブに差し替える。
-_ZERO_BREAKDOWN = {
-    "brand_tier": 0, "safety_cert": 0, "age_fit": 0, "edu_value": 0,
-    "media_exposure": 0, "multi_market": 0, "price_value": 0,
-}
+_ZERO_BREAKDOWN = {"maker_level": 1, **{k: 0 for k in ("award", "edu", "split", "vary", "step", "end", "part")}}
 
 
 class _StubScoreResult:
     def __init__(self, total_100: int, ivs_score: float) -> None:
         self.total_100 = total_100
         self.ivs_score = ivs_score
-        # compute_ivs_axes() needs a full breakdown; zeros make every axis 2.0
+        # compute_ivs_axes() needs a full breakdown; zeros make every axis low
         # which is fine for tests that only care about ranking / serialization.
         self.breakdown = dict(_ZERO_BREAKDOWN)
 
@@ -479,12 +476,12 @@ class BuildCospaTest(unittest.TestCase):
         recs = [
             bfl.ArticleRecord(
                 asin="A1", slug="a1", name="lo", image=None,
-                ivs_score=3.9, ivs_100=78, best_price=2000,
+                ivs_score=3.35, ivs_100=67, best_price=2000,
                 best_platform="Amazon", amazon_url=None,
             ),
             bfl.ArticleRecord(
                 asin="A2", slug="a2", name="ok", image=None,
-                ivs_score=4.0, ivs_100=80, best_price=2000,
+                ivs_score=3.4, ivs_100=68, best_price=2000,
                 best_platform="Amazon", amazon_url=None,
             ),
         ]
@@ -613,7 +610,7 @@ class BuildDealsTest(unittest.TestCase):
         now = datetime(2026, 5, 25, tzinfo=timezone.utc)
         fresh = (now - timedelta(days=1)).isoformat()
         items, drops = bfl.build_deals(
-            [self._rec("A1", 40, fresh, ivs_score=3.9)],
+            [self._rec("A1", 40, fresh, ivs_score=3.35)],
             now=now,
         )
         self.assertEqual(items, [])
@@ -953,7 +950,7 @@ class RunEndToEndTest(unittest.TestCase):
 
 
 class IvsAxesPropagationTest(unittest.TestCase):
-    """#589: 4 軸 (education / safety / cost_performance / longevity) が
+    """#589: 4 軸 (maker / learn / variety / longevity) が
     ArticleRecord → cospa.json / deals.json payload まで透過することを確認。"""
 
     def test_load_articles_attaches_ivs_axes(self):
@@ -964,17 +961,16 @@ class IvsAxesPropagationTest(unittest.TestCase):
         self.assertEqual(len(records), 1)
         axes = records[0].ivs_axes
         self.assertIsNotNone(axes)
-        self.assertEqual(set(axes), {"education", "safety", "cost_performance", "longevity"})
-        # stub の breakdown は全 0 なので axes は 2.0 floor
-        for v in axes.values():
-            self.assertEqual(v, 2.0)
+        self.assertEqual(set(axes), {"maker", "learn", "variety", "longevity"})
+        # stub の breakdown は「作り手不明・何も書かれていない」品
+        self.assertEqual(axes, {"maker": 1, "learn": 2, "variety": 3, "longevity": 3})
 
     def test_cospa_payload_includes_ivs_axes(self):
         rec = bfl.ArticleRecord(
             asin="B0AXIS0002", slug="2026-05-30-B0AXIS0002", name="x", image=None,
             ivs_score=4.5, ivs_100=90, best_price=2500,
             best_platform="Amazon", amazon_url=None,
-            ivs_axes={"education": 4.2, "safety": 5.0, "cost_performance": 3.8, "longevity": 4.5},
+            ivs_axes={"learn": 4, "maker": 5, "variety": 3, "longevity": 5},
         )
         bands = [
             {"key": "2000-3000", "label": "¥2,000-¥3,000", "price_min": 2000,
@@ -985,7 +981,7 @@ class IvsAxesPropagationTest(unittest.TestCase):
         )
         entry = payload["bands"][0]["items"][0]
         self.assertEqual(entry["ivs_axes"], {
-            "education": 4.2, "safety": 5.0, "cost_performance": 3.8, "longevity": 4.5,
+            "learn": 4, "maker": 5, "variety": 3, "longevity": 5,
         })
 
     def test_deals_payload_includes_ivs_axes(self):
@@ -994,14 +990,14 @@ class IvsAxesPropagationTest(unittest.TestCase):
             ivs_score=4.3, ivs_100=86, best_price=2000,
             best_platform="Amazon", amazon_url=None,
             savings_percentage=30, fetched_at="2026-05-29T10:00:00+00:00",
-            ivs_axes={"education": 4.0, "safety": 4.6, "cost_performance": 4.1, "longevity": 3.9},
+            ivs_axes={"learn": 4, "maker": 4, "variety": 5, "longevity": 3},
         )
         payload = bfl.serialize_deals(
             [rec], filter_params={}, generated_at="2026-05-30T00:00:00Z"
         )
         entry = payload["items"][0]
-        self.assertEqual(entry["ivs_axes"]["education"], 4.0)
-        self.assertEqual(entry["ivs_axes"]["safety"], 4.6)
+        self.assertEqual(entry["ivs_axes"]["learn"], 4)
+        self.assertEqual(entry["ivs_axes"]["maker"], 4)
 
     def test_payload_omits_ivs_axes_when_absent(self):
         rec = bfl.ArticleRecord(

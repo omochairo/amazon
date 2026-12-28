@@ -52,9 +52,12 @@ from age_semantics import (  # noqa: E402
     seasonal_names,
 )
 from brand_normalizer import is_non_brand_raw, normalize as normalize_brand  # noqa: E402
-from score_calculator import calculate as calculate_score, compute_ivs_axes  # noqa: E402
+from score_calculator import TRUSTED_MIN_IVS, calculate as calculate_score, compute_ivs_axes  # noqa: E402
 from card_reason import card_reason  # noqa: E402
+import hub_order  # noqa: E402
+from ranking_dates import JST  # noqa: E402
 import page_scores  # noqa: E402
+import no_score_items  # noqa: E402
 
 logger = logging.getLogger("build_feature_lists")
 
@@ -96,6 +99,9 @@ class ArticleRecord:
     # price_overlay の観測から埋める。観測が無ければ None のまま。
     availability: str | None = None
     reason: str | None = None
+    # 同じ点の中の並び (hub_order.annotate が埋める)。検索の実績から作った値なので出力に書かない
+    view_tier: int = 0
+    has_voice: bool = False
     score_cospa: float | None = field(default=None, init=False)
 
 
@@ -219,6 +225,8 @@ def load_articles(
         # 全件が asin/best_price を保有していた。除外 1113 件を calculate_score
         # に通すと全件成功し (例外 0)、ivs_score の分布 (median 4.00) も現行
         # プール (4.15) とほぼ同じで、--min-ivs 4.0 を 569 件が通過した。
+        if no_score_items.is_no_score(asin):
+            continue  # 紙の絵本・おもちゃではない品は点を付けないので、点数順の一覧におもちゃと混ぜない (navi-brain#291)
         if not asin or best_price is None:
             logger.debug("skip article missing required fields: %s", path.name)
             continue
@@ -590,7 +598,7 @@ COSPA_TOP_N = 40
 def build_cospa(
     records: Iterable[ArticleRecord],
     *,
-    min_ivs: float = 4.0,
+    min_ivs: float = TRUSTED_MIN_IVS,
     price_min: int = 500,
     price_max: int = 5000,
     top_n: int = COSPA_TOP_N,
@@ -605,7 +613,7 @@ def build_cospa(
     ``sort_key`` controls ordering:
       - ``"cospa"`` (default): cospa efficiency (ivs_100 / log(price)) 降順。
         帯横断 TOP-N で「IVS と価格のバランス」を見たいときに使う。
-      - ``"ivs"``: 知育スコア (ivs_100) 降順 → 価格 昇順。
+      - ``"ivs"``: 知育スコア (ivs_100) 降順 → 同じ点は ``hub_order`` の決まり。
         価格帯ナビのように既に帯を固定しているケースで、UI 文言
         「知育スコアの高い順」と一致させるために使う (帯内 cospa 順だと
         IVS が高いのに安くないせいで下位になり、文言と矛盾する)。
@@ -633,7 +641,7 @@ def build_cospa(
 
     if sort_key == "ivs":
         survivors.sort(
-            key=lambda r: (-(r.ivs_100 or 0), r.best_price or 0),
+            key=hub_order.rank_key,
         )
     else:
         survivors.sort(
@@ -661,12 +669,12 @@ def build_cospa(
 def build_cospa_bands(
     records: Iterable[ArticleRecord],
     *,
-    min_ivs: float = 4.0,
+    min_ivs: float = TRUSTED_MIN_IVS,
     top_n_per_band: int = COSPA_TOP_N,
 ) -> list[dict[str, Any]]:
     """Build per-price-band cospa lists.
 
-    各帯の中では「知育スコア (ivs_100) 降順 → 価格 昇順」で並べる。
+    各帯の中では「知育スコア (ivs_100) 降順 → 同じ点は hub_order の決まり」で並べる。
     cospa score (IVS/log(price)) は帯横断比較のための式なので、帯内では
     純粋にスコアの高い順を見せたほうがユーザにとってわかりやすい。
     (UI 文言 feature.html:74 「知育スコアの高い順に並べています」と整合)
@@ -715,7 +723,7 @@ DEALS_MIN_PRICE = 1000
 def build_deals(
     records: Iterable[ArticleRecord],
     *,
-    min_ivs: float = 4.0,
+    min_ivs: float = TRUSTED_MIN_IVS,
     min_savings: int = 20,
     stale_days: int = 3,
     top_n: int = 20,
@@ -803,7 +811,7 @@ _STALE_FALLBACK_LADDER_ANCHORS = (7, 14)
 def build_deals_with_stale_fallback(
     records: Iterable[ArticleRecord],
     *,
-    min_ivs: float = 4.0,
+    min_ivs: float = TRUSTED_MIN_IVS,
     min_savings: int = 20,
     stale_days: int = 3,
     stale_min_cards: int = 8,
@@ -927,10 +935,8 @@ def serialize_deals(
     filter_params: dict[str, Any],
     generated_at: str,
 ) -> dict[str, Any]:
-    # #5225: 価格推移チャートはここで埋め込まない。build_price_sparks.py が
-    # ASIN キーの hugo/data/price_sparks.json を作り、Hugo 側が partial
-    # "price_spark_for.html" で引く。/deals/ だけでなく /cospa/ や hub、
-    # product_card を使う全ページで同じチャートが出る。
+    # カードの値段の図はここで埋め込まない。build_post.py が書く hugo/data/price_sparks.json を
+    # partial "price_spark_for.html" が ASIN で引く (#5225)。
     payload_items = []
     for idx, rec in enumerate(items, start=1):
         entry = _record_to_payload_common(rec, idx)
@@ -987,7 +993,7 @@ def run(
     out_manifest: Path,
     top_n: int = COSPA_TOP_N,
     deals_top_n: int | None = None,
-    min_ivs: float = 4.0,
+    min_ivs: float = TRUSTED_MIN_IVS,
     price_min: int = 500,
     price_max: int = 5000,
     min_savings: int = 20,
@@ -1006,6 +1012,7 @@ def run(
         deals_top_n = top_n
     records = load_articles(articles_dir)
     attach_amazon_meta(records, per_asin_dir, raw_root=raw_root)
+    hub_order.annotate(records, articles_dir, today=now.astimezone(JST).date() if now else None)
     logger.info("amazon image overlay: %d replaced", overlay_amazon_images(records, per_asin_dir))
 
     cospa_bands = build_cospa_bands(
@@ -1101,7 +1108,7 @@ def main(argv: list[str] | None = None) -> int:
         help="/deals/ の掲載数。/deals/ は予算・年齢で絞り込めるので --top-n "
              "(/cospa/ の価格帯ごとの件数) より多く載せる (amazon-navi-brain#94)。",
     )
-    parser.add_argument("--min-ivs", type=float, default=4.0)
+    parser.add_argument("--min-ivs", type=float, default=TRUSTED_MIN_IVS)
     parser.add_argument("--price-min", type=int, default=500)
     parser.add_argument("--price-max", type=int, default=5000)
     parser.add_argument("--min-savings", type=int, default=20)

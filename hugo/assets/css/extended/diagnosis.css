@@ -532,9 +532,16 @@
 .dx-btn--line, .dx-btn--x { display: inline-flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
 .dx-btn--line { background: #06C755; color: #fff; border-color: #06C755; }
 .dx-btn--x { background: #000; color: #fff; border-color: #000; }
-/* omcha-ops#1613 A10: 結果を LINE に保存 */
+/* omcha-ops#1613: LINE の友だち追加 (主) と、結果を LINE に保存 (従) */
 .dx-line-save { margin: 1.25rem auto 0.75rem; max-width: 28rem; text-align: center; }
-.dx-line-save .dx-btn--save { width: 100%; font-weight: 800; }
+.dx-line-lead { margin: 0 0 0.75rem; font-size: 0.9rem; line-height: 1.7; }
+.dx-line-save .dx-btn--add { width: 100%; font-weight: 800; }
+.dx-line-qr { margin: 0.75rem 0 0; }
+.dx-line-qr img { display: block; width: 160px; height: 160px; margin: 0 auto; padding: 8px; box-sizing: content-box; background: #fff; border-radius: 8px; }
+.dx-line-qr p { margin: 0.5rem 0 0; font-size: 0.85rem; line-height: 1.6; }
+.dx-line-keep { margin: 0.75rem 0 0; }
+.dx-line-sub { display: inline-block; padding: 0.6rem 0.75rem; font-size: 0.95rem; font-weight: 700; text-decoration: underline; }
+.dx-line-save .dx-btn--add[hidden], .dx-line-qr[hidden], .dx-line-keep[hidden] { display: none; }
 .dx-line-save-note { margin: 0.5rem 0 0; font-size: 0.8rem; color: var(--secondary); line-height: 1.6; }
 [data-theme="dark"] .dx-btn--x { border-color: #fff; }
 .dx-disclaimer {

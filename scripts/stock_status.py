@@ -234,6 +234,8 @@ def resolve_stock(
       per_asin フォールバック。重複実装しない)。
     - observed_at は entry の ``ts``、無ければ index 全体の
       ``generated_at`` にフォールバックする。
+    - 日次より新しい週次の値段が使われるときは、在庫文言と時刻もその週次のものにする
+      (値段は今日の昼・在庫は今朝、という食い違いを作らない)。
     """
     key = asin.strip().upper() if isinstance(asin, str) and asin.strip() else ""
     if not key:
@@ -251,12 +253,13 @@ def resolve_stock(
         ts_raw = entry.get("ts")
         ts = ts_raw if isinstance(ts_raw, str) and ts_raw.strip() else None
 
-    state, remaining = classify_availability(raw_avail)
-
     obs = price_overlay.resolve(
         key, watch_index=index.price_index, per_asin_root=per_asin_root, now=now,
     )
     price = obs.price if obs is not None else None
+    if obs is not None and ts is not None and obs.availability and price_overlay.is_newer(obs.observed_at, ts):
+        raw_avail, ts = obs.availability, obs.observed_at
+    state, remaining = classify_availability(raw_avail)
 
     observed_at = ts if ts is not None else index.generated_at
 

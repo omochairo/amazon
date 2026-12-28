@@ -26,8 +26,8 @@ class ScoreNoteTest(unittest.TestCase):
         self.assertIn("サイト表示の点数", note)
         self.assertIn("見込み", note)
         # 「ノーブランド品」はブランド名として扱わない
-        self.assertIn("辞書に無い (tier D) 前提", note)
-        # tier D は認証があっても安全性 2.6 止まり → 言い切り禁止が確定で出る
+        self.assertIn("ブランドが辞書に無い前提", note)
+        # 作り手の裏付けが見つからない → 言い切り禁止が確定で出る
         self.assertIn("安全性の言い切りは書かない", note)
         self.assertIn("自信を持って推せる", note)
 

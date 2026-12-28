@@ -1,13 +1,7 @@
-"""price_spark.py — 価格推移スパークラインのジオメトリ計算 (SSOT)。
+"""price_spark.py — 値段の階段線の座標の計算 (SSOT)。
 
-#5120 / #5135 で商品ページ用に作り込んだ描画ロジックを、一覧ページ
-(/price/ /deals/) のカードからも使えるように build_post.py から切り出したもの。
-呼び出し側は build_post.py (ARTICLE_GEOM) / build_price_dashboard.py /
-build_feature_lists.py (CARD_GEOM)。
-
-ジオメトリをモジュール定数でなく SparkGeom で受け取るのは、商品ページ版
-(軸ラベル・凡例・観測ドットあり、300x90) とカード版 (線だけ、160x40) で
-同じ階段線ロジックを共有しつつ寸法だけ差し替えるため。
+使うのは商品ページのグラフ (build_post.py → price_chart.py)。一覧のカードの小さい図も、
+同じ結果を price_chart.card() が縮めて出す。
 """
 from __future__ import annotations
 
@@ -18,15 +12,6 @@ from datetime import datetime, timedelta, timezone
 
 _JST = timezone(timedelta(hours=9))
 from typing import Any, Optional
-
-# 一覧カードにスパークラインを出す最低条件 (#5120 の商品ページ側とは別基準)。
-# CARD_MIN_POINTS: 2点では「線」にはなるが推移として読めない。
-# CARD_MIN_DISTINCT_PRICES: 価格の種類が1つだと必ず水平な棒になり情報量ゼロ。
-#   実測 (2026-08-13) では /deals/ 20件中13件がこれに該当したため、無条件描画だと
-#   カードの2/3がただの横棒になる。
-CARD_MIN_POINTS = 3
-CARD_MIN_DISTINCT_PRICES = 2
-
 
 @dataclass(frozen=True)
 class SparkGeom:
@@ -54,22 +39,7 @@ class SparkGeom:
     # 凡例を横に並べるときの 1 エントリぶんの送り幅。テキスト長は font-size 9 の
     # 日本語 8 文字ぶん (約 72px) を上限に見ておく。
     legend_advance: float = 108.0
-    # --- 以下は #5167 で追加。既定値は商品ページ (ARTICLE_GEOM) の従来挙動 ---
-    # y 軸ラベルの寄せ。商品ページはプロット左に置くので "end"、カードは右に
-    # 置いて横幅を稼ぐので "start"。
-    y_label_anchor: str = "end"
-    # x 軸ラベルの日付書式。"iso" = 2026-08-14 (商品ページ)、
-    # "short" = 8/14 (カード。桁数を削って小さい図でも読めるようにする)。
-    # strftime の %-m はプラットフォーム依存なので自前で組む。
-    date_style: str = "iso"
-    # 折れ線の下を塗るか。カードでは「線が1本あるだけ」に見えるのを避けるため塗る。
-    show_area: bool = False
-    # 最新観測点にマーカーを打つか (「今どこにいるか」を示す)。
-    show_last_marker: bool = False
-    # 座標の小数桁数 (#5225)。カードは全ページに最大150枚並ぶので、points 文字列が
-    # そのままページ重量になる。viewBox 220x72 を 220px で描くので 1 単位 = 約1px、
-    # 整数に丸めても誤差は 0.5px 未満で見た目に影響しない。商品ページ (300x90、
-    # 1ページ1枚) は従来どおり小数1桁のままにして出力を変えない。
+    # 座標の小数桁数
     coord_precision: int = 1
 
 
@@ -92,47 +62,9 @@ ARTICLE_GEOM = SparkGeom(
     legend_dash_len=16.0,
     legend_text_gap=4.0,
     legend_text="破線＝未観測期間",
+    # 図は price_chart が値幅に合わせて引き伸ばす。0.1 刻みだと、値幅の狭い期間で線が印からずれる
+    coord_precision=4,
 )
-
-# 一覧カード用 (#5167 で再設計)。
-#
-# 初版 (#5143) は「線だけ・軸ラベルなし・160x40」だった。これは失敗で、カード上では
-# 意味の分からない線が1本あるだけに見え、読者に何も伝わっていなかった。
-#
-# 商品ページのグラフ (#5120) と一覧カードのグラフは目的が違う:
-#   商品ページ … Keepa グラフの隣に置き、「このサイトは自前で価格を観測している」
-#                という事実を検索エンジンと読者に示す証跡。日付も絶対値も要る
-#   一覧カード … 「この商品の価格がどう動いて今いくらか」を一目で伝える。
-#                カード内の限られた面積で、価格の上下と現在位置が読めればよい
-#
-# そこでカード版は「軸ラベルは残すが最小限、面で塗って形を読ませ、最新点を打つ」に
-# する。y ラベルはプロットの右に置いて横幅を稼ぎ、日付は M/D に詰める。
-CARD_GEOM = SparkGeom(
-    width=220,
-    height=72,
-    plot_x_min=3.0,
-    plot_x_max=163.0,
-    plot_y_top=13.0,
-    plot_y_bottom=47.0,
-    gap_days=14,
-    show_dots=False,          # 観測点を全部打つと小さい図では潰れるので最新点だけ
-    show_labels=True,
-    show_legend=False,        # 凡例の代わりに破線区間の説明は <desc> に持たせる
-    y_label_x=168.0,
-    y_label_max_y=17.0,
-    y_label_min_y=51.0,
-    x_label_y=63.0,
-    legend_y=0.0,
-    legend_dash_len=0.0,
-    legend_text_gap=0.0,
-    legend_text="",
-    y_label_anchor="start",
-    date_style="short",
-    show_area=True,
-    show_last_marker=True,
-    coord_precision=0,
-)
-
 
 def parse_ts(ts: str) -> Optional[datetime]:
     """観測点の ``ts`` (ISO8601, ``Z`` 表記あり) を aware datetime にパースする。
@@ -161,11 +93,11 @@ SEG_OUT_OF_STOCK = "out_of_stock"
 def empty_spark(geom: SparkGeom) -> dict[str, Any]:
     return {"width": geom.width, "height": geom.height, "segments": [], "dots": [],
             "y_labels": [], "x_labels": [], "legend": None, "legends": [],
-            "area": "", "last_point": None, "has_out_of_stock": False}
+            "has_out_of_stock": False}
 
 
-def _format_axis_date(dt: datetime, style: str) -> str:
-    """x 軸の日付ラベル。``%-m`` 等はプラットフォーム依存なので自前で組む。
+def _format_axis_date(dt: datetime) -> str:
+    """x 軸の日付ラベル。
 
     日本時間の日付で出す (#12283)。観測時刻は UTC なので、そのまま出すと日本時間の
     0〜9 時の観測が前の日になり、商品ページの表・在庫表の日付と 1 日ずれる。
@@ -173,10 +105,7 @@ def _format_axis_date(dt: datetime, style: str) -> str:
     """
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
-    dt = dt.astimezone(_JST)
-    if style == "short":
-        return f"{dt.month}/{dt.day}"
-    return dt.strftime("%Y-%m-%d")
+    return dt.astimezone(_JST).strftime("%Y-%m-%d")
 
 
 def _build_legends(geom: SparkGeom, segments: list[dict[str, Any]],
@@ -225,10 +154,7 @@ def _legacy_legend(geom: SparkGeom, segments: list[dict[str, Any]],
 # ------------------------------------------------------------------------
 # 在庫切れ観測の読み込み (#5130 項目2 / 残件1)
 # ------------------------------------------------------------------------
-# build_post.py から移設した。商品ページ (build_post) と一覧カード
-# (build_price_sparks) の両方が同じ jsonl を同じ条件で読む必要があり、
-# 読み条件が 2 箇所に分かれると「商品ページでは点線なのにカードでは実線」
-# という食い違いが起きる。描画の SSOT である本モジュールに置く。
+# 商品ページ (build_post) と /xmas/ (xmas_page) が同じ jsonl を同じ条件で読む。
 
 
 def load_out_of_stock_points(root: pathlib.Path, asin: str) -> list[dict[str, Any]]:
@@ -314,7 +240,7 @@ def build_spark(points: list[dict[str, Any]], min_price: int, max_price: int,
     だけを破線側に、垂直部分は次の観測済みセグメントの先頭に入れる。
 
     ``dots`` は実観測点のみ (step-after で挿入した水平保持の中間頂点には
-    打たない)。``geom.show_dots`` が False (カード版) なら空。
+    打たない)。``geom.show_dots`` が False なら空。
 
     ``extend_to_dt``: 「最終確認日まで価格が変わっていないことが latest.json で
     確定している」と呼び出し側が判定した場合にだけ渡される。渡されたら x 軸
@@ -341,10 +267,6 @@ def build_spark(points: list[dict[str, Any]], min_price: int, max_price: int,
         x 軸ドメインの終端もそこまで延ばす (その日に観測したことは事実なので、
         軸を伸ばすこと自体は嘘にならない)
 
-    末尾型で伸ばすのは ``segments`` だけで、面塗り (``area``) と最新点マーカー
-    (``last_point``) は最後の**価格**観測点で止める。面塗りは「価格がこのあたりを
-    推移した」を示す図形なので価格の無い区間に広げてはいけないし、マーカーは
-    「今いくらか」を示すものなので在庫切れの右端に置くと読者を誤らせる。
     """
     x_min, x_max = geom.plot_x_min, geom.plot_x_max
     draw_w = x_max - x_min
@@ -412,23 +334,23 @@ def build_spark(points: list[dict[str, Any]], min_price: int, max_price: int,
                 "x": geom.y_label_x,
                 "y": round((y_top + y_bottom) / 2, 1),
                 "text": f"¥{min_price:,}",
-                "anchor": geom.y_label_anchor,
+                "anchor": "end",
             }]
         else:
             y_labels = [
                 {"x": geom.y_label_x, "y": geom.y_label_max_y,
-                 "text": f"¥{max_price:,}", "anchor": geom.y_label_anchor},
+                 "text": f"¥{max_price:,}", "anchor": "end"},
                 {"x": geom.y_label_x, "y": geom.y_label_min_y,
-                 "text": f"¥{min_price:,}", "anchor": geom.y_label_anchor},
+                 "text": f"¥{min_price:,}", "anchor": "end"},
             ]
 
     x_labels = []
     if geom.show_labels:
         x_labels = [
             {"x": x_min, "y": geom.x_label_y,
-             "text": _format_axis_date(oldest_dt, geom.date_style), "anchor": "start"},
+             "text": _format_axis_date(oldest_dt), "anchor": "start"},
             {"x": x_max, "y": geom.x_label_y,
-             "text": _format_axis_date(domain_end_dt, geom.date_style), "anchor": "end"},
+             "text": _format_axis_date(domain_end_dt), "anchor": "end"},
         ]
 
     def _append_coord(coords_list: list[tuple[float, float]], xy: tuple[float, float]) -> None:
@@ -438,21 +360,6 @@ def build_spark(points: list[dict[str, Any]], min_price: int, max_price: int,
         if coords_list and coords_list[-1] == xy:
             return
         coords_list.append(xy)
-
-    def _area(path: list[tuple[float, float]]) -> str:
-        """折れ線の下を塗る polygon の points。線を y 下端まで落として閉じる。
-
-        破線 (未観測) 区間も含めた連続パスで塗る。塗りは「価格がどのあたりを
-        推移したか」の形を読ませるためのもので、観測の有無は線種側で示す。
-        """
-        if not geom.show_area or len(path) < 2:
-            return ""
-        pts = list(path)
-        # 底辺も同じ精度で丸める (float のままだと "47.0" が出て points が伸びる)。
-        bottom = _round(y_bottom)
-        pts.append((pts[-1][0], bottom))
-        pts.append((pts[0][0], bottom))
-        return " ".join(f"{x},{y}" for x, y in pts)
 
     def _seg(coords_list: list[tuple[float, float]], state: str) -> dict[str, Any]:
         return {
@@ -481,15 +388,11 @@ def build_spark(points: list[dict[str, Any]], min_price: int, max_price: int,
             _append_coord(cur_seg, (_round(x_max), coords[0][1]))
         segments = [_seg(cur_seg, SEG_OBSERVED)] if len(cur_seg) >= 2 else [
             _seg([coords[0]], SEG_OBSERVED)]
-        # 面塗りと最新点マーカーは価格観測点で止める (在庫切れ区間には広げない)。
-        last = {"x": cur_seg[-1][0], "y": cur_seg[-1][1]} if geom.show_last_marker else None
-        area = _area(cur_seg)
         if oos_tail_dt is not None:
             _oos_tail_segment(segments, coords[0])
         return {"width": geom.width, "height": geom.height, "segments": segments,
                 "dots": dots, "y_labels": y_labels, "x_labels": x_labels, "legend": None,
                 "legends": _build_legends(geom, segments, x_min),
-                "area": area, "last_point": last,
                 "has_out_of_stock": oos_tail_dt is not None}
 
     edges = []
@@ -509,13 +412,9 @@ def build_spark(points: list[dict[str, Any]], min_price: int, max_price: int,
     segments: list[dict[str, Any]] = []
     # cur_seg は常に「観測済み」の累積。破線セグメントはギャップ辺ごとに単発で挟まれる。
     cur_seg = [coords[0]]
-    # full_path は破線区間も含めた1本の連続パス。面塗り (_area) 用に別途ためる。
-    full_path: list[tuple[float, float]] = [coords[0]]
 
     for prev_xy, cur_xy, hold_state in edges:
         step_xy = (cur_xy[0], prev_xy[1])  # 前の価格を次の x まで水平に保持 (step-after)
-        _append_coord(full_path, step_xy)
-        _append_coord(full_path, cur_xy)
         if hold_state == SEG_OBSERVED:
             _append_coord(cur_seg, step_xy)
             _append_coord(cur_seg, cur_xy)
@@ -532,13 +431,9 @@ def build_spark(points: list[dict[str, Any]], min_price: int, max_price: int,
 
     if extend:
         _append_coord(cur_seg, (_round(x_max), cur_seg[-1][1]))
-        _append_coord(full_path, (_round(x_max), full_path[-1][1]))
 
     _flush(segments, cur_seg, SEG_OBSERVED)
 
-    # 面塗りと最新点マーカーは価格観測点で止める (在庫切れ区間には広げない)。
-    area = _area(full_path)
-    last = {"x": full_path[-1][0], "y": full_path[-1][1]} if geom.show_last_marker else None
 
     if oos_tail_dt is not None:
         _oos_tail_segment(segments, coords[-1])
@@ -547,40 +442,4 @@ def build_spark(points: list[dict[str, Any]], min_price: int, max_price: int,
             "dots": dots, "y_labels": y_labels, "x_labels": x_labels,
             "legend": _legacy_legend(geom, segments, x_min),
             "legends": _build_legends(geom, segments, x_min),
-            "area": area, "last_point": last,
             "has_out_of_stock": any(s["state"] == SEG_OUT_OF_STOCK for s in segments)}
-
-
-def build_card_spark(history: list[tuple[datetime, int]],
-                     out_of_stock: Optional[list[dict[str, Any]]] = None,
-                     ) -> Optional[dict[str, Any]]:
-    """一覧カード (/price/ /deals/ ほか) 用のスパークラインを作る。描画に値しない
-    履歴なら None を返す (呼び出し側は item に ``spark`` キーを付けない)。
-
-    引数は ``build_price_dashboard.load_merged_history`` の戻り値そのまま
-    (``list[tuple[datetime, int]]``、ts 昇順)。build_spark が期待する dict 列への
-    変換をここ1箇所に閉じ込め、/price/ と /deals/ で採択条件がズレないようにする。
-
-    ``out_of_stock`` (#5130 残件1): 在庫切れ観測。商品ページ側は #5401 で入った
-    が、カード側は history が価格点しか運ばないため、階段線が「最後に取れた価格が
-    今も続いている」と主張したままだった。**同じ ASIN について商品ページとカードで
-    別のことを言っている**状態なので、供給をここで揃える。
-
-    採択条件 (CARD_MIN_POINTS / CARD_MIN_DISTINCT_PRICES) は価格観測だけで判定する
-    ままにしてある。在庫切れ観測で条件を満たさせると「価格が 2 点しか無いのに図が
-    出る」ことになり、#5167 で潰した「意味の分からない線が 1 本」に戻る。
-    """
-    if len(history) < CARD_MIN_POINTS:
-        return None
-    prices = {price for _, price in history}
-    if len(prices) < CARD_MIN_DISTINCT_PRICES:
-        return None
-    min_price, max_price = min(prices), max(prices)
-    points = [{"ts": dt.isoformat(), "price": price} for dt, price in history]
-    spark = build_spark(points, min_price, max_price, CARD_GEOM,
-                        out_of_stock=out_of_stock)
-    # カードの文脈 (値下げ幅・現在価格の隣) で縦軸の範囲を示せるよう、
-    # 描画には使わないが min/max を添える。
-    spark["min_price"] = min_price
-    spark["max_price"] = max_price
-    return spark

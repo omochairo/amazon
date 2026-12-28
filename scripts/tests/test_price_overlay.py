@@ -361,3 +361,20 @@ def test_out_of_stock_observation_is_not_adopted_by_default(tmp_path):
         {"B001": {"p": None, "avail": "現在在庫切れです。", "ts": _iso(NOW)}},
     )
     assert "B001" not in po.load_watch_index(latest, now=NOW)
+
+
+def test_newer_weekly_price_wins_over_daily(tmp_path):
+    # 週次の巡回が日次の後に走った日は、週次の方が新しい。値動きのグラフの「いま」と同じ値段にする
+    latest = _write_latest(tmp_path / "price_watch" / "latest.json",
+                           {"B001": {"p": 7690, "ts": _iso(NOW - timedelta(hours=5))},
+                            "B002": {"p": 7690, "ts": _iso(NOW - timedelta(hours=5))}})
+    per_asin = tmp_path / "per_asin"
+    _write_per_asin(per_asin, "B001", item={"price": 7995, "availability": "残り1点 ご注文はお早めに"},
+                    fetched_at=_iso(NOW - timedelta(hours=1)))
+    _write_per_asin(per_asin, "B002", item={"price": None, "availability": None}, fetched_at=_iso(NOW))
+    idx = po.load_watch_index(latest, now=NOW)
+    obs = po.resolve("B001", watch_index=idx, per_asin_root=per_asin, now=NOW)
+    assert (obs.source, obs.price, obs.availability) == ("per_asin", 7995, "残り1点 ご注文はお早めに")
+    assert obs.savings_percentage == 0      # 割引率の欄が無いのは割引なし。記事に残った古い「% OFF」を消す
+    # 値段の取れなかった週次では、日次の値段を消さない
+    assert po.resolve("B002", watch_index=idx, per_asin_root=per_asin, now=NOW).price == 7690

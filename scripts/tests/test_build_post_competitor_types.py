@@ -94,5 +94,12 @@ class RetiredCompetitorTest(unittest.TestCase):
             self.assertEqual([c["asin"] for c in data["competitive_analysis"]], ["B000OTHER1"])
 
 
+class CompetitorFeatureTest(unittest.TestCase):
+    def test_bold_marks_in_the_shop_text_are_removed(self):
+        # 商品説明に ** が入っている品がある。HTML に直接書くので、そのままだと記号が見える
+        self.assertEqual(build_post._shrink_competitor_feature("特徴：✅**【ふくらむ】** 水に\n浸すだけ"),
+                         "特徴：✅【ふくらむ】 水に 浸すだけ")
+
+
 if __name__ == "__main__":
     unittest.main()

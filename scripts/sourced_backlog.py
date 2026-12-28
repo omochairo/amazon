@@ -125,7 +125,7 @@ def _fetched_at(per_dir, asin):
 
 
 def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flagged=None,
-               scorer=None, checked=(), same_product=None, prefer=(), named=None):
+               scorer=None, checked=(), same_product=None, prefer=(), named=None, ready=()):
     """候補の ASIN を最大 cap 件返す (並びはモジュールの説明)。
 
     prefer: 先に回す ASIN (まとめの予定表に当たる商品。navi-brain#218 C4)。まだ見ていない商品より前。
@@ -135,6 +135,8 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
     blocked: blocklist / quarantine。genre_flagged: ASIN -> ジャンル不一致か。
     scorer: score_per_asin_info (should_defer で素材の足りない商品を外す。None なら外さない)。
     checked: 記事レーンが見たことのある ASIN (後ろに回す。外しはしない)。
+    ready: 記事レーンが別の検索で出典を見つけ、事前チェックを通した ASIN (extra_source_search)。
+        事前収集のサイト数と採点は見ずに、先頭に置く。
     named: (per_dir, asin) -> 並びの点 (named_sites)。None か失敗した商品は 0。
     same_product: ASIN -> 同じ商品の既存記事 (か今回の候補) の ASIN か None
     (navi-brain#211 R0。``same_product_guard.make_checker``。``.claim`` があれば足した候補を渡す)。
@@ -149,13 +151,14 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
     exclude = set(exclude)
     blocked = set(blocked)
     checked = set(checked)
+    ready = set(ready)
     prefer = dict(prefer) if isinstance(prefer, dict) else dict.fromkeys(prefer, 0)
     found = []
     for asin in names:
         if asin in exclude or asin in blocked:
             continue
         try:
-            if len(third_party_sites(per_dir, asin)) < MIN_SITES:
+            if asin not in ready and len(third_party_sites(per_dir, asin)) < MIN_SITES:
                 continue
             ts = _fetched_at(per_dir, asin)
         except Exception:  # noqa: BLE001,S112 — 1 商品のデータが壊れていても他は見る
@@ -168,7 +171,7 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
                 score = named(per_dir, asin)
             except Exception:  # noqa: BLE001,S112 — 点が付けられなくても候補には残す
                 pass
-        found.append((asin in prefer, asin not in checked, -prefer.get(asin, 0), score, ts, asin))
+        found.append((asin in ready, asin in prefer, asin not in checked, -prefer.get(asin, 0), score, ts, asin))
     found.sort(reverse=True)
     out = []
     for *_, asin in found:
@@ -179,7 +182,7 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
                 continue
         except Exception:  # noqa: BLE001,S112 — 判定の失敗で止めない (article_pick と同じ fail-open)
             pass
-        if scorer is not None:
+        if scorer is not None and asin not in ready:
             try:
                 if scorer.should_defer(scorer.score_asin(asin)):
                     continue

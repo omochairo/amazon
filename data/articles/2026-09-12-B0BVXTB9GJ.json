@@ -227,6 +227,17 @@
       "author": "楽天市場店舗",
       "conflict_of_interest": "possible",
       "notes": "価格情報の確認（3580円）。"
+    },
+    {
+      "id": "src-muse-1212-cert",
+      "name": "yodobashi.com",
+      "url": "https://www.yodobashi.com/product/100000001007745551/",
+      "tier": "medium",
+      "evidence_type": "secondary",
+      "published_at": "2026-12-27",
+      "author": "販売店",
+      "conflict_of_interest": "possible",
+      "notes": "型番 WK-33 の商品スペックに「安全基準種類：ST」とある"
     }
   ],
   "claims": [
@@ -235,7 +246,8 @@
       "category": "safety",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-1"
+        "src-1",
+        "src-muse-1212-cert"
       ],
       "cross_checked": false,
       "notes": "メーカー公式ショップにてSTマークの記載を確認。"

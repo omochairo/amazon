@@ -35,6 +35,7 @@ from typing import Any, Callable, Optional
 
 import frontmatter
 import jinja2
+import yaml
 
 import article_format_log
 import article_story
@@ -57,6 +58,11 @@ from brand_normalizer import name_variants as brand_name_variants
 from brand_normalizer import normalize as normalize_brand
 from brand_normalizer import display_name as brand_display_name
 import page_scores
+import no_score_items
+import picture_book_guide
+import price_box
+import price_chart
+import safety_words
 import score_claims
 import release_tense
 from buy_offer_rules import (
@@ -85,6 +91,9 @@ from candidate_priority import match_character
 from build_feature_lists import PRICE_BANDS, parse_min_months
 import amazon_specs
 import build_category_hubs
+import build_price_dashboard
+import decide_panel
+import maker_evidence
 import family_games_page
 import indoor_play_page
 import magnet_blocks_page
@@ -96,8 +105,6 @@ from score_calculator import (
     ScoreResult,
     calculate as calculate_score,
     compute_ivs_axes,
-    get_media_exposure_metrics,
-    reset_media_exposure_metrics,
 )
 from term_slug import TermSlugMap
 
@@ -305,49 +312,6 @@ def _winning_stems(src_path: pathlib.Path) -> set[str]:
             newest[asin] = f.stem
     return set(newest.values()) | passthrough
 
-
-def _build_score_context(sr: ScoreResult) -> dict[str, Any]:
-    """Build the ``score`` dict consumed by ``post.md.j2`` (hero + recap blocks).
-
-    Pure: only reads ``sr`` and never mutates ``data`` / ``product``. Replaces
-    the legacy ``_sync_ivs_for_render`` which mutated ``product.ivs_detail`` in
-    place (#1111 / Phase 2/3 of #1107).
-
-    Coordinate convention: viewBox 400x280, center (200,140), radius cap 90.
-    Order = top (cost) / right (safety) / bottom (longevity) / left (education).
-    """
-    bd = sr.breakdown
-    axes = compute_ivs_axes(bd)
-    cx, cy, rmax = 200.0, 140.0, 90.0
-    radar = [
-        ("cost", axes["cost_performance"], cx, cy - rmax),     # 上
-        ("safety", axes["safety"], cx + rmax, cy),             # 右
-        ("longevity", axes["longevity"], cx, cy + rmax),       # 下
-        ("education", axes["education"], cx - rmax, cy),       # 左
-    ]
-    points = []
-    for _key, val, ex, ey in radar:
-        ratio = max(0.0, min(1.0, float(val) / 5.0))
-        px = round(cx + (ex - cx) * ratio, 1)
-        py = round(cy + (ey - cy) * ratio, 1)
-        points.append(f"{px},{py}")
-    return {
-        "total_100": sr.total_100,
-        "education": axes["education"],
-        "longevity": axes["longevity"],
-        "safety": axes["safety"],
-        "cost_performance": axes["cost_performance"],
-        "radar_points": " ".join(points),
-        "score_rationale": [
-            {"factor": "ブランド信頼度", "delta": f"+{bd['brand_tier']}/25", "reason": sr.rationale[0]},
-            {"factor": "安全認証", "delta": f"+{bd['safety_cert']}/10", "reason": sr.rationale[1]},
-            {"factor": "対象年齢", "delta": f"+{bd['age_fit']}/10", "reason": sr.rationale[2]},
-            {"factor": "知育価値", "delta": f"+{bd['edu_value']}/15", "reason": sr.rationale[3]},
-            {"factor": "メディア露出", "delta": f"+{bd['media_exposure']}/15", "reason": sr.rationale[4]},
-            {"factor": "正規流通", "delta": f"+{bd['multi_market']}/10", "reason": sr.rationale[5]},
-            {"factor": "コスパ", "delta": f"+{bd['price_value']}/15", "reason": sr.rationale[6]},
-        ],
-    }
 
 BADGE_FIELDS = ("availability", "loyalty_points", "savings_percentage", "free_shipping")
 
@@ -689,9 +653,51 @@ PERSON_OMOCHAIRO_BOT: dict[str, Any] = {
     "description": (
         "Amazon・楽天・Yahoo! ショッピングの市場データを集約し、"
         "記事下書きとスコア計算を担当する AI 編集システム。"
-        "本サイトの全レビューは おもちゃロボ の独自スコア (知育価値 / 長寿命性 / 安全性 / コスパ) に基づく。"
+        "本サイトの全レビューは おもちゃロボ の独自スコア (作り手の確かさ / 学べる / 遊びの幅 / 長く遊べる) に基づく。"
     ),
 }
+
+
+def _page_score(data: dict[str, Any], score_result: ScoreResult | None = None) -> ScoreResult | None:
+    """そのページに出す知育スコア。点を付けない品・ブランドの無い記事は None。
+
+    冒頭の点・一覧・検索エンジン向けの評価 (_rating_jsonld) はすべてこの値から作る。
+    """
+    product = data.get("product") if isinstance(data.get("product"), dict) else {}
+    if not product.get("brand") or no_score_items.is_no_score(product.get("asin")):
+        return None
+    # #1107: main loop が enrichment 後に算出済みならそれを使い、二重に計算しない
+    return score_result if score_result is not None else calculate_score(
+        data, normalize_brand(product["brand"]), asin=product.get("asin"))
+
+
+def _rating_jsonld(ivs_score: float) -> dict[str, str]:
+    """検索エンジン向けの評価の値 (navi-brain#292)。ページの点 (総合点 ÷ 20) を丸めずに出す。
+
+    以前は記事 JSON の product.ivs_score (書き手の古い値) を読み、無ければ 4.0 にしていたので、
+    8 割の品でページの点と違う値を検索エンジンに伝えていた。既定値は置かない
+    (点が無いなら評価を出さない)。
+    """
+    return {"ratingValue": str(ivs_score), "bestRating": "5", "worstRating": "1"}
+
+
+def _set_aggregate_rating(data: dict[str, Any], score: ScoreResult | None) -> dict[str, Any]:
+    """Product の JSON-LD に評価を入れ (点が無ければ外し)、その Product を返す。
+
+    reviewCount は 1 に固定する (おもちゃロボの評価 1 件。レビューの件数を装わない)。
+    """
+    product_ld = (data.get("jsonld") or {}).get("product")
+    if not isinstance(product_ld, dict):
+        return {}
+    product_ld.pop("aggregateRating", None)
+    if score is not None:
+        product_ld["aggregateRating"] = {
+            "@type": "AggregateRating",
+            **_rating_jsonld(score.ivs_score),
+            "reviewCount": "1",
+            "description": "おもちゃロボによる知育スコア評価",
+        }
+    return product_ld
 
 
 def _build_review_jsonld(
@@ -699,7 +705,7 @@ def _build_review_jsonld(
     product: dict[str, Any],
     title: str,
     date: str,
-    avg_rating: float | int | str,
+    ivs_score: float,
     review_body: str,
     asin: str,
     aggregate_rating: dict[str, Any] | None = None,
@@ -713,7 +719,7 @@ def _build_review_jsonld(
 
     - author: PERSON_OMOCHAIRO_BOT (AI 編集システム)
     - itemReviewed: Product (name/image を最小限再掲)
-    - reviewRating: 1-5 スケール
+    - reviewRating: ページの点と同じ値 (_rating_jsonld)
     - reviewBody: editorial_comment / verdict / closing から抽出
     - datePublished: 記事公開日
 
@@ -723,15 +729,6 @@ def _build_review_jsonld(
     image = product.get("image") or ""
     if not name or not review_body:
         return None
-    # rating を 1-5 スケールに正規化
-    try:
-        rv = float(avg_rating)
-    except (TypeError, ValueError):
-        rv = 4.0
-    if rv < 1.0:
-        rv = 1.0
-    elif rv > 5.0:
-        rv = 5.0
     page_url = f"{_SITE_BASE_URL}/products/{asin.lower()}/"
     item_reviewed: dict[str, Any] = {
         "@type": "Product",
@@ -756,12 +753,7 @@ def _build_review_jsonld(
         "@id": f"{page_url}#review",
         "itemReviewed": item_reviewed,
         "author": PERSON_OMOCHAIRO_BOT,
-        "reviewRating": {
-            "@type": "Rating",
-            "ratingValue": f"{rv:.1f}",
-            "bestRating": "5",
-            "worstRating": "1",
-        },
+        "reviewRating": {"@type": "Rating", **_rating_jsonld(ivs_score)},
         "reviewBody": review_body,
         "datePublished": date,
         "publisher": ORG_OMOCHAIRO_EDITORIAL,
@@ -955,11 +947,14 @@ def _get_development_stage(age_min_months: int | None, stages_data: dict[str, An
 # (2026-08-28 実測: baby-reg / registry / bounty の grep ヒットゼロ)。
 # navi の読者 (乳児向け知育玩具を探している保護者) は登録対象そのもの。
 #
-# **全記事には出さない。** 対象年齢が乳児帯の記事末だけに出す。3 歳以上の
-# 記事に出しても登録に至らないクリックが増えるだけで、P0 (クリックはあるが
-# 注文ゼロ) と同じ形の劣化を自分で作ることになる。
+# **全記事には出さない。** 対象年齢が 0 歳台 (0〜11 か月) の記事だけに出す。割引が使えるのは
+# 出産の少し後までなので、1 歳からの商品を見ている人には当てはまらない。3 歳以上の記事に
+# 出しても登録に至らないクリックが増えるだけになる。
+#
+# 割引率は data/baby_registry.yaml に確かめた日と一緒に置き、期限を過ぎたら数字なしの文に戻す。
 _BABY_REGISTRY_URL_DEFAULT = "https://www.amazon.co.jp/baby-reg/"
-_BABY_REGISTRY_MAX_AGE_MONTHS = 18
+_BABY_REGISTRY_MAX_AGE_MONTHS = 11
+_BABY_REGISTRY_TERMS_DEFAULT = pathlib.Path(__file__).resolve().parents[1] / "data" / "baby_registry.yaml"
 
 # 「0ヶ月〜」も「対象年齢の記載なし」「大人向け」も _parse_age_min_months は
 # 同じ 0 を返す。月齢の値だけでは前者 (乳児向け) と後者 (不明) を区別できない
@@ -989,7 +984,7 @@ def _load_baby_registry_url(hugo_config_path: pathlib.Path = _HUGO_CONFIG_DEFAUL
 
 
 def _is_baby_targeted_age(raw: Any) -> bool:
-    """対象年齢の生文字列が「乳児帯 (0〜1 歳半)」を指しているか。"""
+    """対象年齢の生文字列が「0 歳台 (0〜11 か月)」を指しているか。"""
     if not raw:
         return False
     raw_str = str(raw).strip()
@@ -998,9 +993,36 @@ def _is_baby_targeted_age(raw: Any) -> bool:
     return _parse_age_min_months(raw_str) <= _BABY_REGISTRY_MAX_AGE_MONTHS
 
 
+def _baby_registry_offer(path: pathlib.Path = _BABY_REGISTRY_TERMS_DEFAULT,
+                         today: date | None = None) -> dict[str, Any] | None:
+    """らくらくベビーの割引の数字。確かめた日から期限内のときだけ返し、過ぎたら None (数字なしの文)。
+
+    条件は Amazon の都合で変わる。古い割引率を出し続けないよう、期限はビルドのたびに見る。
+    値が欠けている・読めないときも None に倒す。
+    """
+    try:
+        raw = yaml.safe_load(pathlib.Path(path).read_text(encoding="utf-8"))
+        verified = raw["verified_on"]
+        if not isinstance(verified, date):
+            verified = date.fromisoformat(str(verified))
+        age = ((today or datetime.now(_JST_TZ).date()) - verified).days
+        nums = [raw[k] for k in ("prime_percent", "member_percent", "max_spend_yen", "after_birth_days",
+                                 "valid_days")]
+        if any(type(n) is not int or n <= 0 for n in nums):
+            return None
+        prime, member, cap, after, valid = nums
+        if not 0 <= age <= valid or max(prime, member) > 100 or cap < 10000:
+            return None
+    except (OSError, yaml.YAMLError, KeyError, TypeError, ValueError):
+        return None
+    return {"prime": prime, "member": member, "after_birth_days": after, "max_spend_man": cap // 10000,
+            "examples": [{"spend": label, "off": f"{yen * prime // 100:,}"}
+                         for label, yen in (("5,000", 5000), ("5万", 50000)) if yen <= cap]}
+
+
 def _build_baby_registry_context(raw_age: Any, url: str,
                                  override_months: int | None = None) -> dict[str, Any] | None:
-    """対象年齢が乳児帯なら記事末 CTA のコンテキスト、そうでなければ None。
+    """対象年齢が 0 歳台なら登録の案内のコンテキスト、そうでなければ None。
 
     data/age_overrides.json に人が確かめた対象年齢があれば、記事の表記よりそちらで決める
     (記事が「0歳〜」でもメーカーが 4 歳以上としている物に乳児向けの導線を出さない)。
@@ -1039,7 +1061,7 @@ def _shrink_competitor_feature(text: str) -> str:
     """カード内の feature_comparison を 1 行プレビューに丸める。"""
     if not text:
         return ""
-    s = re.sub(r"\s+", " ", text).strip()
+    s = re.sub(r"\s+", " ", text.replace("**", "")).strip()     # 商品説明に入っている強調の記号は落とす
     # 「特徴：」プレフィックスは付けたまま受け取るのでそのまま縮める
     if len(s) <= _COMPETITOR_FEATURE_MAX:
         return s
@@ -1144,9 +1166,13 @@ def _build_article_index(
 
         ivs_score_100: int | None = None
         ivs_score: float | None = None
+        score_parts: tuple[str, dict[str, int]] | None = None  # (種類, 点の内訳)。「ふつう」の計算に使う
         raw_brand = product.get("brand")
         nb = normalize_brand(raw_brand) if raw_brand else None
-        if nb is not None:
+        # navi-brain#291: 紙の絵本には点を付けない (古い記事の ivs_detail にも戻さない)
+        book_guide = picture_book_guide.view(asin, product.get("target_age"))
+        no_score = no_score_items.is_no_score(asin)
+        if nb is not None and not no_score:
             try:
                 score_src = meta
                 if prepare_prices is not None:
@@ -1155,9 +1181,8 @@ def _build_article_index(
                     if not score_product.get("asin"):
                         score_product["asin"] = asin
                     # 記事ページは FAQ サイドカー (.seo.json) の faq_extended を足し、公式の
-                    # 手順が無い「遊び方」の FAQ を落としてから点数を出す。faq_extended の
-                    # 「公式の対象年齢なし」は年齢の要素を下げるので、カードの点数も同じ
-                    # 入力で出す (main loop の SEO_KEYS の _merge と filter_howto_faq と同じ)。
+                    # 手順が無い「遊び方」の FAQ を落としてから点数を出す。カードの点数も
+                    # 同じ入力で出す (main loop の SEO_KEYS の _merge と filter_howto_faq と同じ)。
                     _merge(score_src, _load_optional_json(src_path / f"{slug}.seo.json"), SEO_KEYS)
                     if per_asin_root is not None:
                         howto = official_howto.load(asin, per_asin_root)
@@ -1168,11 +1193,12 @@ def _build_article_index(
                 sr = calculate_score(score_src, nb, asin=asin)
                 ivs_score_100 = int(sr.total_100)
                 ivs_score = float(sr.ivs_score)
+                score_parts = (sr.labels.get("kind") or "toy", sr.breakdown)
             except Exception:
                 # Fall through to JSON-cached value below if recompute fails.
                 ivs_score_100 = None
                 ivs_score = None
-        if ivs_score_100 is None:
+        if ivs_score_100 is None and not no_score:
             ivs_detail = product.get("ivs_detail") if isinstance(product.get("ivs_detail"), dict) else {}
             cached_100 = ivs_detail.get("total_100")
             if isinstance(cached_100, (int, float)) and cached_100 > 0:
@@ -1189,6 +1215,9 @@ def _build_article_index(
             "slug": slug,
             "ivs_score_100": ivs_score_100,
             "ivs_score": ivs_score,
+            "score_parts": score_parts,
+            "book_guide": book_guide,
+            "no_score": no_score,
             "name": product.get("name") or "",
             # #2812: 関連商品・比較カードも記事ページと同じ amazon.json の画像に揃える
             # (記事ページ自身は _enforce_amazon_image で上書き済みだが、この索引は生 JSON)。
@@ -1701,6 +1730,51 @@ def _recommend_nearby_competitors(
         })
 
 
+_RELATED_BOOKS_MAX = 4
+_RELATED_BOOKS_AGE_GAP = 12
+
+
+def _recommend_related_books(
+    data: dict[str, Any],
+    article_index: dict[str, dict[str, Any]],
+    site_base_path: str,
+    amazon_partner_tag: str,
+    limit: int = _RELATED_BOOKS_MAX,
+) -> None:
+    """紙の絵本の 🆚 に、楽しみ方の近い絵本を最大 ``limit`` 件入れる (navi-brain#291)。
+
+    候補は記事のある絵本だけ。年齢の下限の差が ``_RELATED_BOOKS_AGE_GAP`` か月以内で、
+    楽しみ方が同じ数の多い順 → 年齢の近い順。楽しみ方が違う本は、年齢が同じときだけ足す。
+    """
+    profile = _rel_self_profile(data, article_index)
+    if profile["age"] is None:
+        return
+    fun = [f["key"] for f in data["book_guide"]["fun"]]
+    picked = []
+    for asin, meta in article_index.items():
+        guide = meta.get("book_guide")
+        age = meta.get("age_min_months")
+        if asin == profile["asin"] or not guide or age is None:
+            continue
+        shared = [f for f in guide["fun"] if f["key"] in fun]
+        gap = abs(age - profile["age"])
+        if gap > (_RELATED_BOOKS_AGE_GAP if shared else 0):
+            continue
+        picked.append((-len(shared), gap, asin, meta, shared, guide))
+    picked.sort(key=lambda c: c[:3])
+    data["competitive_analysis"] = [{
+        "asin": asin,
+        "name": _shrink_competitor_name(meta.get("name") or ""),
+        "image": meta.get("image") or "",
+        "url": f"https://www.amazon.co.jp/dp/{asin}/?tag={amazon_partner_tag}",
+        "internal_url": f"{site_base_path}/products/{asin.lower()}/",
+        "related_label": (f'{shared[0]["icon"]} 同じ「{shared[0]["label"]}」の絵本' if shared
+                          else "👶 同じ年齢から楽しめる絵本"),
+        "feature_comparison": [f'{r["label"]}：{r["text"]}' for r in guide["rows"]
+                               if r["key"] in ("play", "age")],
+    } for _n, _gap, asin, meta, shared, guide in picked[:limit]]
+
+
 # compare.js の MAX と同じ (本品 + 似た商品 3 件)。
 _COMPARE_LINK_MAX = 4
 
@@ -1891,7 +1965,7 @@ def _recommend_next_steps(data: dict[str, Any], article_index: dict[str, dict[st
         entry = published.get(key)
         if entry and (feature_root / f"{key}.json").is_file():
             links.append({"label": f'{entry.get("label", key)}の知育玩具ランキング',
-                          "url": site_base_path + str(entry.get("url", ""))})
+                          "url": site_base_path + str(entry.get("url", "")), "key": key})
 
     profile = _rel_self_profile(data, article_index)
     age = profile["age"]
@@ -1916,7 +1990,7 @@ def _recommend_next_steps(data: dict[str, Any], article_index: dict[str, dict[st
     # まだ前回のものなので、hub_index ではなく IP_HUBS (ページの .md はリポジトリにある) を見る。
     for ip_key in _ip_hubs_for(data):
         hub = ip_hubs.IP_HUBS[ip_key]
-        links.append({"label": f'{hub["label"]}のおもちゃの選び方', "url": site_base_path + hub["url"]})
+        links.append({"label": f'{hub["label"]}のおもちゃの選び方', "url": site_base_path + hub["url"], "key": ip_key})
     links.append({"label": "おもちゃ診断（約1分）", "url": site_base_path + "/diagnosis/"})
     band = data.get("same_price_band")
     if isinstance(band, dict) and band.get("band_url"):
@@ -2151,6 +2225,111 @@ def _recommend_in_stock_alternatives(
     data["oos_alternatives"] = cards
 
 
+_NEXT_PRODUCT_CARDS = 2
+# カードの一言で「同じ◯◯」と言うときの、種類の短い呼び名 (data/toy_types.yaml の key)。
+# outdoor は外遊び・お風呂・運動が混ざっていて一言で言えないので入れない。
+_NEXT_TYPE_WORDS = {
+    "puzzle": "パズル", "blocks": "ブロック・積み木", "vehicles": "乗り物", "games": "ゲーム",
+    "pretend": "ごっこ遊び", "figures": "人形・フィギュア", "craft": "工作・お絵かき", "music": "楽器",
+    "baby": "赤ちゃん向け", "picture_book": "絵本", "stem": "科学・プログラミング",
+    "learning": "学習おもちゃ", "action": "対戦おもちゃ",
+}
+
+
+def _age_from_label(months: Any) -> str:
+    if not isinstance(months, (int, float)):
+        return ""
+    m = int(months)
+    if m >= 216:
+        return ""
+    return f"{m}か月〜" if m < 12 else f"{m // 12}歳〜"
+
+
+def _next_card_why(profile: dict[str, Any], meta: dict[str, Any], price: int, self_price: int,
+                   self_score: int | None, sold_out: bool = False) -> str:
+    """そのカードを見る理由を、分かっている事実だけで 1 行にする。
+
+    安い → 差額 / 同じくらい → 「ほぼ同じ値段」 / 高い → 点の差 (高いだけでは見る理由にならない)。
+    ``self_price`` はこのページでいま買えるいちばん安い値段 (0 = 分からない)。``sold_out`` は、この
+    商品を買える店が無いとき。そのページでは、いま買えることが見る理由になる。
+    """
+    common = [_NEXT_TYPE_WORDS[k] for k in profile["types"]
+              if k in (meta.get("toy_types") or []) and k in _NEXT_TYPE_WORDS]
+    if sold_out:
+        return "いま在庫あり"
+    tail = ""
+    if price > 0 and self_price > 0:
+        diff = self_price - price
+        if abs(diff) < max(100, self_price * 0.05):
+            tail = "ほぼ同じ値段"
+        elif diff > 0:
+            tail = f"{diff:,}円安い"
+    score = meta.get("ivs_score_100")
+    if not tail and self_score and isinstance(score, (int, float)) and score - self_score >= 4:
+        tail = f"スコアが{int(score - self_score)}点高い"
+    return tail or (f"同じ{common[0]}" if common else "近い商品")
+
+
+def _build_next_cards(data: dict[str, Any], article_index: dict[str, dict[str, Any]], site_base_path: str,
+                      buyable: dict[str, int] | None, neighbors: dict[str, dict[str, float]] | None,
+                      self_score: int | None = None, limit: int = _NEXT_PRODUCT_CARDS) -> None:
+    """価格の欄のすぐ後の「ほかの候補も見てみる」に出す商品カード (``data["next_products"]``)。
+
+    品切れのページは在庫のある近い商品、点の低いページは代わりの候補を先に使い、足りない分を
+    意味の近傍 (今買えるもの・同じ年齢と種類の条件) で埋める。値段は価格の欄に出る答えと比べるので、
+    ``data["buy_offer"]`` を決めた後に呼ぶ。
+    """
+    profile = _rel_self_profile(data, article_index)
+    me = str(profile["asin"]).upper()
+    offer = data.get("buy_offer") or {}
+    self_price = int((offer.get("primary") or {}).get("price") or 0)
+    amazon = ((data.get("product") or {}).get("prices") or {}).get("amazon") or {}
+    sold_out = self_price <= 0 and bool(
+        offer.get("unavailable") or amazon.get("discontinued") or _buy_entry_out_of_stock("amazon", amazon))
+    by_upper = {a.upper(): a for a in article_index}
+    order = [str(c.get("asin") or "").upper() for f in ("oos_alternatives", "alternatives") for c in data.get(f) or []]
+    near = []
+    for cand, sim in ((neighbors or {}).get(me) or {}).items():
+        meta = article_index.get(by_upper.get(cand, ""))
+        if not meta:
+            continue
+        stage = _rel_type_stage(profile["types"], meta.get("toy_types"))
+        if stage is None:
+            continue
+        age, cand_age = profile["age"], meta.get("age_min_months")
+        if age is None or cand_age is None:
+            # 対象年齢が分からない組は後回しで使う。3 歳未満のページに年齢不明の物は出さない (誤飲)。
+            if (age is not None and age < 36) or (cand_age or 0) >= ADULT_AGE_MONTHS or (age or 0) >= ADULT_AGE_MONTHS:
+                continue
+            stage += 2
+        elif not _rel_age_compatible(age, cand_age):
+            continue
+        near.append((stage, -sim, cand))
+    order += [c for _s, _n, c in sorted(near)]
+    cards: list[dict[str, Any]] = []
+    for cand in dict.fromkeys(order):
+        asin = by_upper.get(cand)
+        price = (buyable or {}).get(cand, 0)
+        if asin is None or cand == me or price <= 0:
+            continue
+        meta = article_index[asin]
+        score = meta.get("ivs_score_100")
+        cards.append({"asin": asin, "name": _shrink_competitor_name(meta.get("name") or ""),
+                      "image": meta.get("image") or "", "url": f"{site_base_path}/products/{asin.lower()}/",
+                      "score": int(score) if isinstance(score, (int, float)) and score > 0 else None,
+                      "price": price, "age": _age_from_label(meta.get("age_min_months")),
+                      "why": _next_card_why(profile, meta, price, self_price, self_score, sold_out)})
+        if len(cards) >= limit:
+            break
+    data["next_products"] = cards
+    # 案内は 1 件だけカードにする (キャラクター → テーマ → 年齢の順に、その商品に近いもの)。残りは小さなボタン。
+    steps = data.get("next_steps") or []
+    hubs = [s for s in steps if s.get("key")]
+    rank = lambda s: 0 if s["key"].startswith("ip-") else (2 if s["key"].startswith("age-") else 1)
+    data["next_hub"] = min(hubs, key=rank) if hubs else None
+    data["next_chips"] = [s for s in steps if s is not data["next_hub"]]
+
+
 # 🌱 半年〜1年後にこちら (epic #1365 Layer 2-⑤)。navi-brain#165 T2 で Hugo の
 # future_age_carousel.html (全記事×全記事のループ) から build に移した。
 _FUTURE_AGE_GAP_MIN = 4
@@ -2182,10 +2361,11 @@ def _recommend_future_age(
     if self_age is None or self_age >= ADULT_AGE_MONTHS:
         return
     self_series = set(profile["series"])
+    is_book = toy_type.is_trial_book(profile["asin"])  # 紙の絵本の次は紙の絵本だけ (navi-brain#291)
 
     candidates: list[tuple[int, Any, str, dict[str, Any]]] = []
     for asin, meta in article_index.items():
-        if asin == profile["asin"]:
+        if asin == profile["asin"] or (is_book and not meta.get("book_guide")):
             continue
         cand_age = meta.get("age_min_months")
         if cand_age is None or cand_age >= ADULT_AGE_MONTHS:
@@ -2328,6 +2508,11 @@ def _override_competitive_analysis(
         return
     asin = product.get("asin")
     if not asin:
+        return
+    if toy_type.is_trial_book(asin):
+        # navi-brain#291: 紙の絵本の競合は、題の文字が似たグッズや同じ本の割高な出品が混ざる。
+        # 似た商品は記事のある絵本だけから選ぶ (_recommend_related_books)
+        data["competitive_analysis"] = []
         return
     # navi-brain#220: 外したページ (data/asin_redirects.json の from) は、同じ商品の
     # 別出品や付属品なので比較相手に出さない。competitors.json は取得し直すたびに
@@ -3019,23 +3204,26 @@ def _price_checked_on(key: str, entry: Any) -> str | None:
     return _date_part(entry.get("checked_at"))
 
 
-def _price_checked_note(data: dict[str, Any]) -> str | None:
-    """価格カードの下の「💹 価格情報: …」の中身。金額が出ていて日付が分かるショップだけを並べる。
+def _last_stock(asin: str | None, stock_index: Any, per_asin_root: pathlib.Path,
+                *history_roots: pathlib.Path) -> tuple[dict[str, Any] | None, bool]:
+    """(Amazon の在庫の文言を最後に読めた観測 {"avail", "day", "stale"}, 今日は値段だけ取れたか)。
 
-    ショップごとに取った日が違う (楽天・Yahoo は数か月前のこともある) ので、
-    1 つの日付で全部の価格を言わない。
+    「どこで買える」型かどうかに関わらず全ページで使う (残り n 点・在庫切れは、型に関係なく
+    買う人の役に立つ)。
     """
-    product = data.get("product") if isinstance(data.get("product"), dict) else {}
-    prices = product.get("prices") if isinstance(product.get("prices"), dict) else {}
-    parts = []
-    for key, label, _short in _BUY_SITES:
-        entry = prices.get(key)
-        if not isinstance(entry, dict) or not _buy_entry_is_priced(entry):
-            continue
-        day = _price_checked_on(key, entry)
-        if day:
-            parts.append(f"{label} {day} 時点")
-    return "・".join(parts) or None
+    if not asin:
+        return None, False
+    today = stock_status.resolve_stock(asin, stock_index, per_asin_root=per_asin_root)
+    price_only = today.state == stock_status.STATE_UNKNOWN and bool(today.price)
+    daily, weekly = history_roots
+    obs, meta = where_to_buy_format.resolve_effective_observation(
+        asin, today, history_root=daily, price_history_root=weekly)
+    if obs.state == stock_status.STATE_UNKNOWN:
+        return None, price_only
+    # 今日は値段が付いているのに、前の「在庫切れ」を今のこととして言わない (また買えるようになっている)
+    stale = meta["stale"] or (price_only and obs.state == stock_status.STATE_OUT_OF_STOCK)
+    return {"avail": obs.raw_avail, "day": where_to_buy_format.to_jst_date(obs.observed_at),
+            "stale": stale}, price_only
 
 
 _PRICE_HISTORY_MIN_POINTS = 3
@@ -3303,6 +3491,18 @@ def _attach_price_history(data: dict[str, Any], price_history_root: pathlib.Path
     if gate_span_days < _PRICE_HISTORY_MIN_SPAN_DAYS:
         return False
 
+    # 2 レーンはそれぞれ「自分の前の記録から変わったとき」だけ書くので、週次が別の値段を書いた後に
+    # 日次が元の値段を見ても記録が増えない (在庫切れの後に、前と同じ値段で戻ったときも同じ)。
+    # カードに出している観測を最後の点に足し、「いま」をそろえる
+    shown = (product.get("prices") or {}).get("amazon") or {}
+    shown_dt = _price_history_parse_ts(shown.get("price_observed_at") or "")
+    if (shown_dt is not None and shown_dt > newest_dt and shown.get("price")
+            and (shown["price"] != points[-1]["price"]
+                 or any((_price_history_parse_ts(pt["ts"]) or newest_dt) > newest_dt for pt in out_of_stock))
+            and not _buy_entry_out_of_stock("amazon", shown)):
+        newest_ts, newest_dt = shown["price_observed_at"], shown_dt
+        points = [*points, {"ts": newest_ts, "price": shown["price"]}]
+
     prices = [pt["price"] for pt in points]
     min_price = min(prices)
     max_price = max(prices)
@@ -3367,8 +3567,12 @@ def _attach_price_history(data: dict[str, Any], price_history_root: pathlib.Path
     )
 
     table_rows = _dedupe_price_history_table_rows(
-        [{"date": _date_part(pt["ts"]) or pt["ts"][:10], "price": pt["price"]} for pt in points]
+        [{"date": _date_part(pt["ts"]) or pt["ts"][:10], "price": pt["price"], "ts": pt["ts"]} for pt in points]
     )
+    # グラフをなぞる表示は表の日付を読む。同じ日に 2 回動いた日だけ、時刻も渡す
+    for prev, cur in zip(table_rows, table_rows[1:]):
+        if prev["date"] == cur["date"] and (at := _price_history_parse_ts(cur["ts"])):
+            cur["at"] = at.astimezone(_JST_TZ).strftime("%Y-%m-%dT%H:%M")
 
     data["price_history"] = {
         # #5120: 直近12点への切り詰めをやめ、グラフの窓 = 文章の窓 (span_days /
@@ -3413,6 +3617,7 @@ def _attach_price_history(data: dict[str, Any], price_history_root: pathlib.Path
         # 最安値が 12-04 より前の極端な安値で、中古だったか確かめられないときの注記
         "legacy_condition_note": legacy_used.needs_legacy_note(points, min_price_point),
     }
+    data["price_history"]["chart"] = price_chart.build(data["price_history"], oldest_dt, domain_end_dt)
     return True
 
 
@@ -4130,7 +4335,12 @@ def _build_yahoo_search_url(query: str) -> str:
 # 紹介リンクで包む (楽天は任意の URL を包める。Yahoo は MyLink)。
 SOURCE_PRICE_COMPARE_HOSTS = frozenset({"kakaku.com"})
 # 他人のタグが付いているかもしれない短縮リンクと、閉じたモールはリンクを外す
-SOURCE_UNLINK_HOSTS = frozenset({"amzn.to", "amzn.asia", "paypaymall.yahoo.co.jp"})
+SOURCE_UNLINK_HOSTS = frozenset({
+    "amzn.to", "amzn.asia", "paypaymall.yahoo.co.jp",
+    # 認証の出典に足した販売店 (#14600)。source_sites.RETAIL_SITE_HOSTS に足すと品質ゲートの
+    # 「非販売の出典」の数え方まで変わるので、表示だけのこちらに置く
+    "dshopping.docomo.ne.jp", "homy.lt", "rakufun.com", "scubastore.com", "japan-figure.com",
+})
 
 
 @functools.lru_cache(maxsize=None)
@@ -4431,52 +4641,38 @@ def _resolve_buy_offer(data: dict[str, Any]) -> dict[str, Any]:
         and not _buy_entry_out_of_stock(key, entries[key])
     ]
 
-    # T5: 価格カードに金額が出るサイト (price>0 かつ販売終了でない) の数で見出しと導入文を決める。
-    priced = [short for key, _label, short in _BUY_SITES
-              if _buy_entry_is_priced(entries[key])]
-    ended = [short for key, _label, short in _BUY_SITES
-             if entries[key].get("discontinued")]
-    # 新品の出品が無く中古だけ (price_overlay が used_price に分けた) のサイト。
-    # 「価格を確認できませんでした」ではなく、価格カードの中古表示と同じことを書く。
-    used_only = [short for key, _label, short in _BUY_SITES
-                 if short not in priced and short not in ended and entries[key].get("used_price")]
-    not_found = [short for key, _label, short in _BUY_SITES
-                 if short not in priced and short not in ended and short not in used_only]
-    missing: list[str] = []
-    if ended:
-        missing.append(f"{'・'.join(ended)}は取り扱い終了")
-    if used_only:
-        missing.append(f"{'・'.join(used_only)}は新品の出品がなく中古のみ")
-    if not_found:
-        missing.append(f"{'・'.join(not_found)}では同じ商品の価格を確認できませんでした")
-    missing_text = "、".join(missing) + "。" if missing else ""
-    # 価格カードには「※確度低」でも金額が出るので数には入れるが、導入文で確認済みのように
-    # 読ませないよう一言添える (サイト名は priced と同じ短い名前)。
-    unverified = [short for key, _label, short in _BUY_SITES
-                  if short in priced and entries[key].get("verified") is False]
-    if unverified:
-        missing_text += f"{'・'.join(unverified)}の価格は同じ商品か確認できていません。"
-    if len(priced) == 3:
-        intro = ("当サイトが自動観測した最新価格をAmazon・楽天・Yahoo!ショッピングで横断比較しました。"
-                 + missing_text)
-    elif len(priced) == 2:
-        intro = f"当サイトが自動観測した最新価格を{'・'.join(priced)}で比較しました。{missing_text}"
-    elif len(priced) == 1:
-        intro = f"当サイトの自動観測で価格を確認できたのは{priced[0]}だけです。{missing_text}"
-    elif ended:
-        intro = (f"当サイトの自動観測では、{missing_text}"
-                 "各サイトでの取り扱いは下のリンクからご確認ください。")
-    else:
-        intro = ("当サイトの自動観測では、Amazon・楽天・Yahoo!ショッピングのいずれでも"
-                 "同じ商品の価格を確認できませんでした。各サイトでの取り扱いは下のリンクからご確認ください。")
-
+    # T5: 価格カードに金額が出るサイト (price>0 かつ販売終了でない) の数で見出しを決める。
+    priced = [key for key, _label, _short in _BUY_SITES if _buy_entry_is_priced(entries[key])]
     return {
         "unavailable": bool(data.get("purchase_unavailable")),
         "primary": primary,
         "others": others,
         "price_site_count": len(priced),
-        "price_intro": intro,
     }
+
+
+def _price_gauge(data: dict[str, Any], asin: str | None, price_watch_dir: pathlib.Path,
+                 price_history_dir: pathlib.Path, last_stock: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """買い時の目盛り (navi-brain#293)。Amazon で新品を今買える品だけ。それ以外は従来の 1 行のまま。"""
+    prices = (data.get("product") or {}).get("prices")
+    entry = prices.get("amazon") if isinstance(prices, dict) else None
+    if not asin or not isinstance(entry, dict) or (data.get("buy_offer") or {}).get("unavailable"):
+        return None
+    if not _buy_entry_is_direct(entry) or _buy_entry_out_of_stock("amazon", entry):
+        return None
+    gauge = decide_panel.price_gauge(
+        build_price_dashboard.load_merged_history(asin, price_watch_dir, price_history_dir),
+        _buy_entry_price(entry), _price_checked_on("amazon", entry))
+    if gauge is None:
+        return None
+    gauge["stock"] = price_box.stock_note(entry, last_stock, gauge["checked_on"])
+    offer = data["buy_offer"]
+    primary = offer.get("primary") or {}
+    # 最安が Amazon でないとき (ボタンの行き先もその店) は、店と値段を目盛りの中で言う
+    gauge["cheapest"] = primary if primary.get("kind") == "cheapest" and primary.get("site") != "amazon" else None
+    gauge["shops"] = [{"rakuten": "楽天", "yahoo": "Yahoo!"}[o["site"]] for o in offer.get("others") or []
+                      if o["site"] in ("rakuten", "yahoo")]
+    return gauge
 
 
 def _enforce_amazon_image(
@@ -4625,22 +4821,9 @@ def _fill_jsonld(data: dict[str, Any]) -> None:
             "name": raw_brand
         }
 
-    # 1. 評価データ (AggregateRating) の注入。おもちゃロボの独自スコア (ivs_score) を使う
-    # (旧 enrichment の review_summary は書き手が無くなり 0 本だったので外した。navi-brain#165 T17)
-    avg_rating = product_data.get("ivs_score")
-    if avg_rating is None:
-        avg_rating = 4.0
-
-    # Googleの構造化データガイドライン違反（虚偽評価ペナルティ）を回避するため、
-    # 独自スコア評価として reviewCount: "1" に固定し、descriptionを付与する。
-    review_count = "1"
-        
-    product_ld["aggregateRating"] = {
-        "@type": "AggregateRating",
-        "ratingValue": str(avg_rating),
-        "reviewCount": str(review_count),
-        "description": "おもちゃロボによる知育スコア評価",
-    }
+    # 1. 評価 (AggregateRating) はここでは入れない。ページの点が決まった後に _frontmatter_meta が
+    # _set_aggregate_rating で入れる。記事 JSON に書かれた値は使わない (navi-brain#292)
+    product_ld.pop("aggregateRating", None)
 
     # 2. 価格帯 (AggregateOffer) の更新
     prices = product_data.get("prices")
@@ -5047,14 +5230,27 @@ def _frontmatter_meta(
         meta["magnet_blocks"] = magnet_kind.key
 
     # #1124: Jules 側の ivs_score / ivs_detail 生成は廃止。スコアは
-    # brand_tier(25) + safety(10) + age(10) + edu(15) + media(15) + market(10) + price(15)
-    # を score_calculator で算出する一本化された source-of-truth に揃える。
-    if raw_brand:
-        # #1107: 同記事の ScoreResult が事前計算済 (main loop が enrichment 後に算出) なら
-        # それを再利用し、calculate_score の重複呼出を避ける。
-        sr = score_result if score_result is not None else calculate_score(
-            data, nb, asin=product.get("asin")
-        )
+    # score_calculator で算出する一本化された source-of-truth に揃える (navi-brain#293 案3)。
+    is_book = toy_type.is_trial_book(asin)
+    no_score = no_score_items.is_no_score(asin)
+    sr = None if no_score else _page_score(data, score_result)
+    if not no_score and (marks := safety_words.mark_names(data)):
+        meta["safety_marks"] = marks
+    if is_book:
+        # navi-brain#291: 紙の絵本は点の代わりに「楽しみ方」をカードに出す
+        meta["picture_book"] = True
+        fun = (picture_book_guide.view(asin) or {}).get("fun") or []
+        if fun:
+            meta["book_fun"] = f'{fun[0]["icon"]} {fun[0]["label"]}'
+        reason = card_reason(data)
+        if reason is not None:
+            meta["card_reason"] = reason
+    elif no_score:
+        meta["no_score"] = True
+        reason = card_reason(data)
+        if reason is not None:
+            meta["card_reason"] = reason
+    elif sr is not None:
         meta["ivs_score"] = sr.ivs_score
         meta["ivs_score_100"] = sr.total_100
         reason = card_reason(data, sr.total_100)
@@ -5071,6 +5267,7 @@ def _frontmatter_meta(
     # `<` / `>` / `&` は HTML escape して </script> 衝突を防ぐ
     # (Go encoding/json のデフォルト挙動と同等)。
     meta_jsonld: dict[str, Any] = {}
+    product_ld = _set_aggregate_rating(data, sr)
     if data.get("jsonld"):
         for k, v in data["jsonld"].items():
             if isinstance(v, (dict, list)):
@@ -5096,26 +5293,20 @@ def _frontmatter_meta(
 
         # Issue #1301 B5: 個別 Review JSON-LD。Product.aggregateRating とは別に
         # おもちゃロボの独自レビュー 1 件を Review として emit。
-        review_body = _extract_review_body(data)
+        # 点を付けない品には出さない (reviewRating が要るため。navi-brain#291)
+        review_body = _extract_review_body(data) if sr is not None else ""
         if review_body:
-            avg_for_review: Any = 4.0
-            if product.get("ivs_score") is not None:
-                avg_for_review = product["ivs_score"]
-            # _fill_jsonld が既に Product schema に aggregateRating/offers を
-            # 注入済み。itemReviewed の Product にも同じものを再掲して
+            # Product に入れた aggregateRating/offers を itemReviewed の Product にも再掲して
             # GSC「offers/review/aggregateRating が必要」エラーを防ぐ。
-            _prod_ld = (data.get("jsonld") or {}).get("product") or {}
             review_ld = _build_review_jsonld(
                 product=product,
                 title=title,
                 date=str(data.get("date") or lastmod),
-                avg_rating=avg_for_review,
+                ivs_score=sr.ivs_score,
                 review_body=review_body,
                 asin=str(asin),
-                aggregate_rating=_prod_ld.get("aggregateRating")
-                if isinstance(_prod_ld, dict)
-                else None,
-                offers=_prod_ld.get("offers") if isinstance(_prod_ld, dict) else None,
+                aggregate_rating=product_ld.get("aggregateRating"),
+                offers=product_ld.get("offers"),
             )
             if review_ld:
                 s = json.dumps(review_ld, ensure_ascii=False)
@@ -5125,7 +5316,8 @@ def _frontmatter_meta(
         # Issue #1301 B6: HowTo JSON-LD (「選び方」確認ステップ)。
         # narrative の why_this_product / daily_use / safety_note / gift_appeal を
         # 4-5 ステップに programmatic に組み立てる。
-        howto_ld = _build_howto_jsonld(product=product, data=data, asin=str(asin))
+        # 「何が伸びるか」「安全性」を確かめるおもちゃ用の手順なので、点を付けない品には出さない
+        howto_ld = None if no_score else _build_howto_jsonld(product=product, data=data, asin=str(asin))
         if howto_ld:
             s = json.dumps(howto_ld, ensure_ascii=False)
             s = s.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
@@ -5197,11 +5389,16 @@ def main() -> None:
                              "--src / --dst が本番 (data/articles → hugo/content/posts) のときだけ "
                              "hugo/data/page_scores.json に書く (試しのビルドが本物を書き換えないように)")
     args = parser.parse_args()
+    # navi-brain#293: 作り手の台帳が崩れていたら、ここで止める。記事ごとの計算まで進むと例外が
+    # 1 本ずつ握りつぶされ、古い点のままのページや抜けたページが黙って公開される
+    maker_evidence.load()
     page_scores_out: pathlib.Path | None = (
         pathlib.Path(args.page_scores_out) if args.page_scores_out
         else (page_scores.DEFAULT_PATH if page_scores.is_production_build(args.src, args.dst) else None)
     )
     rendered_scores: dict[str, dict[str, Any]] = {}
+    # 一覧のカードに出す値段の図。商品ページのグラフと同じものを、同じ時に書き出す
+    card_charts: dict[str, dict[str, Any]] = {}
 
     # #5087: 他の処理より先に解決し、失敗するなら早期に落とす。テンプレへは
     # data["amazon_partner_tag"] として注入する (post.md.j2 の affiliate_url
@@ -5213,6 +5410,7 @@ def main() -> None:
     # omcha-ops#19 P2: らくらくベビー導線の URL。未設定なら既定の公式 URL に
     # 落ちるだけなので、tag と違って不在で落とす必要はない。
     baby_registry_url = _load_baby_registry_url(pathlib.Path(args.hugo_config))
+    baby_registry_offer = _baby_registry_offer()
 
     evaluate_article = None
     schema: dict[str, Any] = {}
@@ -5272,6 +5470,8 @@ def main() -> None:
 
     article_index = _build_article_index(src_path, per_asin_root, price_watch_index,
                                          prepare_prices=prepare_prices)
+    # navi-brain#293: レーダーの点線 (同じ種類のふつう) は、手で書かずに毎回全記事から出す
+    usual_scores = decide_panel.usual_by_kind(a["score_parts"] for a in article_index.values() if a.get("score_parts"))
     site_base_path = _site_base_path(pathlib.Path(args.hugo_config))
     git_history = _load_git_history(src_path)
     query_intent_map = _load_query_intent_map(pathlib.Path(args.query_intent))
@@ -5357,9 +5557,6 @@ def main() -> None:
     # records which path each media source took (primary / fallback_used / missing)
     # for drill-down beyond the aggregate summary.
     by_asin: dict[str, dict[str, Any]] = {}
-    # score_calculator の missing/empty counter は build_post 経由の calculate_score
-    # 呼出で蓄積されるため、明示的にリセットしてから loop を回す。
-    reset_media_exposure_metrics()
 
     # #7954: 記事型 (stock/legacy) + 公式手順の有無 + redated をページ単位で
     # 記録する追記型ログ。--format-log 指定時のみ準備する (通常ビルドへの
@@ -5470,6 +5667,12 @@ def main() -> None:
             _backfill_product_images(data, raw_amazon_index, per_asin_root)
             if _attach_amazon_specs(data, raw_amazon_index, per_asin_root):
                 amazon_spec_added += 1
+            # navi-brain#291: 紙の絵本は点を付けず「この絵本の選びどころ」を出す
+            _book_product = data.get("product") if isinstance(data.get("product"), dict) else {}
+            data["book_guide"] = picture_book_guide.view(
+                _book_product.get("asin"), _book_product.get("target_age"))
+            data["no_score"] = no_score_items.is_no_score(_book_product.get("asin"))
+            data["safety_words"] = None if data["no_score"] else safety_words.view(data)
             _override_competitive_analysis(data, per_asin_root, retired_asins)
             _fallback_news_books(data, per_asin_root)
             _fallback_youtube_embeds(data, per_asin_root)
@@ -5535,6 +5738,7 @@ def main() -> None:
                         v = _drop_price_sentences(v, keep_positions=True)
                     if v is not None and k in data["narrative"]:
                         data["narrative"][k] = v
+                safety_words.drop_unsupported_praise(data, data["safety_words"])
             v = data.get("editorial_comment")
             if isinstance(v, str):
                 data["editorial_comment"] = _meta_re.sub("", v).strip()
@@ -5570,7 +5774,7 @@ def main() -> None:
             product_obj = data.get("product")
             if isinstance(product_obj, dict):
                 raw_brand_for_score = product_obj.get("brand")
-                if raw_brand_for_score:
+                if raw_brand_for_score and not data["no_score"]:
                     try:
                         fresh_sr = calculate_score(
                             data,
@@ -5595,8 +5799,9 @@ def main() -> None:
             # #1124: product.ivs_score の上書きも廃止 (frontmatter は
             # _frontmatter_meta が fresh_sr を直接参照する)。残る副作用は
             # レビュー CTA URL の付与のみ。
-            if fresh_sr is not None:
-                data["score"] = _build_score_context(fresh_sr)
+            if fresh_sr is not None or data["no_score"]:
+                if fresh_sr is not None:
+                    data["score"] = {"total_100": fresh_sr.total_100}
                 if isinstance(product_obj, dict):
                     asin_for_review = product_obj.get("asin")
                     # 取り扱い終了 (snapshot status=gone) の dp ページは 404 なので
@@ -5612,8 +5817,11 @@ def main() -> None:
                 data, article_index, site_base_path, amazon_partner_tag,
                 self_score=fresh_sr.total_100 if fresh_sr is not None else None,
             )
-            _attach_compare_url(data, site_base_path)
-            _recommend_same_price_band(data, article_index, site_base_path)
+            if not data["no_score"]:
+                _attach_compare_url(data, site_base_path)
+                _recommend_same_price_band(data, article_index, site_base_path)
+            elif data["book_guide"] is not None:  # 紙の絵本は点数の比較表・同じ価格帯のおもちゃの代わりに、近い絵本を出す
+                _recommend_related_books(data, article_index, site_base_path, amazon_partner_tag)
             _recommend_next_steps(data, article_index, site_base_path)
             _recommend_alternatives(
                 data, article_index, site_base_path,
@@ -5621,7 +5829,8 @@ def main() -> None:
             )
             _recommend_in_stock_alternatives(data, article_index, site_base_path,
                                              watch_buyable, semantic_neighbors, watch_states)
-            _recommend_future_age(data, article_index)
+            if data["book_guide"] is not None or not data["no_score"]:
+                _recommend_future_age(data, article_index)  # おもちゃではない品に「次のおもちゃ」は出さない
             _recommend_series_siblings(data, article_index, site_base_path,
                                        self_score=fresh_sr.total_100 if fresh_sr is not None else None)
             # front matter の toy_types (📚 関連の種類の条件)。索引と同じ判定
@@ -5640,14 +5849,17 @@ def main() -> None:
             override = override_age_months(data)
             if override is not None:
                 age_months = override
-            development_stage = _get_development_stage(age_months, stages_data)
+            # おもちゃの遊び方 (ベッドメリー等) の目安なので、点を付けない品には出さない (navi-brain#291)
+            development_stage = (None if data["no_score"]
+                                 else _get_development_stage(age_months, stages_data))
             if development_stage:
                 data["development_stage"] = development_stage
 
-            # omcha-ops#19 P2: 乳児帯の記事だけ、記事末にらくらくベビー導線を出す。
+            # omcha-ops#19 P2: 0 歳台の記事だけ、価格の欄の後にらくらくベビーの案内を出す。
             data["baby_registry"] = _build_baby_registry_context(
                 target_age_raw, baby_registry_url, override
             )
+            data["baby_registry_offer"] = baby_registry_offer
 
             # テンプレートへ slug を渡す (Issue #515 の報告フラグは #12830 系の見直しで外した)。
             data["slug"] = slug
@@ -5693,7 +5905,6 @@ def main() -> None:
                     price_history_root=price_history_root,
                     price_watch_root=price_watch_history_root, asin=page_asin,
                     sticky_meta=sticky_meta,
-                    store_offers=store_offers_index.get(page_asin),
                 )
                 # navi-brain#278: 紙の絵本はどこでも買えるので、題は書き手のもの (何歳から・選び方)
                 # を使う。在庫と価格の欄はそのまま出す。
@@ -5737,9 +5948,21 @@ def main() -> None:
             data["amazon_partner_tag"] = amazon_partner_tag
             # navi-brain#165 T3/T4: 購入ボタンの行き先と 💴 の見出し。表示だけに使い、
             # front matter / JSON-LD には入れない。
+            last_stock, price_only = _last_stock(page_asin, stock_index, per_asin_root,
+                                                 price_watch_history_root, price_history_root)
+            amazon_entry = ((data.get("product") or {}).get("prices") or {}).get("amazon")
+            if isinstance(amazon_entry, dict):
+                price_box.sync_stock(amazon_entry, last_stock, price_only)
             data["buy_offer"] = _resolve_buy_offer(data)
-            # 価格カードの下の「💹 価格情報」。ショップごとの価格を取った日を並べる
-            data["price_checked_note"] = _price_checked_note(data)
+            _build_next_cards(data, article_index, site_base_path, watch_buyable, semantic_neighbors,
+                              self_score=fresh_sr.total_100 if fresh_sr is not None else None)
+            data["price_box"] = {
+                "answer": price_box.answer(data, _price_checked_on),
+                "low": price_box.low_stock(data, last_stock),
+                "cards": price_box.cards(data, _price_checked_on),
+                "table": price_box.table(data, store_offers_index.get(page_asin or ""), _price_checked_on),
+                "in_store": price_box.in_store(data, price_box.load_jan(per_asin_root, page_asin or "")),
+            }
             # #9217: FAQ が「公式の対象年齢の記載は無い」と答えている記事は、冒頭の
             # 「対象年齢：」を「対象年齢（目安）：」と書く。表示だけに使う。
             data["age_is_estimate"] = age_is_estimate(data)
@@ -5748,6 +5971,18 @@ def main() -> None:
             data["age_override_source"] = override_age_source(data)
             # 確認済みの年齢が無いときの冒頭の年齢。商品カードと同じ下限にそろえる
             data["persona_age_text"] = _persona_age_text(data)
+            # navi-brain#293 案3: 冒頭の箱の図 (買い時・分析結果・わが家に合う？・絵本の帯)
+            raw_brand = str((data.get("product") or {}).get("brand") or "")
+            data["panel"] = decide_panel.build(
+                data, fresh_sr, asin=page_asin or "", age_months=_resolve_age_min_months(data),
+                usual=usual_scores, book_guide=data.get("book_guide"), repo_root=raw_root.parent.parent,
+                brand=brand_display_name(raw_brand, normalize_brand(raw_brand)) if raw_brand else "")
+            data["panel"]["gauge"] = _price_gauge(data, page_asin, price_watch_history_root.parent, price_history_root,
+                                                  last_stock)
+            if data.get("price_history"):
+                price_chart.add_usual(data["price_history"]["chart"], (data["panel"]["gauge"] or {}).get("usual"))
+                if isinstance(amazon_entry, dict) and _buy_entry_out_of_stock("amazon", amazon_entry):
+                    price_chart.set_out_of_stock(data["price_history"], (last_stock or {}).get("day"))
             # #165 T16: 書き直しで消えた旧 slug の転送 (rewrite_ledger の old_slug すべてと台帳の slug)
             old_aliases = rewrite_identity.old_slug_aliases(page_asin, slug, rewrite_old_slugs, rewrite_ident)
             if old_aliases:
@@ -5781,6 +6016,9 @@ def main() -> None:
             _score_asin = str(_resolve_page_asin(data.get("product"), slug) or "").upper()
             if _score_entry is not None and _score_asin:
                 rendered_scores[_score_asin] = _score_entry
+            card_chart = price_chart.card(data.get("price_history"))
+            if card_chart and _score_asin:
+                card_charts[_score_asin] = card_chart
             tag = "  [DRAFT: low quality]" if draft else ""
 
             if args.gate and evaluate_article is not None:
@@ -5805,6 +6043,9 @@ def main() -> None:
     if page_scores_out is not None:
         written = page_scores.write(rendered_scores, page_scores_out)
         print(f"page_scores: {len(rendered_scores)} ASIN(s) written to {written}")
+        # 点数と同じ条件 (本番と同じ入出力) のときだけ、同じ場所に書く
+        written = price_chart.write_cards(card_charts, page_scores_out.with_name("price_sparks.json"))
+        print(f"price_sparks: {len(card_charts)} ASIN(s) written to {written}")
 
     # #7954: 記事型ログ (差分行 or 月初スナップショット) の書き出し。
     format_log_rows_written = 0
@@ -5830,9 +6071,6 @@ def main() -> None:
             "news": stats["news"],
             "books": stats["books"],
             "omcha": stats["omcha"],
-            # #677: score_calculator が記録した missing (file 不在) と empty
-            # (file 有り API 0 hit) を分離して可視化。
-            "media_exposure_metrics": get_media_exposure_metrics().as_dict(),
             # #3332 N3 消費側: internal_link_suggestions の注入/drop 集計。
             "internal_links": {
                 "injected": internal_links_injected_total,
@@ -5864,8 +6102,6 @@ def main() -> None:
         def _cov_pct(primary: int, fallback: int, total: int) -> str:
             return f"{(primary + fallback) / total * 100:.1f}%" if total > 0 else "0.0%"
 
-        me = get_media_exposure_metrics().as_dict()
-        me_total = me["total"] or rendered
         summary_md = f"""
 ## Build Manifest ({rendered} articles)
 
@@ -5875,16 +6111,6 @@ def main() -> None:
 | **News** | {_pct(stats['news']['primary'], rendered)} | {_pct(stats['news']['fallback'], rendered)} | {_pct(stats['news']['missing'], rendered)} | {_cov_pct(stats['news']['primary'], stats['news']['fallback'], rendered)} |
 | **Books** | {_pct(stats['books']['primary'], rendered)} | {_pct(stats['books']['fallback'], rendered)} | {_pct(stats['books']['missing'], rendered)} | {_cov_pct(stats['books']['primary'], stats['books']['fallback'], rendered)} |
 | **omcha** | {_pct(stats['omcha']['primary'], rendered)} | {_pct(stats['omcha']['fallback'], rendered)} | {_pct(stats['omcha']['missing'], rendered)} | {_cov_pct(stats['omcha']['primary'], stats['omcha']['fallback'], rendered)} |
-
-### Score calculator media-exposure ({me_total} ASIN)
-
-`missing` = per-ASIN cache file 不在 (fetch サイクル未到達) / `empty` = file 有り API 0 hit。Issue #677。
-
-| Source | missing | empty |
-| :--- | :---: | :---: |
-| YouTube | {_pct(me['yt_missing'], me_total)} | {_pct(me['yt_empty'], me_total)} |
-| News | {_pct(me['news_missing'], me_total)} | {_pct(me['news_empty'], me_total)} |
-| omcha | {_pct(me['omcha_missing'], me_total)} | {_pct(me['omcha_empty'], me_total)} |
 """
         try:
             with open(summary_env, "a", encoding="utf-8") as sf:
@@ -5919,7 +6145,7 @@ def main() -> None:
         f"({price_overlay_stats['body_stale']} flagged 本文価格乖離, "
         f"{price_overlay_stats['unpriced_cleared']} 凍結価格を無価格化)"
     )
-    print(f"amazon_specs: {amazon_spec_added} 記事の基本スペック表にピース数・人数・時間を補った")
+    print(f"amazon_specs: {amazon_spec_added} 記事の基本スペック表にピース数・人数・時間・大きさ・重さを補った")
     print(f"stock_title (#2686): {stock_title_applied} page(s) rendered with 「どこで買える」format")
     print(
         f"rewrite_identity (#165 T16): 元の題・商品名・date で出した記事 {rewrite_identity_applied} / "

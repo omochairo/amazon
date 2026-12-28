@@ -33,6 +33,9 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ranking_dates import today_jst  # noqa: E402
+
 KIND_ORDER = ("xmas", "character", "new", "gift")
 KIND_LABEL = {"xmas": "クリスマスのページ", "character": "キャラクター別のまとめ",
               "new": "新着（ランキングに初めて入った品）", "gift": "誕生日・家族のゲームのページ"}
@@ -136,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, help="書き出す先（無ければ標準出力）")
     ap.add_argument("--today", help="YYYY-MM-DD（試験用）")
     a = ap.parse_args(argv)
-    today = dt.date.fromisoformat(a.today) if a.today else dt.date.today()
+    today = dt.date.fromisoformat(a.today) if a.today else today_jst()
     with tempfile.TemporaryDirectory() as t:
         d = a.features_dir or build_features(Path(t))
         products = collect(d, today)

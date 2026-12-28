@@ -1,4 +1,4 @@
-"""navi-brain#165 T3/T4/T5: 購入ボタンの箱 (.buy-box) の行き先と、💴 価格の節の見出し・導入文。
+"""navi-brain#165 T3/T4/T5: 購入ボタンの箱 (.buy-box) の行き先と、💴 価格の節の見出し。答えの文は test_price_box.py。
 
 固定すること:
   - 主ボタンは「価格があり、販売終了・在庫切れ・検索リンク・同一商品と未確認
@@ -7,7 +7,7 @@
   - purchase_unavailable の記事ではアフィリエイトのボタンを出さず「類似のおすすめ ↓」だけ
   - 価格の出るサイト数が 2 なら H2 は「価格を2サイトで比較」、3 なら「価格を3サイトで比較」。
     1 以下なら H2 を「価格と販売サイト」にする (サイト数 0〜3 をテンプレートで描画して確かめる)
-  - 購入ボタンは冒頭 / まとめの直後 / FAQ の後に出て、中盤のボタンには金額を出さない
+  - 購入ボタンは冒頭 / 中盤 / まとめの直後に出て (FAQ の後には出さない)、中盤のボタンには金額を出さない
 """
 from __future__ import annotations
 
@@ -122,8 +122,7 @@ def _render(data: dict) -> str:
         "slug": f"2026-01-01-{_ASIN}", "amazon_partner_tag": "chk01-22",
         "narrative": {"closing": "買ってよい一品です。"},
         "faq": [{"question": "Q", "answer": "A"}],
-        "score": {"total_100": 80, "education": 4.0, "longevity": 4.0, "safety": 4.0,
-                  "cost_performance": 4.0, "radar_points": "200,50 290,140 200,230 110,140"},
+        "score": {"total_100": 80},
         "verdict": {"headline": "迷ったらこれ"},
         "price_checked_at": "2026-11-13",
     }
@@ -141,58 +140,33 @@ def _price_h2(md: str) -> str:
     return m.group(1)
 
 
-def _price_intro(md: str) -> str:
-    m = re.search(r"^## <small>テスト商品の</small>💴 .+\n\n(.+)$", md, re.M)
-    assert m
-    return m.group(1)
-
-
 class PriceHeadingRenderTest(unittest.TestCase):
-    """T5: サイト数 0〜3 のそれぞれで H2 と導入文を描画して確かめる。"""
+    """T5: サイト数 0〜3 のそれぞれで H2 を描画して確かめる。"""
 
     def test_three_sites(self):
         md = _render(_data(_prices(AMZ, RKT, YHO)))
         self.assertEqual(_price_h2(md), "価格を3サイトで比較")
-        self.assertEqual(_price_intro(md),
-                         "当サイトが自動観測した最新価格をAmazon・楽天・Yahoo!ショッピングで横断比較しました。")
 
     def test_two_sites(self):
         md = _render(_data(_prices(AMZ, RKT, YHO_SEARCH)))
         self.assertEqual(_price_h2(md), "価格を2サイトで比較")
         self.assertNotIn("3サイトで比較", md)
-        self.assertEqual(_price_intro(md),
-                         "当サイトが自動観測した最新価格をAmazon・楽天で比較しました。"
-                         "Yahoo!ショッピングでは同じ商品の価格を確認できませんでした。")
 
     def test_one_site(self):
         md = _render(_data(_prices(AMZ, RKT_SEARCH, YHO_SEARCH)))
         self.assertEqual(_price_h2(md), "価格と販売サイト")
         self.assertNotIn("3サイトで比較", md)
-        self.assertEqual(_price_intro(md),
-                         "当サイトの自動観測で価格を確認できたのはAmazonだけです。"
-                         "楽天・Yahoo!ショッピングでは同じ商品の価格を確認できませんでした。")
 
     def test_zero_sites(self):
         amz = {"price": 0, "url": "", "discontinued": True,
                "search_url": "https://www.amazon.co.jp/s?k=x&tag=chk01-22"}
         md = _render(_data(_prices(amz, RKT_SEARCH, YHO_SEARCH)))
         self.assertEqual(_price_h2(md), "価格と販売サイト")
-        self.assertEqual(_price_intro(md),
-                         "当サイトの自動観測では、Amazonは取り扱い終了、楽天・Yahoo!ショッピングでは"
-                         "同じ商品の価格を確認できませんでした。各サイトでの取り扱いは下のリンクからご確認ください。")
-
-    def test_unverified_price_is_noted_in_intro(self):
-        md = _render(_data(_prices(AMZ, dict(RKT, verified=False), YHO)))
-        self.assertEqual(_price_h2(md), "価格を3サイトで比較")
-        self.assertEqual(_price_intro(md),
-                         "当サイトが自動観測した最新価格をAmazon・楽天・Yahoo!ショッピングで横断比較しました。"
-                         "楽天の価格は同じ商品か確認できていません。")
 
     def test_zero_sites_without_discontinued(self):
         md = _render(_data(_prices({"price": 0, "url": f"https://www.amazon.co.jp/dp/{_ASIN}/"},
                                    RKT_SEARCH, YHO_SEARCH)))
         self.assertEqual(_price_h2(md), "価格と販売サイト")
-        self.assertIn("いずれでも同じ商品の価格を確認できませんでした", _price_intro(md))
 
 
 class BuyBoxRenderTest(unittest.TestCase):
@@ -202,7 +176,7 @@ class BuyBoxRenderTest(unittest.TestCase):
         variants = [v for v, _ in boxes]
         self.assertEqual(variants[0], "top")
         self.assertIn("closing", variants)
-        self.assertIn("faq", variants)
+        self.assertNotIn("faq", variants)  # FAQ の後の箱は外した (2026-12-28)
         for variant, body in boxes:
             with self.subTest(variant=variant):
                 self.assertIn('data-cta-slot="buy-', body)
@@ -232,17 +206,17 @@ class BuyBoxRenderTest(unittest.TestCase):
         # 🆚 があれば、中盤はその後の 1 つだけ (🧭 の後には出さない)
         md = _render(_data(_prices(AMZ, RKT, YHO), competitive_analysis=[{"name": "類似品"}],
                            narrative=narrative, **extra))
-        self.assertEqual(slots(md), ["buy-top", "buy-mid-compare", "buy-closing", "buy-faq"])
+        self.assertEqual(slots(md), ["buy-top", "buy-mid-compare", "buy-closing"])
         self.assertLess(md.index('id="alternatives"'), md.index('data-cta-slot="buy-mid-compare"'))
         self.assertLess(md.index('data-cta-slot="buy-mid-compare"'), md.index("🧭 選び方"))
         # 🆚 が無ければ 🧭 選び方の後に 1 つ
         md = _render(_data(_prices(AMZ, RKT, YHO), narrative=narrative, **extra))
-        self.assertEqual(slots(md), ["buy-top", "buy-mid-choose", "buy-closing", "buy-faq"])
+        self.assertEqual(slots(md), ["buy-top", "buy-mid-choose", "buy-closing"])
         self.assertLess(md.index("🧭 選び方"), md.index('data-cta-slot="buy-mid-choose"'))
         # 🆚 だけで 🧭 が無い記事も 🆚 の後の 1 つ。中盤のボタンに金額は出さない
         md = _render(_data(_prices(AMZ, RKT, YHO), competitive_analysis=[{"name": "類似品"}],
                            narrative={"closing": "c"}))
-        self.assertEqual(slots(md), ["buy-top", "buy-mid-compare", "buy-closing", "buy-faq"])
+        self.assertEqual(slots(md), ["buy-top", "buy-mid-compare", "buy-closing"])
         mid = re.search(r'<div class="buy-box buy-box--mid">.*?</div>', md).group(0)
         self.assertNotIn("￥", mid)
         self.assertIn('href="#price-compare"', mid)
@@ -253,7 +227,7 @@ class BuyBoxRenderTest(unittest.TestCase):
         self.assertNotIn("buy-box--mid", md)
         # どちらも無ければ中盤は無し
         md = _render(_data(_prices(AMZ, RKT, YHO), narrative={"closing": "c", "gift_appeal": "g"}))
-        self.assertEqual(slots(md), ["buy-top", "buy-closing", "buy-faq"])
+        self.assertEqual(slots(md), ["buy-top", "buy-closing"])
 
     def test_unavailable_shows_only_alternatives_link(self):
         amz = {"price": 0, "url": "", "discontinued": True,
@@ -294,7 +268,7 @@ class SaleNoticeInlineRenderTest(unittest.TestCase):
 
     def test_placed_right_above_each_shop_button(self):
         md = _render(_data(_prices(AMZ, dict(RKT, price=3000), dict(YHO, price=3500))))
-        # 中盤と FAQ の後の箱には出さない (出しすぎ)
+        # 中盤の箱には出さない (出しすぎ)
         self.assertEqual(_sale_slots(md), [
             ("amazon", "buy-top"), ("amazon", "price-card"), ("rakuten", "price-card"),
             ("yahoo", "price-card"), ("amazon", "buy-closing")])
