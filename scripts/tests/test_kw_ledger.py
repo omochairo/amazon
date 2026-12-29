@@ -602,7 +602,7 @@ def _next_with_desk(tmp_path, capsys, files, desk_rows, *extra):
                     encoding="utf-8")
     capsys.readouterr()
     _run(tmp_path, "next", "--queue-dir", str(q), "--screen", str(tmp_path / "none.jsonl"),
-         "--desk", str(desk), *extra)
+         "--desk", str(desk), "--screen-api", str(tmp_path / "none.jsonl"), *extra)
     return capsys.readouterr().out.splitlines()
 
 
@@ -643,3 +643,49 @@ def test_next_desk_only_covers_japan_and_fresh_rows(tmp_path, capsys):
     assert _next_with_desk(tmp_path / "a", capsys, files, rows, "--loc-id", "2840") == ["語"]
     assert _next_with_desk(tmp_path / "b", capsys, files, rows,
                            "--refresh-stale", "--stale-days", "180") == ["語"]
+
+
+# --- next: 種の選別の API で測り終えた語を種の予約から出さない (omcha-ops#1921) -----
+
+
+def _api(tmp_path, rows):
+    p = tmp_path / "screen_api.jsonl"
+    p.write_text("".join(json.dumps({"norm": K.normalize_key(r["keyword"]), **r},
+                                    ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    return str(p)
+
+
+def test_next_skips_seed_words_measured_by_screen_api(tmp_path, capsys):
+    """種の予約だけに効く。月ごとの数が無い語と、API の記録に無い語は測る。"""
+    day = _days_ago(1)
+    api = _api(tmp_path, [
+        {"keyword": "測った 種", "screened_at": day, "sv": 70, "monthly_searches": MONTHS},
+        {"keyword": "数字なし", "screened_at": day, "sv": 0, "state": "no_data", "monthly_searches": []},
+        {"keyword": "新記事", "screened_at": day, "sv": 70, "monthly_searches": MONTHS},
+        {"keyword": "出張", "screened_at": day, "sv": 70, "monthly_searches": MONTHS}])
+    out = _next_with_desk(
+        tmp_path, capsys,
+        {"001-newpost-x.txt": ["新記事"], "010-s1-x.txt": ["出張"],
+         "070-seed-2026-12-29.txt": ["測った　種", "数字なし", "まだ"]},
+        [], "--screen-api", api)
+    assert out == ["新記事", "出張", "数字なし", "まだ"]
+
+
+def test_next_keeps_seed_word_reserved_elsewhere_after_seed(tmp_path, capsys):
+    """種より後ろの名前の予約にもある語は、そちらのために測る。"""
+    api = _api(tmp_path, [{"keyword": "両方", "screened_at": _days_ago(1), "sv": 70,
+                           "monthly_searches": MONTHS}])
+    out = _next_with_desk(
+        tmp_path, capsys, {"070-seed-x.txt": ["両方"], "113-s2-x.txt": ["両方"]},
+        [], "--screen-api", api)
+    assert out == ["両方"]
+
+
+def test_next_screen_api_only_covers_japan_and_fresh_rows(tmp_path, capsys):
+    api = _api(tmp_path, [{"keyword": "語", "screened_at": _days_ago(200), "sv": 70,
+                           "monthly_searches": MONTHS}])
+    files = {"070-seed-x.txt": ["語"]}
+    for name, extra, want in (("a", [], []), ("b", ["--loc-id", "2840"], ["語"]),
+                              ("c", ["--refresh-stale", "--stale-days", "180"], ["語"])):
+        (tmp_path / name).mkdir()
+        assert _next_with_desk(tmp_path / name, capsys, files, [], "--screen-api", api, *extra) == want

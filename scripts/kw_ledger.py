@@ -130,6 +130,10 @@ DEFAULT_DESK = "data/keywords/desk.jsonl"
 # 窓口の記録で済ませる予約ファイル (新記事 `001-newpost-*`・種 `070-seed-*`)。どちらも
 # 使う側が窓口の数字を読む。出張などの予約は台帳だけを読むので入れない
 DESK_QUEUE_RE = re.compile(r"^\d+-(newpost|seed)-")
+# 種の語を毎朝 Google Ads API で測った記録 (omcha-ops seed_screen_api.py)。読むのは種の側の
+# 道具だけなので、種の予約 `070-seed-*` にだけ効かせる (omcha-ops#1921)
+DEFAULT_SCREEN_API = "data/keywords/screen_api.jsonl"
+SEED_QUEUE_RE = re.compile(r"^\d+-seed-")
 DEFAULT_LOC_ID = 2392   # Japan。location_suggest で引いた実 ID 以外を入れない
 DEFAULT_LANGUAGE = "ja"
 # 採否を分けた語 (assign に載っている語) だけを再取得する間隔。全件リフレッシュは
@@ -629,8 +633,9 @@ def load_screen_no_data(path: pathlib.Path, today: str, days: int) -> set[str]:
             if r.get("state") == "no_data" and (r.get("screened_at") or "") > since}
 
 
-def load_desk_measured(path: pathlib.Path, since: str | None = None) -> set[str]:
-    """窓口で月間の数と月ごとの数の両方が出た語の norm 集合。
+def load_desk_measured(path: pathlib.Path, since: str | None = None,
+                       date_field: str = "date") -> set[str]:
+    """窓口か種の選別の API で、月間の数と月ごとの数の両方が出た語の norm 集合。
 
     幅 (`band`) しか無い語と数字が出なかった語は入れない。窓口に数字が無くても
     Ubersuggest には有ることがある。窓口は日本・日本語だけなので、呼ぶ側が地域を確かめる。
@@ -638,7 +643,25 @@ def load_desk_measured(path: pathlib.Path, since: str | None = None) -> set[str]
     """
     return {r.get("norm") or normalize_key(r.get("keyword")) for r in read_jsonl(path)
             if r.get("sv") is not None and r.get("monthly_searches")
-            and (not since or (r.get("date") or "") >= since)} - {""}
+            and (not since or (r.get(date_field) or "") >= since)} - {""}
+
+
+def drop_measured(reserved: list, done: set[str], queue_dir: pathlib.Path,
+                  queue_re: re.Pattern, label: str) -> list:
+    """`queue_re` に合う予約から、よそで測り終えた語 (`done`) を外す。
+
+    同じ語がほかの予約にもあれば、そちらのために残す (load_reserved は先のファイル名しか返さない)。
+    """
+    if not done:
+        return reserved
+    for path in queue_dir.glob("*.txt"):
+        if not queue_re.match(path.name):
+            done = done - {normalize_key(kw) for kw, _block in read_keywords(path)}
+    kept = [t for t in reserved
+            if not (queue_re.match(t[2]) and normalize_key(t[0]) in done)]
+    if len(kept) != len(reserved):
+        print("# next: %s %d 語外した" % (label, len(reserved) - len(kept)), file=sys.stderr)
+    return kept
 
 
 def cmd_next(args) -> int:
@@ -678,17 +701,13 @@ def cmd_next(args) -> int:
             print("# next: 選別で no_data の語を予約から %d 語外した" % (n_before - len(reserved)),
                   file=sys.stderr)
     if (args.loc_id, args.language) == (DEFAULT_LOC_ID, DEFAULT_LANGUAGE):
-        desk = load_desk_measured(pathlib.Path(args.desk), stale_before)
-        # 同じ語が出張などの予約にもあれば、そちらのために測る (load_reserved は先のファイル名しか返さない)
-        for path in pathlib.Path(args.queue_dir).glob("*.txt"):
-            if desk and not DESK_QUEUE_RE.match(path.name):
-                desk -= {normalize_key(kw) for kw, _block in read_keywords(path)}
-        n_before = len(reserved)
-        reserved = [t for t in reserved
-                    if not (DESK_QUEUE_RE.match(t[2]) and normalize_key(t[0]) in desk)]
-        if n_before != len(reserved):
-            print("# next: 窓口で測り終えた語を新記事と種の予約から %d 語外した" % (n_before - len(reserved)),
-                  file=sys.stderr)
+        queue_dir = pathlib.Path(args.queue_dir)
+        reserved = drop_measured(
+            reserved, load_desk_measured(pathlib.Path(args.desk), stale_before),
+            queue_dir, DESK_QUEUE_RE, "窓口で測り終えた語を新記事と種の予約から")
+        reserved = drop_measured(
+            reserved, load_desk_measured(pathlib.Path(args.screen_api), stale_before, "screened_at"),
+            queue_dir, SEED_QUEUE_RE, "Google Ads API で測り終えた語を種の予約から")
     take = reserved[:args.limit]
     for kw, _block, _src in take:
         print(kw)
@@ -1029,6 +1048,8 @@ def main(argv=None) -> int:
                    help="選別の記録 (screen.jsonl)。state=no_data の語は出さない")
     p.add_argument("--desk", default=DEFAULT_DESK,
                    help="窓口の記録 (desk.jsonl)。月ごとの数まである語は新記事と種の予約から出さない")
+    p.add_argument("--screen-api", default=DEFAULT_SCREEN_API,
+                   help="種の語を API で測った記録 (screen_api.jsonl)。月ごとの数まである語は種の予約から出さない")
     p.add_argument("--screen-no-data-days", type=int,
                    default=DEFAULT_SCREEN_NO_DATA_DAYS,
                    help="no_data の語を出さない日数 (omcha-ops の SCREEN_NO_DATA_DAYS と揃える)")
