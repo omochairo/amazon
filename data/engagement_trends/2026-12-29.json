@@ -1,5 +1,5 @@
 {
-  "fetched_at": "2026-12-29T09:01:14.501005+09:00",
+  "fetched_at": "2026-12-29T11:45:29.612947+09:00",
   "date_jst": "2026-12-29",
   "fetch_summary": {
     "asahi_edu": {
@@ -11,24 +11,24 @@
       "kept": 1
     },
     "nhk_social": {
-      "entries": 168,
+      "entries": 169,
       "kept": 14
     },
     "nhk_life": {
-      "entries": 104,
+      "entries": 106,
       "kept": 2
     },
     "google_news_topic": {
-      "entries": 0,
-      "kept": 0
+      "entries": 70,
+      "kept": 10
     },
     "yahoo_domestic": {
       "entries": 50,
-      "kept": 10
+      "kept": 16
     },
     "yahoo_life": {
       "entries": 50,
-      "kept": 9
+      "kept": 14
     },
     "google_trends_new": {
       "entries": 10,
@@ -41,13 +41,36 @@
   },
   "top_candidates": [
     {
+      "source": "yahoo_life",
+      "mode": "filter_required",
+      "title": "乾いたばかりの洗濯物が、なぜにおう？「紙パンツを履いているのに」洗濯物から強い尿臭がする原因は【100人の介護】(OTONA SALONE)",
+      "summary": "結婚、出産、育児、仕事……人生の節目ごとにあらゆる選択をしながら、それぞれの役割を担って走り続ける40代、50代。そんな私たちを次に待っているのは、「介護」。それは、ある日突然やってくるかもしれません",
+      "link": "https://news.yahoo.co.jp/articles/cff269cc48489c3a713d6d388e68d4fef9249953?source=rss",
+      "published_at": "2026-12-29T02:40:47+00:00",
+      "age_hours": 0.08,
+      "score_breakdown": {
+        "positive": 5.5,
+        "source_weight": 0.9,
+        "freshness": 1.3,
+        "final": 6.435
+      },
+      "matched_tiers": {
+        "core_parenting": [
+          "育児"
+        ],
+        "child_daily": [
+          "出産"
+        ]
+      }
+    },
+    {
       "source": "yahoo_domestic",
       "mode": "filter_required",
-      "title": "PTA会費で茶菓子代13万円 卒業証書や花の経費も「慣例」で…“使いたい放題”の領収書に保護者憤り(CBCテレビ)",
-      "summary": "PTAの会費を学校の都合で使っている問題。PTAへの加入そのものに問題があるという指摘も出てきました。【写真を見る】PTA会費で茶菓子代13万円 卒業証書や花の経費も「慣例」で…“使いたい放題”の領収",
-      "link": "https://news.yahoo.co.jp/articles/ad3e05dfa93eb4bd27f12a88643b3ddece97eb6e?source=rss",
-      "published_at": "2026-12-28T23:00:34+00:00",
-      "age_hours": 1.01,
+      "title": "大学無償化に意味はある？　私大の53％が定員割れする時代の大学の役割(AERA DIGITAL)",
+      "summary": "3人以上の子供を扶養する多子世帯を対象に、2025年度から大学・専門学校等の授業料と入学金を国が定めた上限額まで減額・免除する制度が始まりました。一方、2025年度は私立大学の53.2％が定員割れとな",
+      "link": "https://news.yahoo.co.jp/articles/804063438bed39ec173772151a9ee77558dce6e5?source=rss",
+      "published_at": "2026-12-29T02:00:38+00:00",
+      "age_hours": 0.75,
       "score_breakdown": {
         "positive": 5.0,
         "source_weight": 0.9,
@@ -56,23 +79,22 @@
       },
       "matched_tiers": {
         "core_parenting": [
-          "保護者"
+          "子供"
         ],
         "education": [
           "学校",
-          "卒業",
-          "PTA"
+          "入学"
         ]
       }
     },
     {
-      "source": "yahoo_domestic",
+      "source": "yahoo_life",
       "mode": "filter_required",
-      "title": "「さすがに気の毒」小学校の校長らが給食費や教材費約3700万円を私費で立て替え…なぜ？徴収金の管理は誰の責任？(読売テレビ)",
-      "summary": "2026年11月、京都府木津川市の公立小学校で、10年以上にわたり給食費などが保護者から徴収できておらず、事務職員と校長が計約3700万円を『私費』で立て替えていたという、にわかに信じがたい事実が明ら",
-      "link": "https://news.yahoo.co.jp/articles/dda1e67f4ed7be9aa6a849b50ddf71970d681eaf?source=rss",
-      "published_at": "2026-12-28T22:00:00+00:00",
-      "age_hours": 2.02,
+      "title": "「勉強しなさい」と言うたび偏差値が1下がる!? 教育のプロが指摘する、ゲームばかりの子が勉強しない“決定的な理由”(with online)",
+      "summary": "子どもが全然勉強しない。テスト前なのにゲームばかり。いつになったら宿題始めるの？……毎日イライラしている親御さん、いませんか？ 私もまったく同じです。中学受験予定の小5息子がいますが、とにかく勉強に取",
+      "link": "https://news.yahoo.co.jp/articles/8ecf936c936d022abd665ebcedfe989f16f3bbda?source=rss",
+      "published_at": "2026-12-29T02:21:10+00:00",
+      "age_hours": 0.41,
       "score_breakdown": {
         "positive": 5.0,
         "source_weight": 0.9,
@@ -81,23 +103,48 @@
       },
       "matched_tiers": {
         "core_parenting": [
-          "保護者"
+          "子ども",
+          "息子"
         ],
         "education": [
-          "小学校",
-          "学校",
-          "給食"
+          "教育",
+          "受験",
+          "中学受験",
+          "宿題"
+        ]
+      }
+    },
+    {
+      "source": "yahoo_life",
+      "mode": "filter_required",
+      "title": "小学生の娘が15分で描いた“セフィロス”のイラストに反響⇨「特徴を上手く捉えてる」「宝物できましたね」(ハフポスト日本版)",
+      "summary": "小学生の娘が母のために描いた『ファイナルファンタジーVII』の人気キャラクター、セフィロスの絵が、Xで話題になっています。【画像】小学生が描いたセフィロス、再現度がすごい！投稿したのは、あはれうしどり",
+      "link": "https://news.yahoo.co.jp/articles/16fd38f2b8084b5efaf75bf64d277185dca6aaeb?source=rss",
+      "published_at": "2026-12-29T02:20:00+00:00",
+      "age_hours": 0.42,
+      "score_breakdown": {
+        "positive": 5.0,
+        "source_weight": 0.9,
+        "freshness": 1.3,
+        "final": 5.85
+      },
+      "matched_tiers": {
+        "core_parenting": [
+          "娘"
+        ],
+        "education": [
+          "小学生"
         ]
       }
     },
     {
       "source": "yahoo_domestic",
       "mode": "filter_required",
-      "title": "お年玉の相場はいくら？  最新の調査結果からみる「現代のお年玉事情」  拡大する「キャッシュレスお年玉」の傾向は(中京テレビＮＥＷＳ)",
-      "summary": "子どもたちにとって、お正月の大きな楽しみのひとつが「お年玉」。しかし、子どもは楽しみにしている一方で、「いくら渡せばいいのか」など、悩む方も多いのではないでしょうか。そんなお年玉にまつわる金額などにつ",
-      "link": "https://news.yahoo.co.jp/articles/5c57bf0e268637022f3adf01f3eb77844da1e284?source=rss",
-      "published_at": "2026-12-28T23:00:00+00:00",
-      "age_hours": 1.02,
+      "title": "佳子さま、外国ルーツの若者との懇談で思い「子どもの選択肢を増やす」／３月～６月の活動(日刊スポーツ)",
+      "summary": "秋篠宮家の次女佳子さまは29日、32歳の誕生日を迎えられた。宮内庁は同日、12月上旬に撮影した近影の写真と動画を公開し、近況と今年1年の活動を報告した。【写真】木の太い幹から“ひょっこり” 近影は12",
+      "link": "https://news.yahoo.co.jp/articles/7bb3dc5fe9f27d89cc664ffe79e8dc86aa08e6c5?source=rss",
+      "published_at": "2026-12-29T02:16:02+00:00",
+      "age_hours": 0.49,
       "score_breakdown": {
         "positive": 4.4,
         "source_weight": 0.9,
@@ -109,7 +156,76 @@
           "子ども"
         ],
         "season": [
-          "正月"
+          "誕生日"
+        ]
+      }
+    },
+    {
+      "source": "yahoo_domestic",
+      "mode": "filter_required",
+      "title": "佳子さま「歌会始」でブラジルと日本の子どもの「明」を詠む／25年12月～２月の活動(日刊スポーツ)",
+      "summary": "秋篠宮家の次女佳子さまは29日、32歳の誕生日を迎えられた。宮内庁は同日、12月上旬に撮影した近影の写真と動画を公開し、近況と今年1年の活動を報告した。【写真】木の太い幹から“ひょっこり” 近影は12",
+      "link": "https://news.yahoo.co.jp/articles/17216da95d5b7b82cb271f991cc2029884daa3d2?source=rss",
+      "published_at": "2026-12-29T02:13:44+00:00",
+      "age_hours": 0.53,
+      "score_breakdown": {
+        "positive": 4.4,
+        "source_weight": 0.9,
+        "freshness": 1.3,
+        "final": 5.148
+      },
+      "matched_tiers": {
+        "core_parenting": [
+          "子ども"
+        ],
+        "season": [
+          "誕生日"
+        ]
+      }
+    },
+    {
+      "source": "yahoo_domestic",
+      "mode": "filter_required",
+      "title": "３０周年の「ポケモンカードゲーム」が世代を超えて愛される理由　デッキの組み方、試合運び…ＡＩ活用し練習するトッププレーヤー親子(47NEWS)",
+      "summary": "人気ゲーム「ポケットモンスター」から派生した「ポケモンカードゲーム（ＰＣＧ）」が３０周年を迎えた。世界各地で試合が開かれ、親子そろって大会にエントリーする人たちがいるなど幅広い支持を集める。ゲームに連",
+      "link": "https://news.yahoo.co.jp/articles/92f68ed528ac334514621c18e169dcde025f7c8a?source=rss",
+      "published_at": "2026-12-29T02:02:21+00:00",
+      "age_hours": 0.72,
+      "score_breakdown": {
+        "positive": 4.2,
+        "source_weight": 0.9,
+        "freshness": 1.3,
+        "final": 4.914
+      },
+      "matched_tiers": {
+        "core_parenting": [
+          "親子"
+        ],
+        "character_goods": [
+          "ポケモン"
+        ]
+      }
+    },
+    {
+      "source": "yahoo_domestic",
+      "mode": "filter_required",
+      "title": "29日（火）午後も冬の天気分布　31日（大みそか）は低気圧発達で大荒れの年越し　元日は冬型強まる(ウェザーマップ)",
+      "summary": "日本海側はきょう（火）午後も広く雪や雨で、北陸周辺は降り方の強まる所がありそうです。北陸を中心に、今夜にかけて落雷や突風に注意が必要です。関東から西は晴れ間の出る所が多く、きのう（月）に比べて寒さの和",
+      "link": "https://news.yahoo.co.jp/articles/cbea574864f86ed1fd1983159be092bb21b0e52d?source=rss",
+      "published_at": "2026-12-29T01:58:35+00:00",
+      "age_hours": 0.78,
+      "score_breakdown": {
+        "positive": 4.1,
+        "source_weight": 0.9,
+        "freshness": 1.3,
+        "final": 4.797
+      },
+      "matched_tiers": {
+        "child_daily": [
+          "発達"
+        ],
+        "disaster": [
+          "雷"
         ]
       }
     },
@@ -120,7 +236,7 @@
       "summary": "バッテリーで動く幼児向け乗用玩具の市場が急成長している。新たな機能に加え、親になったミレニアル世代やZ世代のノスタルジーにもうまく訴えかけているからだ。",
       "link": "https://jp.wsj.com/articles/dad-drives-a-porsche-so-does-his-4-year-old-fbe86a18",
       "published_at": "2026-12-28T03:45:00+00:00",
-      "age_hours": 20.27,
+      "age_hours": 23.01,
       "score_breakdown": {
         "positive": 5.5,
         "source_weight": 0.8,
@@ -137,122 +253,27 @@
       }
     },
     {
-      "source": "yahoo_domestic",
+      "source": "google_news_topic",
       "mode": "filter_required",
-      "title": "秀長の最大の見せ場だったのに…大河ドラマがスルーした､島津の精鋭2万を退けた｢九州分け目｣の合戦(プレジデントオンライン)",
-      "summary": "豊臣秀長の武将人生のハイライトはどこか。古城探訪家の今泉慎一さんは「『豊臣兄弟！』ではほとんど描かれなかったが、九州征伐だ。秀長は日向の高城をめぐる戦いで島津軍を退け、兄・秀吉の勝利と天下統一をお膳立",
-      "link": "https://news.yahoo.co.jp/articles/1885a594d78808dbfb110cb4a525950c194e751e?source=rss",
-      "published_at": "2026-12-28T23:15:40+00:00",
-      "age_hours": 0.76,
+      "title": "大雪の盛岡市内でクマ目撃 付近には小学校や中学校 - 岩手日報",
+      "summary": "<ol><li><a href=\"https://news.google.com/rss/articles/CBMiYkFVX3lxTE1tdUdLdFlFQ08tWkhqb1hERURmZms4QVdKMFJFdjd6Zl9kYUNWbFBoeXBkVkdMZFNVSE54eExENFZWenBmbThDSGlkRmQzbDFKSmx5WlBYWUpTZmFZTTN6ZEJR?oc=5\" target=\"_blank\">大雪の盛岡市内でクマ目撃 付近には小学校や中学校</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">岩手日報</font></li><li><a href=\"https://news.google.com/rss/articles/CBMif0FVX3lxTE4zY1QyMmVhV1NWeVJuZ3pGOGlhbnYxZVFLZmp4VXNMR2lZYzY4OFBVOHFlaFFGTU9aakNCX25TWEdnUEgzQWxkMzR5NUJ6Q09XdmNBZ2pTbkEtQUdTeGJyVkZScnp1cm44bUlVRUkyT0xHQzhkRFVtZ2JHZTEtc1U?oc=5\" target=\"_blank\">盛岡市小鳥沢でクマの目撃情報【岩手】（IAT岩手朝日テレビ）</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">Yahoo!ニュース</font></li><li><a href=\"https://news.google.com/rss/articles/CBMihwFBVV95cUxOTERSQWRlVzY1WGdpNmVUY0pWcTdvNFNyZ1l3eXcybWN3TlliLU1uMktSdkhoNGplOFAtbTFuMUdDaHRjVUlwMkdTOWVUX3c3MVRGMklSbzd5ZzMydmtiWjFpbll6MXFMdVRuZXhjQVZ6VTFBZUhmRF9fY3pHZTNWMHFIX0tDZ00?oc=5\" target=\"_blank\">【クマの目撃情報】盛岡市小鳥沢1丁目 成獣とみられる1頭を目撃 被害の報告なし 岩手県</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">日テレNEWS NNN</font></li></ol>",
+      "link": "https://news.google.com/rss/articles/CBMiYkFVX3lxTE1tdUdLdFlFQ08tWkhqb1hERURmZms4QVdKMFJFdjd6Zl9kYUNWbFBoeXBkVkdMZFNVSE54eExENFZWenBmbThDSGlkRmQzbDFKSmx5WlBYWUpTZmFZTTN6ZEJR?oc=5",
+      "published_at": "2026-12-28T05:15:00+00:00",
+      "age_hours": 21.51,
       "score_breakdown": {
-        "positive": 3.0,
-        "source_weight": 0.9,
-        "freshness": 1.3,
-        "final": 3.51
+        "positive": 3.6,
+        "source_weight": 1.0,
+        "freshness": 1.0,
+        "final": 3.6
       },
       "matched_tiers": {
-        "core_parenting": [
-          "兄弟"
-        ]
-      }
-    },
-    {
-      "source": "yahoo_domestic",
-      "mode": "filter_required",
-      "title": "24年後に豊臣家を滅ぼす男が､なぜここまで…病に伏した豊臣秀長を案じる徳川家康の手紙ににじむ焦り(プレジデントオンライン)",
-      "summary": "大河ドラマ「豊臣兄弟！」の最終回では、病に伏した豊臣秀長に徳川家康が寄り添う姿が描かれた。史実では、二人はどんな関係だったのか。江戸文化風俗研究家の小林明さんが、残された手紙から読み解く――。【画像を",
-      "link": "https://news.yahoo.co.jp/articles/f503a057ec3fccfff5d7a2f8768f4eb4e6227889?source=rss",
-      "published_at": "2026-12-28T23:15:37+00:00",
-      "age_hours": 0.76,
-      "score_breakdown": {
-        "positive": 3.0,
-        "source_weight": 0.9,
-        "freshness": 1.3,
-        "final": 3.51
-      },
-      "matched_tiers": {
-        "core_parenting": [
-          "兄弟"
-        ]
-      }
-    },
-    {
-      "source": "yahoo_domestic",
-      "mode": "filter_required",
-      "title": "史実より脚本の\"創作\"を優先する愚…｢お市の介錯｣だけじゃない歴史の誤解を生んだ｢豊臣兄弟｣ワースト場面5つ(プレジデントオンライン)",
-      "summary": "NHK大河ドラマ「豊臣兄弟！」の放送が終了した。どう評価すべきか。歴史評論家の香原斗志さんは「ドラマの制作サイドは主人公の秀長、秀吉をヒューマニストとして描きたかったのだろう。それを押し通すために、フ",
-      "link": "https://news.yahoo.co.jp/articles/4f563de76ff586188becf0fe557ecf5f64d9c44b?source=rss",
-      "published_at": "2026-12-28T22:15:41+00:00",
-      "age_hours": 1.76,
-      "score_breakdown": {
-        "positive": 3.0,
-        "source_weight": 0.9,
-        "freshness": 1.3,
-        "final": 3.51
-      },
-      "matched_tiers": {
-        "core_parenting": [
-          "兄弟"
-        ]
-      }
-    },
-    {
-      "source": "yahoo_life",
-      "mode": "filter_required",
-      "title": "「油汚れが笑えるほど落ちる」　どこにでも使える“天然素材の洗浄スプレー”が大好評　「子供やペットがいても安心」「窓ガラスに使ったら透明度がすごい」「年末掃除が簡単にできた」(ねとらぼ)",
-      "summary": "年末大掃除シーズンの今、手軽に使える掃除アイテムを探している人も多いのではないでしょうか。そこで今回は、Amazonで高評価を獲得している、キッチンや浴室、トイレなど、あらゆる場所の掃除に使える“洗浄",
-      "link": "https://news.yahoo.co.jp/articles/617cea97a4403f04da231d9e1584f7521cae6dff?source=rss",
-      "published_at": "2026-12-28T23:40:00+00:00",
-      "age_hours": 0.35,
-      "score_breakdown": {
-        "positive": 3.0,
-        "source_weight": 0.9,
-        "freshness": 1.3,
-        "final": 3.51
-      },
-      "matched_tiers": {
-        "core_parenting": [
-          "子供"
-        ]
-      }
-    },
-    {
-      "source": "yahoo_life",
-      "mode": "filter_required",
-      "title": "「俺もネイルしてほしい」と娘に頼んだ父→まさかの仕上がりに「写真撮りたくなる」「私見かけたら声かけるかも！笑」(ねとらぼ)",
-      "summary": "夫に頼まれてネイルを施した妻。それを見た父に、「俺もネイルして欲しいな」と言われ……。夫妻と父でお揃いのネイルが、Threadsで話題です。「か〜わ〜い〜い〜〜」「つまり、世界は可愛いで出来ている」と",
-      "link": "https://news.yahoo.co.jp/articles/db65ffa4bc1d9ac8325a666d611dac96023a2622?source=rss",
-      "published_at": "2026-12-28T23:15:00+00:00",
-      "age_hours": 0.77,
-      "score_breakdown": {
-        "positive": 3.0,
-        "source_weight": 0.9,
-        "freshness": 1.3,
-        "final": 3.51
-      },
-      "matched_tiers": {
-        "core_parenting": [
-          "娘"
-        ]
-      }
-    },
-    {
-      "source": "yahoo_life",
-      "mode": "filter_required",
-      "title": "「日本に来て一番“ぶっ飛んでる”と感じたわ」　スイス人一家があ然　衝撃を受けたインパクト抜群の“日本の味”とは(Hint-Pot)",
-      "summary": "雄大な山々や美しい雪景色で知られるスイス。そんな欧州の山国からはるばる日本を訪れた4人家族は、「日本アルプスが見たい」と切望し、「あの鐘の音を聞いてみたいの」と日本で迎える新年にも胸を膨らませています",
-      "link": "https://news.yahoo.co.jp/articles/d9b2d3c595db0b9d91ac57b55106a4070125588b?source=rss",
-      "published_at": "2026-12-28T23:10:00+00:00",
-      "age_hours": 0.85,
-      "score_breakdown": {
-        "positive": 3.0,
-        "source_weight": 0.9,
-        "freshness": 1.3,
-        "final": 3.51
-      },
-      "matched_tiers": {
-        "core_parenting": [
-          "家族"
+        "education": [
+          "小学校",
+          "中学校",
+          "学校"
+        ],
+        "disaster": [
+          "大雪"
         ]
       }
     }
@@ -260,62 +281,62 @@
   "raw_trends": [
     {
       "source": "google_trends_new",
-      "title": "コミックマーケット",
-      "traffic": "100+",
+      "title": "石橋静河",
+      "traffic": "500+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "酒井俊幸",
+      "title": "教員",
+      "traffic": "500+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "陸上 自衛隊",
       "traffic": "200+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "びっくりドンキー モーニング",
-      "traffic": "2000+",
+      "title": "宮崎友花",
+      "traffic": "1000+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "vivant 再放送",
-      "traffic": "200+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "神戸どうぶつ王国",
+      "title": "全日本少年サッカー大会 2026",
       "traffic": "100+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "松岡朱里",
-      "traffic": "200+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "サンシャイン 池崎 結婚 保護 猫",
+      "title": "藤川球児",
       "traffic": "100+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "竹田麗央",
+      "title": "浜名湖競艇",
       "traffic": "100+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "u12 全日本少年サッカー大会 2026",
+      "title": "マリンライナー",
       "traffic": "100+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "ニューイヤー駅伝",
-      "traffic": "100+",
+      "title": "マック メニュー",
+      "traffic": "10000+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "津田沼 人身事故",
+      "traffic": "1000+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     }
   ]
