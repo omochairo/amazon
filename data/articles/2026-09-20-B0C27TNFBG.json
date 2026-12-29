@@ -105,7 +105,7 @@
     ],
     "cons": [
       "描いた絵を紙に残せない",
-      "乾くまでは次の絵が描けない"
+      "雨の日や寒い部屋では乾きにくく、すぐには片付けられない"
     ],
     "target_age": "1歳〜",
     "certifications": [],
@@ -199,17 +199,6 @@
       "notes": "1歳の娘がペンの水でお絵かきを楽しんでいる。壁や床を汚す心配がなく、万が一舐めても水なので安心。"
     },
     {
-      "id": "src-4",
-      "name": "ききの暮らし方 / 汚れない！1歳からの水お絵描きマット",
-      "url": "https://kikinokurashikata.com/water-picture-mat-review",
-      "tier": "medium",
-      "evidence_type": "secondary",
-      "published_at": "2021-08-19",
-      "author": "個人ブログ",
-      "conflict_of_interest": "none",
-      "notes": "低価格で場所を取らず汚れない。1歳児でも持ちやすいペンの形。「書く」練習になりコスパが良い。"
-    },
-    {
       "id": "src-5",
       "name": "アマブログ / 「スイスイおえかき」のミッフィーは室内遊びにおすすめ！",
       "url": "https://www.amashinkun.com/entry/suisuioekaki",
@@ -230,7 +219,6 @@
         "src-1",
         "src-2",
         "src-3",
-        "src-4",
         "src-5"
       ],
       "cross_checked": true,
@@ -243,7 +231,6 @@
       "supporting_source_ids": [
         "src-1",
         "src-2",
-        "src-4",
         "src-5"
       ],
       "cross_checked": true,
@@ -255,8 +242,7 @@
       "confidence": "high",
       "supporting_source_ids": [
         "src-1",
-        "src-3",
-        "src-4"
+        "src-3"
       ],
       "cross_checked": true,
       "notes": "ペンの持ちやすさが1歳児に最適であると公式とレビューで一致"
@@ -267,7 +253,6 @@
       "confidence": "high",
       "supporting_source_ids": [
         "src-2",
-        "src-4",
         "src-5"
       ],
       "cross_checked": true,
@@ -291,21 +276,19 @@
         "text": "水だけで描けるので服や床が絶対に汚れない",
         "supporting_source_ids": [
           "src-2",
-          "src-3",
-          "src-4"
+          "src-3"
         ]
       },
       {
         "text": "1歳の小さな手でもペンが握りやすい形状",
         "supporting_source_ids": [
-          "src-3",
-          "src-4"
+          "src-1",
+          "src-3"
         ]
       },
       {
         "text": "コンパクトに折りたためて持ち運びや収納に便利",
         "supporting_source_ids": [
-          "src-4",
           "src-5"
         ]
       }
@@ -314,14 +297,13 @@
       {
         "text": "乾くと消えるため、描いた作品を保存しておくことができない",
         "supporting_source_ids": [
-          "src-2",
-          "src-4"
+          "src-2"
         ]
       },
       {
-        "text": "シートが乾くまで待たないと新しい絵が描けない",
+        "text": "雨の日や寒い部屋ではシートが乾きにくく、遊んだ後すぐには片付けられない",
         "supporting_source_ids": [
-          "src-4"
+          "src-5"
         ]
       }
     ],
@@ -350,8 +332,7 @@
         "segment_label": "1歳の誕生日プレゼントを探す層",
         "summary": "「汚れない」「安全」という親側のメリットと、1歳児が楽しく遊べる工夫が両立している点で、初めてのお絵かきグッズとして支持されています。",
         "supporting_source_ids": [
-          "src-2",
-          "src-4"
+          "src-2"
         ]
       }
     ]

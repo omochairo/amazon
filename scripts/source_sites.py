@@ -83,6 +83,7 @@ HIJACKED_HOSTS = frozenset({
     "koha9.com",  # 2026-12-10 確認: くもんのレビュー記事 → 韓国語のスポーツ賭博の案内
     "minimeis.jp",  # 2026-12-10 確認: 子育てメディア → 「This domain is for sale」の売り物ページ
     "pompkins.com",  # 2026-12-10 確認: ポプキンズベビー公式として引用 → タイの飲食店向け LINE 注文システム (muse-inbox#10)
+    "kikinokurashikata.com",  # 2026-12-29 確認: おもちゃのレビューブログ → 「This domain may be for sale」の広告ページ
 })
 
 # 実在しない出典 (muse-inbox#9)。書き手が品質ゲートを通すために作った架空の URL が
