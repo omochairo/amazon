@@ -40,6 +40,7 @@ import yaml
 import article_format_log
 import article_story
 import asin_redirects
+import no_search_pages
 import market_prices
 import faq_merge
 import official_howto
@@ -5009,6 +5010,7 @@ def _frontmatter_meta(
     extra_aliases: list[str] | None = None,
     rewrite_ident: rewrite_identity.Identity | None = None,
     has_official_howto: bool | None = None,
+    no_search_asins: set[str] | None = None,
 ) -> dict[str, Any]:
     # #2686 / #4964: 「どこで買える/在庫」型が適用された記事は決定的生成の
     # タイトルを最優先で使う (元 JSON の title / title_variants は書き換えず、
@@ -5111,6 +5113,10 @@ def _frontmatter_meta(
         canonical_target = canonical_overrides.get(meta["url"])
         if canonical_target:
             meta["canonicalURL"] = canonical_target
+    # navi-brain#301: 検索にも読者にも長く出ていないページ (scripts/no_search_pages.py の一覧)。
+    # head.html が noindex, follow を出し、sitemap.xml が外す。ページ自体は今までどおり
+    if no_search_asins and asin.upper() in no_search_asins:
+        meta["noSearch"] = True
     image_url = product.get("image") or ""
     if image_url:
         meta["product_image"] = image_url
@@ -5355,6 +5361,8 @@ def main() -> None:
                         help="A-7 query intent classification (#1980); used to set cta_layout front matter")
     parser.add_argument("--canonical-overrides", default="data/analytics/canonical_overrides.json",
                         help="A-3 query cannibalization canonical consolidation (#2370); used to set canonicalURL front matter")
+    parser.add_argument("--no-search-pages", default="data/no_search_pages.json",
+                        help="navi-brain#301: ASINs with no search impressions and no readers; used to set noSearch front matter")
     parser.add_argument("--asin-redirects", default=str(asin_redirects.DEFAULT_PATH),
                         help="navi-brain#164: retired ASIN -> replacement ASIN; adds the old /products/ URL "
                              "to the replacement page's aliases")
@@ -5462,6 +5470,9 @@ def main() -> None:
     canonical_overrides = _load_canonical_overrides(pathlib.Path(args.canonical_overrides))
     if canonical_overrides:
         print(f"canonicalURL: loaded {len(canonical_overrides)} page(s) with A-3 canonical override")
+    no_search_asins = no_search_pages.load(pathlib.Path(args.no_search_pages))
+    if no_search_asins:
+        print(f"noSearch: loaded {len(no_search_asins)} page(s) kept out of search")
     asin_redirect_map = asin_redirects.load(pathlib.Path(args.asin_redirects))
     if asin_redirect_map:
         print(f"aliases: {sum(map(len, asin_redirect_map.values()))} retired product URL(s) redirected")
@@ -5984,6 +5995,7 @@ def main() -> None:
                 data, slug, draft, git_history, f,
                 score_result=fresh_sr, query_intent_map=query_intent_map,
                 canonical_overrides=canonical_overrides,
+                no_search_asins=no_search_asins,
                 stock_title_override=stock_title_override,
                 asin_redirect_map=asin_redirect_map,
                 extra_aliases=old_aliases,

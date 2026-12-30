@@ -167,7 +167,10 @@ def test_non_article_breadcrumb_schema_remains_section_based(hugo_build_dir, pat
 
 def test_indexed_product_page_has_max_image_preview(hugo_build_dir):
     """通常の商品記事 (index,follow) に max-image-preview:large 等が付与される。"""
-    content = _robots_content(hugo_build_dir, "products/b0c8hk543g")
+    # 特定の商品に固定しない。固定すると、その商品が data/no_search_pages.json に入った日に落ちる (navi-brain#301)
+    sitemap = (hugo_build_dir / "sitemap.xml").read_text(encoding="utf-8")
+    page = next(u for u in LOC_RE.findall(sitemap) if "/products/" in u)
+    content = _robots_content(hugo_build_dir, page.split("navi.omcha.jp/")[1].strip("/"))
     assert content.startswith("index, follow")
     assert "max-image-preview:large" in content
     assert "max-snippet:-1" in content

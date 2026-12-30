@@ -101,9 +101,11 @@
 {{- $isProd := or hugo.IsProduction (eq site.Params.env "production") -}}
 {{- /* navi-brain#166 F10: データが要る特集ページで、その日のデータに商品が無いとき (sitemap.xml と同じ述語) */ -}}
 {{- $isEmptyFeature := partial "is_empty_feature.html" . -}}
-{{- if and $isProd (ne .Params.robotsNoIndex true) (not $isNoindexTerm) (not $isPaginated) (not $isEmptyFeature) }}
+{{- /* navi-brain#301: 検索にも読者にも長く出ていない商品ページ (build_post.py が付ける。sitemap.xml も同じ印を見る) */ -}}
+{{- $isNoSearch := eq .Params.noSearch true -}}
+{{- if and $isProd (ne .Params.robotsNoIndex true) (not $isNoindexTerm) (not $isPaginated) (not $isEmptyFeature) (not $isNoSearch) }}
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-{{- else if and $isProd (or $isNoindexTerm $isPaginated $isEmptyFeature) (ne .Params.robotsNoIndex true) }}
+{{- else if and $isProd (or $isNoindexTerm $isPaginated $isEmptyFeature $isNoSearch) (ne .Params.robotsNoIndex true) }}
 <meta name="robots" content="noindex, follow">
 {{- else }}
 <meta name="robots" content="noindex, nofollow">
