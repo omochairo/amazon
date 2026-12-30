@@ -5115,7 +5115,8 @@ def _frontmatter_meta(
             meta["canonicalURL"] = canonical_target
     # navi-brain#301: 検索にも読者にも長く出ていないページ (scripts/no_search_pages.py の一覧)。
     # head.html が noindex, follow を出し、sitemap.xml が外す。ページ自体は今までどおり
-    if no_search_asins and asin.upper() in no_search_asins:
+    # (別の URL を正本にしているページは、正本の指定だけにする)
+    if no_search_asins and asin.upper() in no_search_asins and "canonicalURL" not in meta:
         meta["noSearch"] = True
     image_url = product.get("image") or ""
     if image_url:

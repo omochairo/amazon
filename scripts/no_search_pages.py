@@ -33,6 +33,7 @@ OUT = Path("data/no_search_pages.json")
 ARTICLES = Path("data/articles")
 WINDOW_DAYS = 120
 MAX_ADD = 60
+VIEW_ROWS_LIMIT = 25000  # 72-no-search-pages.yml の --top-n と同じ
 MAX_SHARE = 0.15
 # 対象になりうるページのうち、出ているはずの割合の下限
 MIN_SEEN_SHARE = {"検索": 0.5, "閲覧": 0.2}
@@ -87,6 +88,8 @@ def seen_by_readers(ga4, today) -> set[str]:
     japan = ga4.get("navi_japan")
     if not isinstance(japan, dict) or not japan.get("by_page"):
         raise DataError("日本からの閲覧が取れていない")
+    if len(japan["by_page"]) >= VIEW_ROWS_LIMIT:
+        raise DataError("閲覧のページの行が上限で切れている")
     return {m.group(1).upper() for r in japan["by_page"]
             if r.get("screenPageViews") and (m := _PAGE_RE.search(str(r.get("pagePath") or "")))}
 
