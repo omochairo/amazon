@@ -10,6 +10,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import fetch_store_offers as fso  # noqa: E402
 import page_priority as pp  # noqa: E402
+import refresh_shop_prices as rsp  # noqa: E402
 
 TODAY = date(2026, 12, 30)
 A, B, C = "B0AAAAAAAA", "B0BBBBBBBB", "B0CCCCCCCC"
@@ -72,3 +73,31 @@ def test_old_articles_are_checked_only_when_searched(tmp_path):
         (per / asin).mkdir(parents=True)
         (per / asin / "amazon.json").write_text(json.dumps({"item": {"jan_code": "4582770023893"}}), encoding="utf-8")
     assert list(fso.collect_targets(arts, per, always=frozenset([A]))) == [A]
+
+
+def _p(asin, clicks):
+    return {"page": f"https://navi.omcha.jp/products/{asin.lower()}/", "clicks": clicks}
+
+
+def test_growing_pages_need_enough_clicks(tmp_path):
+    root = tmp_path / "g"
+    _week(root, "2026-W51", "2026-12-20", by_page=[_p(A, 2), _p(B, 2)])
+    _week(root, "2026-W52", by_page=[_p(A, 1), _p(C, 9)])
+    assert pp.growing_pages(10, TODAY, root) == [C, A]
+
+
+def test_merged_alternates_without_repeats():
+    assert pp.merged(["a", "b", "c"], ["b", "d"]) == ["a", "b", "d", "c"]
+    assert pp.merged([], []) == []
+
+
+def _entry(days):
+    return {"_refreshed_at": (NOW - timedelta(days=days)).isoformat(), "jan_code": "4582770023893",
+            "itemCode": "s:1", "url": "https://item.rakuten.co.jp/s/1/"}
+
+
+def test_growing_pages_are_refreshed_sooner():
+    entries = {"old": _entry(9), "mid": _entry(4), "hot": _entry(2), "hot_fresh": _entry(1)}
+    got = rsp.pick(entries, "rakuten", set(entries), NOW, 1, 6, ["hot", "hot_fresh", "gone"])
+    assert got == ["hot", "old"]
+    assert rsp.pick(entries, "rakuten", set(entries), NOW, 1, 6) == ["old"]
