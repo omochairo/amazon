@@ -181,6 +181,13 @@
   function list() { return _aggregate(); }
   function clear() { _write({ sources: {} }); }
 
+  // 記録した文字列を innerHTML に入れる前に通す (utils/product-card.js の escapeAttr と同じ規則)
+  function _esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
   function _renderTo(mount, items) {
     if (!items || items.length < MIN_RESULT) {
       mount.setAttribute("hidden", "");
@@ -200,9 +207,9 @@
       card.className = "recently-viewed-card";
       card.href = r.url || ("/products/" + r.asin.toLowerCase() + "/");
       card.innerHTML =
-        (r.image ? '<img class="recently-viewed-image" src="' + r.image + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<div class="recently-viewed-image-fallback">🧸</div>') +
+        (r.image ? '<img class="recently-viewed-image" src="' + _esc(r.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<div class="recently-viewed-image-fallback">🧸</div>') +
         '<div class="recently-viewed-body">' +
-        '<div class="recently-viewed-title">' + (r.title || r.asin) + '</div>' +
+        '<div class="recently-viewed-title">' + _esc(r.title || r.asin) + '</div>' +
         '</div>';
 
       item.appendChild(card);
@@ -245,6 +252,9 @@
   } else {
     boot();
   }
+
+  // 「戻る」で復元されたページは boot が走らないので、その間に見た商品をここで反映する
+  if (global.addEventListener) global.addEventListener("pageshow", function (e) { if (e.persisted && _isHome()) render(document); });
 
   global.OmochaReco = { list: list, clear: clear, render: render };
 })(typeof window !== "undefined" ? window : this);

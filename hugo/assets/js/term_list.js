@@ -2,19 +2,23 @@
    実測 (2026-08-31): 同一内容の <script> が term/brand 4,112 枚に焼かれ 18.5 MB。
    defer で読むので DOMContentLoaded より前に評価される = 元のリスナ登録と等価。 */
 document.addEventListener("DOMContentLoaded", function() {
-  const grid = document.getElementById("term-card-grid");
+  // term ページと、全記事の一覧 (/posts/・posts/list.html) の両方で使う
+  const grid = document.getElementById("term-card-grid") || document.getElementById("posts-grid");
   if (!grid) return;
-  const taxonomy = grid.getAttribute("data-taxonomy"); // "brands" or "tags"
+  const taxonomy = grid.getAttribute("data-taxonomy"); // "brands" or "tags"。/posts/ には無い (全件)
   const term = grid.getAttribute("data-term"); // "メーカー名" or "タグ名"
   const sortBtns = document.querySelectorAll(".sort-btn");
-  const paginationContainer = document.getElementById("term-pagination-container");
+  const paginationContainer = document.getElementById("term-pagination-container") ||
+    document.getElementById("list-pagination-container");
   
   // 年齢フィルター用の要素
   const ageBtns = document.querySelectorAll(".age-btn");
   const clearBtn = document.getElementById("age-filter-clear");
   
   let allItems = [];
-  let currentSort = "score"; // デフォルト
+  // 最初の並びはテンプレートが選んでいるボタンに合わせる (term はスコア順、/posts/ は新着順)
+  const firstSort = Array.prototype.find.call(sortBtns, b => b.classList.contains("active"));
+  let currentSort = (firstSort && firstSort.getAttribute("data-sort")) || "score";
   let activeAgeFilter = null; // 選択された月数(数値) またはオブジェクト {min, max, type: 'stage'}
   let ageFilterMode = "match"; // "match" または "all"
   let currentPage = 1;
@@ -41,7 +45,7 @@ document.addEventListener("DOMContentLoaded", function() {
         } else if (taxonomy === "tags") {
           return item.tags && item.tags.includes(term);
         }
-        return false;
+        return !taxonomy;
       });
       return true;
     } catch (err) {

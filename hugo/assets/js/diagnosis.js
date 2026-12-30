@@ -247,11 +247,12 @@
 
     els.back.addEventListener("click", function () {
       if (mode !== "quiz") return;
-      token++;
       if (stepIndex === 0) {
-        if (editing && D.isComplete(answers)) finish();
+        // 「だれに」を変えた直後 (次の設問へ進む直前) は戻る先の結果が無い。進むのを止めない
+        if (editing && D.isComplete(answers)) { token++; finish(); }
         return;
       }
+      token++;
       stepIndex--;
       renderStep();
     });

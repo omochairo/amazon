@@ -106,7 +106,7 @@
       meta.image = img.getAttribute("src") || null;
       if (!meta.title) meta.title = img.getAttribute("alt") || null;
     }
-    var nameEl = card.querySelector && card.querySelector(".product-card-name, .ranking-title, .feature-item-name");
+    var nameEl = card.querySelector && card.querySelector(".product-card-title, .ranking-title");
     if (nameEl) meta.title = (nameEl.textContent || "").trim();
     var priceEl = card.querySelector && card.querySelector(".product-card-score-price");
     if (priceEl) {
@@ -210,6 +210,13 @@
   function mountHeaderBadge() { _renderHeaderBadge(); }
 
   // ------- /favorites/ page hydration -------
+  // 記録した文字列を innerHTML に入れる前に通す (utils/product-card.js の escapeAttr と同じ規則)
+  function _esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
   function hydrateFavoritesPage() {
     if (!/\/favorites\/?$/.test(global.location.pathname)) return;
     // #3055 E3: ?share=<asin>.<asin>... が付いていれば共有ビューに切替え、
@@ -246,10 +253,10 @@
       var price = snap.min_price ? ("最安 ¥" + Number(snap.min_price).toLocaleString()) : "";
       var score = snap.score ? ("🏆 " + snap.score + "点") : "";
       card.innerHTML =
-        '<a class="favorites-card-link" href="' + url + '">' +
-        (snap.image ? '<img class="favorites-card-image" src="' + snap.image + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<div class="favorites-card-image-fallback">🧸</div>') +
+        '<a class="favorites-card-link" href="' + _esc(url) + '">' +
+        (snap.image ? '<img class="favorites-card-image" src="' + _esc(snap.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<div class="favorites-card-image-fallback">🧸</div>') +
         '<div class="favorites-card-body">' +
-        '<h3 class="favorites-card-title">' + (snap.title || asin) + '</h3>' +
+        '<h3 class="favorites-card-title">' + _esc(snap.title || asin) + '</h3>' +
         '<div class="favorites-card-meta">' +
           (score ? '<span class="favorites-card-score">' + score + '</span>' : '') +
           (price ? '<span class="favorites-card-price">' + price + '</span>' : '') +
@@ -574,7 +581,7 @@
         var asin = _rowAsin(row);
         if (!asin) return;
         map[asin] = {
-          title: row.title || null,
+          title: row.product_name || row.title || null, // 自分のリストと同じく商品名
           image: row.image || null,
           score: parseInt(row.ivs_score_100, 10) || null,
           min_price: _rowMinPrice(row),
@@ -683,6 +690,19 @@
     document.addEventListener("DOMContentLoaded", boot);
   } else {
     boot();
+  }
+
+  // 「戻る」で復元されたページは boot が走らない。商品ページで ♡ を押して一覧へ戻ると、一覧の ♡ と
+  // 件数が押す前のままだった。別のタブで変えたとき (storage) も同じように描き直す。
+  function _refresh() {
+    _syncAllToggles();
+    _renderHeaderBadge();
+    hydrateFavoritesPage();
+    _decorateFavoritesDrops();
+  }
+  if (global.addEventListener) {
+    global.addEventListener("pageshow", function (e) { if (e.persisted) _refresh(); });
+    global.addEventListener("storage", function (e) { if (e.key === KEY || e.key === null) _refresh(); });
   }
 
   global.OmochaFavorites = {

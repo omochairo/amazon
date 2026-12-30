@@ -235,7 +235,8 @@
   .age-filter-stage-content {
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows 0.25s ease-out;
+    visibility: hidden; /* 閉じている間は中のボタンに Tab で止まらせない */
+    transition: grid-template-rows 0.25s ease-out, visibility 0.25s;
     background: rgba(0, 0, 0, 0.02);
   }
   
@@ -251,6 +252,7 @@
 
   .age-filter-stage.is-open .age-filter-stage-content {
     grid-template-rows: 1fr;
+    visibility: visible;
   }
 
   .age-filter-stage-content-inner {

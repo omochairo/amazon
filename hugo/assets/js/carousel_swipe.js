@@ -12,6 +12,11 @@
       const autoPlayInterval = 5000; // 5 seconds
       // #6977: IntersectionObserver 非対応環境は従来通り常時オートプレイ扱いにする
       let isInView = !('IntersectionObserver' in window);
+      // マウスを載せている間・中のカードにキーボードで居る間は送らない
+      let isHovered = false;
+      let isFocused = false;
+      const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      const behavior = reduceMotion ? 'auto' : 'smooth';
       
       const updateButtons = () => {
         const scrollLeft = wrapper.scrollLeft;
@@ -43,12 +48,12 @@
           if (wrapper.scrollLeft >= maxScroll - 5) {
             wrapper.scrollTo({
               left: 0,
-              behavior: 'smooth'
+              behavior
             });
           } else {
             wrapper.scrollBy({
               left: scrollAmount,
-              behavior: 'smooth'
+              behavior
             });
           }
         } else {
@@ -56,12 +61,12 @@
           if (wrapper.scrollLeft <= 5) {
             wrapper.scrollTo({
               left: maxScroll,
-              behavior: 'smooth'
+              behavior
             });
           } else {
             wrapper.scrollBy({
               left: -scrollAmount,
-              behavior: 'smooth'
+              behavior
             });
           }
         }
@@ -82,7 +87,7 @@
         // #6977: 画面外(または初回入場アニメーション中)は起動しない。入場フェードイン
         // (0.7s) の transform/opacity トランジションと、この横スクロールが同時に走ると
         // ネストした合成レイヤーの再ラスタライズが間に合わずティアリングする一因になる。
-        if (autoPlayTimer || !isInView) return;
+        if (autoPlayTimer || !isInView || isHovered || isFocused || reduceMotion) return;
         autoPlayTimer = setInterval(() => {
           slide('next');
         }, autoPlayInterval);
@@ -118,8 +123,11 @@
       }
 
       // Pause autoplay on mouse enter / touch start
-      carousel.addEventListener('mouseenter', stopTimer);
-      carousel.addEventListener('mouseleave', startTimer);
+      // (別々に持つ。片方が終わっても、もう片方が続いている間は送らない)
+      carousel.addEventListener('mouseenter', () => { isHovered = true; stopTimer(); });
+      carousel.addEventListener('mouseleave', () => { isHovered = false; startTimer(); });
+      wrapper.addEventListener('focusin', () => { isFocused = true; stopTimer(); });
+      wrapper.addEventListener('focusout', () => { isFocused = false; startTimer(); });
       wrapper.addEventListener('touchstart', stopTimer, { passive: true });
       wrapper.addEventListener('touchend', startTimer, { passive: true });
     });

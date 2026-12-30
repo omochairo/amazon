@@ -94,7 +94,10 @@ function loadSW({ network }) {
       return network(keyOf(input), init || {});
     },
     Response,
-    Request,
+    // ブラウザと同じく、相対 URL は SW の場所から解決する
+    Request: class extends Request {
+      constructor(u, init) { super(typeof u === "string" ? new URL(u, ORIGIN) : u, init); }
+    },
     Headers,
     URL,
     console
@@ -118,6 +121,18 @@ function loadSW({ network }) {
     },
     async cacheStore(name) {
       return caches.open(name);
+    },
+    /** message を送り、waitUntil で待つよう頼まれた分が終わるまで待つ。 */
+    async message(data) {
+      const waits = [];
+      listeners.get("message")({ data, waitUntil: (p) => waits.push(p) });
+      assert.ok(waits.length, "waitUntil で待たせていない");
+      await Promise.all(waits);
+    },
+    async lifecycle(type) {
+      let wait;
+      listeners.get(type)({ waitUntil: (p) => { wait = p; } });
+      await wait;
     },
     /** 指紋付きアセット (destination: style/script) を 1 本流す。 */
     async asset(pathname, destination = "style") {
@@ -390,4 +405,57 @@ test("オフライン: どの cache にも無いページは /offline/ を返す
   await seedShell(sw, "/offline/", "OFFLINE");
   const res = await sw.navigate("/products/b0zzz/");
   assert.equal(await res.text(), "OFFLINE");
+});
+
+// ---- 配信元が落ちているとき (502 / 503) -----------------------------------
+// fetch は失敗せずエラー画面が返るので、オフラインの受け皿に入らず、手元に前のページが
+// あってもエラー画面をそのまま出していた。
+const net503 = async () => new Response("BAD GATEWAY", { status: 503 });
+
+test("配信元の 5xx: 手元に前のページがあればそれを出す (トップ・期限切れの商品ページ)", async () => {
+  for (const p of ["/", "/products/b0abc/"]) {
+    const sw = loadSW({ network: net503 });
+    await (await sw.store()).put(p, new Response("OLD", { status: 200 }));
+    assert.equal(await (await sw.navigate(p)).text(), "OLD", p);
+    assert.equal(await (await (await sw.store()).match(p)).text(), "OLD", "エラー画面で上書きしている");
+  }
+});
+
+test("配信元の 5xx: まだ開いていないページでも、install で取ってあればそれを出す", async () => {
+  for (const p of ["/", "/about/"]) {
+    const sw = loadSW({ network: net503 });
+    await (await sw.cacheStore(SHELL_CACHE)).put(p, new Response("SHELL", { status: 200 }));
+    assert.equal(await (await sw.navigate(p)).text(), "SHELL", p);
+  }
+});
+
+test("配信元の 5xx: 手元に無ければエラーをそのまま返す。404 は手元にあっても 404 を見せる", async () => {
+  const none = loadSW({ network: net503 });
+  assert.equal((await none.navigate("/products/b0abc/")).status, 503);
+  const gone = loadSW({ network: async () => new Response("GONE", { status: 404 }) });
+  await (await gone.store()).put("/products/b0abc/", new Response("OLD", { status: 200 }));
+  assert.equal((await gone.navigate("/products/b0abc/")).status, 404);
+});
+
+test("最近見た商品の先読み: 取り終えるまで SW を止めさせず、保存時刻を打ち、12 件までにする", async () => {
+  const sw = loadSW({ network: async (u) => { if (u.endsWith("/p3/")) throw new TypeError("x"); return new Response("P"); } });
+  const urls = Array.from({ length: 14 }, (_, i) => `/products/p${i}/`);
+  await (await sw.store()).put("/products/p0/", new Response("HAVE"));
+  await sw.message({ type: "PRECACHE_URLS", urls });
+  const cache = await sw.store();
+  assert.ok(Number((await cache.match("/products/p1/")).headers.get("x-omcha-cached-at")) > 0);
+  assert.equal(await (await cache.match("/products/p0/")).text(), "HAVE");
+  assert.ok(await cache.match("/products/p11/"), "1 件の失敗で残りが止まっている");
+  assert.equal(await cache.match("/products/p12/"), undefined);
+});
+
+test("install はシェルを保存し、activate は古い版の cache だけを消す", async () => {
+  const sw = loadSW({ network: offlineNet });
+  await sw.lifecycle("install");
+  assert.ok(await (await sw.cacheStore(SHELL_CACHE)).match("/offline/"));
+  await (await sw.cacheStore("omcha-pages-old")).put("/", new Response("x"));
+  await (await sw.store()).put("/", new Response("KEEP"));
+  await sw.lifecycle("activate");
+  assert.equal(await (await sw.cacheStore("omcha-pages-old")).match("/"), undefined);
+  assert.ok(await (await sw.store()).match("/"));
 });

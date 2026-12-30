@@ -357,5 +357,5 @@ test("おもちゃではない品 (no_score) は診断にも年齢別にも出�
   const items = [item({ name: "toy", age: 36, score: 60 }), { ...item({ name: "box", age: 36, score: 0 }), no_score: true }];
   const names = D.recommend(items, answers({ interest: "any" })).picks.map((p) => p.item.product_name);
   assert.deepEqual(plain(names), ["toy"]);
-  assert.ok(D.ageBest(items, "3", 10, () => 0).every((p) => p.item.product_name !== "box"));
+  assert.deepEqual(plain(D.ageBest(items, "3y", 10, () => 0).map((p) => p.item.product_name)), ["toy"]);
 });

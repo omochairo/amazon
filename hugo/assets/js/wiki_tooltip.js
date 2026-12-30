@@ -251,14 +251,15 @@
       var t = (e.touches && e.touches[0]) || e;
       currentY = t.clientY;
       var dy = Math.max(0, currentY - startY);
-      sheet.style.transform = 'translateY(' + dy + 'px)';
+      // PC 幅は left:50% + translateX(-50%) で中央に置いているので、縦の分だけを足す
+      sheet.style.translate = '0 ' + dy + 'px';
     }
     function onEnd() {
       if (!dragging) return;
       dragging = false;
       sheet.style.transition = '';
       var dy = (currentY || 0) - (startY || 0);
-      if (dy > 50) closeSheet(); else sheet.style.transform = '';
+      if (dy > 50) closeSheet(); else sheet.style.translate = '';
     }
     var handle = sheet.querySelector('.wiki-sheet__handle');
     handle.addEventListener('touchstart', onStart, { passive: true });
@@ -316,7 +317,9 @@
     if (STATE.popHandler) {
       window.removeEventListener('popstate', STATE.popHandler);
       STATE.popHandler = null;
-      if (!fromPop) { try { history.back(); } catch (e) {} }
+      // クリックで閉じたときは引数にイベントが来る。true のときだけ「戻る」で閉じたとみなす
+      // (イベントも真なので、× や背景で閉じると履歴が 1 つ余り、「戻る」が 1 回空振りしていた)
+      if (fromPop !== true) { try { history.back(); } catch (e) {} }
     }
     setTimeout(function () {
       if (sheet.parentNode) sheet.parentNode.removeChild(sheet);

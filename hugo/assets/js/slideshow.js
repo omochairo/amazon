@@ -12,6 +12,13 @@
     var idx = 0;
     var autoplay = parseInt(root.getAttribute('data-autoplay') || '0', 10);
     var timer = null;
+    var hover = false;
+    if(slides.length < 2){                 // 1 枚だけなら送るものが無い
+      autoplay = 0;
+      if(prev) prev.hidden = true;
+      if(next) next.hidden = true;
+    }
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) autoplay = 0;
     function show(i){
       if(i < 0) i = slides.length - 1;
       if(i >= slides.length) i = 0;
@@ -23,8 +30,8 @@
       if(counter) counter.textContent = idx + 1;
     }
     function restart(){
-      if(!autoplay) return;
       if(timer) clearInterval(timer);
+      if(!autoplay || hover) return;       // 見ている間は、矢印を押したあとも勝手に送らない
       timer = setInterval(function(){ show(idx + 1); }, autoplay);
     }
     if(prev) prev.addEventListener('click', function(){ show(idx - 1); restart(); });
@@ -35,8 +42,8 @@
         restart();
       });
     });
-    root.addEventListener('mouseenter', function(){ if(timer) clearInterval(timer); });
-    root.addEventListener('mouseleave', restart);
+    root.addEventListener('mouseenter', function(){ hover = true; if(timer) clearInterval(timer); });
+    root.addEventListener('mouseleave', function(){ hover = false; restart(); });
     restart();
   }
   function boot(){

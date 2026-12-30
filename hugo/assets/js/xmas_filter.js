@@ -89,6 +89,8 @@
     var persona = root.querySelector("[data-xf-persona]");
     var empty = page.querySelector("[data-xf-empty]");
     var state = readState(win.location ? win.location.search : "", types);
+    // 男女のボタンを出していないページでは ?for= を受けない (並びだけ変わり、解除する手段が無い)
+    if (state.gender && !root.querySelector("[data-xf-gender]")) state.gender = "";
 
     function render() {
       for (var c = 0; c < chips.length; c++) {

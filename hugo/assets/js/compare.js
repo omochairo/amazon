@@ -81,7 +81,7 @@
     btn.type = "button";
     btn.className = "compare-toggle";
     btn.setAttribute("data-asin", asin);
-    btn.setAttribute("aria-label", "比較リストに追加");
+    btn.setAttribute("aria-label", has(asin) ? "比較リストから外す" : "比較リストに追加");
     btn.setAttribute("aria-pressed", String(has(asin)));
     btn.innerHTML = '<span class="compare-toggle-check" aria-hidden="true">' +
                     (has(asin) ? "✓" : "+") + "</span>" +
@@ -142,6 +142,7 @@
       var asin = btn.getAttribute("data-asin");
       var on = has(asin);
       btn.setAttribute("aria-pressed", String(on));
+      btn.setAttribute("aria-label", on ? "比較リストから外す" : "比較リストに追加");
       btn.classList.toggle("is-selected", on);
       var mark = btn.querySelector(".compare-toggle-check");
       if (mark) mark.textContent = on ? "✓" : "+";
@@ -456,6 +457,12 @@
   function onReady(fn) {
     if (document.readyState !== "loading") fn();
     else document.addEventListener("DOMContentLoaded", fn);
+  }
+  // 「戻る」で復元されたページ・別のタブで変えたときも、今の選択に合わせる (favorites.js と同じ)
+  function _refresh() { _syncAllToggles(); _renderBar(); }
+  if (global.addEventListener) {
+    global.addEventListener("pageshow", function (e) { if (e.persisted) _refresh(); });
+    global.addEventListener("storage", function (e) { if (e.key === KEY || e.key === null) _refresh(); });
   }
   onReady(function () {
     mountToggles();

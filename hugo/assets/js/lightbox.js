@@ -10,6 +10,7 @@
   var group = [], index = 0, lastFocus = null;
   var scale = 1, tx = 0, ty = 0;
   var MIN = 1, MAX = 4;
+  var endGesture = function () {};   // 閉じるときに、押したままの指の記録を捨てる (bindZoom が入れる)
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
@@ -77,6 +78,7 @@
   }
   function close() {
     if (!overlay) return;
+    endGesture();
     overlay.classList.remove('is-open', 'is-zoomed');
     document.body.classList.remove('lightbox-lock');
     document.removeEventListener('keydown', onKey);
@@ -87,12 +89,21 @@
     if (e.key === 'Escape') close();
     else if (e.key === 'ArrowLeft' && group.length > 1) step(-1);
     else if (e.key === 'ArrowRight' && group.length > 1) step(1);
+    else if (e.key === 'Tab') {
+      // aria-modal なので、Tab を後ろのページへ抜けさせない
+      var btns = [].filter.call(overlay.querySelectorAll('button'), function (b) { return !b.hidden; });
+      var at = btns.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1);
+      e.preventDefault();
+      btns[(at + btns.length) % btns.length].focus();
+    }
   }
 
   function bindZoom() {
     var pointers = {};
     var startDist = 0, startScale = 1;
-    var dragging = false, dragStart = null, lastTap = 0;
+    var dragging = false, dragStart = null, lastTap = 0, touchZoomed = 0;
+
+    endGesture = function () { pointers = {}; startDist = 0; dragging = false; lastTap = 0; };
 
     function pts() {
       return Object.keys(pointers).map(function (k) { return pointers[k]; });
@@ -112,8 +123,10 @@
       } else if (p.length === 1) {
         dragging = scale > 1.01;
         dragStart = { x: e.clientX - tx, y: e.clientY - ty };
+        // マウスの 2 度押しは下の dblclick が受ける。両方で切り替えると、拡大した直後に戻る
+        if (e.pointerType === 'mouse') return;
         var now = Date.now();
-        if (now - lastTap < 300) { toggleZoom(); lastTap = 0; } else { lastTap = now; }
+        if (now - lastTap < 300) { toggleZoom(); lastTap = 0; touchZoomed = now; } else { lastTap = now; }
       }
     });
     imgEl.addEventListener('pointermove', function (e) {
@@ -133,11 +146,20 @@
       delete pointers[e.pointerId];
       var n = pts().length;
       if (n < 2) startDist = 0;
+      if (n === 1) {
+        // 2 本指から 1 本に減ったら、残った指の位置からドラッグを始め直す (画像が飛ばないように)
+        var rest = pts()[0];
+        dragging = scale > 1.01;
+        dragStart = { x: rest.x - tx, y: rest.y - ty };
+      }
       if (n === 0) { dragging = false; if (scale < 1.05) resetTransform(); }
     }
     imgEl.addEventListener('pointerup', release);
     imgEl.addEventListener('pointercancel', release);
-    imgEl.addEventListener('dblclick', function (e) { e.preventDefault(); toggleZoom(); });
+    imgEl.addEventListener('dblclick', function (e) {
+      e.preventDefault();
+      if (Date.now() - touchZoomed > 600) toggleZoom();   // 指の 2 度押しは pointerdown で済んでいる
+    });
     imgEl.addEventListener('wheel', function (e) {
       e.preventDefault();
       scale = clamp(scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15), MIN, MAX);
