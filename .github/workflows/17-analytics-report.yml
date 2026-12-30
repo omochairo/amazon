@@ -4,7 +4,7 @@ name: Analytics Weekly Report (GA4 + GSC)
 # 取得し、analytics ラベル付き Issue として投稿する read-only 観察 workflow。
 #
 # 設計判断:
-#   - cron: 月曜 09:00 JST (= 日曜 00:00 UTC)。前週のおおよそをカバー
+#   - cron: 日曜 09:00 JST (= 日曜 00:00 UTC)。前週のおおよそをカバー
 #   - score / narrative / 記事生成パイプラインには一切影響しない
 #   - artifact upload のみ。main commit は App token 不要のため避ける
 #   - GA4 は SA JSON 認証 ([[omochairo-ga4-gsc-sa-add-bug]] の Admin API 経由で登録済)
@@ -28,7 +28,7 @@ name: Analytics Weekly Report (GA4 + GSC)
 on:
   # cron re-registered 2026-07-08 after unsuspension
   schedule:
-    # 月曜 09:00 JST = 日曜 00:00 UTC
+    # 日曜 09:00 JST = 日曜 00:00 UTC
     - cron: '0 0 * * 0'
   workflow_dispatch:
     inputs:

@@ -278,6 +278,16 @@ def load_zero_supply_keywords(probe_path: pathlib.Path | None) -> set[str]:
     return out
 
 
+def _json_row(line: str) -> dict[str, Any]:
+    """JSONL の 1 行。壊れた行は空の行として読み飛ばす (1 行の破損で履歴の全部を捨てない)。"""
+    try:
+        row = json.loads(line)
+    except json.JSONDecodeError:
+        logger.warning("WP順位履歴の壊れた行を読み飛ばす")
+        return {}
+    return row if isinstance(row, dict) else {}
+
+
 def load_wp_rank_stats(history_path: pathlib.Path | None) -> dict[str, dict[str, float]]:
     """omcha.jp (WP) の日次クエリ実績を集計する。
 
@@ -300,7 +310,7 @@ def load_wp_rank_stats(history_path: pathlib.Path | None) -> dict[str, dict[str,
                 line = line.strip()
                 if not line:
                     continue
-                row = json.loads(line)
+                row = _json_row(line)
                 q = normalize_key(row.get("query"))
                 if not q:
                     continue
@@ -311,7 +321,7 @@ def load_wp_rank_stats(history_path: pathlib.Path | None) -> dict[str, dict[str,
                 e["imp"] += imp
                 e["clicks"] += clicks
                 e["pos_weighted_sum"] += pos * imp
-    except (OSError, json.JSONDecodeError) as e:
+    except OSError as e:
         logger.warning("WP順位履歴を読めないのでガードを適用しない (fail-open): %s", e)
         return {}
 
@@ -340,7 +350,7 @@ def wp_history_last_date(history_path: pathlib.Path | None) -> str | None:
                 line = line.strip()
                 if not line:
                     continue
-                value = json.loads(line).get("date")
+                value = _json_row(line).get("date")
                 if isinstance(value, str) and len(value) >= 10:
                     day = value[:10]
                     try:
@@ -351,7 +361,7 @@ def wp_history_last_date(history_path: pathlib.Path | None) -> str | None:
                         continue
                     if last is None or day > last:
                         last = day
-    except (OSError, json.JSONDecodeError) as e:
+    except OSError as e:
         logger.warning("WP順位履歴の日付を読めない: %s", e)
         return None
     return last

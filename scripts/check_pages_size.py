@@ -70,6 +70,7 @@ DEFAULT_PROJECT = "omocha/navi"
 DEFAULT_API = "https://gitlab.com/api/v4"
 DEFAULT_JOB_NAME = "pages"
 DEFAULT_SCAN_JOBS = 60
+SCAN_PAGES = 5      # 1 ページ scan 件で、何ページまでさかのぼるか
 DEFAULT_TIMEOUT = 30.0
 
 # GitLab Pages の上限。2026-08-28 の実測エラーは
@@ -132,10 +133,18 @@ def latest_measurement(project: str, token: str, *,
         def fetch(path, raw=False):
             return _api(path, token, api=api, raw=raw)
     enc = quote(project, safe="")
-    jobs = fetch("/projects/{}/jobs?scope[]=success&per_page={}".format(enc, scan))
-    if not isinstance(jobs, list):
-        raise ApiError("jobs API が list を返さない")
-    for job in jobs:
+
+    def recent_jobs():
+        # pages 以外のジョブが続くと 1 ページ目に pages が 1 本も無いことがある
+        for page in range(1, SCAN_PAGES + 1):
+            jobs = fetch("/projects/{}/jobs?scope[]=success&per_page={}&page={}".format(enc, scan, page))
+            if not isinstance(jobs, list):
+                raise ApiError("jobs API が list を返さない")
+            yield from jobs
+            if len(jobs) < scan:
+                return
+
+    for job in recent_jobs():
         if job.get("name") != job_name:
             continue
         trace = fetch("/projects/{}/jobs/{}/trace".format(enc, job.get("id")), raw=True)
@@ -288,10 +297,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         logger.error("GitLab API: %s", e)
         return 3
     if m is None:
-        logger.warning("直近 %d 件の成功 %s ジョブにサイズ行が無い "
-                       "(.gitlab-ci.yml の計測がまだ回っていない可能性)",
-                       args.scan_jobs, args.job_name)
-        return 0
+        # 測れていないのに緑で終えると、上限に近づいても誰も気づかない
+        logger.error("直近 %d 件の成功ジョブに、サイズ行のある %s ジョブが無い",
+                     args.scan_jobs * SCAN_PAGES, args.job_name)
+        return 3
 
     status = classify(m["bytes"], limit=args.limit_bytes,
                       warn_ratio=args.warn_ratio, alert_ratio=args.alert_ratio)

@@ -111,7 +111,8 @@ def _load_previous(path: pathlib.Path) -> dict[str, Any]:
 
 def _carry_forward(previous: dict[str, Any], fresh_pages: set[str], *,
                    range_end: str | None,
-                   sticky_weeks: int) -> tuple[list[dict], list[str]]:
+                   sticky_weeks: int,
+                   reconfirmed: set[str] = frozenset()) -> tuple[list[dict], list[str]]:
     """前回の ledger から、今週再確認できなかったページを持ち越す。
 
     返すのは (持ち越すエントリ, 期限切れで落としたページ URL)。同じ週を
@@ -131,7 +132,9 @@ def _carry_forward(previous: dict[str, Any], fresh_pages: set[str], *,
         if not page or page in fresh_pages:
             continue
         weeks = int(row.get("weeks_since_confirmed", 0) or 0)
-        if not is_rerun:
+        if sticky_weeks > 0 and page in reconfirmed:      # 件数の上限で外れただけ。期限切れに向けて数えない
+            weeks = 0
+        elif not is_rerun:
             weeks += 1
         if weeks > sticky_weeks:
             expired.append(page)
@@ -193,6 +196,7 @@ def detect(gsc: dict[str, Any], *,
         })
 
     detected.sort(key=lambda r: r["total_impressions"], reverse=True)
+    over_limit = {row["page"] for row in detected[max_results:]}
     detected = detected[:max_results]
 
     range_end = (gsc.get("range") or {}).get("end")
@@ -216,7 +220,7 @@ def detect(gsc: dict[str, Any], *,
     # 剥がれ、ledger にした意味が無くなる。
     carried, expired = _carry_forward(
         previous, {row["page"] for row in detected},
-        range_end=range_end, sticky_weeks=sticky_weeks)
+        range_end=range_end, sticky_weeks=sticky_weeks, reconfirmed=over_limit)
     carried.sort(key=lambda r: r.get("total_impressions", 0), reverse=True)
     if expired:
         # ページは出さない (表示回数の多かったページが public のログに並ぶ)

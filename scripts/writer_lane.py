@@ -959,14 +959,18 @@ def record_origin(env, prs, run_id, state_dir):
 
 # navi-brain#211 L3: 型違いへの言及が無い記事を書き直しの待ちに積む量。待ちのうち今書ける
 # (出典の状態が待ちでない) 印がこの数になるまで足す。記事レーンの余り枠 (1 日 5〜8 本) を
-# 1 日で使い切れる量。12-rewrite-idle-fill の全マーカーの天井 (上限 12 の 2 倍) は超えない。
+# 1 日で使い切れる量。天井は 12-rewrite-idle-fill と同じ 2 つ: 出典待ちを除いた印が 24 (上限 12 の
+# 2 倍)、全部の印が 96 (同 8 倍)。全部の印を 24 で切ると、数週間残る出典待ちの印 (2026-12-30 は
+# 62 件中 50 件) だけで天井に届き、何も積まなくなる。
 SERIES_REWRITE_READY = 6
 SERIES_REWRITE_MARKER_CEILING = 24
+SERIES_REWRITE_ALL_MARKERS_CEILING = 96
 
 
 def series_rewrite_picks(status, articles_dir="data/articles", queue_dir=None,
                          ready_target=SERIES_REWRITE_READY,
-                         ceiling=SERIES_REWRITE_MARKER_CEILING, impressions=None, clock=None):
+                         ceiling=SERIES_REWRITE_MARKER_CEILING, impressions=None, clock=None,
+                         all_ceiling=SERIES_REWRITE_ALL_MARKERS_CEILING):
     """書き直しの待ちに足す、型違いへの言及が無い記事 (navi-brain#211 L3)。
 
     待ちの印のうち今書けるもの (``consumable``) が ``ready_target`` 未満なら、その差の分だけ
@@ -985,15 +989,17 @@ def series_rewrite_picks(status, articles_dir="data/articles", queue_dir=None,
     today = (clock or (lambda: dt.datetime.now(dt.timezone.utc)))().astimezone(JST).date()
     waiting = source_status.waiting_asins(status or {}, today)
 
+    cooling = rewrite_queue.cooling_asins()
+
     def consumable(asin):
-        return (asin not in waiting and rewrite_queue.has_prompt_source(asin)
+        return (asin not in waiting and asin not in cooling and rewrite_queue.has_prompt_source(asin)
                 and rewrite_queue.is_generatable(asin)
                 and not rewrite_queue.pick_excluded_asins({asin}))
 
     markers = rewrite_queue.load_markers(queue_dir)
     pending = rewrite_queue.eligible_rewrite_asins(articles_dir, queue_dir)
     ready = [a for a in pending if consumable(a)]
-    room = min(ready_target - len(ready), ceiling - len(markers))
+    room = min(ready_target - len(ready), ceiling - len(pending - waiting), all_ceiling - len(markers))
     if room <= 0:
         return []
     if impressions is None:

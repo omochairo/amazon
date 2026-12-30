@@ -435,8 +435,10 @@ def _parse_age_min_months_or_none(raw: Any) -> int | None:
     if months is not None:
         return months
 
-    # 単位の無い数値 (例: "3+")。特集リスト側には無い、記事ページだけの従来の読み方
-    m_num = re.search(r"(\d+)", raw_str)
+    # 単位の無い数値 (例: "3+") と「20代〜」。特集リスト側には無い、記事ページだけの従来の読み方。
+    # 「130cm目安」「体重100kg以下」のような年齢でない数は読まない
+    m_num = re.match(r"(?:\D*年齢)?\D{0,8}?(\d{1,2})(?!\d)\s*(?:代|\+|＋|以上|[〜～~\-－]|[(（]|$)"
+                     r"(?!\s*\d+\s*(?:cm|mm|kg|g|ml|m|センチ|キロ|分|時間|個|本|枚|ピース|人))", raw_str, re.I)
     if m_num:
         return int(m_num.group(1)) * 12
 

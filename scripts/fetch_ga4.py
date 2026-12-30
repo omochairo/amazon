@@ -33,7 +33,7 @@ TOP_N_DEFAULT = 100
 # 全て弾かれる。detect_orphan_pages.py の DEFAULT_TARGET_HOST と同値。
 NAVI_HOST = "navi.omcha.jp"
 FEATURE_EVENTS = ["affiliate_click", "diagnosis_start", "diagnosis_complete",
-                  "diagnosis_pick_click", "diagnosis_share"]
+                  "diagnosis_result_view", "diagnosis_pick_click", "diagnosis_share"]
 
 
 def _load_credentials(sa_json: str):

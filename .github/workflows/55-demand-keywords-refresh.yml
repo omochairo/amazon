@@ -18,7 +18,7 @@ name: Demand Keywords Refresh
 # 週次にする理由:
 #   入力の WP 需要ブリッジ (omcha-ops の 32-wp-demand-bridge.yml → brain の
 #   demand/wp_demand.jsonl) が週次窓で、日次で回しても同じ中身を作り直すだけ。
-#   cron は月曜 10:00 JST。ブリッジ (月曜 07:00 JST) の 3 時間後に置く。
+#   cron は月曜 22:00 JST。ブリッジ (月曜。書き込みは遅い日で 19 時すぎ) の後に置く。
 #
 # 2026-09-10 (brain#34 follow-up): 需要語そのものの母集団 data/analytics/demand_topics.json
 # (classify_demand_topics.py の出力) も、このブリッジを入力に週次で作り直す。
@@ -30,8 +30,10 @@ name: Demand Keywords Refresh
 
 on:
   schedule:
-    # 月曜 10:00 JST = 日曜 01:00 UTC
-    - cron: '0 1 * * 0'
+    # 月曜 22:00 JST = 月曜 13:00 UTC。橋渡しは月曜 07:00 JST の予定だが、実際の書き込みは
+    # 09:42〜19:08 JST とばらつく (2026-11-23〜12-28 の 6 回)。前は「日曜 01:00 UTC」= 日曜の朝で、
+    # 毎回 1 週間前の中身を読んでいた
+    - cron: '0 13 * * 1'
   workflow_dispatch:
 
 permissions:

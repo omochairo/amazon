@@ -114,6 +114,11 @@ def _load_price_watch_items(
         if not isinstance(entry, dict):
             continue
 
+        # 買えない・新品が無い商品の割引率は「いまの割引」ではない
+        if price_overlay.is_explicitly_unavailable(entry.get("avail")) or (
+                entry.get("used_p") and not entry.get("p")):
+            continue
+
         off = entry.get("off")
         if not isinstance(off, int) or isinstance(off, bool) or off < min_pct:
             continue

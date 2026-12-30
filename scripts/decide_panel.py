@@ -17,6 +17,7 @@ import math
 import pathlib
 import re
 import statistics
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
 
@@ -55,7 +56,7 @@ def price_gauge(points: list[tuple[datetime, int]], price: int, checked_on: str 
     window = [(t, p) for t, p in points if start <= t <= now]
     if len(window) < GAUGE_MIN_POINTS or (now - window[0][0]).days < GAUGE_MIN_SPAN_DAYS:
         return None
-    usual = dash.usual_price(window, start, now)
+    usual = dash.usual_price(dash.carried_window(points, start, now), start, now)
     if usual is None:
         return None
     ref = usual[0]
@@ -90,9 +91,9 @@ def _axis_note(key: str, bd: dict[str, int], labels: dict[str, Any]) -> str:
         return "・".join((labels.get("edu") or [])[:3])
     if key == "variety":
         return "・".join(w for w, on in (("別の遊びも", bd["split"]), ("毎回変わる", bd["vary"])) if on)
-    if bd["step"]:
-        return "難しさ・年齢の段階あり"
-    return "飾る・使い切りが中心" if bd["end"] else "くり返し遊べる"
+    if bd["end"]:      # 段階の記載があっても、点は「使い切り」の側で決まる
+        return "飾る・使い切りが中心"
+    return "難しさ・年齢の段階あり" if bd["step"] else "くり返し遊べる"
 
 
 def usual_by_kind(results: Iterable[tuple[str, dict[str, int]]]) -> dict[str, dict[str, Any]]:
@@ -184,15 +185,15 @@ def _people_text(r: tuple[int, int]) -> str:
 
 
 _BATTERY_NONE = re.compile(r"電池\s*[:：・]?\s*(不要|不使用|使用しません|は使用しません|は不要|を?使わない|いらず|なし)|電源不要")
-_BATTERY_KIND = re.compile(r"(単\s*[1-5一二三四五]|LR\s?\d+|CR\s?\d+|ボタン)[^、。/／]{0,8}?電?池?[^、。/／0-9]{0,8}?(\d)\s*(本|個)"
-                           r"|(単\s*[1-5一二三四五]|LR\s?\d+|CR\s?\d+)\s*[^、。/／0-9]{0,6}?[×xX*]\s*(\d)")
+_BATTERY_KIND = re.compile(r"(単\s*[1-5一二三四五]|LR\s?\d+|CR\s?\d+|ボタン)[^、。/／]{0,8}?電?池?[^、。/／0-9]{0,8}?(\d{1,2})\s*(本|個)"
+                           r"|(単\s*[1-5一二三四五]|LR\s?\d+|CR\s?\d+)\s*[^、。/／0-9]{0,6}?[×xX*]\s*(\d{1,2})")
 _BATTERY_SOLD = re.compile(r"電池[^、。/／]{0,24}(別売|別途)|\(?別売り?\)?[^、。/／]{0,4}電池|本\s*[（(]?別売")
 _CHARGE = re.compile(r"(USB[^、。/／]{0,10}充電|充電式(?!電池)|充電池内蔵|Type-?C[^、。/／]{0,6}充電)")
 _KANJI = str.maketrans("一二三四五", "12345")
 
 
 def battery_tile(texts: list[str]) -> dict[str, str] | None:
-    j = " / ".join(texts)
+    j = unicodedata.normalize("NFKC", " / ".join(texts))      # 「単４電池１１個」も読む
     none, kind, charge = _BATTERY_NONE.search(j), _BATTERY_KIND.search(j), _CHARGE.search(j)
     if sum(map(bool, (none, kind))) == 2:      # 書いてあることが食い違う品には出さない
         return None
@@ -219,8 +220,11 @@ def size_tile(texts: list[str], specs: dict[str, Any]) -> dict[str, str] | None:
         m = _BODY_SIZE.search(t)
         s = _SIZE3.match(m[1]) if m else None
         if s:
-            k = _UNIT_MM.get(s[6], 1.0)
-            dims = [float(s[1]) * k, float(s[3]) * k, float(s[5]) * k]
+            # 単位の無い辺は、後ろの辺の単位で読む (「22.5cm×22.5cm 厚さ33mm」は辺ごとに違う)
+            u3 = s[6]
+            u2 = s[4] or u3
+            u1 = s[2] or u2
+            dims = [float(n) * _UNIT_MM.get(u, 1.0) for n, u in ((s[1], u1), (s[3], u2), (s[5], u3))]
             break
     if dims is None and not _PACKAGE.search(" / ".join(texts)):
         d = specs.get("dimensions") if isinstance(specs.get("dimensions"), dict) else {}

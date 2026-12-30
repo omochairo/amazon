@@ -449,7 +449,7 @@ def overlay_current_prices(
                 rec.price_amazon = 0
                 rec.savings_percentage = 0  # 記事に残った旧 OFF 率を /deals/ に出さない
                 needs_recompute = True
-            if obs.savings_percentage is not None:
+            if obs.savings_percentage is not None and (obs.price is not None or obs.used_price is None):
                 rec.savings_percentage = obs.savings_percentage
             if obs.observed_at:
                 rec.fetched_at = obs.observed_at
@@ -625,7 +625,7 @@ def build_cospa(
         if rec.ivs_score is None or rec.ivs_score < min_ivs:
             drops["low_ivs"] += 1
             continue
-        if rec.best_price is None or not (price_min <= rec.best_price <= price_max):
+        if not rec.best_price or not (price_min <= rec.best_price <= price_max):
             drops["price_out_of_band"] += 1
             continue
         if rec.ivs_100 is None:

@@ -189,6 +189,21 @@ def build_current_url_states(not_indexed_urls: list[dict[str, Any]]) -> dict[str
     return states
 
 
+def carry_error_states(current: dict[str, str], errors: list[dict[str, Any]],
+                       previous_snapshot: dict[str, Any] | None) -> dict[str, str]:
+    """検査に失敗した URL は、前回の状態を引き継ぐ。
+
+    失敗 (API エラー・クォータ切れで飛ばした分) は「未登録の一覧に無い」だけで、登録されたとは
+    言えない。引き継がないと exited_indexed に数えられ、次回の見張り (watchlist) からも消える。"""
+    previous = (previous_snapshot or {}).get("states") or {}
+    out = dict(current)
+    for item in errors or []:
+        url = item.get("url")
+        if url in previous and url not in out:
+            out[url] = previous[url]
+    return out
+
+
 def load_url_states_snapshot(path: pathlib.Path) -> dict[str, Any] | None:
     """前回の census_url_states.json を読む。存在しない/壊れている場合は None
     (= 初回扱い。このレーンを fail させない)。"""
@@ -629,6 +644,7 @@ def run(
     current_states = build_current_url_states(census.get("not_indexed_urls") or [])
     states_path = history_dir / CENSUS_URL_STATES_FILE
     previous_snapshot = load_url_states_snapshot(states_path)
+    current_states = carry_error_states(current_states, census.get("errors") or [], previous_snapshot)
     existing_asins = discover_existing_asins(pathlib.Path(articles_dir))
     row["cohort"] = compute_cohort(current_states, previous_snapshot, existing_asins)
 

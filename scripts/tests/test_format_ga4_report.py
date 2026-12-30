@@ -28,9 +28,9 @@ def test_render_feature_events_includes_tables_and_zero_start_rate():
     ]}}, 20, 10)
     assert "## 特集ページ・診断（月ごと）" in report
     assert "対象期間: 2026-10-01 〜 2026-11-14" in report
-    assert "| 2026-11 | 0 | 1 | — | 0 | 0 |" in report
-    assert "| 月 | 診断 | ランキング | 予算別 | おトク | 値下げ | クリスマス | 誕生日 | 合計 |" in report
-    assert "| 2026-11 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 2 |" in report
+    assert "| 2026-11 | 0 | 1 | — | 0 | 0 | 0 |" in report
+    assert "| 月 | 診断 | ランキング | 予算別 | おトク | 値下げ | クリスマス | 誕生日 | 家族ゲーム | 室内遊具 | マグネット | ドリームスイッチ比較 | ことばずかん比較 | 合計 |" in report
+    assert "| 2026-11 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |" in report
     assert "今月は途中まで。" in report
 
 
@@ -45,7 +45,7 @@ def test_render_empty_feature_events_and_legacy_without_section():
 def test_summarize_normalizes_query_and_counts_every_feature_page():
     rows = [
         {"yearMonth": "202611", "eventName": "affiliate_click", "pagePath": p, "eventCount": 1}
-        for p in ["/diagnosis/?w=child", "/ranking", "/cospa/index.html", "/deals/", "/price"]
+        for p in ["/diagnosis/?w=child", "/ranking", "/cospa/index.html", "/deals/", "/price", "/magnet-blocks/"]
     ] + [
         {"yearMonth": "202611", "eventName": "diagnosis_pick_click", "pagePath": "/diagnosis", "eventCount": 3},
         {"yearMonth": "202611", "eventName": "diagnosis_share", "pagePath": "/diagnosis/index.html", "eventCount": 2},
@@ -53,8 +53,10 @@ def test_summarize_normalizes_query_and_counts_every_feature_page():
     ]
     month = summarize_feature_events(rows)[0]
     assert month["affiliate"] == {"/diagnosis/": 1, "/ranking/": 1, "/cospa/": 1, "/deals/": 1, "/price/": 1,
-                                  "/xmas-age-*/": 0, "/birthday-age-*/": 0}
-    assert month["affiliate_total"] == 5, "特集ページの配下 (/price/<asin>/) は数えない"
+                                  "/xmas-age-*/": 0, "/birthday-age-*/": 0, "/family-games/": 0,
+                                  "/indoor-play/": 0, "/magnet-blocks/": 1, "/dreamswitch-hikaku/": 0,
+                                  "/kotobazukan-hikaku/": 0}
+    assert month["affiliate_total"] == 6, "特集ページの配下 (/price/<asin>/) は数えない"
     assert month["diagnosis_pick_click"] == 3
     assert month["diagnosis_share"] == 2
 
@@ -64,7 +66,7 @@ def test_render_completion_rate_and_broken_feature_payload():
         {"yearMonth": "202610", "eventName": "diagnosis_start", "pagePath": "/diagnosis/", "eventCount": 8},
         {"yearMonth": "202610", "eventName": "diagnosis_complete", "pagePath": "/diagnosis/", "eventCount": 6},
     ]}}, 20, 10)
-    assert "| 2026-10 | 8 | 6 | 75.0% | 0 | 0 |" in report
+    assert "| 2026-10 | 8 | 6 | 75.0% | 0 | 0 | 0 |" in report
     broken = render({"feature_events": {"range": None, "rows": None}}, 20, 10)
     assert "（データなし）" in broken
     no_month = render({"feature_events": {"range": {}, "rows": [{"yearMonth": "", "eventName": "diagnosis_start", "pagePath": "/diagnosis/", "eventCount": 1}]}}, 20, 10)
@@ -82,7 +84,7 @@ def test_xmas_pages_are_summed_into_one_column():
     assert month["affiliate"]["/xmas-age-*/"] == 6
     assert month["affiliate_total"] == 6
     report = render({"feature_events": {"range": {"start": "2026-11-01", "end": "2026-12-20"}, "rows": rows}}, 20, 10)
-    assert "| 2026-12 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 |" in report
+    assert "| 2026-12 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 6 |" in report
 
 
 def test_birthday_pages_are_summed_into_one_column():

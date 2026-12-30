@@ -801,8 +801,8 @@ def housekeeping(env, ledger, args, state, prs, stats):
             r = env.gh(["pr", "close", str(pr["number"]), "-R", env.repo_slug, "--delete-branch", "--comment",
                         "24 時間以上マージされなかったため閉じる (news は鮮度切れになる)。"])
             ledger.add("closed", number=pr["number"], branch=branch, ok=r.returncode == 0, reason="stale_24h")
-            stats["closed"] += 1
             if r.returncode == 0:
+                stats["closed"] += 1
                 continue
         if merge_state(env, ledger, pr) == "CONFLICTING":
             pend = load_pending(state, branch.split("/", 1)[-1])

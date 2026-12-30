@@ -210,3 +210,15 @@ def test_backlog_reads_given_status_path(series_repo, tmp_path):
                                        status_path=str(other)) == set()
     assert rewrite_queue.backlog_asins("data/articles", str(q), closed_prs_path="", now=_now(),
                                        status_path=str(tmp_path / "missing.json")) == {"B000000R01"}
+
+
+def test_source_waiting_markers_do_not_fill_the_ceiling(series_repo):
+    """出典待ちの印は数週間残る。天井に数えると、書ける商品があっても何も積まなくなる (2026-12-30)。"""
+    import writer_lane as wl
+    q = series_repo / "data" / "rewrite_queue"
+    _marker(q, "B000000R01", "2026-01-01-B000000R01")
+    _marker(q, "B000000J01", "2026-02-01-B000000J01")
+    status = {a: {"state": "article_short", **WAIT} for a in ("B000000R01", "B000000J01")}
+    kw = dict(ready_target=1, ceiling=2, impressions={}, clock=_now)
+    assert len(wl.series_rewrite_picks(status, "data/articles", str(q), **kw)) == 1
+    assert wl.series_rewrite_picks(status, "data/articles", str(q), all_ceiling=2, **kw) == []

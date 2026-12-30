@@ -258,6 +258,9 @@ def main(argv: list[str] | None = None) -> int:
     if summary:
         with open(summary, "a", encoding="utf-8") as f:
             f.write(report)
+    if len(rows) >= 20 and not counts["ok"]:
+        print(f"::error::{len(rows)} 件を開いて 1 件も読めなかった (通信の障害か、取得元が弾かれている)。点検できていない")
+        return 1
     if flagged or listed_still_cited or placeholders:
         for r in flagged:
             print(f"::error::出典ドメインの入れ替わりの疑い: {r['host']} ({r['kind']}) — 記事 {len(r['articles'])} 本")

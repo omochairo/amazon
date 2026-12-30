@@ -52,8 +52,8 @@ class InjectTargetsTest(unittest.TestCase):
                 os.path.join(per_asin, "B00I7JXEEA", "amazon.json"),
                 {"asin": "B00I7JXEEA", "fetched_at": "now", "item": {"asin": "B00I7JXEEA", "title": "プラレール"}},
             )
-            n = art.inject_targets(pool, per_asin, ["B00I7JXEEA"])
-            self.assertEqual(n, 1)
+            n, ready = art.inject_targets(pool, per_asin, ["B00I7JXEEA"])
+            self.assertEqual((n, ready), (1, ["B00I7JXEEA"]))
             with open(pool, encoding="utf-8") as f:
                 got = json.load(f)
             # Prepended at index 0
@@ -71,8 +71,8 @@ class InjectTargetsTest(unittest.TestCase):
                 os.path.join(per_asin, "B00I7JXEEA", "amazon.json"),
                 {"asin": "B00I7JXEEA", "item": {"asin": "B00I7JXEEA", "title": "snapshot"}},
             )
-            n = art.inject_targets(pool, per_asin, ["B00I7JXEEA"])
-            self.assertEqual(n, 0)
+            n, ready = art.inject_targets(pool, per_asin, ["B00I7JXEEA"])
+            self.assertEqual((n, ready), (0, ["B00I7JXEEA"]))
             with open(pool, encoding="utf-8") as f:
                 got = json.load(f)
             # Original entry kept, not duplicated
@@ -83,8 +83,8 @@ class InjectTargetsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             pool = os.path.join(d, "amazon.json")
             _write_json(pool, {"items": []})
-            n = art.inject_targets(pool, os.path.join(d, "per_asin"), ["B00I7JXEEA"])
-            self.assertEqual(n, 0)
+            n, ready = art.inject_targets(pool, os.path.join(d, "per_asin"), ["B00I7JXEEA"])
+            self.assertEqual((n, ready), (0, []))  # 印も付けない
 
     def test_preserves_existing_source_tag(self) -> None:
         """Snapshot already has a source field → do not overwrite with rewrite tag."""
