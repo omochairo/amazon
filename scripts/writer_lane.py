@@ -1225,6 +1225,11 @@ def backfill_sources(env, ledger, searcher, status, today, stats, minutes=BACKFI
     rows.sort(key=lambda x: x[1].get("checked_at") or "", reverse=True)
     rows.sort(key=lambda x: (order[x[1]["state"]], x[0] not in (intent or {})))
     clusters = open_cluster_asins(env)
+    try:  # 本家が扱う商品は、古くても cmd_run と同じく別の検索を使う
+        import article_pick
+        first_party = set(article_pick.load_first_party_pool())
+    except Exception:  # noqa: BLE001 — 読めなければ例外なしで進める
+        first_party = set()
     blocked = article_pick.load_blocklist() | article_pick.load_quarantine()
     end = env.now() + dt.timedelta(minutes=minutes)
     for asin, e in rows:
@@ -1234,7 +1239,8 @@ def backfill_sources(env, ledger, searcher, status, today, stats, minutes=BACKFI
         new = e["state"] == "waiting_new"
         if asin in blocked or not searcher.engines_due(asin, new):
             continue
-        if not has_article and not worth_effort(asin, asin in clusters):
+        if not has_article and not (
+                asin in first_party or worth_effort(asin, asin in clusters)):
             continue
         if not has_article and sourced_backlog._fetched_at("data/raw/per_asin", asin) is None:
             continue  # 商品データが無い・出品終了。出典が届いても書けない

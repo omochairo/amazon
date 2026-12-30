@@ -1005,15 +1005,15 @@ def _cli() -> int:
         skipped = {a for a in targets if _status_skip(a, today)}
         targets = [a for a in targets if a not in excluded and a not in skipped]
         prio = _waiting_priority()
+        # navi-brain#301: 先に入れておく (予定表とも重なる商品が cluster_max の枠を使わないように)
+        for a in _intent_new_asins():
+            prio.setdefault(a, 1.2)
         # navi-brain#218 C4: まとめの予定表の商品を、待たせている商品の次に cap 件まで
         promoted = cluster_promoted(
             targets, _cluster_cache.get("rows") or [], args.cluster_max,
             rank=lambda a: _tier_rank(a, base),
             skip=lambda a: a in prio or (not args.force and not args.dry_run and _is_fresh(
                 base / a / OUT_NAME, args.max_age_days, args.empty_max_age_days)))
-        intent = _intent_new_asins()
-        for a in intent:
-            prio.setdefault(a, 1.2)
         for a in promoted:
             prio.setdefault(a, 1.5)
         # 並び: 待たせている商品 → 売れ筋・需要の新しい商品 → まとめの予定の商品 → 商品データ未取得 → ブランドの格 (S〜B が書ける見込みが高い)
