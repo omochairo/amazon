@@ -14,7 +14,7 @@
 <article class="post-single">
   <header class="post-header">
     {{ partial "breadcrumbs.html" . }}
-    <h1 class="post-title entry-hint-parent"{{ with .Params.product_name }} data-product-name="{{ . }}"{{ end }}>
+    <h1 class="post-title entry-hint-parent"{{ with .Params.product_name }} data-product-name="{{ . }}"{{ end }}{{ with .Params.ivs_score_100 }} data-ivs100="{{ . }}"{{ end }}>
       {{ .Title }}
       {{- if .Draft }}
       <span class="entry-hint" title="Draft">

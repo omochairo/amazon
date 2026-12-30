@@ -196,6 +196,15 @@ function revalidate(cache, req) {
   });
 }
 
+// 配信元が落ちているとき (502 / 503 など) は fetch が失敗せずエラー画面が返る。手元に前の
+// ページがあればそちらを出す。404 は「消えた」なのでそのまま見せる。
+function isServerError(res) { return !!res && res.status >= 500; }
+// install で先に取ってある "/" などは PAGE_CACHE に無いことがあるので全 cache を見る。
+function preferCached(req, res) {
+  if (!isServerError(res)) return res;
+  return caches.match(req).then(function (hit) { return hit || res; });
+}
+
 function staleWhileRevalidate(req, cacheName) {
   return caches.open(cacheName).then(function (cache) {
     return cache.match(req).then(function (hit) {
@@ -205,7 +214,7 @@ function staleWhileRevalidate(req, cacheName) {
         return hit;
       }
       // 初回 / 期限切れはネットワークを待つ。落ちたときだけ古い cache を出す。
-      return net.catch(function () { return hit; });
+      return net.then(function (res) { return preferCached(req, res); }, function () { return hit; });
     });
   });
 }
@@ -221,7 +230,9 @@ function offlineFallback(req) {
 
 function networkFirst(req, cacheName) {
   return caches.open(cacheName).then(function (cache) {
-    return revalidate(cache, req).catch(function () {
+    return revalidate(cache, req).then(function (res) {
+      return preferCached(req, res);
+    }, function () {
       return cache.match(req).then(function (hit) {
         return hit || offlineFallback(req);
       });
@@ -317,13 +328,15 @@ self.addEventListener("fetch", function (event) {
 self.addEventListener("message", function (event) {
   var data = event.data || {};
   if (data.type === "PRECACHE_URLS" && Array.isArray(data.urls)) {
-    caches.open(PAGE_CACHE).then(function (cache) {
-      data.urls.slice(0, 12).forEach(function (u) {
-        cache.match(u).then(function (hit) {
-          if (!hit) cache.add(new Request(u, { cache: "reload" })).catch(function () {});
-        });
-      });
-    });
+    // waitUntil が無いと、取り終える前にブラウザが SW を止めることがある。
+    // revalidate を通して保存時刻も打つ (打たないと、保存した直後でも期限切れ扱いになる)。
+    event.waitUntil(caches.open(PAGE_CACHE).then(function (cache) {
+      return Promise.all(data.urls.slice(0, 12).map(function (u) {
+        return cache.match(u).then(function (hit) {
+          if (!hit) return revalidate(cache, new Request(u));
+        }).catch(function () {});
+      }));
+    }));
   } else if (data.type === "SKIP_WAITING") {
     self.skipWaiting();
   }

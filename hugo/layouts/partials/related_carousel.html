@@ -411,10 +411,14 @@
               {{- /* age badge */ -}}
               {{- if ge .candAge 216 -}}
                 <span class="carousel-card-badge cc-badge-age">👶 大人向け</span>
-              {{- else if gt .candAge 0 -}}
+              {{- else if isset $p.Params "age_min_months" -}}
+                {{- /* 0 (0歳〜) と 1〜11 か月も、ほかのカードと同じ書き方で出す。1 歳以上は従来どおり
+                       年で丸め、この商品との差を添える (0 歳台との差は年に丸めると誤るので添えない) */ -}}
                 {{- $years := int (div .candAge 12) -}}
                 {{- $ageLabel := printf "%d歳〜" $years -}}
-                {{- if $selfKnown -}}
+                {{- if lt .candAge 12 -}}
+                  {{- $ageLabel = partial "age_label.html" .candAge -}}
+                {{- else if and $selfKnown (ge $selfAge 12) -}}
                   {{- $myYears := int (div $selfAge 12) -}}
                   {{- $yd := sub $years $myYears -}}
                   {{- if eq $yd 0 -}}{{- $ageLabel = printf "%d歳〜 (同じ)" $years -}}

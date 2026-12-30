@@ -153,12 +153,18 @@ function runSearch(raw) {
     if (card) frag.appendChild(card);
   });
   resList.appendChild(frag);
+  // 描き直したカードには比較・お気に入りのボタンが無いので付け直す (term_list.js と同じ)
+  if (window.OmochaCompare && window.OmochaCompare.mountToggles) window.OmochaCompare.mountToggles(resList);
+  if (window.OmochaFavorites && window.OmochaFavorites.mountToggles) window.OmochaFavorites.mountToggles(resList);
 }
 
 sInput.addEventListener('search', function () {
   if (!this.value) reset();
 });
 
+// Esc で消すのは、検索欄か結果にいるときだけ。変換候補を閉じる Esc と、ヘッダーのカテゴリの
+// パネルを閉じる Esc (cat_nav.js) でも、打った語と結果が全部消えていた
 document.addEventListener('keydown', function (e) {
-  if (e.key === 'Escape') reset();
+  if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return;
+  if (e.target === sInput || resList.contains(e.target)) reset();
 });

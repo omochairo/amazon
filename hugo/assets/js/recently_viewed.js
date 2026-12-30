@@ -96,11 +96,9 @@
       min_price: null,
       url: global.location.pathname
     };
-    var scoreEl = document.querySelector("[data-ivs100]");
-    if (scoreEl) {
-      var s = parseInt(scoreEl.getAttribute("data-ivs100"), 10);
-      if (s > 0) meta.score = s;
-    }
+    // 点は題の要素 (posts/single.html) から読む。ページ全体から探すと、関連商品のカードの点を拾う
+    var s = title ? parseInt(title.getAttribute("data-ivs100"), 10) : 0;
+    if (s > 0) meta.score = s;
     // min_price は元々ハードコードで null のままだったため、記事ページ経由で
     // 記録された「最近見た商品」には最安値ラベルが一切出なかった。
     // #mobile-sticky-cta (mobile_sticky_cta.html) が data-min-price に商品ページ
@@ -129,6 +127,13 @@
     if (next.length !== arr.length) _write(next);
   }
 
+  // 記録した文字列を innerHTML に入れる前に通す (utils/product-card.js の escapeAttr と同じ規則)
+  function _esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
   function _renderTo(mount) {
     var arr = _read();
     var current = _currentAsin();
@@ -155,9 +160,9 @@
       var price = r.min_price ? ('<span class="recently-viewed-price">最安 ¥' + Number(r.min_price).toLocaleString() + '</span>') : "";
       var score = r.score ? ('<span class="recently-viewed-score">🏆 ' + r.score + '点</span>') : "";
       card.innerHTML =
-        (r.image ? '<img class="recently-viewed-image" src="' + r.image + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<div class="recently-viewed-image-fallback">🧸</div>') +
+        (r.image ? '<img class="recently-viewed-image" src="' + _esc(r.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<div class="recently-viewed-image-fallback">🧸</div>') +
         '<div class="recently-viewed-body">' +
-        '<div class="recently-viewed-title">' + (r.title || r.asin) + '</div>' +
+        '<div class="recently-viewed-title">' + _esc(r.title || r.asin) + '</div>' +
         '<div class="recently-viewed-meta">' + score + price + '</div>' +
         '</div>';
 
@@ -218,6 +223,9 @@
   } else {
     boot();
   }
+
+  // 「戻る」で復元されたページは boot が走らないので、その間に見た商品をここで反映する
+  if (global.addEventListener) global.addEventListener("pageshow", function (e) { if (e.persisted) render(document); });
 
   global.OmochaRecent = { push: push, list: list, clear: clear, remove: remove, render: render };
 })(typeof window !== "undefined" ? window : this);

@@ -41,8 +41,9 @@
     <span class="feature-cospa-badge"><a href="/about-score/" class="feature-cospa-badge-link">知育スコア</a> <strong>{{ int . }}</strong> / 100</span>
     {{- end }}
 
-    {{- with $item.age_min_months }}
-    <span class="feature-age-badge" title="対象年齢">&#128118; {{ partial "age_label.html" . }}</span>
+    {{- /* 0 (0歳〜) も出す (feature-item.html と同じ) */ -}}
+    {{- with $ageAttr }}
+    <span class="feature-age-badge" title="対象年齢">&#128118; {{ partial "age_label.html" (int .) }}</span>
     {{- end }}
     </div>
 

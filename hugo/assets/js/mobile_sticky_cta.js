@@ -64,12 +64,9 @@
     var title = (titleEl && titleEl.getAttribute("data-product-name")) || (titleEl || {}).textContent || "";
     var img = _q(".post-content img, .cover img, article img");
     var image = img ? img.getAttribute("src") : null;
-    var scoreEl = _q("[data-ivs100]");
-    var score = null;
-    if (scoreEl) {
-      var s = parseInt(scoreEl.getAttribute("data-ivs100"), 10);
-      if (s > 0) score = s;
-    }
+    // 点は題の要素 (posts/single.html) から読む。ページ全体から探すと、関連商品のカードの点を拾う
+    var s = titleEl ? parseInt(titleEl.getAttribute("data-ivs100"), 10) : 0;
+    var score = s > 0 ? s : null;
     var minPrice = parseInt(bar.getAttribute("data-min-price") || "0", 10);
     return {
       asin: asin,
@@ -92,6 +89,7 @@
     if (icon) icon.textContent = on ? "♥" : "♡";
     var label = btn.querySelector(".m-sticky-label");
     if (label) label.textContent = on ? "保存済" : "気になる";
+    btn.setAttribute("aria-label", on ? "お気に入りから外す" : "お気に入りに追加");
   }
 
   function _syncCompareState(bar) {
@@ -104,6 +102,7 @@
     btn.classList.toggle("is-on", !!on);
     var label = btn.querySelector(".m-sticky-label");
     if (label) label.textContent = on ? ("比較中 " + arr.length + "/4") : "比較";
+    btn.setAttribute("aria-label", on ? "比較リストから外す" : "比較リストに追加");
   }
 
   function _wireFav(bar) {
@@ -123,6 +122,7 @@
         var on = global.OmochaFavorites.has(asin);
         nodes[i].classList.toggle("is-on", on);
         nodes[i].setAttribute("aria-pressed", String(on));
+        nodes[i].setAttribute("aria-label", on ? "お気に入りから外す" : "お気に入りに追加");
         var ic = nodes[i].querySelector(".fav-toggle-icon");
         if (ic) ic.textContent = on ? "♥" : "♡";
       }
@@ -162,6 +162,7 @@
       for (var i = 0; i < nodes.length; i++) {
         nodes[i].classList.toggle("is-selected", on);
         nodes[i].setAttribute("aria-pressed", String(on));
+        nodes[i].setAttribute("aria-label", on ? "比較リストから外す" : "比較リストに追加");
         var mark = nodes[i].querySelector(".compare-toggle-check");
         if (mark) mark.textContent = on ? "✓" : "+";
       }
@@ -241,6 +242,11 @@
         var rowEl = anchor.querySelector(".m-sticky-buy-price-row");
         if (rowEl && rowEl.style && !(price > 0)) rowEl.style.display = "none";
       }
+      // OFF% は Amazon の参考価格に対する値引き率 (discounts.json)。行き先が Amazon の最安で
+      // ないとき (楽天・Yahoo の価格の横、金額を出さない行き先) は、別の店の割引に見えるので外す。
+      var offEl = _q(".m-sticky-off", anchor);
+      var amazonPrice = info.label.trim() === "Amazon" && (!info.kind || info.kind === "cheapest");
+      if (offEl && !amazonPrice) offEl.remove();
       if (info.label) {
         var labelEl = anchor.querySelector(".m-sticky-buy-label");
         if (labelEl) labelEl.textContent = info.label + suffix;
@@ -353,6 +359,11 @@
       }
       syncAll();
       setTimeout(syncAll, 200);
+      // 「戻る」で復元されたとき・別のタブで変えたときも今の状態に合わせる
+      if (global.addEventListener) {
+        global.addEventListener("pageshow", function (e) { if (e.persisted) syncAll(); });
+        global.addEventListener("storage", syncAll);
+      }
       _setupVisibility(bar);
       _setupNudge(bar);
     } catch (e) { /* never break page */ }

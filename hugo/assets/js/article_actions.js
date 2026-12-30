@@ -21,12 +21,9 @@
     var title = (titleEl && titleEl.getAttribute("data-product-name")) || (titleEl || {}).textContent || "";
     var img = _q(".post-content img, .cover img, article img");
     var image = img ? img.getAttribute("src") : null;
-    var scoreEl = _q("[data-ivs100]");
-    var score = null;
-    if (scoreEl) {
-      var s = parseInt(scoreEl.getAttribute("data-ivs100"), 10);
-      if (s > 0) score = s;
-    }
+    // 点は題の要素 (posts/single.html) から読む。ページ全体から探すと、関連商品のカードの点を拾う
+    var s = titleEl ? parseInt(titleEl.getAttribute("data-ivs100"), 10) : 0;
+    var score = s > 0 ? s : null;
     var sticky = _byId("mobile-sticky-cta");
     var minPrice = sticky ? parseInt(sticky.getAttribute("data-min-price") || "0", 10) : 0;
     return {
@@ -60,6 +57,7 @@
       cmpBtn.classList.toggle("is-on", cmpOn);
       var cmpLabel = cmpBtn.querySelector(".article-action-label");
       if (cmpLabel) cmpLabel.textContent = cmpOn ? ("比較中 " + arr.length + "/4") : "比較に追加";
+      cmpBtn.setAttribute("aria-label", cmpOn ? "比較リストから外す" : "比較リストに追加");
     }
   }
 
@@ -73,6 +71,7 @@
       if (stickyFav) {
         var on = !!(global.OmochaFavorites && global.OmochaFavorites.has(asin));
         stickyFav.setAttribute("aria-pressed", String(on));
+        stickyFav.setAttribute("aria-label", on ? "お気に入りから外す" : "お気に入りに追加");
         stickyFav.classList.toggle("is-on", on);
         var icon = stickyFav.querySelector(".m-sticky-icon");
         if (icon) icon.textContent = on ? "♥" : "♡";
@@ -84,6 +83,7 @@
         var arr = (global.OmochaCompare && global.OmochaCompare.list()) || [];
         var on2 = arr.indexOf(asin) !== -1;
         stickyCmp.setAttribute("aria-pressed", String(on2));
+        stickyCmp.setAttribute("aria-label", on2 ? "比較リストから外す" : "比較リストに追加");
         stickyCmp.classList.toggle("is-on", on2);
         var label2 = stickyCmp.querySelector(".m-sticky-label");
         if (label2) label2.textContent = on2 ? ("比較中 " + arr.length + "/4") : "比較";
@@ -95,6 +95,7 @@
       var onF = !!(global.OmochaFavorites && global.OmochaFavorites.has(asin));
       favNodes[i].classList.toggle("is-on", onF);
       favNodes[i].setAttribute("aria-pressed", String(onF));
+      favNodes[i].setAttribute("aria-label", onF ? "お気に入りから外す" : "お気に入りに追加");
       var ic = favNodes[i].querySelector(".fav-toggle-icon");
       if (ic) ic.textContent = onF ? "♥" : "♡";
     }
@@ -105,6 +106,7 @@
       var onC = arrAll.indexOf(asin) !== -1;
       cmpNodes[j].classList.toggle("is-selected", onC);
       cmpNodes[j].setAttribute("aria-pressed", String(onC));
+      cmpNodes[j].setAttribute("aria-label", onC ? "比較リストから外す" : "比較リストに追加");
       var mark = cmpNodes[j].querySelector(".compare-toggle-check");
       if (mark) mark.textContent = onC ? "✓" : "+";
     }
@@ -166,9 +168,15 @@
       }
       // favorites.js / compare.js が本スクリプトより後に boot する場合があるので
       // 少し待って再同期 (mobile_sticky_cta.js と同じ保険)
-      setTimeout(function () {
+      var syncAll = function () {
         for (var i = 0; i < containers.length; i++) _syncSelf(containers[i]);
-      }, 200);
+      };
+      setTimeout(syncAll, 200);
+      // 「戻る」で復元されたとき・別のタブで変えたときも今の状態に合わせる
+      if (global.addEventListener) {
+        global.addEventListener("pageshow", function (e) { if (e.persisted) syncAll(); });
+        global.addEventListener("storage", syncAll);
+      }
     } catch (e) { /* never break page */ }
   }
 
