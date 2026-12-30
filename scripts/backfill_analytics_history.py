@@ -23,16 +23,21 @@ WP レーンの用途 (2026-07-26 追加):
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import pathlib
 import sys
+import tempfile
 import time
 from datetime import date, timedelta
 
 from scripts.append_analytics_history import (
     DEFAULT_HISTORY_DIR,
+    GSC_BY_PAGE_FILE,
+    GSC_BY_QUERY_FILE,
     GSC_LANE_NAVI,
+    GSC_TOTALS_FILE,
     GSC_LANE_WP,
     SEEN_DATES_FILENAME,
     load_seen_dates,
@@ -83,14 +88,15 @@ def run(start: date, end: date, history_dir: pathlib.Path, args: argparse.Namesp
         if do_gsc:
             try:
                 gsc = fetch_gsc(args.site_url, args.client_id, args.client_secret,
-                                args.refresh_token, 1, 0, end_date=d_iso)
+                                args.refresh_token, 1, 0, end_date=d_iso, start_date=d_iso,
+                                top_page=args.top_page)
                 total += process_gsc(gsc, history_dir, seen, GSC_LANE_NAVI)
             except Exception:
                 logger.exception("gsc backfill failed for %s — skipping this date", d_iso)
         if do_gsc_wp:
             try:
                 gsc_wp = fetch_gsc(args.site_url_wp, args.client_id, args.client_secret,
-                                   args.refresh_token, 1, 0, end_date=d_iso)
+                                   args.refresh_token, 1, 0, end_date=d_iso, start_date=d_iso)
                 total += process_gsc(gsc_wp, history_dir, seen, GSC_LANE_WP)
             except Exception:
                 logger.exception("gsc(wp) backfill failed for %s — skipping this date", d_iso)
@@ -99,6 +105,65 @@ def run(start: date, end: date, history_dir: pathlib.Path, args: argparse.Namesp
         if args.sleep_seconds and i < len(dates) - 1:
             time.sleep(args.sleep_seconds)
 
+    return total
+
+
+FETCH_TRIES = 3
+
+
+def _fetch_one_day(args: argparse.Namespace, d_iso: str) -> dict:
+    for n in range(1, FETCH_TRIES + 1):
+        try:
+            gsc = fetch_gsc(args.site_url, args.client_id, args.client_secret, args.refresh_token,
+                            1, 0, end_date=d_iso, start_date=d_iso, top_page=args.top_page)
+            break
+        except Exception:
+            if n == FETCH_TRIES:
+                raise
+            logger.warning("gsc fetch failed for %s (%d/%d) — retry", d_iso, n, FETCH_TRIES)
+            time.sleep(args.sleep_seconds * 5 * n)
+    if not gsc.get("by_page"):
+        raise RuntimeError(f"{d_iso} の by_page が空")
+    return gsc
+
+
+def replace_gsc(start: date, end: date, history_dir: pathlib.Path, args: argparse.Namespace) -> int:
+    """navi の GSC の [start, end] を 1 日窓で取り直し、既にある行と置き換える (navi-brain#301)。
+
+    全部の日が取れてから書く。途中で失敗したら例外のまま終わり、何も書かない (1 日窓と 2 日窓の行が
+    混ざると、期間の合計がどちらの読み方でも合わなくなるため)。
+    """
+    seen_path = history_dir / SEEN_DATES_FILENAME
+    seen = load_seen_dates(seen_path)
+    days = [d.isoformat() for d in _date_range(start, end)]
+    fresh = []
+    for i, d_iso in enumerate(days):
+        fresh.append(_fetch_one_day(args, d_iso))
+        if args.sleep_seconds and i < len(days) - 1:
+            time.sleep(args.sleep_seconds)
+
+    names = (GSC_BY_QUERY_FILE, GSC_BY_PAGE_FILE, GSC_TOTALS_FILE)
+    with tempfile.TemporaryDirectory() as t:
+        new_dir = pathlib.Path(t)
+        new_seen: dict = {}
+        total = sum(process_gsc(gsc, new_dir, new_seen, GSC_LANE_NAVI) for gsc in fresh)
+        target = set(days)
+        merged = {}
+        for name in names:
+            old = history_dir / name
+            lines = old.read_text(encoding="utf-8").splitlines() if old.exists() else []
+            rows = [(json.loads(x)["date"], x) for x in lines if x.strip()]
+            kept = [r for r in rows if r[0] not in target]
+            path = new_dir / name
+            if path.exists():
+                kept += [(json.loads(x)["date"], x)
+                         for x in path.read_text(encoding="utf-8").splitlines()]
+            kept.sort(key=lambda r: r[0])  # 安定ソート: 同じ日の中の順は変えない
+            merged[name] = "".join(x + "\n" for _, x in kept)
+    for name, text in merged.items():
+        (history_dir / name).write_text(text, encoding="utf-8", newline="\n")
+    seen.setdefault(GSC_LANE_NAVI.seen_key, {}).update(dict.fromkeys(days, True))
+    save_seen_dates(seen_path, seen)
     return total
 
 
@@ -113,6 +178,10 @@ def main() -> int:
     p.add_argument("--property-id", default=os.environ.get("GA4_PROPERTY_ID"))
     p.add_argument("--sa-json", default=os.environ.get("GA4_SA_JSON"))
     p.add_argument("--top-n", type=int, default=100)
+    p.add_argument("--top-page", type=int, default=5000,
+                   help="GSC (navi) の by_page の rowLimit。18-analytics-daily と同じ値")
+    p.add_argument("--replace-gsc", action="store_true",
+                   help="navi の GSC だけ、既にある日も 1 日窓で取り直して置き換える (navi-brain#301)")
 
     p.add_argument("--site-url", default=os.environ.get("GSC_SITE_URL"),
                    help="GSC property / navi レーン (gsc_*.jsonl)")
@@ -139,6 +208,13 @@ def main() -> int:
         return 2
 
     history_dir = pathlib.Path(args.history_dir)
+    if args.replace_gsc:
+        if not (args.site_url and args.client_id and args.client_secret and args.refresh_token):
+            logger.error("--replace-gsc には GSC の認証と site-url が要る")
+            return 2
+        total = replace_gsc(start, end, history_dir, args)
+        logger.info("replaced gsc (navi): %s..%s, rows: %d", args.start_date, args.end_date, total)
+        return 0
     total = run(start, end, history_dir, args)
     logger.info("backfill done: %s..%s, total rows appended: %d",
                 args.start_date, args.end_date, total)

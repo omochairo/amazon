@@ -45,7 +45,8 @@ VIEWS_PATH = REPO_ROOT / "data" / "analytics" / "history" / "gsc_by_page.jsonl"
 WINDOW_DAYS = 90
 MIN_LIVE_DAYS = 14
 CLICK_WEIGHT = 10
-TIER_CUTS = (0.02, 0.1, 0.5, 2.0)
+# 2026-12-30 までは同じ日を 2 回数えた合計に対して (0.02, 0.1, 0.5, 2.0) だった (navi-brain#301)。段は変えずに半分にした
+TIER_CUTS = (0.01, 0.05, 0.25, 1.0)
 NEW_DAYS = 28
 NEW_TIER = 3
 SWITCH_DAY = 5

@@ -882,7 +882,7 @@ def _gsc_demand_pool(
     base: pathlib.Path,
     history: pathlib.Path = GSC_BY_PAGE,
     days: int = 28,
-    min_impressions: int = 10,
+    min_impressions: int = 5,
     anchor: str | None = None,
 ) -> list[str]:
     """需要 (GSC imp) を持ち、まだ第三者ソースを持っていない ASIN を imp 降順で返す。
@@ -915,8 +915,8 @@ def _cli() -> int:
                     help="--from-gsc が読む gsc_by_page.jsonl")
     ap.add_argument("--gsc-days", type=int, default=28,
                     help="--from-gsc の集計窓 (日, 既定 28 = 直近 4 週)")
-    ap.add_argument("--gsc-min-impressions", type=int, default=10,
-                    help="--from-gsc の imp しきい値 (既定 10)")
+    ap.add_argument("--gsc-min-impressions", type=int, default=5,
+                    help="--from-gsc の imp しきい値 (既定 5。navi-brain#301 で二重計上を直し、10 から半分にした)")
     ap.add_argument("--gsc-anchor", default=None,
                     help="--from-gsc の窓の右端 (既定: データ側の最新日)")
     ap.add_argument("--max-queries", type=int, default=30,

@@ -34,6 +34,13 @@ on:
           - ga4
           - gsc
           - gsc_wp
+      replace_gsc:
+        # navi-brain#301: 2026-12-30 までの日次は 2 日窓で取っていて、期間の合計が約 2 倍だった。
+        # 既にある日を 1 日窓で取り直して置き換える。1 日でも取れなければ何も書かない。
+        description: 'navi の GSC の既にある日を取り直して置き換える (lanes は gsc にする)'
+        required: false
+        default: false
+        type: boolean
 
 # GITHUB_TOKEN の権限を明記する (#5045)。このレーンの書き込み (branch push /
 # PR 作成 / auto-merge) は actions/create-github-app-token の App token で
@@ -90,6 +97,7 @@ jobs:
           LANES: ${{ github.event.inputs.lanes }}
           INPUT_START_DATE: ${{ github.event.inputs.start_date }}
           INPUT_END_DATE: ${{ github.event.inputs.end_date }}
+          REPLACE_GSC: ${{ github.event.inputs.replace_gsc }}
         run: |
           set -e
           # backfill_analytics_history はレーンごとに「credentials / site-url が
@@ -101,9 +109,16 @@ jobs:
             all|"") : ;;
             *) echo "::error::unknown lanes value: $LANES"; exit 1 ;;
           esac
+          EXTRA=""
+          if [ "$REPLACE_GSC" = "true" ]; then
+            if [ "$LANES" != "gsc" ]; then
+              echo "::error::replace_gsc は lanes=gsc のときだけ使える"; exit 1
+            fi
+            EXTRA="--replace-gsc"
+          fi
           python -m scripts.backfill_analytics_history \
             --start-date "$INPUT_START_DATE" \
-            --end-date "$INPUT_END_DATE"
+            --end-date "$INPUT_END_DATE" $EXTRA
           # gsc_*/ga4_* の JSONL は private の置き場へ。残り (seen_dates.json など) は下の PR で public へ。
           python3 scripts/private_analytics.py push -m "chore(analytics): backfill history ${INPUT_START_DATE}..${INPUT_END_DATE}"
 
