@@ -28,6 +28,8 @@
   {{- $p := . -}}
   {{- $skip := false -}}
   {{- if eq $p.Params.robotsNoIndex true -}}{{- $skip = true -}}{{- end -}}
+  {{- /* navi-brain#301: 検索にも読者にも長く出ていない商品ページ (head.html と同じ印) */ -}}
+  {{- if eq $p.Params.noSearch true -}}{{- $skip = true -}}{{- end -}}
   {{- /* #6206 A: term 側の事情による noindex (薄い term / noindex ブランド /
          ブランド名と一致する tag / hub と同一トピックの tag / 低価値 tag /
          空 taxonomy) は head.html と同じ述語を見る。ここに条件を書き足さないこと。 */ -}}
