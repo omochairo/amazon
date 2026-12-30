@@ -21,7 +21,8 @@
 対象と周期:
   記事の date が where_to_buy_format.ROLLOUT_DATE 以降 (「どこで買える」型になりうる)
   で JAN のある ASIN。確かめていないもの・JAN が変わったものを先に、あとは古い順に
-  対象数 / CYCLE_DAYS 件 (jan は JAN_CYCLE_DAYS)。在庫表に出すのは確かめてから DISPLAY_MAX_AGE_DAYS 日以内のもの。
+  対象数 / CYCLE_DAYS 件 (jan は JAN_CYCLE_DAYS)。買う店を探す検索で来るページ (page_priority.py) は、
+  日付を問わず PRIORITY_AGE_DAYS 日ごとに先に確かめる。在庫表に出すのは確かめてから DISPLAY_MAX_AGE_DAYS 日以内のもの。
 
 上限は refresh_shop_prices.py と同じ (楽天 1.2 秒・Yahoo 2.5 秒の開始間隔、429 は 65 秒
 待って 1 回だけやり直し、続けばその店は打ち切り)。間隔は店ごとではなくモールごとに守る。同じキーを使うので、workflow では
@@ -48,6 +49,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import fetch_cross_search as fcs  # noqa: E402
+import page_priority  # noqa: E402
 import refresh_shop_prices as rsp  # noqa: E402
 import store_list  # noqa: E402
 from where_to_buy_format import ROLLOUT_DATE  # noqa: E402
@@ -58,6 +60,11 @@ OUT_FILE = "store_offers.json"
 CYCLE_DAYS = 10
 MIN_AGE_DAYS = 9
 DISPLAY_MAX_AGE_DAYS = 14
+
+# 買う店を探す検索で来るページは先に、短い間隔で確かめる (navi-brain#301)。1 日の件数は、この分だけ増やす
+# (増やさないと、ほかのページの 1 周が DISPLAY_MAX_AGE_DAYS に届いて表から消える)
+PRIORITY_PAGES = 60
+PRIORITY_AGE_DAYS = 3
 
 # 1 店ずつ聞く店。key は store_offers.json の中の名前。
 STORES = {s.key: {"shop": s.mall, "code": s.code}
@@ -217,8 +224,8 @@ _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def collect_targets(articles_dir: pathlib.Path, per_asin_root: pathlib.Path,
-                    rollout_date: str = ROLLOUT_DATE) -> dict:
-    """{ASIN: JAN}。記事の date がロールアウト日以降で JAN のあるもの。
+                    rollout_date: str = ROLLOUT_DATE, always: frozenset = frozenset()) -> dict:
+    """{ASIN: JAN}。記事の date がロールアウト日以降で JAN のあるもの。always の ASIN は日付を問わない。
 
     記事の date の新しい順に並べる (pick はまだ確かめていないものをこの順に取る)。
     店名で探される新作のキャラクター玩具を先に確かめるため。ASIN 順だと古い定番品から
@@ -239,9 +246,9 @@ def collect_targets(articles_dir: pathlib.Path, per_asin_root: pathlib.Path,
             continue
         date = str((art.get("date") if isinstance(art, dict) else "") or "")[:10]
         # 形の崩れた date (文字列の比較でロールアウト日より後に見え、先頭に並ぶ) は外す
-        if not _ISO_DATE.match(date) or date < rollout_date:
-            continue
         asin = m.group(1)
+        if not _ISO_DATE.match(date) or (date < rollout_date and asin not in always):
+            continue
         jan = fcs._load_jan_from_per_asin(per_asin_root, asin)
         if jan:
             found.append((date, asin, jan))
@@ -250,12 +257,19 @@ def collect_targets(articles_dir: pathlib.Path, per_asin_root: pathlib.Path,
 
 
 def pick(records: dict, store_key: str, targets: dict, now: datetime,
-         limit: int, min_age_days: float) -> list:
+         limit: int, min_age_days: float, first: list | tuple = ()) -> list:
     """確かめる ASIN を limit 件。
 
-    記録が無い・JAN が変わったものが先 (targets の並び＝記事の新しい順)、
-    あとは確かめた日の古い順。
+    first (先に確かめるページ) のうち PRIORITY_AGE_DAYS 日たったものが最初。1 日分
+    (PRIORITY_PAGES / PRIORITY_AGE_DAYS 件) まで。次に、記録が無い・JAN が変わったもの
+    (targets の並び＝記事の新しい順)、あとは確かめた日の古い順。
     """
+    if first:
+        cap = math.ceil(PRIORITY_PAGES / PRIORITY_AGE_DAYS)
+        head = pick(records, store_key, {a: targets[a] for a in first if a in targets}, now, cap,
+                    PRIORITY_AGE_DAYS - 0.5)        # 実行の時刻は毎日数時間ずれる
+        rest = {a: j for a, j in targets.items() if a not in set(head)}
+        return head + pick(records, store_key, rest, now, limit, min_age_days)
     cutoff = now - timedelta(days=min_age_days)
     new, old = [], []
     for asin, jan in targets.items():
@@ -386,7 +400,12 @@ def main(argv=None) -> int:
         "rakuten": bool(keys["rakuten_app_id"] and keys["rakuten_access_key"]),
         "yahoo": bool(keys["yahoo_client_id"]),
     }
-    targets = collect_targets(pathlib.Path("data/articles"), raw / "per_asin")
+    first = page_priority.store_search_pages(PRIORITY_PAGES, now.astimezone(rsp.JST).date())
+    if not first:
+        # 検索のデータが取れない日。止めずに、今までの順番で確かめる
+        logger.warning("::warning::検索のデータが無い・古いので、先に確かめるページを選べない")
+    targets = collect_targets(pathlib.Path("data/articles"), raw / "per_asin",
+                              always=frozenset(first) | records.keys())     # 一度確かめた古い記事の記録は残して巡回を続ける
 
     queues = {}
     lanes = {key: (st["shop"], CYCLE_DAYS) for key, st in STORES.items()}
@@ -397,8 +416,9 @@ def main(argv=None) -> int:
             logger.warning(f"{key}: 鍵が無いので飛ばす")
             continue
         limit = args.limit or math.ceil(len(targets) / cycle)
-        queues[key] = pick(records, key, targets, now, limit, MIN_AGE_DAYS)
-        logger.info(f"{key}: 対象 {len(targets)} 件・今回 {len(queues[key])} 件")
+        queues[key] = pick(records, key, targets, now, limit, MIN_AGE_DAYS,
+                           () if args.limit else first)     # 件数を決めた試し運転には足さない
+        logger.info(f"{key}: 対象 {len(targets)} 件・今回 {len(queues[key])} 件 (先に確かめるページの候補 {len(first)} 件)")
 
     deadline = time.monotonic() + args.max_minutes * 60
     stats = {}
