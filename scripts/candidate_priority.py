@@ -10,7 +10,7 @@ import unicodedata
 import yaml
 
 # 仮の値。asin_origin の記録で検証する
-# price: 1 ページあたりの購入クリックは 5,000 円以上が 3,000 円までより多い (navi-brain#301 の 5)
+# price: しきい値の根拠は navi-brain#301 の 5
 WEIGHTS = {
     "asin_b0h": 2, "asin_b0g": 1, "character": 2, "demand": 2,
     "brand_tier_sa": 1, "price_5000": 1, "similarity": -3,
