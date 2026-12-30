@@ -46,17 +46,22 @@ def _load_json(path: str) -> dict | None:
         return None
 
 
-def inject_targets(pool_path: str, per_asin_root: str, targets: list[str]) -> int:
-    """Prepend per_asin snapshots into the Jules pool. Returns count injected."""
+def inject_targets(pool_path: str, per_asin_root: str, targets: list[str]) -> tuple[int, list[str]]:
+    """Prepend per_asin snapshots into the Jules pool.
+
+    Returns (count injected, ASINs now in the pool). 商品データが無い ASIN は後ろの一覧に入らない:
+    印だけ付けると、書けないまま待ちの枠を埋める。"""
     pool = _load_json(pool_path)
     if pool is None:
         raise SystemExit(f"Cannot read pool {pool_path}")
     items = pool.setdefault("items", [])
     existing = {it.get("asin") for it in items if isinstance(it, dict)}
     injected = 0
+    ready: list[str] = []
     for asin in targets:
         if asin in existing:
             print(f"SKIP: {asin} already in pool items")
+            ready.append(asin)
             continue
         snap_path = os.path.join(per_asin_root, asin, "amazon.json")
         snap = _load_json(snap_path)
@@ -73,10 +78,11 @@ def inject_targets(pool_path: str, per_asin_root: str, targets: list[str]) -> in
         items.insert(0, item)
         existing.add(asin)
         injected += 1
+        ready.append(asin)
         print(f"INJECT: {asin}")
     with open(pool_path, "w", encoding="utf-8") as f:
         json.dump(pool, f, ensure_ascii=False, indent=2)
-    return injected
+    return injected, ready
 
 
 def write_markers(
@@ -135,8 +141,8 @@ def main() -> int:
     if not targets:
         print("No targets; nothing to do.")
         return 0
-    injected = inject_targets(args.pool, args.per_asin_root, targets)
-    marked = write_markers(targets, args.articles_dir, args.queue_dir, args.identity_path)
+    injected, ready = inject_targets(args.pool, args.per_asin_root, targets)
+    marked = write_markers(ready, args.articles_dir, args.queue_dir, args.identity_path)
     print(f"[apply_rewrite_targets] injected={injected} marked={marked} targets={len(targets)}")
     return 0
 

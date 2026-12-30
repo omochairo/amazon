@@ -30,8 +30,13 @@ FEATURE_PAGES = {
     XMAS_PAGES_KEY: "クリスマス",
     # 誕生日 × 年齢のページ (/birthday-age-N/。2026-12-03) もまとめて 1 列
     BDAY_PAGES_KEY: "誕生日",
+    "/family-games/": "家族ゲーム",
+    "/indoor-play/": "室内遊具",
+    "/magnet-blocks/": "マグネット",
+    "/dreamswitch-hikaku/": "ドリームスイッチ比較",
+    "/kotobazukan-hikaku/": "ことばずかん比較",
 }
-DIAGNOSIS_EVENTS = ("diagnosis_start", "diagnosis_complete",
+DIAGNOSIS_EVENTS = ("diagnosis_start", "diagnosis_complete", "diagnosis_result_view",
                     "diagnosis_pick_click", "diagnosis_share")
 
 
@@ -226,15 +231,15 @@ def render(data: dict, top_page: int, top_source: int) -> str:
             lines.append("（データなし）")
         else:
             lines.append("")
-            lines.append("| 月 | 診断 開始 | 完了 | 完了率 | 結果クリック | シェア |")
-            lines.append("|---|---:|---:|---:|---:|---:|")
+            lines.append("| 月 | 診断 開始 | 完了 | 完了率 | 結果の開き直し | 結果クリック | シェア |")
+            lines.append("|---|---:|---:|---:|---:|---:|---:|")
             for month in summaries:
                 starts = month["diagnosis_start"]
                 completes = month["diagnosis_complete"]
                 rate = _fmt_rate(completes / starts) if starts else "—"
                 lines.append(
                     f"| {_month_label(month['yearMonth'])} | {_fmt_int(starts)} | {_fmt_int(completes)} "
-                    f"| {rate} | {_fmt_int(month['diagnosis_pick_click'])} "
+                    f"| {rate} | {_fmt_int(month['diagnosis_result_view'])} | {_fmt_int(month['diagnosis_pick_click'])} "
                     f"| {_fmt_int(month['diagnosis_share'])} |"
                 )
             lines.append("")

@@ -211,6 +211,17 @@ def load_merged_history(
 # 値下げ判定
 # ------------------------------------------------------------------------
 
+def carried_window(points: list[tuple[datetime, int]], start: datetime,
+                   end: datetime) -> list[tuple[datetime, int]]:
+    """[start, end] の観測に、窓が始まった時点で続いていた価格 (直前の観測) を 1 件足す。
+
+    足さないと、窓の頭から最初の観測までの日数が「ふだんの価格」に入らない。
+    _MAX_GAP_DAYS より前の観測は、窓の頭まで続いていたと言えないので足さない。"""
+    window = [(t, p) for t, p in points if start <= t <= end]
+    before = [(t, p) for t, p in points if start - timedelta(days=_MAX_GAP_DAYS) <= t < start]
+    return ([max(before, key=lambda x: x[0])] if before else []) + window
+
+
 def usual_price(
     window_points: list[tuple[datetime, int]],
     window_start: datetime,
@@ -273,7 +284,7 @@ def evaluate_drop(
         # current 以外に窓内観測点が無い = 「以前の価格」と比較できない
         return None
 
-    usual = usual_price(window_points, window_start, current_ts)
+    usual = usual_price(carried_window(all_points, window_start, current_ts), window_start, current_ts)
     if usual is None:
         return None
     reference, held_days = usual

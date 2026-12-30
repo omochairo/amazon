@@ -574,8 +574,8 @@ def housekeeping(env, ledger, args, state, prs, stats):
             r = env.gh(["pr", "close", str(pr["number"]), "-R", env.repo_slug, "--delete-branch", "--comment",
                         "24 時間以上マージされなかったため閉じる。"])
             ledger.add("closed", number=pr["number"], branch=branch, ok=r.returncode == 0, reason="stale_24h")
-            stats["closed"] += 1
             if r.returncode == 0:
+                stats["closed"] += 1
                 continue
         if str(pr.get("mergeable") or "").upper() == "CONFLICTING":
             files = pending_files(state, branch)
@@ -592,8 +592,8 @@ def housekeeping(env, ledger, args, state, prs, stats):
                     r = env.gh(["pr", "close", str(pr["number"]), "-R", env.repo_slug, "--delete-branch", "--comment",
                                 "載せたコピーが全部 main に入ったため閉じる。"])
                     ledger.add("closed", number=pr["number"], branch=branch, ok=r.returncode == 0, reason="all_on_main")
-                    stats["closed"] += 1
                     if r.returncode == 0:
+                        stats["closed"] += 1
                         continue
                 except Exception as e:  # noqa: BLE001
                     stats["errors"] += 1

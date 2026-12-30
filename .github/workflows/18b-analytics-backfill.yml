@@ -41,6 +41,12 @@ on:
         required: false
         default: false
         type: boolean
+      replace_ga4:
+        # 2026-12-30 までの GA4 の日次は「前日と、当日の途中まで」の 2 日窓だった。同じく置き換える。
+        description: 'GA4 の既にある日を取り直して置き換える (lanes は ga4 にする)'
+        required: false
+        default: false
+        type: boolean
 
 # GITHUB_TOKEN の権限を明記する (#5045)。このレーンの書き込み (branch push /
 # PR 作成 / auto-merge) は actions/create-github-app-token の App token で
@@ -104,6 +110,7 @@ jobs:
           INPUT_START_DATE: ${{ github.event.inputs.start_date }}
           INPUT_END_DATE: ${{ github.event.inputs.end_date }}
           REPLACE_GSC: ${{ github.event.inputs.replace_gsc }}
+          REPLACE_GA4: ${{ github.event.inputs.replace_ga4 }}
         run: |
           set -e
           # backfill_analytics_history はレーンごとに「credentials / site-url が
@@ -121,6 +128,12 @@ jobs:
               echo "::error::replace_gsc は lanes=gsc のときだけ使える"; exit 1
             fi
             EXTRA="--replace-gsc"
+          fi
+          if [ "$REPLACE_GA4" = "true" ]; then
+            if [ "$LANES" != "ga4" ]; then
+              echo "::error::replace_ga4 は lanes=ga4 のときだけ使える"; exit 1
+            fi
+            EXTRA="--replace-ga4"
           fi
           python -m scripts.backfill_analytics_history \
             --start-date "$INPUT_START_DATE" \

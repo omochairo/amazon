@@ -307,16 +307,17 @@ def test_xmas_tables():
     assert hr[0] == "| slot | 位置 | 行き先 | 件数 | page_view あたり |"
     assert hr[1] == "| `xmas-top3` | 迷ったらこの 3 つ | サイト内 | 4 | 2.7% |"
     assert hr[4] == "| `xmas-card-open` | カードの「〜を見る」を開く | サイト内 | 7 | 4.7% |"
-    assert hr[5] == "| そのほか | ヘッダー・ページ内のほかのリンク | サイト内 | 1 | 0.7% |"
-    assert hr[6] == "| `xmas-omcha-review` | 本編へ（迷ったらこの 3 つの下） | 本編へ | 3 | 2.0% |"
-    assert hr[7] == "| `xmas-omcha-guide` | 本編へ（選び方の基準） | 本編へ | 1 | 0.7% |"
-    assert hr[8] == "| `xmas-card-shop` | カード → 店 | 店へ | 3 | 2.0% |"
-    assert hr[9] == "| そのほか | ほかの購入リンク | 店へ | 1 | 0.7% |"
+    assert hr[5] == "| `xmas-gender-entry` | 男の子・女の子のページへ | サイト内 | 0 | 0.0% |"
+    assert hr[8] == "| そのほか | ヘッダー・ページ内のほかのリンク | サイト内 | 1 | 0.7% |"
+    assert hr[9] == "| `xmas-omcha-review` | 本編へ（迷ったらこの 3 つの下） | 本編へ | 3 | 2.0% |"
+    assert hr[10] == "| `xmas-omcha-guide` | 本編へ（選び方の基準） | 本編へ | 1 | 0.7% |"
+    assert hr[11] == "| `xmas-card-shop` | カード → 店 | 店へ | 3 | 2.0% |"
+    assert hr[12] == "| そのほか | ほかの購入リンク | 店へ | 1 | 0.7% |"
     # ページごとは年齢の順。記事へ = top3・table・card-article、店へ = affiliate_click ぜんぶ
-    assert hr[10] == "| ページ | page_view | 記事へ | 記事へ率 | 店へ | 店へ率 |"
-    assert hr[11] == "| `/xmas-age-0/` | 50 | 3 | 6.0% | 2 | 4.0% |"
-    assert hr[12] == "| `/xmas-age-3/` | 100 | 6 | 6.0% | 2 | 2.0% |"
-    assert hr[13] == "| **計** | 150 | 9 | 6.0% | 4 | 2.7% |"
+    assert hr[13] == "| ページ | page_view | 記事へ | 記事へ率 | 店へ | 店へ率 |"
+    assert hr[14] == "| `/xmas-age-0/` | 50 | 3 | 6.0% | 2 | 4.0% |"
+    assert hr[15] == "| `/xmas-age-3/` | 100 | 6 | 6.0% | 2 | 2.0% |"
+    assert hr[16] == "| **計** | 150 | 9 | 6.0% | 4 | 2.7% |"
     assert "クリスマスページの page_view 150（2026-11-27 以降）" in md
     assert "nav_click の行がありません" not in md
 

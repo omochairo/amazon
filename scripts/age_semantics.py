@@ -34,6 +34,9 @@ _AGE_WORDS: tuple[tuple[re.Pattern[str], int], ...] = (
     (re.compile(r"幼児(?!未満)"), 36),
 )
 
+# 「小学3年生」「小学1〜4年生」。1 年生 = 6 歳
+_GRADE_RE = re.compile(r"小学(?:校)?\s*([1-6１-６])\s*(?:[〜～~\-－ー・]\s*[1-6１-６]\s*)?年(?!生?未満)")
+
 # 商品名で判定する。Amazon のカテゴリ (兜飾り・こいのぼり・つるし雛 等) は、
 # 「正月飾り」に福笑い、「季節用品」に水鉄砲のような遊び道具も入っているので使わない。
 # 「ひな祭り」の工作キットや福笑い・かるた・こまは遊び道具なので当てない。
@@ -50,6 +53,7 @@ def min_months_from_words(text: Any) -> int | None:
         return None
     s = str(text)
     found = [months for rx, months in _AGE_WORDS if rx.search(s)]
+    found += [72 + 12 * (int(m[1]) - 1) for m in _GRADE_RE.finditer(s)]
     return min(found) if found else None
 
 

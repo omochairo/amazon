@@ -156,7 +156,7 @@ def load_supply(path: pathlib.Path) -> dict[str, int]:
     out: dict[str, int] = {}
     for r in data.get("results", []):
         norm = normalize_key(r.get("keyword"))
-        if norm:
+        if norm and not r.get("error"):      # 検索に失敗した語は「0 件」でなく「不明」
             out[norm] = int(r.get("hits") or 0)
     return out
 

@@ -208,11 +208,13 @@ def explain(sr: ScoreResult) -> dict[str, Any]:
                     plus.append((icon["variety"], yes, STEP_POINTS))
                 else:
                     more.append(no)
-        for word in ("くり返し遊べる", "難しさ・年齢の段階がある")[:long_]:
+        # 使い切りだが段階はある品は、段階の分だけ加点されている
+        words = ("くり返し遊べる", "難しさ・年齢の段階がある")
+        for word in words[1:] if long_ == 1 and bd["end"] else words[:long_]:
             plus.append((icon["longevity"], word, STEP_POINTS))
         if is_trusted(bd):
             if long_ < 2:
-                more.append("難しさの段階")
+                more.append("くり返し遊べること" if bd["step"] else "難しさの段階")
         elif not long_:
             more.append("くり返し遊べること")
         if not is_trusted(bd) and not learn:
@@ -234,7 +236,7 @@ def low_reason(sr: ScoreResult, usual: int) -> str:
     lost = [(3 - (a["learn"] - 2), f"学べる分野の記載が {bd['edu']} つだけ" if bd["edu"] else "学べる分野の記載がない"),
             (5 - a["variety"], "ほかの遊び方の記載がない"),
             ((5 - a["longevity"]) // 2,
-             "飾る・使い切りが中心" if bd["end"] else "難しさや年齢の段階の記載がない")]
+             "飾る・使い切りが中心の" if bd["end"] else "難しさや年齢の段階の記載がない")]
     n, word = max(lost, key=lambda x: x[0])
     return f"{word}ため" if n else ""
 

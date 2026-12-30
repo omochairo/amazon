@@ -34,6 +34,8 @@ from datetime import date, timedelta
 
 from scripts.append_analytics_history import (
     DEFAULT_HISTORY_DIR,
+    GA4_PAGES_FILE,
+    GA4_TOTALS_FILE,
     GSC_BY_PAGE_FILE,
     GSC_BY_QUERY_FILE,
     GSC_LANE_NAVI,
@@ -81,7 +83,8 @@ def run(start: date, end: date, history_dir: pathlib.Path, args: argparse.Namesp
         d_iso = d.isoformat()
         if do_ga4:
             try:
-                ga4 = fetch_ga4(args.property_id, args.sa_json, 1, args.top_n, end_date=d_iso)
+                ga4 = fetch_ga4(args.property_id, args.sa_json, 1, args.top_n, end_date=d_iso,
+                                inclusive_days=True)
                 total += process_ga4(ga4, history_dir, seen)
             except Exception:
                 logger.exception("ga4 backfill failed for %s — skipping this date", d_iso)
@@ -111,24 +114,48 @@ def run(start: date, end: date, history_dir: pathlib.Path, args: argparse.Namesp
 FETCH_TRIES = 3
 
 
-def _fetch_one_day(args: argparse.Namespace, d_iso: str) -> dict:
+def _fetch_gsc_day(args: argparse.Namespace, d_iso: str) -> dict:
+    return fetch_gsc(args.site_url, args.client_id, args.client_secret, args.refresh_token,
+                     1, 0, end_date=d_iso, start_date=d_iso, top_page=args.top_page)
+
+
+def _fetch_ga4_day(args: argparse.Namespace, d_iso: str) -> dict:
+    return fetch_ga4(args.property_id, args.sa_json, 1, args.top_n, end_date=d_iso, inclusive_days=True)
+
+
+def _fetch_one_day(args: argparse.Namespace, d_iso: str, fetch_day=_fetch_gsc_day) -> dict:
     for n in range(1, FETCH_TRIES + 1):
         try:
-            gsc = fetch_gsc(args.site_url, args.client_id, args.client_secret, args.refresh_token,
-                            1, 0, end_date=d_iso, start_date=d_iso, top_page=args.top_page)
-            if not gsc.get("by_page"):
+            data = fetch_day(args, d_iso)
+            if not data.get("by_page"):
                 raise RuntimeError(f"{d_iso} の by_page が空")
-            return gsc
+            return data
         except Exception:
             if n == FETCH_TRIES:
                 raise
-            logger.warning("gsc fetch failed for %s (%d/%d) — retry", d_iso, n, FETCH_TRIES)
+            logger.warning("fetch failed for %s (%d/%d) — retry", d_iso, n, FETCH_TRIES)
             time.sleep(args.sleep_seconds * 5 * n)
     raise AssertionError("unreachable")
 
 
 def replace_gsc(start: date, end: date, history_dir: pathlib.Path, args: argparse.Namespace) -> int:
-    """navi の GSC の [start, end] を 1 日窓で取り直し、既にある行と置き換える (navi-brain#301)。
+    """navi の GSC の [start, end] を 1 日窓で取り直し、既にある行と置き換える (navi-brain#301)。"""
+    return _replace(start, end, history_dir, args, GSC_LANE_NAVI.seen_key,
+                    (GSC_BY_QUERY_FILE, GSC_BY_PAGE_FILE, GSC_TOTALS_FILE), _fetch_gsc_day,
+                    lambda data, d, seen: process_gsc(data, d, seen, GSC_LANE_NAVI))
+
+
+def replace_ga4(start: date, end: date, history_dir: pathlib.Path, args: argparse.Namespace) -> int:
+    """GA4 の [start, end] を 1 日窓で取り直し、既にある行と置き換える。
+
+    2026-12-30 までの日次は「前日と、当日の途中まで」の 2 日窓で取っていた。"""
+    return _replace(start, end, history_dir, args, "ga4", (GA4_PAGES_FILE, GA4_TOTALS_FILE),
+                    _fetch_ga4_day, process_ga4)
+
+
+def _replace(start: date, end: date, history_dir: pathlib.Path, args: argparse.Namespace,
+             seen_key: str, names: tuple, fetch_day, process) -> int:
+    """[start, end] を 1 日ずつ取り直し、``names`` の JSONL の同じ日の行と置き換える。
 
     全部の日が取れてから書く。途中で失敗したら例外のまま終わり、何も書かない (1 日窓と 2 日窓の行が
     混ざると、期間の合計がどちらの読み方でも合わなくなるため)。
@@ -138,15 +165,14 @@ def replace_gsc(start: date, end: date, history_dir: pathlib.Path, args: argpars
     days = [d.isoformat() for d in _date_range(start, end)]
     fresh = []
     for i, d_iso in enumerate(days):
-        fresh.append(_fetch_one_day(args, d_iso))
+        fresh.append(_fetch_one_day(args, d_iso, fetch_day))
         if args.sleep_seconds and i < len(days) - 1:
             time.sleep(args.sleep_seconds)
 
-    names = (GSC_BY_QUERY_FILE, GSC_BY_PAGE_FILE, GSC_TOTALS_FILE)
     with tempfile.TemporaryDirectory() as t:
         new_dir = pathlib.Path(t)
         new_seen: dict = {}
-        total = sum(process_gsc(gsc, new_dir, new_seen, GSC_LANE_NAVI) for gsc in fresh)
+        total = sum(process(data, new_dir, new_seen) for data in fresh)
         target = set(days)
         merged = {}
         for name in names:
@@ -162,7 +188,7 @@ def replace_gsc(start: date, end: date, history_dir: pathlib.Path, args: argpars
             merged[name] = "".join(x + "\n" for _, x in kept)
     for name, text in merged.items():
         (history_dir / name).write_text(text, encoding="utf-8", newline="\n")
-    seen.setdefault(GSC_LANE_NAVI.seen_key, {}).update(dict.fromkeys(days, True))
+    seen.setdefault(seen_key, {}).update(dict.fromkeys(days, True))
     save_seen_dates(seen_path, seen)
     return total
 
@@ -182,6 +208,9 @@ def main() -> int:
                    help="GSC (navi) の by_page の rowLimit。18-analytics-daily と同じ値")
     p.add_argument("--replace-gsc", action="store_true",
                    help="navi の GSC だけ、既にある日も 1 日窓で取り直して置き換える (navi-brain#301)")
+
+    p.add_argument("--replace-ga4", action="store_true",
+                   help="GA4 だけ、既にある日も 1 日窓で取り直して置き換える")
 
     p.add_argument("--site-url", default=os.environ.get("GSC_SITE_URL"),
                    help="GSC property / navi レーン (gsc_*.jsonl)")
@@ -214,6 +243,13 @@ def main() -> int:
             return 2
         total = replace_gsc(start, end, history_dir, args)
         logger.info("replaced gsc (navi): %s..%s, rows: %d", args.start_date, args.end_date, total)
+        return 0
+    if args.replace_ga4:
+        if not (args.property_id and args.sa_json):
+            logger.error("--replace-ga4 には GA4 の認証と property-id が要る")
+            return 2
+        total = replace_ga4(start, end, history_dir, args)
+        logger.info("replaced ga4: %s..%s, rows: %d", args.start_date, args.end_date, total)
         return 0
     total = run(start, end, history_dir, args)
     logger.info("backfill done: %s..%s, total rows appended: %d",

@@ -36,7 +36,8 @@ def _args(**overrides) -> argparse.Namespace:
     return argparse.Namespace(**base)
 
 
-def _fake_ga4(property_id, sa_json, days, top_n, end_date=None):
+def _fake_ga4(property_id, sa_json, days, top_n, end_date=None, inclusive_days=False):
+    assert days == 1 and inclusive_days, "1 日窓で取る"
     return {
         "range": {"start": end_date, "end": end_date, "days": days},
         "totals": {"rows_by_page": 1, "screenPageViews_sum": 10, "engagedSessions_sum": 4},
@@ -102,10 +103,10 @@ def test_run_skips_ga4_without_credentials(tmp_path, monkeypatch):
 
 
 def test_run_continues_after_one_day_failure(tmp_path, monkeypatch):
-    def flaky_ga4(property_id, sa_json, days, top_n, end_date=None):
+    def flaky_ga4(property_id, sa_json, days, top_n, end_date=None, inclusive_days=False):
         if end_date == "2026-06-24":
             raise RuntimeError("simulated API failure")
-        return _fake_ga4(property_id, sa_json, days, top_n, end_date)
+        return _fake_ga4(property_id, sa_json, days, top_n, end_date, inclusive_days)
 
     monkeypatch.setattr(backfill, "fetch_ga4", flaky_ga4)
     monkeypatch.setattr(backfill, "fetch_gsc", _fake_gsc)

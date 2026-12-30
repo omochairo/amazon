@@ -80,6 +80,9 @@ XMAS_NAV_SLOTS = (
     ("xmas-table", "比較表"),
     ("xmas-card-article", "カード → 記事"),
     ("xmas-card-open", "カードの「〜を見る」を開く"),
+    ("xmas-gender-entry", "男の子・女の子のページへ"),
+    ("xmas-school-grade", "学年別のページへ"),
+    ("xmas-filter-diagnosis", "絞り込みから診断へ"),
 )
 XMAS_CTA_SLOTS = (("xmas-card-shop", "カード → 店"),)
 # navi-brain#237 (#12529): おもちゃいろ本編の同じ年齢の記事へ (nav_click。行き先はサイトの外)
@@ -138,7 +141,7 @@ MAGNET_TO_ARTICLE = ("magnet-table", "magnet-card-article")
 NETWORKS = ("amazon", "rakuten", "yahoo")
 
 PAGE_TYPES = ("記事", "ランキング", "予算別", "おトク", "値下げ", "診断", "年齢別",
-              "クリスマス", "家族で遊べるゲーム", "室内遊具", "マグネットブロック", "テーマ別", "タグ", "ブランド", "トップ", "その他")
+              "クリスマス", "家族で遊べるゲーム", "室内遊具", "マグネットブロック", "誕生日", "シリーズ比較", "テーマ別", "タグ", "ブランド", "トップ", "その他")
 _ARTICLE_RE = re.compile(r"^/products/([a-z0-9]{10})/", re.IGNORECASE)
 
 SLOT_GROUPS = ("記事の購入ボタン", "在庫表", "価格カード", "追従バー", "特集・一覧", "その他")
@@ -174,6 +177,10 @@ def page_type(path: str) -> str:
         return "室内遊具"
     if first == "magnet-blocks":  # navi-brain#218
         return "マグネットブロック"
+    if re.fullmatch(r"birthday-age-\d+", first):
+        return "誕生日"
+    if first.endswith("-hikaku"):  # navi-brain#211 (dreamswitch-hikaku・kotobazukan-hikaku)
+        return "シリーズ比較"
     if first.endswith("-toys"):
         return "テーマ別"
     if first == "tags":
@@ -199,7 +206,7 @@ def slot_group(slot: str) -> str:
     if s == "sticky":
         return "追従バー"
     if s.startswith("list-card") or s.startswith("ranking") or s.startswith("xmas-") or s.startswith("games-") \
-            or s.startswith(("indoor-", "magnet-")):
+            or s.startswith(("indoor-", "magnet-", "cmp-")):
         return "特集・一覧"
     return "その他"
 

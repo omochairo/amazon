@@ -237,10 +237,10 @@ jobs:
   # (scripts/ci_alert_issue.py)。PR の run では動かない。required check ではない
   # (job 名が unit-tests と別)。cancelled / skipped のときは何もしない。
   main-red-alert:
-    needs: unit-tests
+    needs: [unit-tests, k8-py38-imports]
     if: >-
       !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
-      (needs.unit-tests.result == 'success' || needs.unit-tests.result == 'failure')
+      (contains(needs.*.result, 'success') || contains(needs.*.result, 'failure'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -251,6 +251,7 @@ jobs:
         with:
           sparse-checkout: scripts
       - name: Open or close the main-red issue
+        if: ${{ needs.unit-tests.result == 'success' || needs.unit-tests.result == 'failure' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -264,6 +265,19 @@ jobs:
 
           - まず落ちたテストを run のログで確かめる。コードの変更が無いのに落ちたなら、固定の日付が期限切れになったテスト（時限爆弾）を疑う（#12707）
           - 直す PR をマージして main が緑に戻ると、赤の間に落ちた自動マージ待ちの PR は 56-pr-check-recovery が update-branch で走り直させる。テストを無効化して回避しない"
+      # required check でないので、main で落ちても誰にも見えず K8 のレーンだけが止まる (#8425)
+      - name: Open or close the k8-py38 issue
+        if: ${{ !cancelled() && (needs.k8-py38-imports.result == 'success' || needs.k8-py38-imports.result == 'failure') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RESULT: ${{ needs.k8-py38-imports.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 scripts/ci_alert_issue.py --marker main-k8-py38-red \
+            --status "$RESULT" --run-url "$RUN_URL" \
+            --title "[ci] main の k8-py38-imports が落ちている（K8 のレーンが止まる）" \
+            --body "K8 の self-hosted runner は Python 3.8 です。main の scripts に 3.9 以降の書き方が入り、K8 のレーンが import で落ちます。run のログに出ているファイルを直してください。"
 
   # K8 の self-hosted runner (amazon-home-ops) は Python 3.8 で本リポジトリの
   # scripts を実行する。上の unit-tests は 3.11 なので 3.9+ の注釈を入れても緑の

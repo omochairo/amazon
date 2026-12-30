@@ -90,7 +90,10 @@ jobs:
             echo "::error::required secret not set — GA4_SA_JSON / GA4_PROPERTY_ID"
             exit 1
           fi
-          python scripts/fetch_ga4.py --days 1
+          # --days 1 だけだと「前日と、当日の途中まで」の 2 日窓になる (GSC の navi-brain#301 と同じ)。
+          # 日本時間の前日 1 日だけを取る。起動は 09〜12 時 JST なので、前日はもう終わっている。
+          python scripts/fetch_ga4.py --days 1 --inclusive-days \
+            --end-date "$(TZ=Asia/Tokyo date -d yesterday +%F)"
           rc=$?
           if [ $rc -ne 0 ]; then
             echo "::warning::GA4 fetch failed (rc=$rc)"
@@ -165,19 +168,17 @@ jobs:
           PRIVATE_ANALYTICS_TOKEN: ${{ secrets.NAVI_BRAIN_DATA_PAT }}
         run: |
           set -e
-          GA4_ARG=""
-          GSC_ARG=""
+          # 取れなかった側は空文字を渡して飛ばす。引用符なしの変数で渡すと空文字が消え、
+          # argparse が「値が無い」で落ちて、取れた側の追記まで失われる。
+          GA4_IN=""
+          GSC_IN=""
           if [ "${{ steps.ga4.outputs.available }}" = "true" ]; then
-            GA4_ARG="--ga4 data/analytics/ga4_weekly.json"
-          else
-            GA4_ARG="--ga4 "
+            GA4_IN="data/analytics/ga4_weekly.json"
           fi
           if [ "${{ steps.gsc.outputs.available }}" = "true" ]; then
-            GSC_ARG="--gsc data/analytics/gsc_weekly.json"
-          else
-            GSC_ARG="--gsc "
+            GSC_IN="data/analytics/gsc_weekly.json"
           fi
-          python scripts/append_analytics_history.py $GA4_ARG $GSC_ARG
+          python scripts/append_analytics_history.py --ga4 "$GA4_IN" --gsc "$GSC_IN"
           # gsc_*/ga4_* の JSONL は private の置き場へ。seen_dates.json などは下の PR で public へ。
           python3 scripts/private_analytics.py push -m "data(analytics): daily history append (run ${{ github.run_id }})"
 
