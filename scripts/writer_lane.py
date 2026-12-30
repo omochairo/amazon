@@ -45,10 +45,10 @@ from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
-    from source_rules import required_non_sales_sites
+    from source_rules import is_new_product, required_non_sales_sites
     import source_status
 except ModuleNotFoundError:  # package 形式
-    from scripts.source_rules import required_non_sales_sites
+    from scripts.source_rules import is_new_product, required_non_sales_sites
     from scripts import source_status
 
 JST = dt.timezone(dt.timedelta(hours=9))
@@ -456,7 +456,27 @@ def pick(env, rows, state_dir, run_id, forced, max_rewrites=0, exclude=()):
     return rewrites + rest
 
 
-def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=None):
+def worth_effort(asin, cluster=False) -> bool:
+    """枠の余りや別の検索を使ってよい商品か (navi-brain#301・K 2026-12-30)。
+
+    新しい商品と、まとめページに載せる予定の商品だけ。古い商品は、売れ筋・需要から選んでも公開後
+    45 日の検索クリックが無作為に選んだ商品と変わらなかった。
+    """
+    return bool(cluster) or is_new_product(asin)
+
+
+def open_cluster_asins(env, exclude=()):
+    """まとめの予定表に当たる未記事の商品 {ASIN: 予定の key}。読めなければ空。"""
+    try:
+        import cluster_plan
+        today = env.now().astimezone(JST).date()
+        return dict(cluster_plan.backlog_asins(
+            cluster_plan.open_clusters(cluster_plan.load(), today), today, exclude=exclude))
+    except Exception:  # noqa: BLE001 — 予定表が読めなくても今までどおり
+        return {}
+
+
+def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=None, intent=None):
     """出典が揃った未記事の商品 (sourced_backlog) を候補の形で返す (navi-brain#170 D1)。
 
     pick と同じものを外す: 既存記事・open PR・ロック・直近の出典不足・出典の状態が待ち
@@ -470,8 +490,10 @@ def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=N
     # #9239 の冷却。closed_path は pick が write_closed_rows で書いたファイル
     ex = article_pick.exclude_recently_failed(ex, path=str(closed_path) if closed_path else None)
     # navi-brain#287: 先に素材を頼んだ在庫。届いた商品を先頭に、まだの商品は枠を使わせずに外す
+    # 売れ筋・需要の新しい商品 (intent) は早く書くほうが効くので待たせない (navi-brain#301)
+    intent = {a: e["pool"] for a, e in (intent or {}).items()}
     got, waiting = ahead_split(status, dt.date.fromisoformat(jst_day(env.now())))
-    ex |= waiting
+    ex |= waiting - set(intent)
     try:
         import genre_gate
 
@@ -491,13 +513,14 @@ def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=N
             same_product.claim(o["asin"])
     except Exception:  # noqa: BLE001 — 判定できなければ外さない (article_pick と同じ)
         same_product = None
-    try:  # navi-brain#218 C4: まとめの予定表に当たる商品 (目標の記事数に届いていない予定) を先に
-        import cluster_plan
-        today = env.now().astimezone(dt.timezone(dt.timedelta(hours=9))).date()
-        cluster_of = dict(cluster_plan.backlog_asins(
-            cluster_plan.open_clusters(cluster_plan.load(), today), today, exclude=ex))
-    except Exception:  # noqa: BLE001 — 予定表が読めなくても今までどおり
-        cluster_of = {}
+    # navi-brain#218 C4: まとめの予定表に当たる商品 (目標の記事数に届いていない予定) を先に
+    cluster_of = open_cluster_asins(env, exclude=ex)
+
+    def wanted(a):
+        if a in intent:
+            return 1
+        return 0 if worth_effort(a, a in cluster_of) else None
+
     # 予定の急ぐ順 (backlog_asins の並び)。集合で渡すと、出典の揃った商品の多い急がない予定が枠を取る
     order = {k: i for i, k in enumerate(dict.fromkeys(cluster_of.values()))}
     prefer = {a: order[k] for a, k in cluster_of.items()}
@@ -506,9 +529,10 @@ def backlog_origins(env, rows, origins, exclude, cap, status=None, closed_path=N
         ex, cap, blocked=article_pick.load_blocklist() | article_pick.load_quarantine(),
         genre_flagged=genre_flagged, scorer=scorer, same_product=same_product,
         checked=set(status or ()) | {r["asin"] for r in rows if r.get("asin")}, prefer=prefer,
-        named=sourced_backlog.named_sites, ready=extra_ready(status) | got)
+        named=sourced_backlog.named_sites, ready=extra_ready(status) | got, wanted=wanted)
     # cluster: どの予定から出た記事かを出自台帳に残す (pool は sourced-backlog のまま)
-    return [{"asin": a, "pool": sourced_backlog.POOL, "source_keyword": None,
+    # 売れ筋・需要の商品は元の選び方のまま残す (成績を選び方ごとに比べるため)
+    return [{"asin": a, "pool": intent.get(a, sourced_backlog.POOL), "source_keyword": None,
              **({"cluster": cluster_of[a]} if a in cluster_of else {})} for a in asins]
 
 
@@ -1184,11 +1208,12 @@ def recheck_articles(env, ledger, args, status, today, stats):
         ledger.add("article_recheck", asin=asin, sites=len(sites), need=need, state=row["state"])
 
 
-def backfill_sources(env, ledger, searcher, status, today, stats, minutes=BACKFILL_MINUTES):
+def backfill_sources(env, ledger, searcher, status, today, stats, minutes=BACKFILL_MINUTES, intent=None):
     """過去に出典不足で外した商品を、余った回数で別の検索に掛ける。
 
     届いた商品は状態が writable (記事があれば writable_article) になり、次の回の候補に戻る
-    (backlog_origins の ready)。新発売 → 新しく調べた未記事 → 出典の足りない記事の順。
+    (backlog_origins の ready)。売れ筋・需要の新発売 → 新発売 → 新しく調べた未記事 → 出典の足りない記事の順。
+    古い未記事は、まとめの予定に当たる商品だけ (worth_effort)。
     """
     import article_pick
     import sourced_backlog
@@ -1198,7 +1223,8 @@ def backfill_sources(env, ledger, searcher, status, today, stats, minutes=BACKFI
     order = {"waiting_new": 0, "insufficient": 1, "article_short": 2}
     rows = [(a, e) for a, e in status.items() if isinstance(e, dict) and e.get("state") in order]
     rows.sort(key=lambda x: x[1].get("checked_at") or "", reverse=True)
-    rows.sort(key=lambda x: order[x[1]["state"]])
+    rows.sort(key=lambda x: (order[x[1]["state"]], x[0] not in (intent or {})))
+    clusters = open_cluster_asins(env)
     blocked = article_pick.load_blocklist() | article_pick.load_quarantine()
     end = env.now() + dt.timedelta(minutes=minutes)
     for asin, e in rows:
@@ -1207,6 +1233,8 @@ def backfill_sources(env, ledger, searcher, status, today, stats, minutes=BACKFI
         has_article = e["state"] == "article_short"
         new = e["state"] == "waiting_new"
         if asin in blocked or not searcher.engines_due(asin, new):
+            continue
+        if not has_article and not worth_effort(asin, asin in clusters):
             continue
         if not has_article and sourced_backlog._fetched_at("data/raw/per_asin", asin) is None:
             continue  # 商品データが無い・出品終了。出典が届いても書けない
@@ -1334,7 +1362,7 @@ def ahead_wait_over(entry, asin, origin, today_d):
     return required_non_sales_sites(asin) < 2 or today_d >= asked + dt.timedelta(days=MATERIAL_WAIT_DAYS)
 
 
-def stock_ahead(env, ledger, args, rows, status, exclude, today, stats, closed_path=None, seen=()):
+def stock_ahead(env, ledger, args, rows, status, exclude, today, stats, closed_path=None, seen=(), intent=None):
     """これから書く在庫の出典を先に確かめ、通った商品の素材を頼んでおく (navi-brain#287)。
 
     頼むのは記事レーンの素材待ちと同じ印 (source_status.request_material) なので、Muse への依頼と
@@ -1351,7 +1379,7 @@ def stock_ahead(env, ledger, args, rows, status, exclude, today, stats, closed_p
     asked = {a for a, e in status.items() if isinstance(e, dict) and e.get("material_requested")}
     checks = 0
     for o in backlog_origins(env, rows, [{"asin": a} for a in sorted(seen)], set(exclude) | asked, STOCK_AHEAD_CHECKS, status,
-                             closed_path=closed_path):
+                             closed_path=closed_path, intent=intent):
         if want <= 0 or checks >= STOCK_AHEAD_CHECKS or env.now() >= end:
             break
         asin = o["asin"]
@@ -1389,7 +1417,7 @@ def _same_product_checker():
 
 
 def material_origins(status, today_d, origins, busy, per_dir="data/raw/per_asin",
-                     checker=_same_product_checker, arrived=(), arrived_only=False):
+                     checker=_same_product_checker, arrived=(), arrived_only=False, allowed=None):
     """素材が届いた商品 (arrived) と、素材の待ちが明けた商品を候補の先頭に戻す (#4841 B)。
 
     届いた商品が先。arrived_only なら、待ちが明けただけの商品は戻さない。
@@ -1402,10 +1430,14 @@ def material_origins(status, today_d, origins, busy, per_dir="data/raw/per_asin"
     候補に無い商品を戻すときは、既存記事・今の候補と同じ商品 (色違いなど) でないかを見る。
     待っている間に別の色の記事ができることがあり、pick を通らないここだけ素通りしていた。
     checker はその判定を作る関数 (戻す商品があるときだけ呼ぶ)。
+    allowed: 在庫から選んだ商品 (sourced-backlog) を戻してよいか。None なら全部戻す (navi-brain#301)。
     """
     ready = list(arrived)
     if not arrived_only:
         ready += source_status.material_ready(status or {}, today_d)
+    if allowed is not None:
+        ready = [a for a in ready
+                 if (status.get(a) or {}).get("material_pool") != "sourced-backlog" or allowed(a)]
     if not ready:
         return origins
     by_asin = {o["asin"]: o for o in origins}
@@ -1481,7 +1513,7 @@ def process(env, ledger, locks, args, state_dir, run_dir, origin, today, stats, 
     if len(sites) < need:
         stats["skip_sources"] += 1
         ledger.add("skip_sources", asin=asin, sites=len(sites), n_citable=len(citable),
-                   n_candidates=len(excerpts))
+                   n_candidates=len(excerpts), pool=origin.get("pool") or "")
         return ""
     if asin in env.spent:
         # 数に入れない出典もプロンプトには出るので、書き手が使ったときに検査で落とさない
@@ -1746,6 +1778,9 @@ def cmd_run(args, env):
             run_dir = state / "runs" / run_id
             today_d = dt.date.fromisoformat(today)
             skip = set() if args.asin else not_due_asins(status, today_d)
+            import lane_intent
+            intent = lane_intent.update(state, today_d, save=not args.dry_run)
+            clusters = {} if args.asin else open_cluster_asins(env)
             arrived = [] if args.asin else material_arrived(status, today_d)
             if args.arrived_only:
                 tried = arrived_tried(rows, today)
@@ -1756,6 +1791,11 @@ def cmd_run(args, env):
             else:
                 spares = REWRITE_SPARES if args.max_rewrites > 0 else 0
                 origins = pick(env, rows, state, run_id, args.asin, args.max_rewrites + spares, exclude=skip)
+                if not args.asin:
+                    import article_pick
+                    if article_pick.LAST_DROPS:
+                        # 候補に入ったのに外れた商品と理由 (navi-brain#301)。報告の表が選び方ごとに数える
+                        ledger.add("pick_drops", drops=[dict(d) for d in article_pick.LAST_DROPS])
             if not args.asin and not args.arrived_only and args.max_backlog > 0:
                 # D1: 出典が揃った未記事の商品を候補の後ろに足す (通常の候補を見終わってから見る)
                 # 事前チェックの上限は通常の候補・書き直し (2 段目)・記事の点検の分を残して使う
@@ -1765,7 +1805,7 @@ def cmd_run(args, env):
                           - ARTICLE_RECHECKS)
                 try:
                     more = backlog_origins(env, rows, origins, skip, cap, status,
-                                           closed_path=state / "closed_article_prs.json")
+                                           closed_path=state / "closed_article_prs.json", intent=intent)
                 except Exception as e:  # noqa: BLE001 — 足す候補が組めなくても通常の候補は書く
                     more = []
                     ledger.add("error", stage="backlog", error=type(e).__name__, detail=str(e)[:500])
@@ -1782,7 +1822,8 @@ def cmd_run(args, env):
                     busy = article_pick.exclude_recently_failed(
                         busy, path=str(state / "closed_article_prs.json"))
                     origins = material_origins(status, today_d, origins, busy, arrived=arrived,
-                                               arrived_only=args.arrived_only)
+                                               arrived_only=args.arrived_only,
+                                               allowed=lambda a: worth_effort(a, a in clusters))
                     for a in sorted(set(arrived) - {o["asin"] for o in origins}):
                         # 記事ができていた・同じ商品の別の色ができた等で書かない。印が無いと due が起き続ける。
                         # gh が落ちて判定できなかったときは印を付けない (次の回でやり直す)
@@ -1831,7 +1872,10 @@ def cmd_run(args, env):
                 if process(env, ledger, locks, args, state, run_dir, origin, today, stats, prs,
                            status=status, check_due=not args.asin,
                            # 別の検索は回数に限りがある。予備の分まで引くと新記事と在庫の分が残らない
-                           searcher=None if is_rewrite and rewrites_seen > args.max_rewrites else searcher) == "stop":
+                           searcher=None if (is_rewrite and rewrites_seen > args.max_rewrites)
+                           or not (is_rewrite or args.asin or origin.get("pool") == "first-party"
+                                   or worth_effort(origin["asin"], origin["asin"] in clusters))
+                           else searcher) == "stop":
                     stopped = True
                     break
                 if is_rewrite and stats["calls"] > calls_before:
@@ -1860,13 +1904,13 @@ def cmd_run(args, env):
             if not stopped and not args.asin and not args.arrived_only:
                 recheck_articles(env, ledger, args, status, today, stats)
                 try:
-                    backfill_sources(env, ledger, searcher, status, today, stats)
+                    backfill_sources(env, ledger, searcher, status, today, stats, intent=intent)
                 except Exception as e:  # noqa: BLE001 — 探し直しが落ちても、書いた記事の後始末はする
                     ledger.add("error", stage="backfill", error=type(e).__name__)
                 if args.stock_ahead > 0 and not args.dry_run:
                     try:
                         stock_ahead(env, ledger, args, rows, status, skip, today, stats,
-                                    closed_path=state / "closed_article_prs.json", seen=seen)
+                                    closed_path=state / "closed_article_prs.json", seen=seen, intent=intent)
                     except Exception as e:  # noqa: BLE001 — 先回りが落ちても、書いた記事の後始末はする
                         ledger.add("error", stage="stock_ahead", error=type(e).__name__)
             if searcher is not None and searcher.off:
@@ -1978,6 +2022,48 @@ def weekly_rule(rows, now, days=7, other_quota_days=()):
     return len(quota), len(cap), verdict
 
 
+FUNNEL_DAYS = 14
+FUNNEL_POOLS = {"ranking-sniper": "売れ筋", "demand": "需要", "cluster": "まとめの予定",
+                "sourced-backlog": "在庫", "supply-random": "ランダム", "first-party": "本家"}
+DROP_LABELS = {"deferred": "収集待ち", "same_product": "同じ商品", "genre": "ジャンル違い", "blocklist": "除外済み"}
+
+
+def funnel_lines(rows, now, days=FUNNEL_DAYS):
+    """選び方 × 新しさごとに、候補に入った商品がどこで減ったか (navi-brain#301)。商品は 1 回だけ数える。
+
+    同じ商品が何度も出るので、記事 > 出典不足 > 選ぶ段階で外れた、の順で 1 つに決める。
+    選び方の記録が無い行 (2026-12-30 より前の出典不足) は数えない。
+    """
+    window = {jst_day(now - dt.timedelta(days=i)) for i in range(days)}
+    last = {}
+    for r in rows:
+        if r.get("jst_date") not in window:
+            continue
+        if r.get("event") == "pick_drops":
+            for d in r.get("drops") or []:
+                if d.get("pool") and last.get(d["asin"], ("", "", 0))[2] <= 1:
+                    last[d["asin"]] = (d["pool"], DROP_LABELS.get(d.get("reason"), "ほか"), 1)
+        elif r.get("event") in ("skip_sources", "pr") and r.get("pool") and r.get("pool") != "rewrite-queue":
+            rank = 3 if r["event"] == "pr" else 2
+            if last.get(r["asin"], ("", "", 0))[2] <= rank:
+                last[r["asin"]] = (r["pool"], "記事" if rank == 3 else "出典不足", rank)
+    if not any(v[2] == 1 for v in last.values()):
+        return []
+    cols = ["記事", "出典不足", *DROP_LABELS.values()]
+    table = {}
+    for asin, (pool, what, _) in last.items():
+        c = table.setdefault((pool, is_new_product(asin)), dict.fromkeys(cols, 0))
+        c[what] = c.get(what, 0) + 1
+    order = list(FUNNEL_POOLS)
+    out = ["", f"選び方ごとの行き先（直近 {days} 日・商品の数）:", "",
+           "| 選び方 | 商品 | 計 | " + " | ".join(cols) + " |", "|---|---|" + "--:|" * (len(cols) + 1)]
+    for (pool, new), c in sorted(table.items(), key=lambda x: (
+            order.index(x[0][0]) if x[0][0] in order else 99, not x[0][1])):
+        out.append(f"| {FUNNEL_POOLS.get(pool, pool)} | {'新しい' if new else '古い'} | {sum(c.values())} | "
+                   + " | ".join(str(c[k]) for k in cols) + " |")
+    return out
+
+
 def build_report(rows, pr_states, now, days=7, other_quota_days=()):
     """台帳から直近の集計を Markdown (日本語) にする。pr_states は {url: state} か None。
 
@@ -2085,6 +2171,7 @@ def build_report(rows, pr_states, now, days=7, other_quota_days=()):
                      f"{skips} | {top} | {quota} | {avg} | {toks} |")
     if pr_states is None:
         lines += ["", "（PR のその後は gh で取得できなかった）"]
+    lines += funnel_lines(rows, now)
     nq, nc, verdict = weekly_rule(rows, now, 7, other_quota_days)
     lines += ["", f"週の基準（直近 7 日・navi-brain#170 §7-2）: 枠切れの日 {nq}（Claude 側を含む）・"
               f"上限に届いた日 {nc} → **{verdict}**"

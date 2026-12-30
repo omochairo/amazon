@@ -12,6 +12,10 @@
 (本文を開いて商品を特定できるか) が判定し、落ちた商品は source_status に記録されて
 次からは出ない (二度と枠を使わない)。LLM も Tavily も使わない。
 
+足すのは新しい商品 (source_rules.is_new_product) と、まとめの予定表に当たる商品だけ (navi-brain#301・
+K 2026-12-30)。古い商品は公開しても検索のクリックがほとんど無いので、枠が余っても足さない。
+どれを足してよいか・先に回すかは呼び出し側が ``wanted`` で渡す (無ければ全部)。
+
 並びは、まだ一度も記事レーンが見ていない商品 (出典の状態にも台帳にも無い) を先に、その中は
 題と要約に商品の名前が出る第三者候補のサイトが多い順 (named_sites)、同じなら
 per_asin の商品データの新しい順 (古い価格の商品を先に書かないため)。商品データが新しい
@@ -124,8 +128,15 @@ def _fetched_at(per_dir, asin):
     return ts if isinstance(ts, str) else None
 
 
+def min_sites(asin) -> int:
+    """事前収集のサイトがいくつあれば候補にするか。書くのに要る数 (新発売は 1) と同じ。"""
+    from source_rules import required_non_sales_sites
+    return min(MIN_SITES, required_non_sales_sites(asin))
+
+
 def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flagged=None,
-               scorer=None, checked=(), same_product=None, prefer=(), named=None, ready=()):
+               scorer=None, checked=(), same_product=None, prefer=(), named=None, ready=(),
+               wanted=None):
     """候補の ASIN を最大 cap 件返す (並びはモジュールの説明)。
 
     prefer: 先に回す ASIN (まとめの予定表に当たる商品。navi-brain#218 C4)。まだ見ていない商品より前。
@@ -137,6 +148,8 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
     checked: 記事レーンが見たことのある ASIN (後ろに回す。外しはしない)。
     ready: 記事レーンが別の検索で出典を見つけ、事前チェックを通した ASIN (extra_source_search)。
         事前収集のサイト数と採点は見ずに、先頭に置く。
+    wanted: ASIN -> 先に回す点 (大きいほど先)。None を返した商品は足さない (navi-brain#301)。
+        ready の次、prefer より前に効く。
     named: (per_dir, asin) -> 並びの点 (named_sites)。None か失敗した商品は 0。
     same_product: ASIN -> 同じ商品の既存記事 (か今回の候補) の ASIN か None
     (navi-brain#211 R0。``same_product_guard.make_checker``。``.claim`` があれば足した候補を渡す)。
@@ -157,8 +170,11 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
     for asin in names:
         if asin in exclude or asin in blocked:
             continue
+        want = wanted(asin) if wanted is not None else 0
+        if want is None:
+            continue
         try:
-            if asin not in ready and len(third_party_sites(per_dir, asin)) < MIN_SITES:
+            if asin not in ready and len(third_party_sites(per_dir, asin)) < min_sites(asin):
                 continue
             ts = _fetched_at(per_dir, asin)
         except Exception:  # noqa: BLE001,S112 — 1 商品のデータが壊れていても他は見る
@@ -171,7 +187,7 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
                 score = named(per_dir, asin)
             except Exception:  # noqa: BLE001,S112 — 点が付けられなくても候補には残す
                 pass
-        found.append((asin in ready, asin in prefer, asin not in checked, -prefer.get(asin, 0), score, ts, asin))
+        found.append((asin in ready, want, asin in prefer, asin not in checked, -prefer.get(asin, 0), score, ts, asin))
     found.sort(reverse=True)
     out = []
     for *_, asin in found:

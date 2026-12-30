@@ -803,6 +803,17 @@ def cluster_promoted(targets: list[str], rows: list[tuple[str, str]], cap: int,
     return set(out)
 
 
+def _intent_new_asins() -> set[str]:
+    """売れ筋・需要から候補に入った新しい商品 (navi-brain#301)。窓に居るうちに出典を集めないと、
+    書けないまま窓から落ちる (2026-12-30 に 6 週分で 57 件が収集前のまま消えていた)。"""
+    try:
+        import lane_intent
+        return set(lane_intent.window())
+    except Exception as e:  # noqa: BLE001 — 読めなくても本流は止めない
+        logger.warning("売れ筋・需要の新しい商品を読めない — 今までの順で進める: %s", e)
+        return set()
+
+
 def _waiting_priority() -> dict[str, int]:
     """生成が第三者ソース待ちで止まっている ASIN の収集優先度 (小さいほど先, #9199)。
 
@@ -1000,9 +1011,12 @@ def _cli() -> int:
             rank=lambda a: _tier_rank(a, base),
             skip=lambda a: a in prio or (not args.force and not args.dry_run and _is_fresh(
                 base / a / OUT_NAME, args.max_age_days, args.empty_max_age_days)))
+        intent = _intent_new_asins()
+        for a in intent:
+            prio.setdefault(a, 1.2)
         for a in promoted:
             prio.setdefault(a, 1.5)
-        # 並び: 待たせている商品 → まとめの予定の商品 → 商品データ未取得 → ブランドの格 (S〜B が書ける見込みが高い)
+        # 並び: 待たせている商品 → 売れ筋・需要の新しい商品 → まとめの予定の商品 → 商品データ未取得 → ブランドの格 (S〜B が書ける見込みが高い)
         targets.sort(key=lambda a: (prio.get(a, 2), bands[a] != "unfetched", _tier_rank(a, base)))
         logger.info("まとめの予定の商品を前へ: %d 件 (上限 %d)", len(promoted), args.cluster_max)
         logger.info("pool 対象 (band in %s): %d 件 (生成側の除外 %d・出典の状態で見送り %d)",

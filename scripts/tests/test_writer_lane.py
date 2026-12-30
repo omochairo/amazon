@@ -141,6 +141,8 @@ class Writer:
 def lane(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
     (repo / "data" / "articles").mkdir(parents=True)
+    # テストの ASIN は「古い商品」の形なので、navi-brain#301 の絞り込みは test_navi301_selection.py だけで見る
+    monkeypatch.setattr(wl, "worth_effort", lambda asin, cluster=False: True)
     monkeypatch.chdir(repo)
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "nolocal"))
     state = tmp_path / "state"

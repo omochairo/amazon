@@ -10,9 +10,10 @@ import unicodedata
 import yaml
 
 # 仮の値。asin_origin の記録で検証する
+# price: 1 ページあたりの購入クリックは 5,000 円以上が 3,000 円までより多い (navi-brain#301 の 5)
 WEIGHTS = {
     "asin_b0h": 2, "asin_b0g": 1, "character": 2, "demand": 2,
-    "brand_tier_sa": 1, "price_10000": 1, "similarity": -3,
+    "brand_tier_sa": 1, "price_5000": 1, "similarity": -3,
     # navi-brain#218 C3: これから作るまとめページ (data/cluster_plan.yaml) に当たる商品。
     # 公開の目標日が近い (cluster_plan.URGENT_DAYS 以内) ものは 1 足す
     "cluster": 2, "cluster_urgent": 3,
@@ -110,7 +111,7 @@ def score_candidate(item, *, existing_class_counts=None, character_terms=None,
         "character": WEIGHTS["character"] if character else 0,
         "origin_demand": WEIGHTS["demand"] if lane == "demand" else 0,
         "brand_tier": WEIGHTS["brand_tier_sa"] if tier in ("S", "A") else 0,
-        "price": WEIGHTS["price_10000"] if price >= 10000 else 0,
+        "price": WEIGHTS["price_5000"] if price >= 5000 else 0,
         "similarity": 0,
         "cluster": cluster_points(item, clusters, today),
     }
