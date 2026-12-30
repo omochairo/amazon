@@ -119,7 +119,9 @@ jobs:
           # (商品ページ ~2,650 + noindex を除いた tag/brand hub 数百) に対して
           # 十分な余裕を持たせる。fetch_gsc.py 自体の default (他の呼び出し元
           # が使う) は変えず、この呼び出しだけ引き上げる。
-          python scripts/fetch_gsc.py --days 1 --top-page 5000
+          # navi-brain#301: --days 1 は両端を含む 2 日窓で、隣の日と 1 日ずつ重なり合計が約 2 倍に
+          # なっていた。1 日だけを取る --single-day にする (過去分は 18b の replace で取り直した)。
+          python scripts/fetch_gsc.py --single-day --top-page 5000
           rc=$?
           if [ $rc -ne 0 ]; then
             echo "::warning::GSC fetch failed (rc=$rc)"

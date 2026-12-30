@@ -64,10 +64,10 @@ def test_closing_date_moves_once_a_month(today, closing):
 
 @pytest.mark.parametrize("score, born, tier", [
     (0, None, 0),
-    (1.8, None, 1),              # 90 日で 1.8 = 1 日 0.02
-    (9, None, 2),
-    (45, None, 3),
-    (180, None, 4),
+    (0.9, None, 1),              # 90 日で 0.9 = 1 日 0.01
+    (4.5, None, 2),
+    (22.5, None, 3),
+    (90, None, 4),
     (0, date(2026, 11, 2), 0),   # 締め日のちょうど 28 日前は新しい品ではない
     (0, date(2026, 11, 3), 3),
     (0, date(2026, 12, 20), 3),  # 締め日より後に出た品

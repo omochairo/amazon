@@ -92,7 +92,8 @@ _TIER_GATE_FAIL = -1
 # #165 T16: 検索に出ているページは自動の書き直しから外す。直近 PROTECT_WINDOW_DAYS 日の
 # 表示回数の合計が PROTECT_MIN_IMPRESSIONS 以上の商品ページ (しきい値はここ 1 か所)。
 # 書き直しは題・見出し・本文を丸ごと作り直すので、表示のあるページほど失うものが大きい。
-PROTECT_MIN_IMPRESSIONS = 200
+# 2026-12-30 までの 200 は、同じ日を 2 回数えた合計に対する値だった (navi-brain#301)。守る範囲は変えずに半分にした。
+PROTECT_MIN_IMPRESSIONS = 100
 PROTECT_WINDOW_DAYS = 28
 GSC_BY_PAGE = "data/analytics/history/gsc_by_page.jsonl"
 _PRODUCT_PAGE_RE = re.compile(r"/products/(b0[a-z0-9]{8})/?(?:[?#]|$)", re.IGNORECASE)

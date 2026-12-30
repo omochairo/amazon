@@ -803,6 +803,17 @@ def cluster_promoted(targets: list[str], rows: list[tuple[str, str]], cap: int,
     return set(out)
 
 
+def _intent_new_asins() -> set[str]:
+    """売れ筋・需要から候補に入った新しい商品 (navi-brain#301)。窓に居るうちに出典を集めないと、
+    書けないまま窓から落ちる (2026-12-30 に 6 週分で 57 件が収集前のまま消えていた)。"""
+    try:
+        import lane_intent
+        return set(lane_intent.window())
+    except Exception as e:  # noqa: BLE001 — 読めなくても本流は止めない
+        logger.warning("売れ筋・需要の新しい商品を読めない — 今までの順で進める: %s", e)
+        return set()
+
+
 def _waiting_priority() -> dict[str, int]:
     """生成が第三者ソース待ちで止まっている ASIN の収集優先度 (小さいほど先, #9199)。
 
@@ -882,7 +893,7 @@ def _gsc_demand_pool(
     base: pathlib.Path,
     history: pathlib.Path = GSC_BY_PAGE,
     days: int = 28,
-    min_impressions: int = 10,
+    min_impressions: int = 5,
     anchor: str | None = None,
 ) -> list[str]:
     """需要 (GSC imp) を持ち、まだ第三者ソースを持っていない ASIN を imp 降順で返す。
@@ -915,8 +926,8 @@ def _cli() -> int:
                     help="--from-gsc が読む gsc_by_page.jsonl")
     ap.add_argument("--gsc-days", type=int, default=28,
                     help="--from-gsc の集計窓 (日, 既定 28 = 直近 4 週)")
-    ap.add_argument("--gsc-min-impressions", type=int, default=10,
-                    help="--from-gsc の imp しきい値 (既定 10)")
+    ap.add_argument("--gsc-min-impressions", type=int, default=5,
+                    help="--from-gsc の imp しきい値 (既定 5。navi-brain#301 で二重計上を直し、10 から半分にした)")
     ap.add_argument("--gsc-anchor", default=None,
                     help="--from-gsc の窓の右端 (既定: データ側の最新日)")
     ap.add_argument("--max-queries", type=int, default=30,
@@ -994,6 +1005,9 @@ def _cli() -> int:
         skipped = {a for a in targets if _status_skip(a, today)}
         targets = [a for a in targets if a not in excluded and a not in skipped]
         prio = _waiting_priority()
+        # navi-brain#301: 先に入れておく (予定表とも重なる商品が cluster_max の枠を使わないように)
+        for a in _intent_new_asins():
+            prio.setdefault(a, 1.2)
         # navi-brain#218 C4: まとめの予定表の商品を、待たせている商品の次に cap 件まで
         promoted = cluster_promoted(
             targets, _cluster_cache.get("rows") or [], args.cluster_max,
@@ -1002,7 +1016,7 @@ def _cli() -> int:
                 base / a / OUT_NAME, args.max_age_days, args.empty_max_age_days)))
         for a in promoted:
             prio.setdefault(a, 1.5)
-        # 並び: 待たせている商品 → まとめの予定の商品 → 商品データ未取得 → ブランドの格 (S〜B が書ける見込みが高い)
+        # 並び: 待たせている商品 → 売れ筋・需要の新しい商品 → まとめの予定の商品 → 商品データ未取得 → ブランドの格 (S〜B が書ける見込みが高い)
         targets.sort(key=lambda a: (prio.get(a, 2), bands[a] != "unfetched", _tier_rank(a, base)))
         logger.info("まとめの予定の商品を前へ: %d 件 (上限 %d)", len(promoted), args.cluster_max)
         logger.info("pool 対象 (band in %s): %d 件 (生成側の除外 %d・出典の状態で見送り %d)",

@@ -1,0 +1,94 @@
+name: No-search Pages
+# navi-brain#301: 検索にも読者にも 120 日間一度も出ていない商品ページを週 1 回一覧にし、
+# noindex + sitemap 除外にする (ページは残す)。判定と安全弁は scripts/no_search_pages.py。
+# GSC / GA4 の値は RUNNER_TEMP に置くだけで、コミットもログ出力もしない。
+
+on:
+  schedule:
+    # 毎週火曜 08:40 JST (月曜 23:40 UTC)。月曜朝の 22-gsc-index-census と重ねない
+    - cron: '40 23 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '一覧を書かず、本数だけログに出す'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: no-search-pages
+  cancel-in-progress: false
+
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Generate App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install deps
+        run: pip install google-analytics-data google-auth google-auth-oauthlib google-api-python-client
+
+      - name: Fetch search and views (120 days)
+        env:
+          GSC_OAUTH_CLIENT_ID: ${{ secrets.GSC_OAUTH_CLIENT_ID }}
+          GSC_OAUTH_CLIENT_SECRET: ${{ secrets.GSC_OAUTH_CLIENT_SECRET }}
+          GSC_OAUTH_REFRESH_TOKEN: ${{ secrets.GSC_OAUTH_REFRESH_TOKEN }}
+          GSC_SITE_URL: ${{ secrets.GSC_SITE_URL }}
+          GA4_SA_JSON: ${{ secrets.GA4_SA_JSON }}
+          GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
+        run: |
+          # secret が無い・取得に失敗したときは、どちらのスクリプトも非ゼロで終わる (緑で飛ばさない)
+          python scripts/fetch_gsc.py --days 120 --top-page 25000 --out "$RUNNER_TEMP/gsc.json"
+          python scripts/fetch_ga4.py --days 120 --lag-days 2 --top-n 25000 --navi-japan --out "$RUNNER_TEMP/ga4.json"
+
+      - name: Judge
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          EXTRA=""
+          if [ "$DRY_RUN" = "true" ]; then EXTRA="--dry-run"; fi
+          python scripts/no_search_pages.py --gsc "$RUNNER_TEMP/gsc.json" --ga4 "$RUNNER_TEMP/ga4.json" $EXTRA \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "${PIPESTATUS[0]}"
+
+      - name: Create PR
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -e
+          if [ -z "$(git status --porcelain -- data/no_search_pages.json)" ]; then
+            echo "No changes."
+            exit 0
+          fi
+          BRANCH="no-search-pages/${{ github.run_id }}"
+          git config user.name "omochairo-fetch-bot[bot]"
+          git config user.email "omochairo-fetch-bot[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add data/no_search_pages.json
+          git commit -m "data(no-search): 検索にも読者にも出ていない商品ページの一覧を更新"
+          git push -u origin "$BRANCH"
+          PR_URL=$(gh pr create --base main --head "$BRANCH" \
+            --title "data(no-search): 検索にも読者にも出ていない商品ページの一覧を更新" \
+            --body "scripts/no_search_pages.py の週次の更新。一覧のページは noindex + sitemap 除外になる (ページは残る)。")
+          echo "Created: $PR_URL"
+          gh pr merge --auto --squash --delete-branch "$PR_URL" \
+            || echo "::warning::Could not enable auto-merge on $PR_URL"
