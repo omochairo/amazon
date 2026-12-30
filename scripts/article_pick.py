@@ -38,6 +38,7 @@ import re
 import sys
 
 import candidate_priority
+from source_rules import is_new_product
 
 ASIN_RE = re.compile(r"^B0[A-Z0-9]{8}$")
 
@@ -138,6 +139,21 @@ def _exclusion_filter(blocked, genre_flagged):
         return cache[a]
 
     return reason, cache
+
+
+# 直近の select_candidates で候補から外した商品と理由 (navi-brain#301)。[{"asin", "pool", "reason"}]
+# reason: genre / blocklist / same_product / deferred (出典の収集待ち)。記事レーンが台帳に残す
+LAST_DROPS: list = []
+
+
+def _record_drops(feed, pool_of, excluded_seen, same_hits, deferred) -> None:
+    LAST_DROPS.clear()
+    waiting = set(deferred)
+    for a in dict.fromkeys(feed):
+        reason = excluded_seen.get(a) or ("same_product" if same_hits.get(a) else None) or (
+            "deferred" if a in waiting else None)
+        if reason:
+            LAST_DROPS.append({"asin": a, "pool": pool_of(a), "reason": reason})
 
 
 def select_candidates(items, existing, ranking_pool, first_party_all,
@@ -262,6 +278,9 @@ def select_candidates(items, existing, ranking_pool, first_party_all,
     rng = random.Random(seed)
     rng.shuffle(remaining_ranking)
     rng.shuffle(remaining_kw)
+    # navi-brain#301: ランキングの中は新しい商品が先 (同じ組の中は上の無作為の順のまま)。検索のクリックは
+    # 新しい商品に集まり、古い商品は売れ筋から選んでも無作為に選んだ商品と変わらない
+    remaining_ranking.sort(key=lambda a: not is_new_product(a))
     # keyword 枠のみ優先スコア順。同点は上の seed shuffle 順を保つ。
     remaining_kw = list(dict.fromkeys(remaining_kw))  # 同じ ASIN が重複していても 1 件に
     _zero = (0, {"asin_prefix": 0, "character": 0, "origin_demand": 0,
@@ -347,6 +366,7 @@ def select_candidates(items, existing, ranking_pool, first_party_all,
         a for a in remaining_kw if a not in rewrite_first
     ]
 
+    dropped_waiting = []
     if scorer is not None:
         try:
             kept, deferred, kept_other = [], [], []
@@ -364,6 +384,7 @@ def select_candidates(items, existing, ranking_pool, first_party_all,
                       f"e.g. {deferred[:10]}")
             if kept_other:
                 remaining = kept
+                dropped_waiting = deferred
             elif deferred:
                 _warn("all candidates deferred (zero/unfetched); "
                       "proceeding without defer to avoid pool starvation")
@@ -399,6 +420,13 @@ def select_candidates(items, existing, ranking_pool, first_party_all,
                     "character": character, **cl}
         return {"asin": a, "pool": "", "source_keyword": None, **empty_priority}
 
+    def feed_pool(a):
+        if a in ranking_set:
+            return "ranking-sniper"
+        return (asin_meta.get(a) or {}).get("lane") or ""
+
+    _record_drops([a for a in ranking_pool + candidates if a not in existing and a not in rewrite_set],
+                  feed_pool, excluded_seen, same_hits, dropped_waiting)
     return [origin_for(a) for a in remaining]
 
 
