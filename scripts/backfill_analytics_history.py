@@ -116,15 +116,15 @@ def _fetch_one_day(args: argparse.Namespace, d_iso: str) -> dict:
         try:
             gsc = fetch_gsc(args.site_url, args.client_id, args.client_secret, args.refresh_token,
                             1, 0, end_date=d_iso, start_date=d_iso, top_page=args.top_page)
-            break
+            if not gsc.get("by_page"):
+                raise RuntimeError(f"{d_iso} の by_page が空")
+            return gsc
         except Exception:
             if n == FETCH_TRIES:
                 raise
             logger.warning("gsc fetch failed for %s (%d/%d) — retry", d_iso, n, FETCH_TRIES)
             time.sleep(args.sleep_seconds * 5 * n)
-    if not gsc.get("by_page"):
-        raise RuntimeError(f"{d_iso} の by_page が空")
-    return gsc
+    raise AssertionError("unreachable")
 
 
 def replace_gsc(start: date, end: date, history_dir: pathlib.Path, args: argparse.Namespace) -> int:

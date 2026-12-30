@@ -50,6 +50,12 @@ on:
 permissions:
   contents: read
 
+# 18-analytics-daily と同じ組にして同時に走らせない。replace_gsc の途中で日次が書くと、push の
+# 行合わせで古い 2 日窓の行が残る (navi-brain#301)
+concurrency:
+  group: analytics-daily-history
+  cancel-in-progress: false
+
 jobs:
   backfill:
     runs-on: ubuntu-latest
