@@ -1,5 +1,5 @@
 {
-  "fetched_at": "2026-12-30T09:01:04.691563+09:00",
+  "fetched_at": "2026-12-30T10:11:14.463932+09:00",
   "date_jst": "2026-12-30",
   "fetch_summary": {
     "asahi_edu": {
@@ -11,24 +11,24 @@
       "kept": 1
     },
     "nhk_social": {
-      "entries": 168,
+      "entries": 169,
       "kept": 15
     },
     "nhk_life": {
-      "entries": 89,
+      "entries": 91,
       "kept": 0
     },
     "google_news_topic": {
-      "entries": 0,
-      "kept": 0
+      "entries": 70,
+      "kept": 8
     },
     "yahoo_domestic": {
       "entries": 50,
-      "kept": 8
+      "kept": 10
     },
     "yahoo_life": {
       "entries": 50,
-      "kept": 9
+      "kept": 13
     },
     "google_trends_new": {
       "entries": 10,
@@ -43,23 +43,54 @@
     {
       "source": "yahoo_life",
       "mode": "filter_required",
-      "title": "サラダに乳酸菌飲料…“ヘルシーなつもり”が逆効果？　産後24kg減のサロンオーナーが教える、痩せにくいママのNG習慣(オリコン)",
-      "summary": "産後太りを解消したくて、食事量を減らしたり、ヘルシーなものを選んだりしているのに、なかなか体型が戻らない。実は、そんなママたちが知らず知らずのうちにしている「NG習慣」があるという。自身も産後24キロ",
-      "link": "https://news.yahoo.co.jp/articles/dbe8c355a9175f05170344f974c996c7cff9a3df?source=rss",
-      "published_at": "2026-12-29T23:20:00+00:00",
-      "age_hours": 0.68,
+      "title": "「おじいちゃん、もう試合を見に来ないで」〈年金月20万円・74歳男性〉片道40分、サッカー応援に通ってきたが…中学生の孫に拒絶された理由(THE GOLD ONLINE（ゴールドオンライン）)",
+      "summary": "孫の成長を間近で見守ることを、老後の楽しみにしている祖父母も多いのではないでしょうか。運動会や発表会、習い事の試合などに足を運び、写真や動画を撮影することも、家族の大切な思い出になります。一方、子ども",
+      "link": "https://news.yahoo.co.jp/articles/ee9579aa9e041256281f25c4577aeb3a8282ce98?source=rss",
+      "published_at": "2026-12-30T01:00:35+00:00",
+      "age_hours": 0.18,
       "score_breakdown": {
-        "positive": 5.5,
+        "positive": 7.5,
         "source_weight": 0.9,
         "freshness": 1.3,
-        "final": 6.435
+        "final": 8.775
       },
       "matched_tiers": {
         "core_parenting": [
-          "ママ"
+          "子ども",
+          "家族"
         ],
         "child_daily": [
-          "産後"
+          "成長"
+        ],
+        "education": [
+          "中学生",
+          "運動会",
+          "習い事"
+        ]
+      }
+    },
+    {
+      "source": "yahoo_life",
+      "mode": "filter_required",
+      "title": "小4娘が学校に行こうと玄関へ→部屋を見たら……「うおおおお」　ママ絶叫の光景に「3度見しました」「どこ行く気やwwwwwww」(ねとらぼ)",
+      "summary": "小学生の女の子が、元気よく学校へ行くはずが……？ ほのぼのしたエピソードが、Threadsに癒やしをもたらしています。投稿は記事執筆時点で3万3000回以上表示され、3300件以上の“いいね”を獲得し",
+      "link": "https://news.yahoo.co.jp/articles/9bf450a3f5bb2084fe2157fa89266f82f3b63e7d?source=rss",
+      "published_at": "2026-12-30T01:00:00+00:00",
+      "age_hours": 0.19,
+      "score_breakdown": {
+        "positive": 5.0,
+        "source_weight": 0.9,
+        "freshness": 1.3,
+        "final": 5.85
+      },
+      "matched_tiers": {
+        "core_parenting": [
+          "ママ",
+          "娘"
+        ],
+        "education": [
+          "小学生",
+          "学校"
         ]
       }
     },
@@ -70,7 +101,7 @@
       "summary": "新型コロナワクチンの接種が始まって5年が経った2026年。今年はワクチン接種の記憶を巡り、風化を感じた点が多くあった。【写真を見る】新型コロナワクチン 接種から5年目の現在地 高齢者の接種率は92％→",
       "link": "https://news.yahoo.co.jp/articles/4a6923324169cd47eef7d400475febe9988cea52?source=rss",
       "published_at": "2026-12-29T22:30:36+00:00",
-      "age_hours": 1.51,
+      "age_hours": 2.68,
       "score_breakdown": {
         "positive": 4.3,
         "source_weight": 0.9,
@@ -87,28 +118,25 @@
       }
     },
     {
-      "source": "yahoo_life",
+      "source": "google_news_topic",
       "mode": "filter_required",
-      "title": "青い瞳のパパと茶色い瞳のママ、“パパの瞳を受け継ぐ”と期待された娘の瞳は……「ディズニープリンセスみたい」　450万再生の姿に「彼女は完璧」【海外】(ねとらぼ)",
-      "summary": "パパ似になるのか、ママ似になるのか。わが子の顔を見ながら、自分たちに似ているところを探すのも楽しいものです。青い瞳のパパと茶色の瞳のママの間に生まれた赤ちゃんの動画がInstagramに投稿され、記事",
-      "link": "https://news.yahoo.co.jp/articles/3e9682ab57d264de2ec0ccfc5c353c7d6d316558?source=rss",
-      "published_at": "2026-12-29T23:15:00+00:00",
-      "age_hours": 0.77,
+      "title": "「突然涙があふれ出し立っていることも...」6歳娘を亡くした母の命の講話 同じ苦しみ知る人への電話で見えた\"一筋の光\"「失敗は取り返しがつく。命だけは違う」中学生に伝えたこととは【後編】 - TBS NEWS DIG",
+      "summary": "<a href=\"https://news.google.com/rss/articles/CBMiV0FVX3lxTE95UlI3VHV2dVVFVlNpVHVrazY5Yk9tN0M0aEhaQjd0M3NBVlcwWk04ZzdnS0hKZUJfTnBLdVNsWFllam5RZFAzRENTREhSWHRTLV96TUxTYw?oc=5\" target=\"_blank\">「突然涙があふれ出し立っていることも...」6歳娘を亡くした母の命の講話 同じ苦しみ知る人への電話で見えた\"一筋の光\"「失敗は取り返しがつく。命だけは違う」中学生に伝えたこととは【後編】</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">TBS NEWS DIG</font><strong><a href=\"https://news.google.com/stories/CAAqNggKIjBDQklTSGpvSmMzUnZjbmt0TXpZd1NoRUtEd2p4amZuZUVoRXdOY0Yteng0TEV5Z0FQAQ?hl=ja&amp;gl=JP&amp;ceid=JP:ja&amp;oc=5\" target=\"_blank\">Google ニュースで見出しと意見をもっと見る</a></strong>",
+      "link": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE95UlI3VHV2dVVFVlNpVHVrazY5Yk9tN0M0aEhaQjd0M3NBVlcwWk04ZzdnS0hKZUJfTnBLdVNsWFllam5RZFAzRENTREhSWHRTLV96TUxTYw?oc=5",
+      "published_at": "2026-12-29T03:01:00+00:00",
+      "age_hours": 22.17,
       "score_breakdown": {
-        "positive": 4.2,
-        "source_weight": 0.9,
-        "freshness": 1.3,
-        "final": 4.914
+        "positive": 5.0,
+        "source_weight": 1.0,
+        "freshness": 1.0,
+        "final": 5.0
       },
       "matched_tiers": {
         "core_parenting": [
-          "ママ",
-          "パパ",
-          "赤ちゃん",
           "娘"
         ],
-        "character_goods": [
-          "ディズニー"
+        "education": [
+          "中学生"
         ]
       }
     },
@@ -119,7 +147,7 @@
       "summary": "30日未明、大阪・生野区の住宅で火事があり、隣接する住宅にも延焼しました。\n\n警察によりますと、火元の住宅に住む高齢の夫婦とその娘の3人と連絡が取れていないということで、警察と消防が確認を進めています…",
       "link": "https://news.web.nhk/newsweb/na/nd-20261230de99352",
       "published_at": "2026-12-29T22:11:00+00:00",
-      "age_hours": 1.83,
+      "age_hours": 3.0,
       "score_breakdown": {
         "positive": 3.0,
         "source_weight": 1.0,
@@ -135,13 +163,58 @@
       }
     },
     {
+      "source": "google_news_topic",
+      "mode": "filter_required",
+      "title": "今日30日 北海道～北陸で積雪や路面凍結に注意 帰省ラッシュに雪の影響大(気象予報士 久保 智子) - tenki.jp",
+      "summary": "<ol><li><a href=\"https://news.google.com/rss/articles/CBMibkFVX3lxTFA5SlU5S0JsNTkzV2N0MDYwaGRkYVkzZFd2UGpvYXRFTmZKc3Y5TFJ6V1VVblNnRTNRV19Jc2EydmtfbnVzMkIyaU8yRU0xWnZRcjJHdlA3MEZBSmxUdVFuZGVJcThPRUZ4bkNzM3pR?oc=5\" target=\"_blank\">今日30日 北海道～北陸で積雪や路面凍結に注意 帰省ラッシュに雪の影響大(気象予報士 久保 智子)</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">tenki.jp</font></li><li><a href=\"https://news.google.com/rss/articles/CBMiWkFVX3lxTE1yQlBuM1lWcTQyaHQ4OUotT2pMNTQzWWdZM3BEdV9BbE55YXgtRHZFYTlWUVlIRU1CQVgzU1NCYzlzV0NpWVBtZ1VzdzJ5V2VfUF80cFdQSm94Zw?oc=5\" target=\"_blank\">北海道内、元日から大荒れ 2日にかけ 猛吹雪、交通障害、暴風警戒を</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">北海道新聞デジタル</font></li><li><a href=\"https://news.google.com/rss/articles/CBMif0FVX3lxTE1XWG56S2FuaDBDamlNd0tST0NjR0xQVWpqRXpOeEZ3bEJVU05ydmhaTXhHelY2cmxINnhPU3BBOExoelhGMHk1VG01dXVGZGw1allrYW1Vc0dyVFpVUTVPRl9sY2MyXzBIMFlGek40NUM1SGlCVDExVlZwU1ZfUHM?oc=5\" target=\"_blank\">「暖冬どこへ?」大みそかは西から雨、元日以降は暴風・大雪に警戒を（tbc東北放送）</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">Yahoo!ニュース</font></li><li><a href=\"https://news.google.com/rss/articles/CBMiVEFVX3lxTE1qU0pvUjZsLW4tUS1hYlhQX1JOQmN5TER4OVJtUERial9ha2RPcTFKSG1zc285OUxCYXFJakdnZWJTTnk3TFA5UGdkbkpqU3p6c2ZFdA?oc=5\" target=\"_blank\">週間天気予報 全国的に荒天の年越し Uターンは大雪の影響も</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">ウェザーニュース</font></li><li><a href=\"https://news.google.com/rss/articles/CBMiX0FVX3lxTE9KX2tzZkY4MENfdlFwX051S19NSk5nUzZsMjhmSEpWcHBUWlRZdVIwT3FrZEZfeVZOWllUWUxyU0xEZklJUVdIN2V0cEJjWkNrOFRyNkhwS2RFQVYweldv?oc=5\" target=\"_blank\">正月三が日 北～西日本 大荒れ 警報級の大雪のおそれも</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">NHKニュース</font></li></ol>",
+      "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTFA5SlU5S0JsNTkzV2N0MDYwaGRkYVkzZFd2UGpvYXRFTmZKc3Y5TFJ6V1VVblNnRTNRV19Jc2EydmtfbnVzMkIyaU8yRU0xWnZRcjJHdlA3MEZBSmxUdVFuZGVJcThPRUZ4bkNzM3pR?oc=5",
+      "published_at": "2026-12-29T21:09:51+00:00",
+      "age_hours": 4.02,
+      "score_breakdown": {
+        "positive": 3.0,
+        "source_weight": 1.0,
+        "freshness": 1.3,
+        "final": 3.9
+      },
+      "matched_tiers": {
+        "disaster": [
+          "暴風",
+          "大雪",
+          "警報"
+        ],
+        "season": [
+          "正月"
+        ]
+      }
+    },
+    {
+      "source": "yahoo_domestic",
+      "mode": "filter_required",
+      "title": "〈熊谷9人死傷飲酒運転事故から18年〉結婚式からわずか1年で夫の両親を亡くし、双子の弟と妹には重い障害が…飲酒運転に壊された一家の人生(集英社オンライン)",
+      "summary": "2008年、埼玉県熊谷市。泥酔状態のドライバーが運転する車が、小沢樹里さん（46、関東交通犯罪遺族の会「あいの会」代表理事）の家族4人が乗る車に正面衝突した。夫・克則さんの父・義政さんと母・雅江さん（",
+      "link": "https://news.yahoo.co.jp/articles/997b0b8b9db558dfae71b3ddf3a19384e72644cd?source=rss",
+      "published_at": "2026-12-30T00:00:38+00:00",
+      "age_hours": 1.18,
+      "score_breakdown": {
+        "positive": 3.0,
+        "source_weight": 0.9,
+        "freshness": 1.3,
+        "final": 3.51
+      },
+      "matched_tiers": {
+        "core_parenting": [
+          "家族"
+        ]
+      }
+    },
+    {
       "source": "yahoo_domestic",
       "mode": "filter_required",
       "title": "大阪・生野で住宅3軒燃える　火元の3人が安否不明(産経新聞)",
       "summary": "30日午前3時半ごろ、大阪市生野区田島で、近隣住民から「火事です。建物が燃えています」と119番があった。大阪府警生野署によると、火元の木造2階建て住宅には、高齢夫婦と娘の計3人が暮らしているとみられ",
       "link": "https://news.yahoo.co.jp/articles/9c5645971582556cdf4975b96fb8b2eaf2537739?source=rss",
       "published_at": "2026-12-29T23:15:04+00:00",
-      "age_hours": 0.77,
+      "age_hours": 1.94,
       "score_breakdown": {
         "positive": 3.0,
         "source_weight": 0.9,
@@ -162,7 +235,7 @@
       "summary": "子どもや配偶者、近くに親戚のいない高齢者、いわゆる「おひとりさま」を支えるサービスがいま求められています。身寄りがなくても安心して暮らせる支援の在り方です。【動画】病院の診察にも立ち会う！？まるで家族",
       "link": "https://news.yahoo.co.jp/articles/73c02e9fbd410842b02f127916ca6b2884a658f6?source=rss",
       "published_at": "2026-12-29T23:03:00+00:00",
-      "age_hours": 0.97,
+      "age_hours": 2.14,
       "score_breakdown": {
         "positive": 3.0,
         "source_weight": 0.9,
@@ -177,73 +250,13 @@
       }
     },
     {
-      "source": "yahoo_domestic",
-      "mode": "filter_required",
-      "title": "「経済的責任」の定義が異なる夫婦。家の建設で妥協に迫られる（海外）(BUSINESS INSIDER JAPAN)",
-      "summary": "お金のことについて、私は予算を細かく管理するタイプで、夫はリスクを取る方だ。今、家を建てており、互いの違いから意見が異なっている。私たちは、柔軟な姿勢を保ち、互いの考え方を折衷することを学んだ。夫と私",
-      "link": "https://news.yahoo.co.jp/articles/1aa923d2869d1cfe17e252aab0e007222306c388?source=rss",
-      "published_at": "2026-12-29T22:10:01+00:00",
-      "age_hours": 1.85,
-      "score_breakdown": {
-        "positive": 3.0,
-        "source_weight": 0.9,
-        "freshness": 1.3,
-        "final": 3.51
-      },
-      "matched_tiers": {
-        "core_parenting": [
-          "夫婦"
-        ]
-      }
-    },
-    {
-      "source": "yahoo_domestic",
-      "mode": "filter_required",
-      "title": "【命のリレー】人の言葉を聞き分けるスーパースター「ハマ」と息子の「カナタ」トドたちが教えてくれること　兵庫・城崎マリンワールド ＃知り続ける(読売テレビ)",
-      "summary": "2011年3月11日に起きた、東日本大震災のあと、福島県いわき市の水族館から、兵庫県豊岡市の城崎マリンワールドにやってきたメスのトド・ハマをご存知でしょうか。 言葉を聞き分けるトドとして来園者を楽しま",
-      "link": "https://news.yahoo.co.jp/articles/25ee64f516575320df1639aa62e280bcfd9d03c9?source=rss",
-      "published_at": "2026-12-29T22:00:00+00:00",
-      "age_hours": 2.02,
-      "score_breakdown": {
-        "positive": 3.0,
-        "source_weight": 0.9,
-        "freshness": 1.3,
-        "final": 3.51
-      },
-      "matched_tiers": {
-        "core_parenting": [
-          "息子"
-        ]
-      }
-    },
-    {
-      "source": "yahoo_domestic",
-      "mode": "filter_required",
-      "title": "火災、3人安否確認できず　大阪市生野区の住宅(共同通信)",
-      "summary": "30日午前3時半ごろ、大阪市生野区田島2丁目の住宅で「火事です」と119番があった。大阪府警によると、木造2階建てが燃え、住人とみられる3人の安否が確認できていない。70代夫婦と40代女性が住んでいる",
-      "link": "https://news.yahoo.co.jp/articles/39adc039076938dc4c9da0cfcda25a01520e3f8d?source=rss",
-      "published_at": "2026-12-29T21:14:27+00:00",
-      "age_hours": 2.78,
-      "score_breakdown": {
-        "positive": 3.0,
-        "source_weight": 0.9,
-        "freshness": 1.3,
-        "final": 3.51
-      },
-      "matched_tiers": {
-        "core_parenting": [
-          "夫婦"
-        ]
-      }
-    },
-    {
       "source": "yahoo_life",
       "mode": "filter_required",
-      "title": "「もう半年だぞ。そろそろ外に出てきたらどうだ？」ドア越しに息子を諭す父親→出てこない理由に読者「父親が悪い」(ウォーカープラス)",
-      "summary": "2026年も残り僅か。今年バズった傑作漫画をプレイバック。トイレにこもって出てこない息子。それを諭す父親。なぜ息子はトイレから出てこなくなったのか…理由を知ると思わず突っ込みたくなるモノモース(@mo",
-      "link": "https://news.yahoo.co.jp/articles/c2d7d400e3b152b1723817c25851b4b1fc25afc7?source=rss",
-      "published_at": "2026-12-29T23:30:00+00:00",
-      "age_hours": 0.52,
+      "title": "“予約なし”で買える2027年「福袋」まとめ！　「ビアードパパ」など元旦発売の商品を紹介(クランクイン！)",
+      "summary": "今冬も多種多様な福袋が各ショップから登場。人気商品や限定アイテムなどがお得に手に入るとあって毎年注目を集めています。しかし、中には発売日が早いものや事前予約が必要なものも多数。買い逃してしまった…なん",
+      "link": "https://news.yahoo.co.jp/articles/0ef769380c7cf2afdde913e7d883f59f2f56fcc6?source=rss",
+      "published_at": "2026-12-30T01:00:00+00:00",
+      "age_hours": 0.19,
       "score_breakdown": {
         "positive": 3.0,
         "source_weight": 0.9,
@@ -252,8 +265,7 @@
       },
       "matched_tiers": {
         "core_parenting": [
-          "父親",
-          "息子"
+          "パパ"
         ]
       }
     }
@@ -261,62 +273,62 @@
   "raw_trends": [
     {
       "source": "google_trends_new",
-      "title": "辞職",
+      "title": "ららぽーと豊洲",
       "traffic": "100+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "テスラ",
-      "traffic": "200+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "星野仙一",
-      "traffic": "200+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "野中瑠衣",
-      "traffic": "200+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "j1リーグ",
-      "traffic": "100+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "北海道コンサドーレ札幌",
-      "traffic": "100+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "ハル・シティafc 対 リーズ・ユナイテッドfc",
+      "title": "錦織圭",
       "traffic": "500+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "忍たま乱太郎 映画 地上波",
-      "traffic": "200+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "ひらやすみ",
+      "title": "ホーネッツ 対 マジック",
       "traffic": "100+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "逆賊の幕臣",
-      "traffic": "500+",
+      "title": "生野区 火事",
+      "traffic": "100+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "2026",
+      "traffic": "200+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "古賀塔子",
+      "traffic": "100+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "東北道 渋滞",
+      "traffic": "100+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "規制",
+      "traffic": "100+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "粗品",
+      "traffic": "100+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "郵便局",
+      "traffic": "1000+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     }
   ]
