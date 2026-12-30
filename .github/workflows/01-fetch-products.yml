@@ -188,16 +188,16 @@ jobs:
 
       # トイザらスの楽天店・Yahoo 店に同じ JAN の商品があるかを確かめ、在庫表に店名の行で出す。
       # 上の確かめ直しと同じキーを使うので、その後に順に動かす (並べると楽天の 1 秒 1 回を超える)。
-      # 10 日で一巡 (1 店 約 170 回/日・楽天 約 4 分・Yahoo 約 7 分)。1 日 1 回だけ動く
+      # 10 日で一巡。買う店を探す検索で来るページは 3 日ごと (楽天 約 390 回/日・計 約 11 分)。1 日 1 回だけ動く
       # (data/raw/store_offers.json の last_run_jst)。書き込むかは上と同じ SHOP_REFRESH_MODE で決める。
       # それ以外は 1 店 20 件を呼ぶだけ (見つかる割合の確認用。何も書かない)。
       - name: Fetch store offers (トイザらスの楽天店・Yahoo 店)
         if: ${{ always() }}
-        timeout-minutes: 15
+        timeout-minutes: 18
         continue-on-error: true
         run: |
           if [ "${SHOP_REFRESH_MODE}" = "write" ]; then
-            python scripts/fetch_store_offers.py --write --max-minutes 12
+            python scripts/fetch_store_offers.py --write --max-minutes 14
           else
             python scripts/fetch_store_offers.py --limit 20 --max-minutes 3
           fi
