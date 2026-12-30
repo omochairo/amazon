@@ -1,6 +1,7 @@
 """検索のデータから、先に確かめる商品ページを選ぶ (navi-brain#301)。
 
   store_search_pages   「どこで売ってる」「トイザらス」など、買う店を探す検索で表示された商品ページ
+  growing_pages        この 4 週に検索からよく読まれた商品ページ (次の週も読まれる見込みが高い)
 
 元のデータ (data/analytics/gsc_history/) は private の置き場から取る (scripts/private_analytics.py)。
 手元に無い・古い・壊れているときは空を返し、呼ぶ側は今までどおりの順番で動く。
@@ -22,6 +23,9 @@ GSC_DIR = pathlib.Path("data/analytics/gsc_history")
 MAX_STALE_DAYS = 28         # 最新の週がこれより古ければ使わない (取り込みが止まっている)
 
 STORE_WEEKS = 8
+# 週の記録 1 つにつき 7 日分。GROWING_CLICKS は 4 週の合計
+GROWING_WEEKS = 4
+GROWING_CLICKS = 3
 # 店の名前は data/stores.yaml の words。ここは店の名前の無い聞き方
 _STORE_WORDS = ("どこ", "売って", "売ってる", "販売店", "取扱店", "取り扱い店", "店頭", "店舗", "在庫", "再販", "再入荷", "予約",
                 "定価", "ヨドバシ")
@@ -73,3 +77,24 @@ def store_search_pages(limit: int, today: date, root: pathlib.Path = GSC_DIR) ->
         if any(w in q for w in words):
             shown[asin] += int(r.get("impressions") or 0)
     return _top(shown, limit)
+
+
+def growing_pages(limit: int, today: date, root: pathlib.Path = GSC_DIR) -> list[str]:
+    """この 4 週に検索から GROWING_CLICKS 回以上読まれた商品ページ。多い順。
+
+    一覧は持たない。元の記録が毎週増えるので、呼ぶたびに新しい週で選び直される。
+    """
+    clicks: Counter = Counter()
+    for asin, r in _rows(_weeks(root, GROWING_WEEKS, today), "by_page"):
+        clicks[asin] += int(r.get("clicks") or 0)
+    return _top(Counter({a: n for a, n in clicks.items() if n >= GROWING_CLICKS}), limit)
+
+
+def merged(*lists: list[str]) -> list[str]:
+    """順番の一覧を、先頭から交互に 1 本にする (どちらの上位も先に来る)。"""
+    out: dict[str, None] = {}
+    for i in range(max(map(len, lists), default=0)):
+        for lst in lists:
+            if i < len(lst):
+                out[lst[i]] = None
+    return list(out)

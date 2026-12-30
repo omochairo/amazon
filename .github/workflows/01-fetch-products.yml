@@ -173,7 +173,7 @@ jobs:
         continue-on-error: true
         run: |
           if [ "${SHOP_REFRESH_MODE}" = "write" ]; then
-            python scripts/refresh_shop_prices.py --write --max-minutes 25
+            python scripts/refresh_shop_prices.py --write --max-minutes 28
           else
             python scripts/refresh_shop_prices.py --limit 20 --max-minutes 5
           fi

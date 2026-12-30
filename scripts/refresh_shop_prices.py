@@ -48,6 +48,7 @@ import requests
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import _api_health  # noqa: E402
 import fetch_cross_search as fcs  # noqa: E402
+import page_priority  # noqa: E402
 import market_prices  # noqa: E402
 
 logger = logging.getLogger("refresh_shop_prices")
@@ -58,6 +59,9 @@ YAHOO_INTERVAL = 2.5
 RATE_LIMIT_WAIT = 65.0
 CYCLE_DAYS = 7
 MIN_AGE_DAYS = 6
+# 検索からよく読まれているページは、値段と在庫を短い間隔で確かめる (navi-brain#301)
+GROWING_PAGES = 60
+GROWING_AGE_DAYS = 2
 GONE_AFTER_MISSES = 2
 # API が 400 などで答えず (SKIPPED)、商品ページも「開く」とも「消えた」とも言えない回が
 # この回数続いたら、見つからない 1 回に数える。2026-12-10〜12 の 3 回、楽天 kai-shop の
@@ -449,8 +453,17 @@ def _age_key(entry: dict) -> datetime:
     return max(stamps) if stamps else _EPOCH
 
 
-def pick(entries: dict, shop: str, targets, now: datetime, limit: int, min_age_days: float):
-    """記事の対象 ASIN のマッチを古い順に limit 件。最近確かめたものは除く。"""
+def pick(entries: dict, shop: str, targets, now: datetime, limit: int, min_age_days: float,
+         first: list | tuple = ()):
+    """記事の対象 ASIN のマッチを古い順に limit 件。最近確かめたものは除く。
+
+    first (検索からよく読まれているページ) のうち GROWING_AGE_DAYS 日たったものは、1 日分
+    (GROWING_PAGES / GROWING_AGE_DAYS 件) まで先頭に足す。
+    """
+    if first:
+        cap = math.ceil(GROWING_PAGES / GROWING_AGE_DAYS)
+        head = pick(entries, shop, set(first) & set(targets), now, cap, GROWING_AGE_DAYS - 0.5)
+        return head + pick(entries, shop, set(targets) - set(head), now, limit, min_age_days)
     cutoff = now - timedelta(days=min_age_days)
     cands = []
     for asin, e in entries.items():
@@ -657,6 +670,10 @@ def main(argv=None) -> int:
         "yahoo": bool(keys["yahoo_client_id"]),
     }
     entries_by_shop, items_by_shop, queues = {}, {}, {}
+    first = page_priority.growing_pages(GROWING_PAGES, now.astimezone(JST).date())
+    if not first:
+        # 検索のデータが取れない日。止めずに、今までの順番で確かめる
+        logger.warning("::warning::検索のデータが無い・古いので、よく読まれているページを選べない")
     for s in shops:
         if not have_key.get(s):
             logger.warning(f"{s}: 鍵が無いので飛ばす")
@@ -667,7 +684,8 @@ def main(argv=None) -> int:
             logger.warning(f"{s}: {e}。飛ばす")
             continue
         limit = args.limit or default_limit(entries_by_shop[s], s, targets)
-        queues[s] = pick(entries_by_shop[s], s, targets, now, limit, args.min_age_days)
+        queues[s] = pick(entries_by_shop[s], s, targets, now, limit, args.min_age_days,
+                         () if args.limit else first)     # 件数を決めた試し運転には足さない
         logger.info(f"{s}: 今回 {len(queues[s])} 件 (上限 {limit})・古さ {age_summary(entries_by_shop[s], targets, now)}")
 
     deadline = time.monotonic() + args.max_minutes * 60

@@ -400,7 +400,10 @@ def main(argv=None) -> int:
         "rakuten": bool(keys["rakuten_app_id"] and keys["rakuten_access_key"]),
         "yahoo": bool(keys["yahoo_client_id"]),
     }
-    first = page_priority.store_search_pages(PRIORITY_PAGES, now.astimezone(rsp.JST).date())
+    day = now.astimezone(rsp.JST).date()
+    # 店を探す検索で来るページと、検索からよく読まれているページを半分ずつ (重なりは 1 回)
+    first = page_priority.merged(page_priority.store_search_pages(PRIORITY_PAGES, day),
+                                 page_priority.growing_pages(PRIORITY_PAGES, day))[:PRIORITY_PAGES]
     if not first:
         # 検索のデータが取れない日。止めずに、今までの順番で確かめる
         logger.warning("::warning::検索のデータが無い・古いので、先に確かめるページを選べない")
