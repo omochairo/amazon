@@ -8,6 +8,11 @@
 <div class="stock-line stock-line--{{ l.kind }}">{% if l.url %}<a href="{{ l.url }}" target="_blank" rel="noopener nofollow sponsored" data-cta-slot="low-stock">{{ l.text }} <span class="stock-line-go">見る →</span></a>{% else %}{{ l.text }}{% endif %}</div>
 {%- endmacro -%}
 
+{#- 「どこで買える？」の答え (scripts/store_answer.py)。冒頭の箱の購入ボタンの下に出す -#}
+{%- macro answer(a) -%}
+<div class="store-answer" data-wiki-skip><p class="store-answer-title">🏪 どこで買える？ <small>{{ a.checked }} 確認</small></p><ul>{% if a.none_in_stock %}<li class="is-none">いま在庫のある通販は見つかっていません</li>{% endif %}{% for g in a.groups %}<li class="is-{{ g.state }}"><b>{{ g.icon }} {{ g.word }}</b> <span>{% if g.state in ('in', 'preorder') %}{% for s in g.shops %}{% if not loop.first %}・{% endif %}<a href="{{ s.url | e }}" target="_blank" rel="noopener nofollow sponsored" data-cta-slot="store-answer">{{ s.label | e }}</a>{% endfor %}{% else %}{{ g.text | e }}{% endif %}</span></li>{% endfor %}{% if a.list_price %}<li><b>🏷️ 定価</b> <span>{{ a.list_price }}</span></li>{% endif %}</ul></div>
+{%- endmacro -%}
+
 {#- お店の表: カードの 3 店のほかに店があるときだけ (price_box.table が空なら呼ばない) -#}
 {%- macro shops(rows) -%}
 <div class="shop-list" data-wiki-skip><p class="shop-list-title">🏪 お店ごとの値段</p><table class="shop-table"><thead><tr><th scope="col">お店</th><th scope="col">値段</th><th scope="col">在庫</th></tr></thead><tbody>{% for r in rows %}<tr{% if r.oos %} class="is-oos"{% endif %}><td><a href="{{ r.url }}" target="_blank" rel="noopener nofollow sponsored" data-cta-slot="stock-table">{{ r.name }}{% if r.mall %}<small>{{ r.mall }}店</small>{% endif %}</a></td><td>{{ "{:,}".format(r.price) }} 円{% if r.checked %}<small>{{ r.checked }} 確認</small>{% endif %}</td><td>{{ r.word }}</td></tr>{% endfor %}</tbody></table></div>
