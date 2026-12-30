@@ -62,6 +62,7 @@ import page_scores
 import no_score_items
 import picture_book_guide
 import price_box
+import store_answer
 import price_chart
 import safety_words
 import score_claims
@@ -5098,6 +5099,10 @@ def _frontmatter_meta(
     # navi-brain#278: 紙の絵本は <title> も書き手の題のまま (口コミ・最安値の型にしない)
     if seo_title_value and not toy_type.is_trial_book((data.get("product") or {}).get("asin")):
         meta["seo_title"] = seo_title_value
+    # navi-brain#301: 検索結果に出る説明文だけを、店の答えに替える (一覧や SNS の説明文は書き手のまま)
+    answer_desc = store_answer.description(product.get("name") or "", data.get("store_answer"), description)
+    if answer_desc:
+        meta["seo_description"] = answer_desc
     # #1980: A-7 (GSC query intent 分類, data/analytics/query_intent.json) がこの
     # ページの主要検索意図を確定させている場合のみ CTA レイアウトを切替。未検出
     # ページ・ファイル不在時は front matter に一切書かない = 現行レイアウト不変。
@@ -5960,6 +5965,12 @@ def main() -> None:
                 "table": price_box.table(data, store_offers_index.get(page_asin or ""), _price_checked_on),
                 "in_store": price_box.in_store(data, price_box.load_jan(per_asin_root, page_asin or "")),
             }
+            # navi-brain#301: 題で「どこで買える？」と言うページだけ、店の答えを冒頭と検索の説明文に出す
+            data["store_answer"] = store_answer.build(
+                data, store_offers_index.get(page_asin or ""), last_stock, _price_checked_on,
+            ) if stock_title_override else None
+            if (data["store_answer"] or {}).get("has_amazon") and (data["price_box"]["low"] or {}).get("kind") == "oos":
+                data["price_box"]["low"] = None     # 「Amazon は在庫切れ」は答えの行に入っている
             # #9217: FAQ が「公式の対象年齢の記載は無い」と答えている記事は、冒頭の
             # 「対象年齢：」を「対象年齢（目安）：」と書く。表示だけに使う。
             data["age_is_estimate"] = age_is_estimate(data)

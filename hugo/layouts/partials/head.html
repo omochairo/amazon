@@ -178,6 +178,9 @@
 {{- /* BRAND-HUB SEO description override when applicable */ -}}
 {{- if $brandDesc }}
 <meta name="description" content="{{ $brandDesc }}">
+{{- else if .Params.seo_description }}
+{{- /* navi-brain#301: 「どこで買える？」の答え入りの説明文 (scripts/store_answer.py)。og:description は変えない */}}
+<meta name="description" content="{{ .Params.seo_description }}">
 {{- else }}
 <meta name="description" content="{{- with .Description }}{{ . }}{{- else }}{{- if or .IsPage .IsSection}}
     {{- .Summary | default (printf "%s - %s" .Title  site.Title) }}{{- else }}

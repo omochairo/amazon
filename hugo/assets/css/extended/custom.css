@@ -4730,6 +4730,16 @@ html[data-theme="dark"] .post-content .competitor-grid .competitor-card a[href][
 .post-content .stock-line-go { font-size: 0.85rem; white-space: nowrap; }
 .post-content .stock-line--oos { color: #4b5563; font-weight: 600; }
 
+/* 「どこで買える？」の答え (scripts/store_answer.py)。本文の Amazon リンクを大きなボタンにする決まり
+   (p a[href*="amazon.co.jp"]) に当たらないよう、リンクは li の中に置く */
+.post-content .store-answer { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.post-content .decide-box .store-answer-title { margin: 0 0 2px; font-weight: 700; }
+.post-content .store-answer-title small { font-weight: 400; opacity: 0.75; }
+.post-content .decide-box .store-answer ul { margin: 0; padding: 0; list-style: none; }
+.post-content .store-answer li { display: flex; gap: 8px; margin: 2px 0; font-size: 0.88rem; line-height: 1.5; }
+.post-content .store-answer li b { flex: 0 0 7.6em; font-weight: 600; }
+.post-content .store-answer li.is-none { font-weight: 700; }
+
 .post-content .price-answer { margin: 0 0 14px; font-size: 1.05rem; line-height: 1.75; }
 .post-content .price-card .price-card-store { font-size: 0.8rem; font-weight: 700; color: #1f2937; }
 .post-content .price-card .price-card-when { margin-top: 8px; font-size: 0.75rem; color: #6b7280; }
