@@ -12,6 +12,8 @@ import scripts.backfill_analytics_history as backfill
 from scripts.append_analytics_history import (
     GA4_PAGES_FILE,
     GA4_TOTALS_FILE,
+    GSC_BY_PAGE_FILE,
+    GSC_BY_QUERY_FILE,
     GSC_TOTALS_FILE,
     GSC_WP_TOTALS_FILE,
 )
@@ -25,7 +27,7 @@ def _read_jsonl(path: pathlib.Path) -> list[dict]:
 
 def _args(**overrides) -> argparse.Namespace:
     base = dict(
-        property_id="123", sa_json="{}", top_n=100,
+        property_id="123", sa_json="{}", top_n=100, top_page=5000,
         site_url="https://navi.omcha.jp/", site_url_wp=None, client_id="cid",
         client_secret="csecret", refresh_token="rtoken",
         sleep_seconds=0,
@@ -44,7 +46,9 @@ def _fake_ga4(property_id, sa_json, days, top_n, end_date=None):
     }
 
 
-def _fake_gsc(site_url, client_id, client_secret, refresh_token, days, delay, end_date=None):
+def _fake_gsc(site_url, client_id, client_secret, refresh_token, days, delay, end_date=None,
+              start_date=None, top_page=100):
+    assert start_date == end_date, "1 日窓で取る (navi-brain#301)"
     return {
         "range": {"start": end_date, "end": end_date, "days": days, "delay_days": delay},
         "totals": {"queries": 1, "pages": 1, "clicks_sum": 2, "impressions_sum": 20},
@@ -147,3 +151,41 @@ def test_main_rejects_start_after_end(monkeypatch, capsys):
         ["backfill_analytics_history.py", "--start-date", "2026-07-02", "--end-date", "2026-07-01"],
     )
     assert backfill.main() == 2
+
+
+def _old_history(tmp_path):
+    for name, key in ((GSC_BY_PAGE_FILE, "page"), (GSC_BY_QUERY_FILE, "query"), (GSC_TOTALS_FILE, "x")):
+        (tmp_path / name).write_text("".join(
+            json.dumps({"date": d, key: "old", "impressions": 40}) + "\n"
+            for d in ("2026-06-23", "2026-06-24", "2026-06-26")), encoding="utf-8")
+
+
+def test_replace_gsc_swaps_only_the_given_days(tmp_path, monkeypatch):
+    monkeypatch.setattr(backfill, "fetch_gsc", _fake_gsc)
+    _old_history(tmp_path)
+    # 24 は置き換え、25 は無かった日を足す、23 と 26 はそのまま。日付順に並ぶ
+    backfill.replace_gsc(date(2026, 6, 24), date(2026, 6, 25), tmp_path, _args())
+    for name in (GSC_BY_PAGE_FILE, GSC_BY_QUERY_FILE):
+        assert [(r["date"], r["impressions"]) for r in _read_jsonl(tmp_path / name)] == [
+            ("2026-06-23", 40), ("2026-06-24", 20), ("2026-06-25", 20), ("2026-06-26", 40)]
+    assert [r["date"] for r in _read_jsonl(tmp_path / GSC_TOTALS_FILE)] == [
+        "2026-06-23", "2026-06-24", "2026-06-25", "2026-06-26"]
+    seen = json.loads((tmp_path / "seen_dates.json").read_text(encoding="utf-8"))
+    assert seen["gsc"] == {"2026-06-24": True, "2026-06-25": True}
+
+
+@pytest.mark.parametrize("bad", ["raise", "empty"])
+def test_replace_gsc_writes_nothing_when_one_day_fails(tmp_path, monkeypatch, bad):
+    def flaky(*a, end_date=None, **kw):
+        if end_date == "2026-06-25":
+            if bad == "raise":
+                raise RuntimeError("simulated")
+            return {**_fake_gsc(*a, end_date=end_date, **kw), "by_page": []}
+        return _fake_gsc(*a, end_date=end_date, **kw)
+
+    monkeypatch.setattr(backfill, "fetch_gsc", flaky)
+    _old_history(tmp_path)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(RuntimeError):
+        backfill.replace_gsc(date(2026, 6, 24), date(2026, 6, 25), tmp_path, _args())
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before

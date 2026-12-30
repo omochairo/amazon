@@ -261,6 +261,8 @@ def main() -> int:
                    help="検索種別 (body の type)。省略時は API 既定の web。"
                         "discover / googleNews では query 次元が使えないので by_query / by_combo は空になる")
     p.add_argument("--start-date", help="range始端を明示 (YYYY-MM-DD)。--days の代わりに使う。--end-date と同じ日を渡せば 1 日窓 (両端を含むため --days 1 は 2 日窓になる)")
+    p.add_argument("--single-day", action="store_true",
+                   help="終端の 1 日だけを取る (始端 = 終端)。日次の積み上げ用。--days は使わない")
     p.add_argument("--out", default=DEFAULT_OUT)
     # rowLimit の上書き。既定値は据え置きなので既存の呼び出し (navi 日次/週次) は不変。
     # omcha.jp (832記事) のように母数が大きい property を週次窓で取るときに、
@@ -274,6 +276,11 @@ def main() -> int:
     p.add_argument("--top-combo", type=int, default=TOP_COMBO_DEFAULT,
                    help=f"by_combo (query×page) の rowLimit (default {TOP_COMBO_DEFAULT}。25000 超は startRow でページングする)")
     args = p.parse_args()
+    if args.single_day:
+        if args.start_date:
+            p.error("--single-day と --start-date は同時に使えません")
+        args.end_date = args.end_date or (date.today() - timedelta(days=args.delay)).isoformat()
+        args.start_date = args.end_date
 
     missing = [n for n, v in [
         ("GSC_SITE_URL", args.site_url),

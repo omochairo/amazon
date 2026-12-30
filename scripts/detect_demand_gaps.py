@@ -124,7 +124,8 @@ DEFAULT_RURI_URL = "http://localhost:8000"
 # p50 をカバー済みの中心とし、p5〜p10 帯 (0.84 時点で自然文ギャップ 137 件、
 # コード系ノイズ 18 件) を review 対象にする較正値。
 DEFAULT_GAP_THRESHOLD = 0.84
-DEFAULT_MIN_IMPRESSIONS = 3
+# 2026-12-30 までの 3 は同じ日を 2 回数えた合計に対する値 (navi-brain#301)。実際の 1.5 回を切り上げた
+DEFAULT_MIN_IMPRESSIONS = 2
 # WP 側は母数が 51 倍あるので下限も別に持つ。3 のままだと裾のノイズを大量に拾う。
 # 実測 (30 日): imp>=200 で 90 クエリ、imp>=50 で 214 クエリ。
 DEFAULT_MIN_WP_IMPRESSIONS = 50

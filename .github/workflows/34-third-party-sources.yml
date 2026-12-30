@@ -46,7 +46,7 @@ on:
       gsc_min_impressions:
         description: '既存記事レーンの imp しきい値 (直近 4 週)'
         required: false
-        default: '10'
+        default: '5'
       monthly_budget:
         description: '今月ぶんの取得上限 (2 レーン共有, Tavily 無料=1000/月)。0 で無効'
         required: false
@@ -133,7 +133,7 @@ jobs:
         if: ${{ (github.event.inputs.gsc_max_queries || '20') != '0' }}
         env:
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
-          INPUT_GSC_MIN_IMPRESSIONS: ${{ github.event.inputs.gsc_min_impressions || '10' }}
+          INPUT_GSC_MIN_IMPRESSIONS: ${{ github.event.inputs.gsc_min_impressions || '5' }}
           INPUT_GSC_MAX_QUERIES: ${{ github.event.inputs.gsc_max_queries || '20' }}
           INPUT_MONTHLY_BUDGET: ${{ github.event.inputs.monthly_budget || '900' }}
         run: |

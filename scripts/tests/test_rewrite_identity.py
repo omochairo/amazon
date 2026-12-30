@@ -372,10 +372,10 @@ def test_page_impressions_window_is_last_28_days_of_data(tmp_path):
 
 def test_split_protected_threshold_and_order():
     cands = [{"asin": a} for a in (NEW, RW, RW_STOCK)]
-    kept, protected = srt.split_protected(cands, {RW: 200, RW_STOCK: 199})
+    kept, protected = srt.split_protected(cands, {RW: 100, RW_STOCK: 99})
     assert [c["asin"] for c in kept] == [NEW, RW_STOCK]
     assert protected == [RW]
-    assert srt.PROTECT_MIN_IMPRESSIONS == 200
+    assert srt.PROTECT_MIN_IMPRESSIONS == 100
 
 
 def test_page_impressions_missing_or_empty_file(tmp_path):

@@ -282,7 +282,7 @@ def _cli() -> int:
                     choices=("compare", "gsc", "zero", "all"),
                     help="compare = zero とGSC需要レーンを並べて出す (既定)")
     ap.add_argument("--base", default=str(PER_ASIN_DIR))
-    ap.add_argument("--gsc-min-impressions", type=int, default=10)
+    ap.add_argument("--gsc-min-impressions", type=int, default=5)
     ap.add_argument("--gsc-days", type=int, default=28)
     ap.add_argument("--by-tier", action="store_true",
                     help="brand_tier で層別する。zero 基準線は 100%% tier D なので、"
