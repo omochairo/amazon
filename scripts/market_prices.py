@@ -441,10 +441,12 @@ def is_other_product_link(url: str, asin: str) -> bool:
 
 
 def other_product_conflict(matched: dict[str, Any], amazon_title: str) -> bool:
-    """照合先が別の商品だと、確かめた一覧・品番・JAN のどれかから言い切れるか。"""
+    """照合先が別の商品だと、確かめた一覧・品番・JAN・まとめ売りの題名のどれかから言い切れるか。"""
     return (is_rejected_listing(matched.get("matched_asin") or "", matched.get("url") or "")
             or lego_set_conflict(amazon_title, matched.get("title") or "")
-            or url_jan_conflict(matched, amazon_title))
+            or url_jan_conflict(matched, amazon_title)
+            # まとめ売り・AC アダプター付きは、JAN が同じでも本体だけの価格ではない (navi-brain#309)
+            or is_set_sale_listing(matched, amazon_title))
 
 
 # まとめ売り・互換品・付属品の語 (#12305)。JAN の照合で題名の判定を外すかどうかにだけ使う
@@ -475,8 +477,8 @@ def bundle_or_accessory_conflict(amazon_title: str, shop_title: str) -> bool:
 # 上の語より狭く、これだけで不合格にする。「まとめ買いで 15% オフ」「12個セット」は拾わない
 _SET_SALE_RE = re.compile(
     r"(?<![\d.])[23]\s*(?:個|台|本|種類?|箱|袋|パック)\s*セット"
-    r"|セット\s*[×xX]\s*[2-9](?!\d)|[×xX]\s*[2-9]\s*(?:個|台|本|箱|袋)?\s*セット"
-    r"|AC\s*セット|AC\s*アダプター?\s*セット|(?:純正|専用|\+\s*(?:バンダイ)?)\s*AC\s*アダプタ"
+    r"|セット\s*[×xX]\s*[2-9](?!\d)|(?:×\s*|(?<![A-Za-z])[xX])[2-9]\s*(?:個|台|本|箱|袋)?\s*セット"
+    r"|AC\s*セット|AC\s*アダプター?\s*セット|(?:純正|専用|\+\s*(?:バンダイ)?)\s*AC\s*アダプター?(?!ー|\s*は?\s*[(【\[]?\s*(?:別売|別途|非同梱|不要|な[しい]|無し|対応|使用可))"
     r"|ペン付き?\s*セット"
 )
 
@@ -490,7 +492,8 @@ def set_sale_conflict(amazon_title: str, shop_title: str) -> bool:
         return unicodedata.normalize("NFKC", html.unescape(t or ""))
 
     def _core(t: str) -> str:
-        return re.sub(r"\s|(?<=付)き|(?<=\d)(?:個|台|本|種類?|箱|袋|パック)(?=\s*セット)", "", t)
+        t = re.sub(r"\s+", "", t)
+        return re.sub(r"(?<=付)き|(?<=\d)(?:個|台|本|種類?|箱|袋|パック)(?=セット)", "", t)
 
     if not amazon_title:
         return False
@@ -500,9 +503,17 @@ def set_sale_conflict(amazon_title: str, shop_title: str) -> bool:
         if "AC" in hit:
             if not re.search(r"AC(?:セット|アダプタ)|アダプター?付", amazon):
                 return True
-        elif _core(hit) not in amazon:
+        elif not re.search(r"(?<!\d)" + re.escape(_core(hit)), amazon):
             return True
     return False
+
+
+def is_set_sale_listing(matched: dict[str, Any], amazon_title: str) -> bool:
+    """照合した出品がまとめ売り・付属品付きか。台帳で「同じ商品」とした組は除く。"""
+    if not set_sale_conflict(amazon_title, matched.get("title") or ""):
+        return False
+    key = (matched.get("matched_asin") or "", _listing_url(matched.get("url") or ""))
+    return load_listing_checks(LISTING_CHECKS_PATH).get(key) != "same"
 
 
 # fetch_cross_search が JAN で照合したときの _match_method (楽天 Books・楽天市場・Yahoo)
@@ -566,13 +577,6 @@ def matched_passes_quality(
     # ピース数ガード (#9244): 型番・色も試したが、型番は出品者の管理コード、色は
     # 「赤ちゃん」の「赤」や「黒 / ブラック」の表記揺れで誤検出の方が多かったので入れない
     if pieces_conflict(amazon_title, title):
-        return False
-
-    # まとめ売り・AC アダプター付きの出品は、JAN が同じでも本体だけの価格ではない (navi-brain#309)。
-    # 題名を見比べて「同じ商品」と台帳に書いた組は通す
-    if set_sale_conflict(amazon_title, title) and (
-            load_listing_checks(LISTING_CHECKS_PATH).get(
-                (matched_asin, _listing_url(matched.get("url") or ""))) != "same"):
         return False
 
     # レゴの品番や URL の JAN が食い違うものは別の商品 (題名の語はほとんど同じなので下の判定を通ってしまう)
