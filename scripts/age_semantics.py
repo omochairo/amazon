@@ -240,10 +240,22 @@ def age_is_estimate(raw: dict[str, Any], path: Path | None = None) -> bool:
 
 # Amazon の商品情報 (amazon.json の title / features) の「対象年齢: 3歳以上」「対象年齢 6才から」
 # 「対象年齢】24ヶ月から」。下限だけを読む: 上限の表記 (「お誕生~36カ月」「3歳未満」「36ヶ月まで」)、
-# 「1歳半」、数の後ろにすぐ別の数が続くものは読まない (「3歳以上 6歳まで」の 3 歳は下限なので読む)。
+# 「1歳半」(「1.5歳」は読む)、数の後ろにすぐ別の数が続くものは読まない (「3歳以上 6歳まで」の 3 歳は下限なので読む)。
 _AMAZON_AGE_RE = re.compile(
-    r"対象年齢\s*(?:</?b>)?\s*[:：】]?\s*(?:</?b>)?\s*(\d{1,2})\s*(歳|才|ヶ月|か月|カ月|ケ月|ヵ月|月)"
+    r"(?:対象|適用|推奨)年齢(?:目安)?\s*(?:</?b>)?\s*[:：】\]]?\s*(?:は\s*)?(?:</?b>)?\s*(\d{1,2}(?:\.5)?)\s*(歳|才|ヶ月|か月|カ月|ケ月|ヵ月|月)"
     r"\s*(?:以上|から|〜|~|-)?(?!\s*\d)(?!\s*(?:半|未満|まで))")
+
+# 「対象年齢」の語が無い書き方 (navi-brain#305)。題名の「6歳以上」と、「6歳以上推奨」だけを読む。
+# 「3 4 5 6 7 8歳以上」のような年齢の羅列と「3〜6歳以上」は下限が決まらないので読まない。
+# features の「7歳以上: 立体的な作品」は遊び方の説明のことがあるので、「推奨」が付くときだけ読む。
+_BARE_AGE = r"(?<![\d.])(?<!\d[\s、,・/~〜\-])(\d{1,2}(?:\.5)?)\s*(歳|才)\s*以上"
+_TITLE_AGE_RE = re.compile(_BARE_AGE)
+_RECOMMENDED_AGE_RE = re.compile(_BARE_AGE + r"\s*(?:を\s*)?推奨")
+# 「3歳〜6歳以上」「3, 4, 5歳以上」のように、前に別の年齢が続いている物も下限が決まらない
+_AGE_BEFORE_RE = re.compile(r"\d\s*(?:歳|才|[ヶかカケヵ]?月)?\s*(?:から)?[\s、,・/~〜\-]*$")
+# 「対象年齢1〜5歳未満」のような幅。別の行に別売り品の「対象年齢は3才以上」があると取り違えるので、
+# 幅も書いてある商品の「対象年齢は」は読まない (アイデス トミカ 変形ドライブピット)
+_AGE_RANGE_RE = re.compile(r"(?:対象|適用|推奨)年齢[^\d。]{0,6}\d{1,2}(?:\.5)?\s*(?:歳|才)?\s*[〜~\-]\s*\d{1,2}\s*(?:歳|才)")
 
 
 def amazon_min_months(item: dict[str, Any] | None) -> tuple[int, str] | None:
@@ -256,15 +268,28 @@ def amazon_min_months(item: dict[str, Any] | None) -> tuple[int, str] | None:
 
     if not isinstance(item, dict):
         return None
-    texts = [item.get("title")] + list(item.get("features") or [])
-    found: dict[int, str] = {}
-    for s in texts:
-        if not isinstance(s, str):
-            continue
-        s = unicodedata.normalize("NFKC", s)
-        for m in _AMAZON_AGE_RE.finditer(s):
-            n = int(m.group(1)) * (12 if m.group(2) in ("歳", "才") else 1)
-            found.setdefault(n, m.group(0))
+    title = item.get("title")
+    features = item.get("features") if isinstance(item.get("features"), list) else []
+
+    def _read(pattern: re.Pattern[str], texts: list[Any], bare: bool = False) -> dict[int, str]:
+        found: dict[int, str] = {}
+        for t in texts:
+            if isinstance(t, str):
+                t = unicodedata.normalize("NFKC", t)
+                for m in pattern.finditer(t):
+                    if bare and _AGE_BEFORE_RE.search(t[:m.start()]):
+                        continue
+                    n = int(float(m.group(1)) * (12 if m.group(2) in ("歳", "才") else 1))
+                    found.setdefault(n, m.group(0))
+        return found
+
+    found = _read(_AMAZON_AGE_RE, [title, *features])
+    if any("は" in quote for quote in found.values()) and any(
+            isinstance(t, str) and _AGE_RANGE_RE.search(unicodedata.normalize("NFKC", t))
+            for t in [title, *features]):
+        return None
+    if not found:
+        found = _read(_TITLE_AGE_RE, [title], True) | _read(_RECOMMENDED_AGE_RE, features, True)
     if len(found) != 1:
         return None
     return next(iter(found.items()))
