@@ -53,6 +53,7 @@ try:
 except ModuleNotFoundError:  # package 形式
     from scripts.source_rules import required_non_sales_sites
 
+import experience_rejects  # noqa: E402
 from filter_raw_per_asin import exclude_title_only  # noqa: E402
 
 JST = timezone(timedelta(hours=9))
@@ -181,13 +182,19 @@ def _experience_note(asin):
     except Exception as e:
         print(f"warning: experience.json read failed, skipping note: {e}", file=sys.stderr)
         return ""
-    snippets = data.get("snippets") if isinstance(data, dict) else None
+    snippets = experience_rejects.drop_rejected(asin, data).get("snippets") if isinstance(data, dict) else None
     if not isinstance(snippets, list) or not snippets:
         return ""
+    # Jules (wf03) はリポジトリのファイルを直接読むので、使わない文の書き出しも伝える
+    heads = [str(data["snippets"][i].get("text") or "")[:30]
+             for i in experience_rejects.rejected_positions(asin, data)]
+    rejected_note = ("" if not heads else
+                     "\n- 次の書き出しの snippet は別の商品の話と確かめたものです。使わないでください: "
+                     + " / ".join(f"「{h}…」" for h in heads))
     return """【体験談素材 (experience.json) の使い方】
 - 同梱の per_asin/experience.json はシステムが Web/SNS/レビューから事前収集・検証した体験談素材です。narrative の根拠にはまずこれを使ってください (テンプレート §6.5.4)。
 - usable_as が "quote" の snippet は出典付き短引用可、"paraphrase" は集合表現への言い換えのみ可 (原文再現禁止)。
-- note が空でない snippet は、実使用対象が本記事の商品と異なるモデル・型番であることを示す注記です。本商品固有の体験として書かず、note の内容 (例: 旧モデルでの使用感) を明記するか、この snippet は使わないでください。"""
+- note が空でない snippet は、実使用対象が本記事の商品と異なるモデル・型番であることを示す注記です。本商品固有の体験として書かず、note の内容 (例: 旧モデルでの使用感) を明記するか、この snippet は使わないでください。""" + rejected_note
 
 
 # ---------------------------------------------------------------- 購入者の声 (Muse・navi-brain#185 U3)
@@ -1366,6 +1373,8 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None, page
             continue
         if base == "youtube.json":
             data = exclude_title_only(data)
+        if base == "experience.json":
+            data = experience_rejects.drop_rejected(asin, data)
         if base == "competitors.json" and _trial_book(asin) and isinstance(data, dict):
             # 候補は値段が近いだけのおもちゃ。渡すと「絵本か歯固めか」の選び分けを書く (navi-brain#278)
             data = {**data, "competitors": []}
