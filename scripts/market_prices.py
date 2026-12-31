@@ -471,6 +471,40 @@ def bundle_or_accessory_conflict(amazon_title: str, shop_title: str) -> bool:
     return any(h not in amazon_norm for h in shop_hits)
 
 
+# 本体だけの商品に、2〜3 個のまとめ売りや AC アダプター・ペン付きの出品が当たったときの語 (navi-brain#309)。
+# 上の語より狭く、これだけで不合格にする。「まとめ買いで 15% オフ」「12個セット」は拾わない
+_SET_SALE_RE = re.compile(
+    r"(?<![\d.])[23]\s*(?:個|台|本|種類?|箱|袋|パック)\s*セット"
+    r"|セット\s*[×xX]\s*[2-9](?!\d)|[×xX]\s*[2-9]\s*(?:個|台|本|箱|袋)?\s*セット"
+    r"|AC\s*セット|AC\s*アダプター?\s*セット|(?:純正|専用|\+\s*(?:バンダイ)?)\s*AC\s*アダプタ"
+    r"|ペン付き?\s*セット"
+)
+
+
+def set_sale_conflict(amazon_title: str, shop_title: str) -> bool:
+    """ショップの題名だけが、まとめ売り・AC アダプター付き・ペン付きのセットだと言っているか。
+
+    数え方の違い (2本セットと 2個セット) は同じとみなす。Amazon の題名が無ければ判定しない。
+    """
+    def _norm(t: str) -> str:
+        return unicodedata.normalize("NFKC", html.unescape(t or ""))
+
+    def _core(t: str) -> str:
+        return re.sub(r"\s|(?<=付)き|(?<=\d)(?:個|台|本|種類?|箱|袋|パック)(?=\s*セット)", "", t)
+
+    if not amazon_title:
+        return False
+    amazon = _core(_norm(amazon_title))
+    for m in _SET_SALE_RE.finditer(_norm(shop_title)):
+        hit = m.group(0)
+        if "AC" in hit:
+            if not re.search(r"AC(?:セット|アダプタ)|アダプター?付", amazon):
+                return True
+        elif _core(hit) not in amazon:
+            return True
+    return False
+
+
 # fetch_cross_search が JAN で照合したときの _match_method (楽天 Books・楽天市場・Yahoo)
 JAN_MATCH_METHODS = frozenset({"jan_books", "jan_ichiba", "jan"})
 
@@ -532,6 +566,13 @@ def matched_passes_quality(
     # ピース数ガード (#9244): 型番・色も試したが、型番は出品者の管理コード、色は
     # 「赤ちゃん」の「赤」や「黒 / ブラック」の表記揺れで誤検出の方が多かったので入れない
     if pieces_conflict(amazon_title, title):
+        return False
+
+    # まとめ売り・AC アダプター付きの出品は、JAN が同じでも本体だけの価格ではない (navi-brain#309)。
+    # 題名を見比べて「同じ商品」と台帳に書いた組は通す
+    if set_sale_conflict(amazon_title, title) and (
+            load_listing_checks(LISTING_CHECKS_PATH).get(
+                (matched_asin, _listing_url(matched.get("url") or ""))) != "same"):
         return False
 
     # レゴの品番や URL の JAN が食い違うものは別の商品 (題名の語はほとんど同じなので下の判定を通ってしまう)

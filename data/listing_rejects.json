@@ -1,5 +1,5 @@
 {
- "_doc": "楽天・Yahoo の照合で、人か Claude が題名を見比べて『別の商品』と確かめた ASIN x 出品ページ。ここにある組は確認済みの価格にせず、照合の候補からも外す (scripts/market_prices.py の is_rejected_listing)。url は market_prices._listing_url の形 (アフィリエイトの包みとクエリを外した host/path)。判断できない組・色や特典の違いか分からない組は載せない。初期値は 2026-12-15 の目視。2026-12-16 に、記事に写されて「※確度低」で出ていた組 (中古の出品 2 組を含む) を足した。",
+ "_doc": "楽天・Yahoo の照合で、人か Claude が題名を見比べて『別の商品』と確かめた ASIN x 出品ページ。ここにある組は確認済みの価格にせず、照合の候補からも外す (scripts/market_prices.py の is_rejected_listing)。url は market_prices._listing_url の形 (アフィリエイトの包みとクエリを外した host/path)。判断できない組・色や特典の違いか分からない組は載せない。初期値は 2026-12-15 の目視。2026-12-16 に、記事に写されて「※確度低」で出ていた組 (中古の出品 2 組を含む) を足した。 2026-12-31 に、JAN で照合した組から別の商品とまとめ売り 19 組を足した (navi-brain#309)。",
  "rejected": [
   {
    "asin": "B00000DMD2",
@@ -50,6 +50,12 @@
    "listing_title": "【20時～10%OFF CP】おままごとセット 木製 おもちゃ モーニングトースター 野いちご マザーガーデン トースタ"
   },
   {
+   "asin": "B002WAZ024",
+   "url": "store.shopping.yahoo.co.jp/semagasin/021-806395.html",
+   "amazon_title": "エド・インター 音いっぱいつみき",
+   "listing_title": "Ed.Inter エド・インター デザインつみき 積み木 おもちゃ 台車付き お片付け 知育玩具 出産祝 木製 ナチュラ"
+  },
+  {
    "asin": "B006REBTU8",
    "url": "item.rakuten.co.jp/eurobus/117814014",
    "amazon_title": "Grimm's Spiel & Holz Design（グリムス社） にじのキューブ カラーキューブ",
@@ -78,6 +84,12 @@
    "url": "item.rakuten.co.jp/palmsamerica/ayxnzrrknn",
    "amazon_title": "PicassoTiles 100 Piece Set 100pcs Magnet Building Tiles Clea",
    "listing_title": "PicassoTiles 0.5” Pixel Magnetic Puzzle Cube 100 Piece Mix &"
+  },
+  {
+   "asin": "B00B2FKKCU",
+   "url": "item.rakuten.co.jp/connectgate/nst4901610783573",
+   "amazon_title": "サンリオ(SANRIO) メッセージカード お祝い 水引付き鯛 CR24-9 L 224",
+   "listing_title": "サンリオ オイワイ CR24ー9 EDその他カウンタ−カ−ド 783579 5セット お祝いカード グリーティングカード"
   },
   {
    "asin": "B00BHBHTCS",
@@ -180,6 +192,12 @@
    "url": "store.shopping.yahoo.co.jp/kitwell-official/mb-p-b-70-1.html",
    "amazon_title": "グッドトイ受賞 ジスター (GESTAR) 天才のはじまり (混合カラー) 知育玩具 ブロック",
    "listing_title": "【あんしん保証】【グッド・トイ受賞】 KitWell 公式ストア キットウェル 正規品  マグビルド ベーシックセット 70ピース  マグネットブロック  知育"
+  },
+  {
+   "asin": "B07488SKGP",
+   "url": "item.rakuten.co.jp/keitaistrap/395-511821-2set",
+   "amazon_title": "メガハウス(megahouse) レーザークロスシューティング スターターダブルセット",
+   "listing_title": "【4人同時プレイ】 レーザークロスシューティング スターターダブルセット×2 【 赤外線 対戦 ゲーム 家族 パーティー"
   },
   {
    "asin": "B0749L7B3F",
@@ -404,6 +422,18 @@
    "listing_title": "水鉄砲 電動 光る 最強 強力 XSHOT ウォーターガン ターボストーム モーターソーカー 電動水鉄砲 エックスショッ"
   },
   {
+   "asin": "B08TX7764Z",
+   "url": "item.rakuten.co.jp/mino76market/20251114-02",
+   "amazon_title": "ドラえもん ラーニングパソコン",
+   "listing_title": "バンダイ BANDAI ドラえもん パソコン ラーニングパソコン プログラミング PC 純正ACアダプター 漢検 タイピ"
+  },
+  {
+   "asin": "B08TX7764Z",
+   "url": "store.shopping.yahoo.co.jp/nigiwaishouten/256-568353-acset01.html",
+   "amazon_title": "ドラえもん ラーニングパソコン",
+   "listing_title": "【お得なACセット】ドラえもんラーニングパソコン + バンダイ製品専用ACアダプター タイプB〔在庫アリ〕"
+  },
+  {
    "asin": "B08Z3BPYD3",
    "url": "item.rakuten.co.jp/morro/20260816130139_94",
    "amazon_title": "木玩社スロープトイ カースライダー くるくるスロープ レインボースロープ ルーピングコースター",
@@ -414,6 +444,12 @@
    "url": "store.shopping.yahoo.co.jp/ikurun0810/281390.html",
    "amazon_title": "セガフェイブ(SEGA FAVE) アンパンマン にほんご えいご 二語文も! あそぼう! しゃべろう! ことばずかんP",
    "listing_title": "にほんご えいご きもちのことば アンパンマンことばずかん3000 セガ 1歳半から 日本語 英語 電池別売り タッチペ"
+  },
+  {
+   "asin": "B097T46X3P",
+   "url": "item.rakuten.co.jp/grandestore/suzak",
+   "amazon_title": "LaQ マスター 青龍",
+   "listing_title": "【数量限定！おまけ付き！！】ラキュー マスター 朱雀　すざく　収納ケース付き　LaQ　知育玩具　知育ブロック 男の子 女"
   },
   {
    "asin": "B09BDQLJTL",
@@ -584,6 +620,12 @@
    "listing_title": "木玩社スロープトイカースライダーくるくるレインボースロープルーピングコースターお"
   },
   {
+   "asin": "B0C68XZLM3",
+   "url": "store.shopping.yahoo.co.jp/japantradeshop/4549660985150.html",
+   "amazon_title": "学びの最強王になれ！ 最強王図鑑パソコン",
+   "listing_title": "最強王図鑑 パソコン 学びの最強王になれ！ 最強王図鑑パソコン バンダイ 純正ACアダプターセット"
+  },
+  {
    "asin": "B0C6LDZR9Q",
    "url": "item.rakuten.co.jp/titivate520/3zt63eqtq2bmzih2y7x36tdeuy",
    "amazon_title": "リーバン シールブック ワイドシリーズ おいしいたべもの",
@@ -674,6 +716,18 @@
    "listing_title": "おもちゃ 知育玩具 0歳 1歳 KUMON くるくるチャイム 54778 くもん出版 リニューアル品"
   },
   {
+   "asin": "B0CNP6WB11",
+   "url": "item.rakuten.co.jp/merry-net/mocco-kt-109-penset",
+   "amazon_title": "平和工業 MOCCO 木の工作キット ライオン 木製玩具 工作 どうぶつ 6歳以上",
+   "listing_title": "初売り★【水彩ペン付】小学生木の工作 MOCCO工作キット KT-109 木の工作キット ライオン 水彩ペン付セット 不"
+  },
+  {
+   "asin": "B0CNP7L467",
+   "url": "store.shopping.yahoo.co.jp/merry-net/mocco-kt-107-penset.html",
+   "amazon_title": "平和工業 MOCCO 木の工作キット ゴリラ 木製玩具 工作 どうぶつ 6歳以上",
+   "listing_title": "初売り 【水彩ペン付】木の工作 木製工作 工作キットKT-106 木の工作キット ゴリラ 水彩ペン付セット"
+  },
+  {
    "asin": "B0CS9NM5YP",
    "url": "store.shopping.yahoo.co.jp/glowbear/moyu-mf8841t.html",
    "amazon_title": "マジックキューブ 3x3x3 【知育のプロ推薦商品】 MagicCube 知育用玩具 魔方陣 パズル",
@@ -752,6 +806,18 @@
    "listing_title": "H-4904810085898 タカラトミー トランスフォーマー AOTP-27 ジャンキオンジャロピー"
   },
   {
+   "asin": "B0D7L5LJND",
+   "url": "store.shopping.yahoo.co.jp/merry-net/mocco-kt-121-penset.html",
+   "amazon_title": "平和工業(Heiwa Kougyou) MOCCO 木のホビーキット 梅とうぐいす 木製工作 6歳以上",
+   "listing_title": "【水彩ペン付】木の工作 木製工作 工作キットKT-120 梅とうぐいす 水彩ペン付セット"
+  },
+  {
+   "asin": "B0D7LQDLFC",
+   "url": "store.shopping.yahoo.co.jp/merry-net/mocco-kt-133-penset.html",
+   "amazon_title": "平和工業(Heiwa Kougyou) MOCCO 木のホビーキット クリスマス 木製工作 6歳以上",
+   "listing_title": "【水彩ペン付】木の工作 木製工作 工作キット MOCCO KT-132 クリスマス 水彩ペン付セット"
+  },
+  {
    "asin": "B0D8FMDZRQ",
    "url": "store.shopping.yahoo.co.jp/create-discover/sjk012491.html",
    "amazon_title": "Bajoy 4in1 モンテッソーリ教育玩具 木製パズル テトリス ジグソーパズル 知育玩具 3456歳 脳トレ 空間認",
@@ -804,6 +870,12 @@
    "url": "store.shopping.yahoo.co.jp/sun-wa/rav12020026.html",
    "amazon_title": "ラベンスバーガー GraviTrax BASE - GO Rotative",
    "listing_title": "(レビュー特典あり) ラベンスバーガー GraviTrax PRO スターターセット 12020026 グラヴィトラック"
+  },
+  {
+   "asin": "B0DDXH9P33",
+   "url": "item.rakuten.co.jp/keitaistrap/256-510802-set",
+   "amazon_title": "[バンダイ(BANDAI)] タッチでできた! 1.5才からのアンパンマン知育パッド 対象年齢 1歳6か月以上 | 20",
+   "listing_title": "【ACアダプターセット】 タッチでできた！1.5才からのアンパンマン知育パッド + バンダイ AC アダプター 【 教育"
   },
   {
    "asin": "B0DFBDV23P",
@@ -864,6 +936,12 @@
    "url": "item.rakuten.co.jp/costmarket/l4nzca3anubpxpbbkxohb25aly",
    "amazon_title": "FLUFFYFUN 100% オーガニックコットン うさぎ ぬいぐるみ 赤ちゃん用 ファーストトイ 0歳 18cm ブル",
    "listing_title": "FLUFFYFUN 100% オーガニックコットン 恐竜 ぬいぐるみ 赤ちゃん用 ファーストトイ 0歳 18cm グリー"
+  },
+  {
+   "asin": "B0DL9MQ4TL",
+   "url": "store.shopping.yahoo.co.jp/minicars/0-200001009595-11.html",
+   "amazon_title": "レゴ(LEGO) レゴアート Keith Haring – 踊るフィギュア 31216 おもちゃ 男性 女性 | 玩具 ",
+   "listing_title": "新品 1/24 世界のラリーカー プジョー 205 ターボ16 EVO2 #3 サロネン 1985 1000湖ラリー 2"
   },
   {
    "asin": "B0DM9YCV8T",
@@ -1280,6 +1358,12 @@
    "listing_title": "キューフラ(Q-FLA) マジックねんど マジックねんど くまさん/ブーケ 各1×2個セット ぬりえ ふわふわ 不思議"
   },
   {
+   "asin": "B0G23Y6WYR",
+   "url": "item.rakuten.co.jp/officekanna/fd-484-070-gp-2set-b-i",
+   "amazon_title": "pocoPOKKE ぷにピタシールあそび どうぶつ ギンポー 銀鳥産業 非認知能力を育む知育玩具",
+   "listing_title": "【10万P抽選で当たる！当店バナーよりエントリー必須】【種類が選べる2個セット】【銀鳥産業】ぷにピタシールあそび どうぶ"
+  },
+  {
    "asin": "B0G3W7CDKN",
    "url": "item.rakuten.co.jp/gakkensf/g08057",
    "amazon_title": "学研ステイフル くらはしれい ステッカーセットB 6枚 Z19201",
@@ -1326,6 +1410,12 @@
    "url": "item.rakuten.co.jp/pasiro/paspppt01",
    "amazon_title": "[Arklove]モンテッソーリ 知育玩具 木製パズル 磁気ビーズ迷路 4色5色走位ゲーム プレゼント 3歳4歳5歳6歳",
    "listing_title": "木製パズル 玩具 動物積み木パズル 6個セット おもちゃ かわいい 木製 モンテッソーリ 知育玩具 はめ パズル 色認知"
+  },
+  {
+   "asin": "B0G6Q956MM",
+   "url": "item.rakuten.co.jp/cinemacollection/sro-jsg4-6",
+   "amazon_title": "サンリオ(SANRIO) 入園入学 入学祝い 水彩の花 メッセージカード 655481",
+   "listing_title": "グリーティングカード ニュウガクJSG 4-6 合格祝いカード 紺地に星と金の文字 サンリオ メッセージカード お祝い "
   },
   {
    "asin": "B0G6Q956MM",
@@ -1550,6 +1640,12 @@
    "listing_title": "メガハウス(MegaHouse) ルービックキューブジャポネスク 葛飾北斎 富嶽三十六景 対象年齢 8 才～"
   },
   {
+   "asin": "B0GVN7KZT1",
+   "url": "store.shopping.yahoo.co.jp/pur-peo/jkf34-jkf04.html",
+   "amazon_title": "ホットウィール(Hot Wheels) カーカルチャー エアロスタイルズ LBスーパーシルエット 日産シルビア(S15)",
+   "listing_title": "【2種類セット】ホットウィール(Hot Wheels) カーカルチャー エアロスタイルズ LBスーパーシルエット 日産シ"
+  },
+  {
    "asin": "B0GVPVM23Z",
    "url": "store.shopping.yahoo.co.jp/everydayamerica/ay00r8rkwk.html",
    "amazon_title": "Learning Resources Lift-a-Letter アルファベットボード - 幼児向けアルファベット学習お",
@@ -1590,6 +1686,12 @@
    "url": "store.shopping.yahoo.co.jp/tokyo-media-shop/4976-9350.html",
    "amazon_title": "[バンダイ(BANDAI)] Tamagotchi Paradise - Orange Tropics",
    "listing_title": "たまごっちパラダイス Tamagotchi Paradise - Blue Water 【日本おもちゃ大賞2025デジタ"
+  },
+  {
+   "asin": "B0H2HLWFBG",
+   "url": "item.rakuten.co.jp/babytown/norikaegx",
+   "amazon_title": "ヤトミ のりかえ三輪車 DX 4way ベージュTR-1513",
+   "listing_title": "のりかえ三輪車GX ガード押し棒付き ヤトミ 腰ベルト付き 背もたれ付き 4WAY バランスバイク キッズバイク 変身 "
   },
   {
    "asin": "B0H3KKRRWG",
@@ -1722,6 +1824,18 @@
    "url": "books.rakuten.co.jp/rb/18804260",
    "amazon_title": "タカラトミーアーツ(TAKARATOMY A.R.T.S) ポケットモンスター ポケモンフレンダ フレンダキャリー マス",
    "listing_title": "ポケットモンスター　ポケモンフレンダ フレンダトランク"
+  },
+  {
+   "asin": "B0HPDS735M",
+   "url": "store.shopping.yahoo.co.jp/mannenya/4904810074625-074632.html",
+   "amazon_title": "タカラトミー(TAKARA TOMY) トミカ tomica VIEW コンビニエンスストア セブン-イレブン ミニカー",
+   "listing_title": "トミカプレミアム tomica VIEW 2種セット( セブンイレブン 小型駐車場(自動販売機付) ) (タカラトミー "
+  },
+  {
+   "asin": "B0HPFDKRTT",
+   "url": "store.shopping.yahoo.co.jp/mannenya/4904810064596-072058.html",
+   "amazon_title": "タカラトミー(TAKARA TOMY) トミカプレミアム 35 マツダ RX-8 ミニカー おもちゃ 6歳以上",
+   "listing_title": "トミカプレミアム 35 マツダ RX-8 (2台セット) (通常版+発売記念仕様) (タカラトミー ミニカー おもちゃ)"
   },
   {
    "asin": "B0HQMK2GVZ",

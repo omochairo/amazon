@@ -630,6 +630,26 @@ class JanMatchSkipsTitleChecksTest(unittest.TestCase):
             m = self._m("jan_ichiba", title="ピープル まじまじ マジミルミラー " + words)
             self.assertFalse(market_prices.matched_passes_quality(m, 1132), words)
 
+    def test_set_sale_only_in_shop_title_is_rejected(self):
+        # 題名の語がほとんど同じでも、2 個セットや AC アダプター付きは本体の価格ではない (navi-brain#309)
+        base = "ピープル まじまじ BC-011"
+        for words in ("(2台セット)", "2種セット", "【2種類セット】", "セット×2", "【お得なACセット】",
+                      "純正ACアダプター", "+ バンダイ AC アダプター", "水彩ペン付セット"):
+            m = self._m("jan", title=f"{base} {words}")
+            self.assertFalse(market_prices.matched_passes_quality(m, 1132, amazon_title=base), words)
+
+    def test_set_sale_words_that_are_not_a_set_sale(self):
+        for amazon, shop in (
+            ("水鉄砲 2本セット", "水鉄砲 2個セット"),
+            ("積み木クッション 16個セット", "積み木クッション １６個セット"),
+            ("エッグパズル", "エッグパズル 12点セット"),
+            ("絶壁スライダー", "絶壁スライダー（ボードゲームまとめ買いで15％オフクーポン対象）"),
+            ("知育パッド", "知育パッド ※ACアダプターは別売"),
+            ("知育パッド ACアダプター付", "知育パッド ACアダプターセット"),
+            ("", "ミニカー 2台セット"),
+        ):
+            self.assertFalse(market_prices.set_sale_conflict(amazon, shop), shop)
+
     def test_bundle_words_in_both_titles_do_not_conflict(self):
         self.assertFalse(market_prices.bundle_or_accessory_conflict(
             "ボーネルンド マグ・フォーマー 追加パーツ", "マグフォーマー 追加パーツ 五角形"))
