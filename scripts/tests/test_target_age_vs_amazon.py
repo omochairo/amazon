@@ -73,6 +73,10 @@ class AmazonMinMonthsTest(unittest.TestCase):
             ("マグネットブロック", ["3歳〜12歳対応", "7歳以上: 立体的な作品"]),
             ("乗用玩具", ["【対象年齢1〜5歳未満】", "別売りのトミカの対象年齢は3才以上です。"]),
             ("パズル 3〜6歳以上", []),
+            ("パズル 3歳〜6歳以上", []),
+            ("パズル 3歳から6歳以上", []),
+            ("パズル 3, 4, 5歳以上", []),
+            ("パズル", None),
         ):
             self.assertIsNone(age_semantics.amazon_min_months({"title": title, "features": features}), title)
 

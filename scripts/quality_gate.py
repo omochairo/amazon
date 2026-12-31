@@ -2303,7 +2303,8 @@ def check_target_age_vs_amazon(
     )
 
 
-_PLACEHOLDER_SPEC_RE = re.compile(r"X{2,}\s*(?:mm|cm|m|g|kg|個|枚)?", re.IGNORECASE)
+_PLACEHOLDER_SPEC_RE = re.compile(
+    r"約?\s*X{2,}(?:\s*[x×]\s*X{2,})*\s*(?:mm|cm|m|g|kg|個|枚)?", re.IGNORECASE)
 
 
 def _walk_strings(node: Any, path: str = "") -> Iterator[tuple[str, str]]:
@@ -2323,7 +2324,7 @@ def check_spec_placeholder(data: dict) -> CheckResult:
     2026-12-31 の全件照合で 11 本あった。値が分からない項目は null にする。
     """
     hits = [p for p, v in _walk_strings(data.get("technical_specs") or {})
-            if _PLACEHOLDER_SPEC_RE.fullmatch(v.strip())]
+            if _PLACEHOLDER_SPEC_RE.fullmatch(unicodedata.normalize("NFKC", v).strip())]
     if not hits:
         return CheckResult("spec_placeholder", True, 1.0, "OK")
     return CheckResult(
@@ -2335,7 +2336,7 @@ def check_spec_placeholder(data: dict) -> CheckResult:
 
 SPEC_UNIT_MISMATCH_SCORE = 0.5
 _LENGTH_RE = re.compile(
-    r"((?:\d+(?:\.\d+)?\s*[x×✕*]\s*(?:[WHDL]|約|幅|奥行|高さ|厚さ|厚み)?\s*){0,3}\d+(?:\.\d+)?)"
+    r"((?:\d+(?:\.\d+)?\s*[x×✕*]\s*(?:[WHDL]|約|幅|奥行き?|高さ|厚さ|厚み|縦|横)?\s*){0,3}\d+(?:\.\d+)?)"
     r"\s*(mm|cm|ミリ|センチ)", re.IGNORECASE)
 
 
@@ -2361,8 +2362,10 @@ def check_spec_unit_vs_amazon(
     product = data.get("product") or {}
     asin = product.get("asin") if isinstance(product, dict) else None
     item = product_image.load_amazon_item(per_asin_root, asin) or {}
-    amz = _length_units([str(x) for x in (item.get("features") or [])] + [str(item.get("title") or "")])
-    dims = (data.get("technical_specs") or {}).get("dimensions")
+    features = item.get("features") if isinstance(item.get("features"), list) else []
+    amz = _length_units([str(x) for x in features] + [str(item.get("title") or "")])
+    specs = data.get("technical_specs")
+    dims = specs.get("dimensions") if isinstance(specs, dict) else None
     art = _length_units(v for _, v in _walk_strings(dims or {}))
     # 10 未満は別の部分の寸法と偶然そろいやすいので見ない
     # 40mm と 4cm のように、換算すれば同じ長さが Amazon にもある物は食い違いではない

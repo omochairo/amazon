@@ -251,6 +251,8 @@ _AMAZON_AGE_RE = re.compile(
 _BARE_AGE = r"(?<![\d.])(?<!\d[\s、,・/~〜\-])(\d{1,2}(?:\.5)?)\s*(歳|才)\s*以上"
 _TITLE_AGE_RE = re.compile(_BARE_AGE)
 _RECOMMENDED_AGE_RE = re.compile(_BARE_AGE + r"\s*(?:を\s*)?推奨")
+# 「3歳〜6歳以上」「3, 4, 5歳以上」のように、前に別の年齢が続いている物も下限が決まらない
+_AGE_BEFORE_RE = re.compile(r"\d\s*(?:歳|才|[ヶかカケヵ]?月)?\s*(?:から)?[\s、,・/~〜\-]*$")
 # 「対象年齢1〜5歳未満」のような幅。別の行に別売り品の「対象年齢は3才以上」があると取り違えるので、
 # 幅も書いてある商品の「対象年齢は」は読まない (アイデス トミカ 変形ドライブピット)
 _AGE_RANGE_RE = re.compile(r"(?:対象|適用|推奨)年齢[^\d。]{0,6}\d{1,2}(?:\.5)?\s*(?:歳|才)?\s*[〜~\-]\s*\d{1,2}\s*(?:歳|才)")
@@ -267,13 +269,16 @@ def amazon_min_months(item: dict[str, Any] | None) -> tuple[int, str] | None:
     if not isinstance(item, dict):
         return None
     title = item.get("title")
-    features = item.get("features") or []
+    features = item.get("features") if isinstance(item.get("features"), list) else []
 
-    def _read(pattern: re.Pattern[str], texts: list[Any]) -> dict[int, str]:
+    def _read(pattern: re.Pattern[str], texts: list[Any], bare: bool = False) -> dict[int, str]:
         found: dict[int, str] = {}
         for t in texts:
             if isinstance(t, str):
-                for m in pattern.finditer(unicodedata.normalize("NFKC", t)):
+                t = unicodedata.normalize("NFKC", t)
+                for m in pattern.finditer(t):
+                    if bare and _AGE_BEFORE_RE.search(t[:m.start()]):
+                        continue
                     n = int(float(m.group(1)) * (12 if m.group(2) in ("歳", "才") else 1))
                     found.setdefault(n, m.group(0))
         return found
@@ -284,7 +289,7 @@ def amazon_min_months(item: dict[str, Any] | None) -> tuple[int, str] | None:
             for t in [title, *features]):
         return None
     if not found:
-        found = _read(_TITLE_AGE_RE, [title]) | _read(_RECOMMENDED_AGE_RE, features)
+        found = _read(_TITLE_AGE_RE, [title], True) | _read(_RECOMMENDED_AGE_RE, features, True)
     if len(found) != 1:
         return None
     return next(iter(found.items()))

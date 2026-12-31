@@ -23,7 +23,8 @@ class SpecPlaceholderTest(unittest.TestCase):
 
     def test_placeholder_fails(self):
         for specs in ({"dimensions": {"height": "XXmm"}}, {"weight": "XXg"}, {"origin": "XX"},
-                      {"other": ["対象年齢3歳", "XX cm"]}):
+                      {"other": ["対象年齢3歳", "XX cm"]}, {"weight": "約ＸＸg"},
+                      {"other": ["XX×XX×XXmm"]}):
             self.assertFalse(self._run(specs).passed, specs)
 
     def test_real_values_pass(self):
@@ -47,6 +48,11 @@ class SpecUnitTest(unittest.TestCase):
         r = self._run({"height": "31.2mm", "width": "24.5mm"}, "盤(広げた状態)W24.5×H31.2×D0.2cm")
         self.assertTrue(r.passed)
         self.assertEqual(r.score, quality_gate.SPEC_UNIT_MISMATCH_SCORE)
+
+    def test_broken_shapes_do_not_raise(self):
+        for specs in (["30cm"], "30cm", {"dimensions": "30cm"}, None):
+            data = {"product": {"asin": "B000000000"}, "technical_specs": specs}
+            self.assertEqual(quality_gate.check_spec_unit_vs_amazon(data).score, 1.0)
 
     def test_ok(self):
         for dims, feature in (
