@@ -52,6 +52,31 @@ class AmazonMinMonthsTest(unittest.TestCase):
         self.assertEqual(age_semantics.amazon_min_months({"title": "対象年齢 3ヶ月から"})[0], 3)
 
 
+    def test_reads_other_wordings(self):
+        # navi-brain#305: 「対象年齢 N歳」以外の書き方
+        for title, features, months in (
+            ("やのまん ジグソーパズル 木製 10歳以上 | リグミー", [], 120),
+            ("バドミントン", ["本製品の対象年齢は6歳以上となります。"], 72),
+            ("ドミノ電車", ["付属品：ドミノカートリッジ ※6歳以上推奨"], 72),
+            ("スロープトイ", ["[適用年齢]６歳以上。"], 72),
+            ("ジグソーパズル 対象年齢目安:15歳以上", [], 180),
+            ("磁石すうじ盤30 JB-16 知育玩具 1.5歳以上", [], 18),
+            ("はじめようバッグ (対象年齢:1.5歳以上)", [], 18),
+        ):
+            item = {"title": title, "features": features}
+            self.assertEqual(age_semantics.amazon_min_months(item)[0], months, title)
+
+    def test_wordings_that_do_not_fix_a_lower_bound(self):
+        for title, features in (
+            ("知育玩具", ["【対象年齢】お誕生〜36カ月"]),
+            ("知育玩具 3 4 5 6 7 8歳以上", []),
+            ("マグネットブロック", ["3歳〜12歳対応", "7歳以上: 立体的な作品"]),
+            ("乗用玩具", ["【対象年齢1〜5歳未満】", "別売りのトミカの対象年齢は3才以上です。"]),
+            ("パズル 3〜6歳以上", []),
+        ):
+            self.assertIsNone(age_semantics.amazon_min_months({"title": title, "features": features}), title)
+
+
 class CheckTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
