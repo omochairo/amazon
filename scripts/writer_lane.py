@@ -1313,7 +1313,8 @@ def experience_info(asin, per_dir="data/raw/per_asin"):
         return False, None
     if not isinstance(data, dict):
         return False, None
-    snippets = data.get("snippets")
+    import experience_rejects
+    snippets = experience_rejects.drop_rejected(asin, data).get("snippets")
     return bool(isinstance(snippets, list) and snippets), data.get("generated_at")
 
 

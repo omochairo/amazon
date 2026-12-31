@@ -73,6 +73,7 @@ import requests
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import brand_normalizer  # noqa: E402
+from experience_rejects import drop_rejected  # noqa: E402
 import source_pages  # noqa: E402
 from fetch_cross_search import extract_search_keyword  # noqa: E402
 from filter_raw_per_asin import exclude_title_only  # noqa: E402
@@ -1731,6 +1732,8 @@ def report_selection(report: dict) -> None:
 
 def _snippet_count(path: pathlib.Path) -> int:
     data = _load(path)
+    # 別の商品の話と確かめた文は数えない (残すと、掘り直した正しい素材が件数で負ける。navi-brain#308)
+    data = drop_rejected(path.parent.name, data)
     snippets = data.get("snippets") if isinstance(data, dict) else None
     return len(snippets) if isinstance(snippets, list) else 0
 
