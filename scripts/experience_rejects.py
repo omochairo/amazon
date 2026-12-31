@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
 import unicodedata
 from functools import lru_cache
 from pathlib import Path
@@ -31,7 +32,8 @@ def load(path: str | Path | None = None) -> dict[str, frozenset[str]]:
     """ASIN → 外す文の鍵。台帳が無い・読めないときは空 (何も外さない)。"""
     try:
         data = json.loads(Path(path or REJECTS_PATH).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError) as e:
+        print(f"warning: experience_rejects を読めないので何も外さない: {e}", file=sys.stderr)
         return {}
     rejected = data.get("rejected") if isinstance(data, dict) else None
     if not isinstance(rejected, dict):

@@ -60,16 +60,41 @@ def test_missing_or_broken_ledger_drops_nothing(tmp_path):
 def test_note_names_the_rejected_text(ledger, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     _write(tmp_path, GOOD, BAD)
-    note = build_jules_prompt._experience_note(ASIN)
+    note = build_jules_prompt._experience_note(ASIN, from_file=True)
     assert "別の商品の話と確かめた" in note and BAD[:10] in note
     _write(tmp_path, GOOD)
-    assert "別の商品の話と確かめた" not in build_jules_prompt._experience_note(ASIN)
+    assert "別の商品の話と確かめた" not in build_jules_prompt._experience_note(ASIN, from_file=True)
+
+
+@pytest.mark.parametrize("texts,packed", [((GOOD, BAD), True), ((BAD,), False)])
+def test_embedded_prompt_never_carries_rejected_text(ledger, tmp_path, monkeypatch, texts, packed):
+    monkeypatch.chdir(tmp_path)
+    _write(tmp_path, *texts)
+    item = {"asin": ASIN, "title": "積み木", "features": []}
+    (tmp_path / "data" / "raw" / "per_asin" / ASIN / "amazon.json").write_text(
+        json.dumps({"asin": ASIN, "item": item}, ensure_ascii=False), encoding="utf-8")
+    for name in ("amazon", "rakuten_matched", "yahoo_matched"):
+        (tmp_path / "data" / "raw" / f"{name}.json").write_text("{}", encoding="utf-8")
+    read = build_jules_prompt._read
+    monkeypatch.setattr(build_jules_prompt, "_read",
+                        lambda p: "" if p.endswith(".md") else read(p))
+    prompt = build_jules_prompt.build_prompt(ASIN)
+    assert BAD not in prompt and BAD[:10] not in prompt
+    assert (writer_lane.EXPERIENCE_MARK in prompt) is packed
+
+
+def test_mining_counts_only_usable_material(ledger, tmp_path):
+    import mine_experience
+    _write(tmp_path, GOOD, BAD)
+    path = tmp_path / "data" / "raw" / "per_asin" / ASIN / "experience.json"
+    assert mine_experience._snippet_count(path) == 1
 
 
 def test_only_rejected_material_counts_as_none(ledger, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     _write(tmp_path, BAD)
     assert build_jules_prompt._experience_note(ASIN) == ""
+    assert "すべて別の商品の話" in build_jules_prompt._experience_note(ASIN, from_file=True)
     assert writer_lane.experience_info(ASIN)[0] is False
     _write(tmp_path, BAD, GOOD)
     assert writer_lane.experience_info(ASIN)[0] is True
