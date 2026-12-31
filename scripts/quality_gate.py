@@ -36,7 +36,7 @@ import sys
 import unicodedata
 import urllib.parse
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any, Iterable, Iterator, Optional
 
 try:
     # Reuse build_post's verification logic so quality_gate and the actual
@@ -2303,6 +2303,83 @@ def check_target_age_vs_amazon(
     )
 
 
+_PLACEHOLDER_SPEC_RE = re.compile(r"X{2,}\s*(?:mm|cm|m|g|kg|個|枚)?", re.IGNORECASE)
+
+
+def _walk_strings(node: Any, path: str = "") -> Iterator[tuple[str, str]]:
+    if isinstance(node, str):
+        yield path, node
+    elif isinstance(node, dict):
+        for k, v in node.items():
+            yield from _walk_strings(v, f"{path}.{k}" if path else str(k))
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            yield from _walk_strings(v, f"{path}[{i}]")
+
+
+def check_spec_placeholder(data: dict) -> CheckResult:
+    """仕様欄に「XXmm」「XXg」のような書きかけの字が残っていないか (そのまま表に出る)。
+
+    2026-12-31 の全件照合で 11 本あった。値が分からない項目は null にする。
+    """
+    hits = [p for p, v in _walk_strings(data.get("technical_specs") or {})
+            if _PLACEHOLDER_SPEC_RE.fullmatch(v.strip())]
+    if not hits:
+        return CheckResult("spec_placeholder", True, 1.0, "OK")
+    return CheckResult(
+        "spec_placeholder", False, 0.0,
+        f"spec-placeholder: 仕様に書きかけの値が残っている (technical_specs.{hits[0]} ほか計 {len(hits)} 件)。"
+        "分からない項目は null にする",
+    )
+
+
+SPEC_UNIT_MISMATCH_SCORE = 0.5
+_LENGTH_RE = re.compile(
+    r"((?:\d+(?:\.\d+)?\s*[x×✕*]\s*(?:[WHDL]|約|幅|奥行|高さ|厚さ|厚み)?\s*){0,3}\d+(?:\.\d+)?)"
+    r"\s*(mm|cm|ミリ|センチ)", re.IGNORECASE)
+
+
+def _length_units(texts: Iterable[str]) -> dict[float, set[str]]:
+    """長さの数 → 付いている単位。「78x39x27cm」は 3 つの数すべてに cm が付いたと読む。"""
+    out: dict[float, set[str]] = {}
+    for text in texts:
+        for nums, unit in _LENGTH_RE.findall(unicodedata.normalize("NFKC", text)):
+            u = "mm" if unit.lower() in ("mm", "ミリ") else "cm"
+            for n in re.findall(r"\d+(?:\.\d+)?", nums):
+                out.setdefault(float(n), set()).add(u)
+    return out
+
+
+def check_spec_unit_vs_amazon(
+    data: dict, per_asin_root: pathlib.Path | str | None = None,
+) -> CheckResult:
+    """Warn-only: 寸法の数は同じなのに、記事と Amazon で cm / mm が食い違っていないか。
+
+    2026-12-31 の全件照合で 4 本 (記事が誤り 1 本、Amazon の側が誤りとみられる物 3 本)。
+    どちらが正しいかは機械で決められないので、落とさず減点だけにする。
+    """
+    product = data.get("product") or {}
+    asin = product.get("asin") if isinstance(product, dict) else None
+    item = product_image.load_amazon_item(per_asin_root, asin) or {}
+    amz = _length_units([str(x) for x in (item.get("features") or [])] + [str(item.get("title") or "")])
+    dims = (data.get("technical_specs") or {}).get("dimensions")
+    art = _length_units(v for _, v in _walk_strings(dims or {}))
+    # 10 未満は別の部分の寸法と偶然そろいやすいので見ない
+    # 40mm と 4cm のように、換算すれば同じ長さが Amazon にもある物は食い違いではない
+    amz_mm = {round(n * (10 if u == "cm" else 1), 2) for n, us in amz.items() for u in us}
+    bad = sorted(
+        n for n, units in art.items()
+        if n >= 10 and amz.get(n) and not any(round(n * (10 if u == "cm" else 1), 2) in amz_mm for u in units)
+    )
+    if not bad:
+        return CheckResult("spec_unit_vs_amazon", True, 1.0, "OK")
+    return CheckResult(
+        "spec_unit_vs_amazon", True, SPEC_UNIT_MISMATCH_SCORE,
+        f"spec-unit-mismatch (warn-only): 寸法 {bad[0]:g} の単位が記事は {'/'.join(sorted(art[bad[0]]))}、"
+        f"Amazon の商品情報は {'/'.join(sorted(amz[bad[0]]))}。どちらが正しいか確かめる",
+    )
+
+
 def _derive_verified_status(
     data: dict,
     rakuten_idx: dict[str, Any] | None,
@@ -2399,6 +2476,8 @@ def evaluate_article(
     report.checks.append(check_stock_where_to_buy(data, md_text, stock_index=stock_index))
     report.checks.append(check_howto_title_promise(data))
     report.checks.append(check_target_age_vs_amazon(data))
+    report.checks.append(check_spec_placeholder(data))
+    report.checks.append(check_spec_unit_vs_amazon(data))
     return report
 
 
