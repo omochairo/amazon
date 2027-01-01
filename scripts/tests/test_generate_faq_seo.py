@@ -465,6 +465,22 @@ class RunEndToEndTest(unittest.TestCase):
         self.assertEqual(len(sidecar["faq_extended"]), 1)
         self.assertEqual(sidecar["meta_description_optimized"], "あ" * 100)
 
+    def test_drops_faq_whose_age_differs_from_the_article(self):
+        _write_json(self.articles_dir / "2026-01-01-AAAAAAAAAA.json", {
+            "title": "テスト商品", "product": {"name": "テスト商品", "target_age": "6歳以上"}, "faq": [],
+        })
+        inner = json.dumps({
+            "faq": [
+                {"question": "何歳から使えますか?", "answer": "対象年齢は3歳以上です。小さなお子さまにも使いやすい設計です。"},
+                {"question": "電池は必要ですか?", "answer": "電池は使いません。手で動かして遊ぶおもちゃなので、すぐに遊べます。"},
+            ],
+            "meta_description": "あ" * 100,
+        })
+        summary = self._run(_FakeSession([_FakeResponse({"response": inner})]))
+        self.assertEqual(summary["faq_dropped"], 1)
+        sidecar = load_sidecar(self.articles_dir / "2026-01-01-AAAAAAAAAA.seo.json")
+        self.assertEqual([q["question"] for q in sidecar["faq_extended"]], ["電池は必要ですか?"])
+
     def test_dry_run_does_not_write_sidecar(self):
         _write_json(self.articles_dir / "2026-01-01-AAAAAAAAAA.json", {"title": "テスト商品", "faq": []})
         inner = json.dumps({

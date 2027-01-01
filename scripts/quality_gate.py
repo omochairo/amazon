@@ -2303,6 +2303,49 @@ def check_target_age_vs_amazon(
     )
 
 
+DEFAULT_ARTICLES_DIR = pathlib.Path(__file__).resolve().parent.parent / "data" / "articles"
+
+
+def load_seo_sidecar(json_path: pathlib.Path) -> dict:
+    """記事の隣の .seo.json。無ければ data/articles/ の同じ名前 (記事 PR の検査は、変えた記事だけを
+    別の場所へ写して走るので、隣には無い)。どちらも無い・読めないときは空。"""
+    name = f"{json_path.stem}.seo.json"
+    for path in (json_path.with_name(name), DEFAULT_ARTICLES_DIR / name):
+        if not path.exists():
+            continue
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return loaded if isinstance(loaded, dict) else {}
+    return {}
+
+
+def check_faq_age(data: dict, sidecar: dict | None = None) -> CheckResult:
+    """FAQ が、ページの対象年齢と違う年齢を答えていないか (navi-brain#305)。
+
+    ページには .seo.json の FAQ も出る。年齢の欄や age_overrides.json だけを直して FAQ を
+    直し忘れると、同じページに 2 つの年齢が並ぶ (2026-12 の直しで 78 本中 6 本)。
+    """
+    try:
+        import age_semantics
+    except ModuleNotFoundError:  # package 形式 (scripts.quality_gate)
+        from scripts import age_semantics
+    if not isinstance(data.get("product") or {}, dict):
+        return CheckResult("faq_age", True, 1.0, "OK (no product)")
+    months = age_semantics.age_min_months_from_article(data)
+    bad = [f"{where}「{quote}」"
+           for where, faq in (("faq", data.get("faq")), (".seo.json の faq_extended", (sidecar or {}).get("faq_extended")))
+           for quote in age_semantics.faq_age_conflicts(faq, months)]
+    if not bad:
+        return CheckResult("faq_age", True, 1.0, "OK")
+    return CheckResult(
+        "faq_age", False, 0.0,
+        f"faq-age-mismatch: ページの対象年齢は {age_semantics.months_label(months)}、FAQ は "
+        + "、".join(bad) + "。正しい方にそろえる",
+    )
+
+
 _PLACEHOLDER_SPEC_RE = re.compile(
     r"約?\s*X{2,}(?:\s*[x×]\s*X{2,})*\s*(?:mm|cm|m|g|kg|個|枚)?", re.IGNORECASE)
 
@@ -2479,6 +2522,7 @@ def evaluate_article(
     report.checks.append(check_stock_where_to_buy(data, md_text, stock_index=stock_index))
     report.checks.append(check_howto_title_promise(data))
     report.checks.append(check_target_age_vs_amazon(data))
+    report.checks.append(check_faq_age(data, load_seo_sidecar(json_path)))
     report.checks.append(check_spec_placeholder(data))
     report.checks.append(check_spec_unit_vs_amazon(data))
     return report

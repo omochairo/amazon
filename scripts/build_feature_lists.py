@@ -28,7 +28,6 @@ import argparse
 import json
 import logging
 import math
-import re
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -45,11 +44,9 @@ import market_prices  # noqa: E402
 import price_overlay  # noqa: E402
 from buy_offer_rules import amazon_stock_state  # noqa: E402
 import product_image  # noqa: E402
-from age_semantics import (  # noqa: E402
-    is_seasonal_decoration,
-    min_months_from_words,
-    override_age_months,
-    seasonal_names,
+from age_semantics import (  # noqa: E402,F401  年齢の読み取りは age_semantics に 1 つだけ置く
+    age_min_months_from_article,
+    parse_min_months,
 )
 from brand_normalizer import is_non_brand_raw, normalize as normalize_brand  # noqa: E402
 from score_calculator import TRUSTED_MIN_IVS, calculate as calculate_score, compute_ivs_axes  # noqa: E402
@@ -109,68 +106,6 @@ class ArticleRecord:
 # Age parsing (#3563: build_category_hubs.py から移動。build_category_hubs は
 # こちらを import する形に変更済み。呼出元の挙動は不変)
 # ---------------------------------------------------------------------------
-
-def parse_min_months(age_range: str | None) -> int | None:
-    """persona_fit.age_range 文字列から最小推奨年齢を月数で抽出。
-
-    例: "3歳以上"/"3歳〜"/"3歳" → 36, "1歳6ヶ月〜"/"1.5歳"/"1歳半" → 18,
-    "6ヶ月〜" → 6, "対象年齢の記載なし" → None。複数表記 (歳半=.5歳=6ヶ月) を吸収。
-    数字の無い "小学生以上" → 72 / "大人向け" → 216 は age_semantics の規則で読む (#9186)。
-    """
-    if not age_range:
-        return None
-    s = age_range.strip()
-    if "記載" in s or "なし" in s:
-        # 「対象年齢の記載なし（小学生以上推奨）」のように、言葉で補っている物だけ読む
-        return min_months_from_words(s)
-    s = s.replace("歳半", ".5歳").replace("才", "歳")
-    # 文字列の先頭に近い年齢表記を採る。範囲 (「6ヶ月〜3歳」「6〜12歳」) は下限が
-    # 先に書かれるので、表記の種類ごとに優先順を付けて探すと上限を拾ってしまう
-    # (「6ヶ月〜3歳」が「N歳」形式に先に当たって 36 になっていた)。
-    m = _AGE_EXPR_RE.search(s)
-    if m:
-        if m.group("ym_y") is not None:  # 「N歳Mヶ月」
-            return int(m.group("ym_y")) * 12 + int(m.group("ym_m"))
-        if m.group("y") is not None:  # 「N歳」「N.5歳」「N〜M歳」
-            return int(round(float(m.group("y")) * 12))
-        return int(m.group("m"))  # 「Nヶ月」(「カ月」「ヵ月」「ケ月」の表記揺れも読む。#9217)
-    return min_months_from_words(s)
-
-
-# parse_min_months 用。同じ位置で複数の形に当たるときは左の選択肢が勝つ
-# (「1歳6ヶ月」を「1歳」と読まないよう「N歳Mヶ月」を先に置く)。
-# 「N〜M歳」「N〜Mヶ月」は単位が後ろの数字にしか付かないので、下限 N を同じ単位で読む。
-_AGE_RANGE_TAIL = r"(?:[〜~～\-－]\s*\d+(?:\.\d+)?\s*)?"
-_AGE_EXPR_RE = re.compile(
-    r"(?P<ym_y>\d+)\s*歳\s*(?P<ym_m>\d+)\s*[ヶケかカヵ]?月"
-    r"|(?P<y>\d+(?:\.\d+)?)\s*" + _AGE_RANGE_TAIL + r"歳"
-    r"|(?P<m>\d+)\s*" + _AGE_RANGE_TAIL + r"[ヶケかカヵ]?月"
-)
-
-
-def age_min_months_from_article(raw: dict[str, Any]) -> int | None:
-    """記事 json (raw dict全体) から対象年齢の最小月数を抽出する。
-
-    フィールド優先順は build_post.py L2668-2699 (raw_age 抽出部) と同じ:
-    product.target_age or product.age_range -> persona_fit.age_range ->
-    technical_specs.age_range。build_post.py 自体は変更しない (仕様固定)。
-    節句・正月の飾り物は対象年齢を持たない扱い (None) にする (#9186、build_post と同じ)。
-    data/age_overrides.json の確認済みの年齢があれば、それを最優先する。
-    """
-    override = override_age_months(raw)
-    if override is not None:
-        return override
-    if is_seasonal_decoration(*seasonal_names(raw)):
-        return None
-    product = raw.get("product") or {}
-    age_range = (
-        product.get("target_age")
-        or product.get("age_range")
-        or (raw.get("persona_fit") or {}).get("age_range")
-        or (raw.get("technical_specs") or {}).get("age_range")
-    )
-    return parse_min_months(age_range)
-
 
 # ---------------------------------------------------------------------------
 # Loaders
