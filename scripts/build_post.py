@@ -53,6 +53,7 @@ import seo_title
 import source_sites
 import stock_status
 import toy_type
+import video_rejects
 import where_to_buy_format
 from brand_normalizer import _fold as _fold_brand_name
 from brand_normalizer import name_variants as brand_name_variants
@@ -2701,10 +2702,13 @@ def _fallback_youtube_embeds(
     asin = product.get("asin") if product else None
     if not asin:
         return
+    # 別の商品の動画を外す (navi-brain#309)。外して空になったら下の補完に回す
+    if isinstance(data.get("youtube_embeds"), list):
+        data["youtube_embeds"] = video_rejects.drop_rejected(asin, data["youtube_embeds"])
     if data.get("youtube_embeds"):
         return
     items = _load_per_asin_items(per_asin_root, asin, "youtube.json", limit=limit)
-    items = exclude_title_only(items)
+    items = video_rejects.drop_rejected(asin, exclude_title_only(items))
     if items:
         data["youtube_embeds"] = items
 

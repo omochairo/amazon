@@ -77,6 +77,7 @@ from experience_rejects import drop_rejected  # noqa: E402
 import source_pages  # noqa: E402
 from fetch_cross_search import extract_search_keyword  # noqa: E402
 from filter_raw_per_asin import exclude_title_only  # noqa: E402
+import video_rejects  # noqa: E402
 from product_page_match import Catalog, ProductPageMatcher, load_catalog_titles  # noqa: E402
 from score_per_asin_info import is_search_result_url  # noqa: E402
 from self_domain import SELF_DOMAIN_SUFFIXES, is_self_domain  # noqa: E402,F401
@@ -1341,7 +1342,7 @@ def gather_youtube_opportunistic(
     timing: TimingTracker | None = None,
 ) -> list[dict]:
     yt = _load(base / asin / "youtube.json")
-    items = exclude_title_only(_items(yt))
+    items = video_rejects.drop_rejected(asin, exclude_title_only(_items(yt)))
     if not items:
         return []
     try:

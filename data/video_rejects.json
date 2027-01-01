@@ -1,0 +1,516 @@
+{
+ "_doc": "「関連動画」に出さない動画 (ASIN x YouTube の動画 ID)。題名を読んで確かめた物だけを載せる。reason は『別の商品』(種類・メーカーが違う、商品と関係が無い) か『ピース数の違う品』(同じ名前で取り違えやすい)。同じシリーズの別の型は載せない。scripts/video_rejects.py が読む (navi-brain#309)。",
+ "rejected": [
+  {
+   "asin": "B0FHKNX22D",
+   "id": "KVstSTFRvVo",
+   "reason": "別の商品",
+   "product": "木製おもちゃのだいわ スイーツセット calonstyleコラボ商品【スイーツ7個 ケーキスタンド トング付き】ままごと",
+   "video_title": "【ハンバーガーシリーズ】アンパンマンバーガーに巨大バーガー！？マクドナルドでお店屋さんごっこをイッキ見♪店員さんになって注文どおり作れるかな？キッチンおままごと"
+  },
+  {
+   "asin": "B07G369TSC",
+   "id": "EJWaltr_jc0",
+   "reason": "別の商品",
+   "product": "Punasi バンダイBタイプ用ACアダプター 5.4v 700ma 3.8W ドラえもん パソコンおもちゃ あそんでま",
+   "video_title": "【CSMアクセルドライバーver.2】トライアルメモリ初CSM化！照井竜の劇中ボイスを収録！強化アダプターも単体初商品化！新規造形&遊び方を徹底紹介【仮面ライダ"
+  },
+  {
+   "asin": "B0FHKNX22D",
+   "id": "AcWDChOn3ls",
+   "reason": "別の商品",
+   "product": "木製おもちゃのだいわ スイーツセット calonstyleコラボ商品【スイーツ7個 ケーキスタンド トング付き】ままごと",
+   "video_title": "【お店屋さんごっこ】ガチャピンとムックがスーパーでお買い物！ 上手に店員さんになれるかな？ | レジスターでお買い物ごっこ | おみせやさんごっこ | ごっこ遊"
+  },
+  {
+   "asin": "B0F8B27WFR",
+   "id": "QmYbr9-u6fc",
+   "reason": "別の商品",
+   "product": "テンヨー 学研の図鑑LIVE 昆虫図鑑 こども 科学チャイルド 4~60ピース ジグソーパズル 完成サイズ26×37.5",
+   "video_title": "【学研の図鑑LIVE昆虫グミ】スマホでリアルなカブトムシがみられる男の子歓喜機能付き！#shorts #ミート源五郎 #商品紹介 #昆虫 #グミ  #fyp #"
+  },
+  {
+   "asin": "B0BBRZXX8B",
+   "id": "g9_nH7-GcMI",
+   "reason": "別の商品",
+   "product": "レゴ(LEGO) テクニック 2022 フォード GT 42154 おもちゃ 男性 女性 | 玩具 誕生日 プレゼント ",
+   "video_title": "レゴ シティ 2022 ポリス車両一覧 ／ LEGO City 2022 Police cars"
+  },
+  {
+   "asin": "B09R79B7QR",
+   "id": "RCZQsdfyljE",
+   "reason": "ピース数の違う品",
+   "product": "アガツマ(AGATSUMA) アンパンマン 天才脳はじめてのパズル 30ピース おたんじょうびかい",
+   "video_title": "【3分以内に完成】アンパンマン 天才脳はじめてのパズル 50ピース 演奏会【アンパンマン おもちゃ】 Anpanman Puzzle 50piece"
+  },
+  {
+   "asin": "B0DYG847YH",
+   "id": "i5wJkM_8QsE",
+   "reason": "別の商品",
+   "product": "Playmobil X フォード F-150 ラプター。",
+   "video_title": "レゴ テクニック フォード F-150 ラプター 42126 ／ LEGO Technic Ford F-150 Raptor Speed Build & Re"
+  },
+  {
+   "asin": "B0F53RY9JW",
+   "id": "tgfvFW6nuMc",
+   "reason": "別の商品",
+   "product": "SOLLENTおままごと キッチン セット子供 知育玩具 DIY 寿司 海鮮 野菜 果物 ハンバーグ コンロ ままごと用",
+   "video_title": "ハローキティー おしゃべりキッチンセットでカレーの料理ごっこ♪♪ ねんどおままごと おもちゃ アニメ★サンサンキッズTV★"
+  },
+  {
+   "asin": "B0GYNQQFLB",
+   "id": "rWjj9cU1C-M",
+   "reason": "別の商品",
+   "product": "学研 Gakken 科学と学習 PRESENTS マジカルレインボーぷるぷる水だんご 対象年齢 6歳以上 JN75082",
+   "video_title": "【学研】おばけえび飼育観察キット　小さい生物を育てて自由研究 　（科学と学習PRESENTSシリーズ）"
+  },
+  {
+   "asin": "B0HPDNN3MS",
+   "id": "nAB38Lqm4_M",
+   "reason": "別の商品",
+   "product": "[バンダイ(BANDAI)] Original Tamagotchi Stranger Things 対象年齢 6 才以",
+   "video_title": "ストレンジャー・シングスの主人公が隠していた秘密 #ストレンジャーシングス #ゲイテンマタラッツォ"
+  },
+  {
+   "asin": "B0GYNQQFLB",
+   "id": "f_OQ49XsoBI",
+   "reason": "別の商品",
+   "product": "学研 Gakken 科学と学習 PRESENTS マジカルレインボーぷるぷる水だんご 対象年齢 6歳以上 JN75082",
+   "video_title": "【学研】アリのす観察キット　夏休みの自由研究に最適！ 　（科学と学習PRESENTSシリーズ）"
+  },
+  {
+   "asin": "B0F6XYL5YN",
+   "id": "Zt8eVAPYuKs",
+   "reason": "別の商品",
+   "product": "テンヨー ディズニー ロコ・ビーチ(スティッチ) 1000ピース ジグソーパズル 完成サイズ51×73.5cm 6歳以上",
+   "video_title": "【2025秋必見！】ディズニーを1000倍楽しくする豆知識をまとめてみた！"
+  },
+  {
+   "asin": "B014VYLBX0",
+   "id": "T7xb7e2uwyk",
+   "reason": "別の商品",
+   "product": "べビラボ アンパンマン やわらかポロンポロン チャイム",
+   "video_title": "【アンパンマン】チャイムはピンポン♪ 遊びいっぱいのアンパンマン ファーストハウス &  Bandai Anpanman Festival Stall DX |"
+  },
+  {
+   "asin": "B0C7Q1L8KM",
+   "id": "zjcV_T91m_o",
+   "reason": "別の商品",
+   "product": "くもん出版(KUMON PUBLISHING) はじめての分数パズル BP-21 知育玩具 おもちゃ 5歳以上 KUMO",
+   "video_title": "育脳 知育玩具 図形キューブつみき 図形 キューブ 積み木 つみき 積木 くもん 公文 KUMON くもん出版 KUMON 遊具・のりもの おもちゃ ＃６８うー"
+  },
+  {
+   "asin": "B0073RSVMC",
+   "id": "Y0ifcG35sDs",
+   "reason": "別の商品",
+   "product": "シュライヒ schleich 恐竜 ティラノサウルス・レックス | フィギュア 5歳以上 リアル ダイナソー おもちゃ ",
+   "video_title": "最高額の恐竜フィギュアが届いた!! プライム1スタジオ ジュラシックワールド  ティラノサウルス・レックス & カルノタウルス DX版"
+  },
+  {
+   "asin": "B0FPXFGZ25",
+   "id": "yJyBMlYOjBk",
+   "reason": "別の商品",
+   "product": "レゴ(LEGO) デュプロ はじめてのデュプロ のりものをつくろう 10474 おもちゃ 男の子 女の子 | 玩具 誕生",
+   "video_title": "レゴ クラシック のりものをつくろう 11036 ／ LEGO Classic Creative Vehicles Speed build ＆ Review"
+  },
+  {
+   "asin": "B0F5GJZDF4",
+   "id": "F4oRVepkrpw",
+   "reason": "別の商品",
+   "product": "[バンダイ(BANDAI)] アンパンマン マグパネル パチッと知育! パンこうじょうセット 対象年齢 1歳6ヶ月以上",
+   "video_title": "アンパンマン 新発売 ブロックラボ アンパンマン ころころブロック パンをおとどけ！ころころパンこうじょう で遊んでみるよ！ おもちゃ アニメ 知育　幼児　あん"
+  },
+  {
+   "asin": "B01N9DA50W",
+   "id": "BI7ZwI--n4o",
+   "reason": "別の商品",
+   "product": "レゴ(LEGO) デュプロ アナと雪の女王 エルサとオラフのアイデアボックス 10462 おもちゃ 男の子 女の子 | ",
+   "video_title": "How to make Elsa with LEGO CLASSIC 10698 (FROZEN) エルサ 作り方 レゴ クラシック 10698 (アナと雪の女"
+  },
+  {
+   "asin": "B0BJQVTD82",
+   "id": "la8nPpWnWrQ",
+   "reason": "別の商品",
+   "product": "ままごと キッチン 木製 調理器具/調味料/食材/収納付き 組立式 子供 誕生日 プレゼント ミニキッチン (ピンク)",
+   "video_title": "【アンパンマン】サンサンとだだんだんのごはんを粘土で手作り！シューッとたけたよ! おしゃべりすいはんきと元気100ばい和食セット・キッチンお料理おままごと♪子供"
+  },
+  {
+   "asin": "B0FPXFGZ25",
+   "id": "d10RVXHIG4s",
+   "reason": "別の商品",
+   "product": "レゴ(LEGO) デュプロ はじめてのデュプロ のりものをつくろう 10474 おもちゃ 男の子 女の子 | 玩具 誕生",
+   "video_title": "レゴ クラシック のりものをつくろう 11036 第二弾 ／ LEGO Classic Creative Vehicles Speed build ＆ Revi"
+  },
+  {
+   "asin": "B01N9DA50W",
+   "id": "9_aYA_H4EWU",
+   "reason": "別の商品",
+   "product": "レゴ(LEGO) デュプロ アナと雪の女王 エルサとオラフのアイデアボックス 10462 おもちゃ 男の子 女の子 | ",
+   "video_title": "レゴ ディズニー 41169 アナと雪の女王２ オラフ LEGO Disney Frozen 2 Olaf"
+  },
+  {
+   "asin": "B07GNKB8LT",
+   "id": "la8nPpWnWrQ",
+   "reason": "別の商品",
+   "product": "アガツマ(AGATSUMA) アンパンマンとだだんだん ジャバジャバおふろスライダー",
+   "video_title": "【アンパンマン】サンサンとだだんだんのごはんを粘土で手作り！シューッとたけたよ! おしゃべりすいはんきと元気100ばい和食セット・キッチンお料理おままごと♪子供"
+  },
+  {
+   "asin": "B0CSY92YD4",
+   "id": "iE-PdrrdxXI",
+   "reason": "別の商品",
+   "product": "PanKome おままごセット お医者さんごっこ 歯医者遊び ウサギ ミニドクター おもちゃ プレイングゲーム 社会性 ",
+   "video_title": "シルバニアファミリー はじめての歯医者さん sylvanianfamilies calicocritters  子供 赤ちゃん 育児 あるある お医者さんごっこ"
+  },
+  {
+   "asin": "B0D5Q6FG58",
+   "id": "TVXQjIVvOCs",
+   "reason": "別の商品",
+   "product": "パイロット スイスイおえかき 何回でもぬれる! 水ぬりえ はたらくのりもの 1.5歳以上 1歳 2歳 3歳 知育",
+   "video_title": "【海外おもちゃ】メリッサ&ダグ(Melissa&Doug) はたらくのりもの水ぬりえ『Water WOW』で遊んでみました"
+  },
+  {
+   "asin": "B01N9DA50W",
+   "id": "o4gjLbIDnLk",
+   "reason": "別の商品",
+   "product": "レゴ(LEGO) デュプロ アナと雪の女王 エルサとオラフのアイデアボックス 10462 おもちゃ 男の子 女の子 | ",
+   "video_title": "How to make Olaf with LEGO CLASSIC 10698 (Frozen) オラフ 作り方 レゴ クラシック 10698 (アナと雪の女"
+  },
+  {
+   "asin": "B0F47NZM3V",
+   "id": "yEI94-YnXA8",
+   "reason": "別の商品",
+   "product": "スプランキー フィギュア 24/48 セット カラーボックスセット スプランキー グッズ ミニ おもちゃ Sprunki",
+   "video_title": "【Sprunki】ブラッドのお家作ってみたよ。#ぬいぐるみ #スプランキー #Brud"
+  },
+  {
+   "asin": "B0FPXC156V",
+   "id": "VM9UHubOwpg",
+   "reason": "別の商品",
+   "product": "サンリオ(SANRIO) ぬいぐるみおせわセット（ベビー） シナモロール 対象年齢3才以上 199249",
+   "video_title": "【サンリオ】設定ミス？簡単にシナモロールがゲット出来るクレーンゲーム　#サンリオ #sanrio #ufoキャッチャー #shorts"
+  },
+  {
+   "asin": "B0BJTSX4VC",
+   "id": "k0Df69dMb7Q",
+   "reason": "ピース数の違う品",
+   "product": "エポック社 名探偵コナン 卓上の証拠写真 1053ピース ジグソーパズル 完成サイズ26×38cm 対象年齢目安:15歳",
+   "video_title": "【名探偵コナン】1人で組んでみた！「卓上の証拠写真(エヴィデンスフォト)」2016ピース｜タイムラプス"
+  },
+  {
+   "asin": "B0FQHYMQVR",
+   "id": "4VEQtwU4Vt4",
+   "reason": "別の商品",
+   "product": "学研　Gakken　おおのたろう　バスボール　マスコット入り　ミニブック付き （対象年齢6才以上）　83087",
+   "video_title": "学研の図鑑LIVE 恐竜バスボール。太陽のようなオレンジの香りと共に紐解く、古生物マスコットの再現度と学習連動性"
+  },
+  {
+   "asin": "B008AGZQW8",
+   "id": "0KMK-SwtDQg",
+   "reason": "ピース数の違う品",
+   "product": "エンスカイ(ENSKY) ジブリ となりのトトロ 空にひびけ 26×38cm ジグソーパズル 300ピース JIGSAW",
+   "video_title": "【３日目】「となりのトトロ　空にひびけ　108ピース」"
+  },
+  {
+   "asin": "B0GGNFZ9CW",
+   "id": "rMpL4kpT4GA",
+   "reason": "別の商品",
+   "product": "三英貿易(Sanei Boeki) スーパーマリオギャラクシー ハチマリオ (S) W12.5×D14.5×H18.5c",
+   "video_title": "ハチマリオで空の大冒険!!オリジナルコースで大暴れ!!第3弾レゴマリオ実況レビューPart15【レゴ スーパーマリオ】"
+  },
+  {
+   "asin": "B09Y9LNMP9",
+   "id": "EHSzYLAyf8k",
+   "reason": "別の商品",
+   "product": "Tamagotchi Original (たまごっちオリジナル) 電子ゲーム - パラダイス (新ロゴ) [日本語ではな",
+   "video_title": "Tamagotchi Paradise (たまごっちパラダイス) 用 保護フィルム 貼り付けマニュアル。デリケートな画面を傷防止するのに必要な\"くすまない\"タイ"
+  },
+  {
+   "asin": "B0H3KKRRWG",
+   "id": "0yfGFne6o24",
+   "reason": "別の商品",
+   "product": "【WYSWYG】 ブロック セット 1000ピース 基礎板4枚付き (16×16ポッチ 両面) 基本ブロック クラシック",
+   "video_title": "レビュー【ブロック買い増し】 大量セット 通常カラー(ランダム500g 90ピース相当) 基本ブロック 高コスパ デュプロ クラシック ブロック レゴデュプロ "
+  },
+  {
+   "asin": "B09R7831KX",
+   "id": "Ujl2iRV0U3U",
+   "reason": "ピース数の違う品",
+   "product": "アガツマ(AGATSUMA) アンパンマン 天才脳はじめてのパズル 80ピース キャンプ&バーベキュー",
+   "video_title": "【2歳10カ月】アンパンマン天才脳はじめてのパズルシリーズ30ピース、りーくん余裕！"
+  },
+  {
+   "asin": "B0F53RY9JW",
+   "id": "PgOMbRv2keQ",
+   "reason": "別の商品",
+   "product": "SOLLENTおままごと キッチン セット子供 知育玩具 DIY 寿司 海鮮 野菜 果物 ハンバーグ コンロ ままごと用",
+   "video_title": "【DAISO】本当に水が出る！おままごとキッチン🍳"
+  },
+  {
+   "asin": "B07YBHHTY8",
+   "id": "WKVAskLMBDA",
+   "reason": "別の商品",
+   "product": "Picasso Tiles 2イン1 両面マグネット式お絵描きボード ABC A-Z 文字 数字 自由書画ボード 30x",
+   "video_title": "PicassoTiles Building a TRAIN! PTB120 120pc Hedgehog Shape 3D Building Blocks Ti"
+  },
+  {
+   "asin": "B0H6ZQSNRP",
+   "id": "4VEQtwU4Vt4",
+   "reason": "別の商品",
+   "product": "mojojojo マスコット バスボール パステル 対象年齢6歳以上 V06501 | Gakken 学研ステイフル V",
+   "video_title": "学研の図鑑LIVE 恐竜バスボール。太陽のようなオレンジの香りと共に紐解く、古生物マスコットの再現度と学習連動性"
+  },
+  {
+   "asin": "B008AGZQW8",
+   "id": "ANOyHM8QH_g",
+   "reason": "ピース数の違う品",
+   "product": "エンスカイ(ENSKY) ジブリ となりのトトロ 空にひびけ 26×38cm ジグソーパズル 300ピース JIGSAW",
+   "video_title": "【プレゼント企画】第２弾！となりのトトロ 空にひびけ 108ピース"
+  },
+  {
+   "asin": "B0F53RY9JW",
+   "id": "6rj6ZBQQrJg",
+   "reason": "別の商品",
+   "product": "SOLLENTおままごと キッチン セット子供 知育玩具 DIY 寿司 海鮮 野菜 果物 ハンバーグ コンロ ままごと用",
+   "video_title": "待って！！このおままごとキッチン可愛すぎる😍#わくわくランド #家具 #おままごと #おままごとキッチン #ポエトカフェB"
+  },
+  {
+   "asin": "B0GXGX34BJ",
+   "id": "SvUh5Zx15HM",
+   "reason": "別の商品",
+   "product": "ホットウィール(Hot Wheels) ブールバード エンツォ・フェラーリ ミニカー 1:64スケール 3歳から JHW",
+   "video_title": "トミカ＆トミカプレミアム「エンツォ フェラーリ」同一車種の比較開封！"
+  },
+  {
+   "asin": "B00HT5HD8G",
+   "id": "WeMrBDIeR38",
+   "reason": "別の商品",
+   "product": "ラーニング リソーシズ(Learning Resources) 算数教材 挿して繋げて 立体&平面 図形を作ろう 129",
+   "video_title": "分数と小数と%がひとめで分かる米国発ラーニングリソーシズの算数教材「タワーキューブ」#shorts"
+  },
+  {
+   "asin": "B0HG8QSCC7",
+   "id": "vQb6ixvewGQ",
+   "reason": "別の商品",
+   "product": "タカラトミー(TAKARA TOMY) トミカプレミアムunlimited10 よろしくメカドック トヨタ セリカ XX",
+   "video_title": "【よろしくメカドック】トミカプレミアムでZ31が出るので久々にミニカーコレクションのセリカXXとCR-Xを弄ってみた【京商】"
+  },
+  {
+   "asin": "B001HLDVZW",
+   "id": "6rj6ZBQQrJg",
+   "reason": "別の商品",
+   "product": "マザーガーデン おままごと セット 木製 野いちご スウィート カフェ リボン ティーセット ままごとキッチン 食材 4",
+   "video_title": "待って！！このおままごとキッチン可愛すぎる😍#わくわくランド #家具 #おままごと #おままごとキッチン #ポエトカフェB"
+  },
+  {
+   "asin": "B0D5XS2X2P",
+   "id": "OU-45MB_3-o",
+   "reason": "別の商品",
+   "product": "すごろくや スカイチーム 2人 12歳 20分 2人専用 協力 航空機 ダイス配置 SDJ大賞 ボードゲーム",
+   "video_title": "15の航空会社に乗れば100万マイル獲得✈️世界周遊の旅に出ます【スカンジナビア航空SAS スカイチーム加盟記念】"
+  },
+  {
+   "asin": "B0CMF98F18",
+   "id": "p-_eCpMTXyA",
+   "reason": "ピース数の違う品",
+   "product": "メガブロック(MEGA BLOKS) 1才からのメガブロック ABCであそぼう 30個ブロックパック ブロックセット ピ",
+   "video_title": "1才からのメガブロック たっぷり80個ブロックパック"
+  },
+  {
+   "asin": "B08YNRJVKL",
+   "id": "ikRvgDQugwM",
+   "reason": "別の商品",
+   "product": "エンスカイ(ENSKY) ドラえもん ひみつ道具 ナイ! ナ~イ! カードゲーム (約)H88×W63mm 紙 2~6人",
+   "video_title": "ドラえもんのひみつ道具「戦闘最強」ランキングTOP10！"
+  },
+  {
+   "asin": "B00672YL96",
+   "id": "Y0-awv3FO0Q",
+   "reason": "別の商品",
+   "product": "ラングスジャパン(RANGS) ジービーズ ブルー",
+   "video_title": "～天珠入門編～　老天珠（ジービーズ）と現代天珠の違い【OVER9 (オーバーナイン) 】"
+  },
+  {
+   "asin": "B07YBHHTY8",
+   "id": "68to66r4cz8",
+   "reason": "別の商品",
+   "product": "Picasso Tiles 2イン1 両面マグネット式お絵描きボード ABC A-Z 文字 数字 自由書画ボード 30x",
+   "video_title": "PicassoTiles PTB120 120pc Hedgehog Shape 3D Building Blocks Tiles Construction L"
+  },
+  {
+   "asin": "B0GD2HFC7N",
+   "id": "kgyZ0UW6wY0",
+   "reason": "ピース数の違う品",
+   "product": "Geomag Magicube クリエイティブセット 64個 マグネット式組み立てキューブ 幼児用 STEM組み立て玩具",
+   "video_title": "Magicube Magnetic Building Blocks 32 Piece Bundle Set from Geomag Review 2021 | "
+  },
+  {
+   "asin": "B0CTHQ47V2",
+   "id": "PjiEOrQ3qrE",
+   "reason": "別の商品",
+   "product": "ディズニー ILY 4EVER ベルにインスパイアされたファッションドール 高さ11.5インチ 13ポイントの関節、キラ",
+   "video_title": "ミニーマウスがいっぱい！？ ディズニーファッションドール と 新商品ポシェット ☆ ディズニーランド購入品紹介 / Disney Fashion Doll Mi"
+  },
+  {
+   "asin": "B005WP1PNY",
+   "id": "r1Ku7VNmxRk",
+   "reason": "別の商品",
+   "product": "タカラトミー『 トミカ №110 トヨタ クラウン パトロールカー (箱) 』 ミニカー 車 おもちゃ 3歳以上 箱入り",
+   "video_title": "【ジョブレイバー】トミカヒーローズ ジョブレイバー 特装合体ロボ ポリスブレイバー トヨタ クラウン パトロールカー【トミカ】"
+  },
+  {
+   "asin": "B0G9B8MZMG",
+   "id": "HgreHYXvwjU",
+   "reason": "ピース数の違う品",
+   "product": "Geomag Magicube 磁気ブロック 1~5歳の幼児向け | スイス製 STEM組み立ておもちゃセット | 複数",
+   "video_title": "Magicube 13 pieces, by Geomag"
+  },
+  {
+   "asin": "B0FVBHT5TF",
+   "id": "kgyZ0UW6wY0",
+   "reason": "ピース数の違う品",
+   "product": "Geomag Magicube クリエイティブセット キューブ24個",
+   "video_title": "Magicube Magnetic Building Blocks 32 Piece Bundle Set from Geomag Review 2021 | "
+  },
+  {
+   "asin": "B0DK99YTYH",
+   "id": "Os3b68Owdis",
+   "reason": "別の商品",
+   "product": "2パック メス XT60 - 2ピン JST-PH2.0 オスアダプター 変換ケーブル 22AWG 10cm Furit",
+   "video_title": "XT90 to XT60 Adapters GAME CHANGER! Easy RC Battery Connections (Unboxing & Revi"
+  },
+  {
+   "asin": "B0G9B8MZMG",
+   "id": "kgyZ0UW6wY0",
+   "reason": "ピース数の違う品",
+   "product": "Geomag Magicube 磁気ブロック 1~5歳の幼児向け | スイス製 STEM組み立ておもちゃセット | 複数",
+   "video_title": "Magicube Magnetic Building Blocks 32 Piece Bundle Set from Geomag Review 2021 | "
+  },
+  {
+   "asin": "B0DTXD1QZY",
+   "id": "1BsZ3Zmzpp4",
+   "reason": "別の商品",
+   "product": "ティーズファクトリー ポケットモンスターヘアバンド ピカチュウＮ",
+   "video_title": "ピカチュウのヘアバンドが気に入った黒パグがかわいい🐶#パグ #黒パグ #犬のいる生活 #愛犬 #可愛い #shorts #vlog #ポケモン #ピカチュウ"
+  },
+  {
+   "asin": "B00H3VQY0Y",
+   "id": "OFfY1P3cmlI",
+   "reason": "別の商品",
+   "product": "タカラトミー(TAKARA TOMY) 『 トミカ 緊急車両セット5 』 ミニカー 車 おもちゃ male 3歳以上 玩",
+   "video_title": "【トミカ3大ニュース‼】オンライン発表会「TOMICA NEXT NEWS」｜2026.7.27"
+  },
+  {
+   "asin": "B0GGNFZ9CW",
+   "id": "Kw7guUO-RNY",
+   "reason": "別の商品",
+   "product": "三英貿易(Sanei Boeki) スーパーマリオギャラクシー ハチマリオ (S) W12.5×D14.5×H18.5c",
+   "video_title": "ハチって可愛い！怖い！ハチマリオ！！　【スーパーマリオギャラクシー２ 実況】　＃５"
+  },
+  {
+   "asin": "B0HLYP7TYL",
+   "id": "pKVMV_hsfnA",
+   "reason": "別の商品",
+   "product": "[バンダイ(BANDAI)] Tamagotchi Paradise おでかけキャリー くちぱっち 対象年齢 6 才以上",
+   "video_title": "💚Tamagotchi Kuchipatchi Lamp💚たまごっち くちぱっちルームライト#tamagotchi #tamagotchiparadise #た"
+  },
+  {
+   "asin": "B0CK86YQ5W",
+   "id": "XMtoSfi4W7Q",
+   "reason": "別の商品",
+   "product": "OSJ おままごと キッチン 木製 おままごとセット ままごと ごっこ遊び 誕生日 台所 調理器具付き 知育玩具 お店屋",
+   "video_title": "Cute Stone おままごと キッチンセット リアル噴霧 30点セット 皿を洗いおもちゃ 洗濯用品 水遊び 洗い屋さん シンクおもちゃ 室内遊び  知育玩具"
+  },
+  {
+   "asin": "B0C9QTFK3T",
+   "id": "uw94eEinb44",
+   "reason": "別の商品",
+   "product": "キッズカメラ 子供用カメラ 【2024新登場】 トイカメラ 4800万画素 1080P HD 動画カメラ デジタルカメラ",
+   "video_title": "家でも外でも楽しくさつえい！バズゅCamでインフルエンサーごっこを楽しもう！ #キッズカメラ #トイカメラ #セガ"
+  },
+  {
+   "asin": "B0CTHQ47V2",
+   "id": "n10NhFrKPPY",
+   "reason": "別の商品",
+   "product": "ディズニー ILY 4EVER ベルにインスパイアされたファッションドール 高さ11.5インチ 13ポイントの関節、キラ",
+   "video_title": "東京ディズニーリゾート ファッションドール【Tokyo Disney Resort】"
+  },
+  {
+   "asin": "B0FHKNX22D",
+   "id": "xERe01xnIoQ",
+   "reason": "別の商品",
+   "product": "木製おもちゃのだいわ スイーツセット calonstyleコラボ商品【スイーツ7個 ケーキスタンド トング付き】ままごと",
+   "video_title": "【寸劇】お店屋さんごっこ遊び！お金の計算できるかな！？  お買い物ごっこ 教育 算数 ままごと かき氷"
+  },
+  {
+   "asin": "B0FVBHT5TF",
+   "id": "HgreHYXvwjU",
+   "reason": "ピース数の違う品",
+   "product": "Geomag Magicube クリエイティブセット キューブ24個",
+   "video_title": "Magicube 13 pieces, by Geomag"
+  },
+  {
+   "asin": "B0FBGLJZG7",
+   "id": "ZdIkMvqImj0",
+   "reason": "別の商品",
+   "product": "サンリオ(SANRIO) あそべるシールセット シナモロール 台紙:紙（PP加工）・シール:PVC おもちゃ 玩具 こど",
+   "video_title": "【シナモロール推し】セリアで集めてみた❤️#シナモロール #セリア#シール #シール帳 #サンリオ #キャラクター #ショート #ショート動画"
+  },
+  {
+   "asin": "B07SRKB1T7",
+   "id": "WKVAskLMBDA",
+   "reason": "別の商品",
+   "product": "PicassoTiles 16 Piece Magnetic Building Block Set Geometry S",
+   "video_title": "PicassoTiles Building a TRAIN! PTB120 120pc Hedgehog Shape 3D Building Blocks Ti"
+  },
+  {
+   "asin": "B0G65QB1PC",
+   "id": "_3Q98ftrimc",
+   "reason": "別の商品",
+   "product": "Hadley Designs My First Bible Busy Book 幼児 3-5歳、モンテッソーリ幼稚園学習",
+   "video_title": "Preschool Homeschool Classroom Calendar Colorful Hadley Designs Posters Kids Tod"
+  },
+  {
+   "asin": "B0H8BPQHQN",
+   "id": "WaexeurNsJE",
+   "reason": "別の商品",
+   "product": "[バンダイ(BANDAI)] Original Tamagotchi 30th Anniversary Tama Spa",
+   "video_title": "TamagotchiミニミニChibi #ぬいぐるみ  パート２✨　#開封動画 #たまごっち #unboxing #tamagotchi #plush"
+  },
+  {
+   "asin": "B07V9XN4K1",
+   "id": "jZruU53T9Hs",
+   "reason": "ピース数の違う品",
+   "product": "PicassoTiles 30ピース レースカートラックブロック組み立て 教育おもちゃセット マグネットタイル DIY ",
+   "video_title": "PicassoTiles 100ピース レースカートラック マグネット/PicassoTiles 100 Piece Race Car Track Magnet"
+  },
+  {
+   "asin": "B0D9XQMZ7G",
+   "id": "1IR4uYOZ3M0",
+   "reason": "別の商品",
+   "product": "オンダ(Onda) 玩具 おままごと お金であそぼう 新札 新紙幣 対応 玩具安全基準合格 紙幣 コイン ごっこ遊び お",
+   "video_title": "【寸劇】お料理ごっこ！アンパンマンのキッチンが壊れた！大量のおままごとおもちゃをお買い物 - はねまりチャンネル"
+  },
+  {
+   "asin": "B0F4JHT7X9",
+   "id": "sYYU7JoCQiw",
+   "reason": "別の商品",
+   "product": "タカラトミー(TAKARA TOMY) ポケットモンスター ポケモンぬいぐるみ キャプテンピカチュウ ゴーグルver.",
+   "video_title": "【ヤンキーポケモン】キャプテンピカチュウを進化させないロイｗｗ　＃ポケモン　＃つっこみ君"
+  },
+  {
+   "asin": "B0G65QB1PC",
+   "id": "_HJR9W2ixdY",
+   "reason": "別の商品",
+   "product": "My First Bible Busy Book",
+   "video_title": "Moses and the burning bush | Animated Bible Stories | My First Bible | 21"
+  },
+  {
+   "asin": "B07YBHHTY8",
+   "id": "vD85uAQECEM",
+   "reason": "別の商品",
+   "product": "Picasso Tiles 2イン1 お絵描きボード",
+   "video_title": "How to Build An Airplane! PicassoTiles PicassoToy IDEA BOOK Magnetic Building Ti"
+  }
+ ]
+}
