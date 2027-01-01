@@ -207,25 +207,25 @@
     },
     {
       "id": "src-yt-1",
-      "name": "【学研】おばけえび飼育観察キット　小さい生物を育てて自由研究 　（科学と学習PRESENTSシリーズ）",
-      "url": "https://www.youtube.com/watch?v=rWjj9cU1C-M",
+      "name": "学研 科学と学習PRESENTS 公式YouTube / 水だんごの中に水だんごをつくろう！",
+      "url": "https://www.youtube.com/watch?v=Lc7Zao6bJX0",
       "tier": "medium",
       "evidence_type": "secondary",
       "published_at": "2026-09-27",
-      "author": "学研公式（関連動画）",
+      "author": "学研 科学と学習PRESENTS",
       "conflict_of_interest": "possible",
-      "notes": "同ブランドの実験キットに関する公式の紹介内容。"
+      "notes": "本品を使った水だんごの作り方を紹介する、メーカー公式チャンネルの動画。"
     },
     {
       "id": "src-yt-2",
-      "name": "【学研】アリのす観察キット　夏休みの自由研究に最適！ 　（科学と学習PRESENTSシリーズ）",
-      "url": "https://www.youtube.com/watch?v=f_OQ49XsoBI",
+      "name": "学研 科学と学習PRESENTS 公式YouTube / ミルキーカラーの水だんごをつくろう！",
+      "url": "https://www.youtube.com/watch?v=Blg_Oghq6cs",
       "tier": "medium",
       "evidence_type": "secondary",
       "published_at": "2026-09-27",
-      "author": "学研公式（関連動画）",
+      "author": "学研 科学と学習PRESENTS",
       "conflict_of_interest": "possible",
-      "notes": "同ブランドの別実験キットの紹介内容。"
+      "notes": "本品を使った水だんごの作り方を紹介する、メーカー公式チャンネルの動画。"
     }
   ],
   "claims": [
@@ -234,18 +234,18 @@
       "category": "quality",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-amazon",
-        "src-yt-1"
+        "src-amazon"
       ],
-      "cross_checked": true,
-      "notes": "メーカーの仕様説明および動画による実験内容の一致"
+      "cross_checked": false,
+      "notes": "メーカーの商品説明で確認"
     },
     {
       "claim": "透明カラフルやミルキーカラーなど4つの色パウダーが付属し、視覚的な楽しさがある",
       "category": "quality",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-amazon"
+        "src-amazon",
+        "src-yt-2"
       ],
       "cross_checked": false,
       "notes": "メーカーの仕様説明に基づく"
@@ -255,7 +255,8 @@
       "category": "comparative_advantage",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-amazon"
+        "src-amazon",
+        "src-yt-1"
       ],
       "cross_checked": false,
       "notes": "メーカーの仕様説明に基づく"

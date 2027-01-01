@@ -210,17 +210,6 @@
       "author": "メーカー公式",
       "conflict_of_interest": "possible",
       "notes": "2.4インチIPS大画面を備えており、完美な撮影ができます。前面レンズで自撮りも可能。4800万画素、1080P HD動画撮影が可能。"
-    },
-    {
-      "id": "src-5",
-      "name": "YouTube / バズゅCamでインフルエンサーごっこを楽しもう！",
-      "url": "https://www.youtube.com/watch?v=uw94eEinb44",
-      "tier": "low",
-      "evidence_type": "secondary",
-      "published_at": "2026-08-10",
-      "author": "第三者クリエイター",
-      "conflict_of_interest": "possible",
-      "notes": "トイカメラの動画撮影機能や遊び方が紹介されている動画コンテンツ。"
     }
   ],
   "claims": [
@@ -240,11 +229,10 @@
       "category": "quality",
       "confidence": "high",
       "supporting_source_ids": [
-        "src-3",
-        "src-5"
+        "src-4"
       ],
-      "cross_checked": true,
-      "notes": "YouTube動画やビックカメラの記事で多機能性が言及されている"
+      "cross_checked": false,
+      "notes": "ゲーム・音楽再生・動画撮影などの機能をAmazonの商品説明で確認"
     },
     {
       "claim": "32GBのTFカードが付属しており、写真が保存可能である。",
@@ -294,7 +282,7 @@
       {
         "text": "動画撮影など多機能",
         "supporting_source_ids": [
-          "src-3"
+          "src-4"
         ]
       }
     ],
@@ -326,9 +314,9 @@
         ]
       },
       {
-        "text": "おうちでのインフルエンサーごっこ遊びに",
+        "text": "おうちで家族やおもちゃを撮る遊びに",
         "supporting_source_ids": [
-          "src-3"
+          "src-4"
         ]
       }
     ],
