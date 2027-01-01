@@ -57,7 +57,7 @@ from typing import Any
 
 import requests
 
-from scripts import faq_kilo_writer, official_howto
+from scripts import age_semantics, faq_kilo_writer, official_howto
 from scripts.faq_merge import (  # noqa: F401  動的事実の禁止語は build_post の faq_merge と共有する
     DYNAMIC_FACT_WORDS,
     contains_dynamic_fact as _contains_dynamic_fact,
@@ -178,6 +178,11 @@ def validate_faq(faq: Any, *, max_items: int = MAX_FAQ_ITEMS) -> list[dict[str, 
         kept.append({"question": question, "answer": answer})
 
     return kept[:max_items]
+
+
+def drop_age_conflicts(faq: list[dict[str, str]], age_months: int | None) -> list[dict[str, str]]:
+    """記事の対象年齢と違う年齢を答えた Q&A を落とす (navi-brain#305)。"""
+    return [q for q in faq if not age_semantics.faq_age_conflicts([q], age_months)]
 
 
 def validate_meta_description(text: Any) -> str | None:
@@ -455,6 +460,7 @@ def call_kilo_faq_seo(
     kilo_session: requests.Session,
     sleeper=time.sleep,
     num_ctx: int = DEFAULT_NUM_CTX,
+    age_months: int | None = None,
 ) -> dict[str, Any]:
     """Kilo が書き、gemma が読者役になる作り方。使える案が無ければ KiloError。
 
@@ -473,7 +479,7 @@ def call_kilo_faq_seo(
         # 落とした分を後ろの問いで補えるよう、6 問で切るのは最後
         faq = faq_kilo_writer.clean_faq(validate_faq(raw, max_items=len(raw)), source)
         faq, _ = official_howto.filter_howto_faq(faq, official_howto.load(asin))
-        faq = faq[:MAX_FAQ_ITEMS]
+        faq = drop_age_conflicts(faq, age_months)[:MAX_FAQ_ITEMS]
         if len(faq) < faq_kilo_writer.MIN_FAQ_ITEMS:
             return None
         meta = validate_meta_description(parsed.get("meta_description"))
@@ -562,6 +568,7 @@ def run(
             continue
 
         article_text = build_judge_text(article)
+        age_months = age_semantics.age_min_months_from_article(article)
         suggest_queries = load_suggest_queries(suggest_dir, asin)
         gsc_queries = [q.get("query", "") for q in queries_by_page.get(asin_to_page.get(asin, ""), [])]
         missing_aspects = missing_by_asin.get(asin, [])
@@ -576,7 +583,7 @@ def run(
             try:
                 result = call_kilo_faq_seo(
                     asin, article_text, merge_demand_queries(suggest_queries, [], []), existing_faq,
-                    ollama_url, model, session, kilo_session, sleeper, num_ctx,
+                    ollama_url, model, session, kilo_session, sleeper, num_ctx, age_months,
                 )
                 kilo_failures = 0
             except Exception as e:  # noqa: BLE001  外部サービスの都合で FAQ 作りを止めない
@@ -599,6 +606,8 @@ def run(
         # #7957 (#7955 A-4): 公式の手順 (reviewed steps) が無いページでは、
         # 遊び方・使い方を問う FAQ を作らない。build_post もビルド時に同じ条件で落とす。
         validated_faq, _ = official_howto.filter_howto_faq(validated_faq, official_howto.load(asin))
+        # 記事の対象年齢と違う年齢を答えた Q&A は捨てる (navi-brain#305)
+        validated_faq = drop_age_conflicts(validated_faq, age_months)
         summary["faq_dropped"] += max(0, len(raw_faq) - len(validated_faq)) + result.get("dropped", 0)
         used_writer = result.get("writer", "gemma")
         summary["writers"][used_writer] = summary["writers"].get(used_writer, 0) + 1

@@ -138,7 +138,7 @@ class TestAggregateAgeRules(_PatchedCalc):
         ]
         overrides = {"A3": 24}
         with mock.patch(
-            "build_feature_lists.override_age_months",
+            "age_semantics.override_age_months",
             side_effect=lambda raw: overrides.get((raw.get("product") or {}).get("asin")),
         ):
             avg = self._avg(items)
