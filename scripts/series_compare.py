@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import video_rejects  # noqa: E402
 from score_calculator import AXES  # noqa: E402
 
 NARRATIVE_DIR = Path("data/series_compare")
@@ -346,7 +347,7 @@ def _pros_cons(raw: dict[str, Any]) -> tuple[list[str], list[str]]:
 
 def _embeds(raw: dict[str, Any], asin: str, per_asin_dir: Path | None) -> list[Any]:
     """記事の youtube_embeds。空なら商品ページと同じく per_asin の youtube.json から補う。"""
-    vids = list(raw.get("youtube_embeds") or [])
+    vids = video_rejects.drop_rejected(asin, raw.get("youtube_embeds"))
     if vids or per_asin_dir is None:
         return vids
     try:

@@ -25,6 +25,7 @@ import re
 import unicodedata
 
 import _fetch_targets
+import video_rejects
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("filter_raw_per_asin")
@@ -1069,7 +1070,8 @@ def main():
         # global pool は genre 全般なのでブランド被りで偶然 hit するケース用。
         # 両方を union-dedup してから strict filter に渡す。
         yt_own = _fetch_targets.load_per_asin_raw_items(raw_dir, "youtube", asin)
-        yt_pool = _dedupe_by_url(youtube_items + yt_own)
+        # 別の商品と確かめた動画は候補から外す。外した枠には次の候補が入る (navi-brain#309)
+        yt_pool = video_rejects.drop_rejected(asin, _dedupe_by_url(youtube_items + yt_own))
         nw_pool = _dedupe_by_url(news_items +
                                  _fetch_targets.load_per_asin_raw_items(raw_dir, "news", asin))
         bk_pool = _dedupe_by_url(books_items +

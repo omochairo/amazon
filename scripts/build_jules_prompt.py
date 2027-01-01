@@ -55,6 +55,7 @@ except ModuleNotFoundError:  # package 形式
 
 import experience_rejects  # noqa: E402
 from filter_raw_per_asin import exclude_title_only  # noqa: E402
+import video_rejects  # noqa: E402
 
 JST = timezone(timedelta(hours=9))
 
@@ -1376,6 +1377,8 @@ def build_prompt(asin, today=None, no_web=False, excerpts=None, fetch=None, page
             continue
         if base == "youtube.json":
             data = exclude_title_only(data)
+            if isinstance(data, dict) and isinstance(data.get("items"), list):
+                data = {**data, "items": video_rejects.drop_rejected(asin, data["items"])}
         if base == "experience.json":
             kept = experience_rejects.drop_rejected(asin, data)
             if kept is not data and not kept["snippets"]:
