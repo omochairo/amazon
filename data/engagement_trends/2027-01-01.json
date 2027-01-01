@@ -1,5 +1,5 @@
 {
-  "fetched_at": "2027-01-01T09:00:56.151959+09:00",
+  "fetched_at": "2027-01-01T10:11:34.493599+09:00",
   "date_jst": "2027-01-01",
   "fetch_summary": {
     "asahi_edu": {
@@ -11,16 +11,16 @@
       "kept": 3
     },
     "nhk_social": {
-      "entries": 97,
+      "entries": 98,
       "kept": 6
     },
     "nhk_life": {
-      "entries": 80,
+      "entries": 81,
       "kept": 2
     },
     "google_news_topic": {
       "entries": 70,
-      "kept": 10
+      "kept": 14
     },
     "yahoo_domestic": {
       "entries": 50,
@@ -43,11 +43,38 @@
     {
       "source": "yahoo_life",
       "mode": "filter_required",
-      "title": "生後11カ月の爆毛赤ちゃん→2歳になったら……　650万再生の“現在の姿”に「お人形みたい！」「憧れる」【海外】(ねとらぼ)",
-      "summary": "かつてボリューミーな美しい髪で話題を呼んだ赤ちゃんが、2歳になったら……？ 驚きの成長ぶりを見せた女の子が、TikTokで再び大きな注目を集めています。動画は記事執筆時点で650万回以上表示され、10",
-      "link": "https://news.yahoo.co.jp/articles/e022c48552253a5cc62553c6d36ef1dbfe21cb05?source=rss",
-      "published_at": "2026-12-31T23:30:00+00:00",
-      "age_hours": 0.52,
+      "title": "「学童代がもったいないから」〈年金月18万円・69歳女性〉4月から毎日孫を預かってほしいと頼まれた祖母…娘の申し出を受け入れられなかったワケ(THE GOLD ONLINE（ゴールドオンライン）)",
+      "summary": "共働き世帯にとって、小学生の子どもが放課後を過ごす場所の確保は重要な問題です。自宅近くに祖父母が住んでいれば、学童保育を利用する代わりに、子どもの世話をお願いしたいと考える家庭もあるでしょう。しかし、",
+      "link": "https://news.yahoo.co.jp/articles/b6fa8fceb448e32777d86ca048e29fa975756701?source=rss",
+      "published_at": "2027-01-01T00:00:35+00:00",
+      "age_hours": 1.18,
+      "score_breakdown": {
+        "positive": 7.5,
+        "source_weight": 0.9,
+        "freshness": 1.3,
+        "final": 8.775
+      },
+      "matched_tiers": {
+        "core_parenting": [
+          "子ども",
+          "娘"
+        ],
+        "child_daily": [
+          "学童"
+        ],
+        "education": [
+          "小学生"
+        ]
+      }
+    },
+    {
+      "source": "yahoo_life",
+      "mode": "filter_required",
+      "title": "「もう孫の写真は送らないから」〈年金月19万円・73歳女性〉孫の成長をSNSで報告してきた祖母…息子夫婦から写真の共有を拒まれたワケ(THE GOLD ONLINE（ゴールドオンライン）)",
+      "summary": "スマートフォンやSNSの普及によって、離れて暮らす子どもや孫の近況も手軽に知ることができるようになりました。孫の写真を受け取ることや、自分の友人に孫の成長を報告することを楽しみにしている高齢者もいるで",
+      "link": "https://news.yahoo.co.jp/articles/18e730932c672191910a24521dff3c4145798781?source=rss",
+      "published_at": "2027-01-01T01:00:35+00:00",
+      "age_hours": 0.18,
       "score_breakdown": {
         "positive": 5.5,
         "source_weight": 0.9,
@@ -56,7 +83,9 @@
       },
       "matched_tiers": {
         "core_parenting": [
-          "赤ちゃん"
+          "子ども",
+          "息子",
+          "夫婦"
         ],
         "child_daily": [
           "成長"
@@ -64,39 +93,36 @@
       }
     },
     {
-      "source": "yahoo_life",
+      "source": "google_news_topic",
       "mode": "filter_required",
-      "title": "シンパパが息子に作った“最後のお弁当”→開けると……　「すごい…泣いた」驚きの中身に「なんていいお父さんなんだ」(ねとらぼ)",
-      "summary": "小学校から高校まで……。12年間も作り続けた愛情たっぷりの最後のお弁当がX（Twitter）で話題です。投稿は記事執筆時点で約50万回表示され、1万6000件以上の“いいね”を獲得しています。【画像】",
-      "link": "https://news.yahoo.co.jp/articles/d12c36dfcf3e931313195c1cf48dd340357387ab?source=rss",
-      "published_at": "2026-12-31T23:30:00+00:00",
-      "age_hours": 0.52,
+      "title": "能登半島地震から３年、店舗再建進み仮設商店街も開業予定…災害関連死は７２人増の５４２人 - 読売新聞",
+      "summary": "<ol><li><a href=\"https://news.google.com/rss/articles/CBMiZkFVX3lxTE1yd2hZMTdaMmlaRjRzSlBEY2t2Z3l1c0pqMHBqWGotT0lnYWZiTkNxS0ZpekgwR0RUNHhiOE5ub2ZBRmdlNWRDTHExamprZlRqMVB4RHMwNEtEd3Y4YnVWaDZWMm1Fdw?oc=5\" target=\"_blank\">能登半島地震から３年、店舗再建進み仮設商店街も開業予定…災害関連死は７２人増の５４２人</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">読売新聞</font></li><li><a href=\"https://news.google.com/rss/articles/CBMif0FVX3lxTFBQNGJpc09USm91TmxxZ2JWLTZJOWl1V1RocFpXMlU2ME1tWXY3bHlxeUlvSURuTWJFQ2I4QjFEZGdOZnJkQmpyR0xGZWZvaGprQ0VyeG13VmpqQzczdnhaQnBjMUgzOU12QkZqdU9GZC0xUmJUbGpKTFJsVGhGbVU?oc=5\" target=\"_blank\">能登地震で妻子4人を失った44歳、ギター手に弾き語り続ける 「家族の分まで」問い続けた生き残った意味（共同通信）</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">Yahoo!ニュース</font></li><li><a href=\"https://news.google.com/rss/articles/CBMiekFVX3lxTE5KLW1vajNSSWdVY0lTNlRTdjB6YXcxek5oWWZwQ08wZkJMdlZfNjU4Vm1yTlZ6cThSLUw4THVGbFl0Z3l1dUZxRnlyand3T3puLUd0b0F6c1BiWTJLdmZJeDNDQl9JeVVDZ0hOR2pGN0wxcFg0VzdONjJ30gF_QVVfeXFMTm15bThLMW9CN3JHczhLNVdENGp4QzJSXzhNWkpobFY3Q0Z4Rlc5V1dkeG12TWNBV3MyTXdMd1JXRTRPOVJaMjBaZWppRDFPckdMbXhjTFI0ckgzZVhGd2R2ZGdBWV9JaG1jalRXR2tMMUR0a05fVmQzcDdwTnRwQQ?oc=5\" target=\"_blank\">仮設入居なお１万２０００人＝新たに関連死７２人、課題山積―能登地震、１日で３年</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">ｄメニューニュース</font></li><li><a href=\"https://news.google.com/rss/articles/CBMibkFVX3lxTE95a2FZRFJuNmVNdFFCYVR5WFBybXFyWGhRcVVxeW5iU3ktUVkzamltSWQ4d2tKaThqWXI5YVZtYkFtdTd0ZS1reHFnSmc0eUwzR2hxRUppRHdacmg2c2p0dWRETTdNRzVoSWFJenNB?oc=5\" target=\"_blank\">能登半島地震3年 仮設生活なお1万2000人 輪島で午後に追悼式</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">au Webポータル</font></li><li><a href=\"https://news.google.com/rss/articles/CBMihwFBVV95cUxOUUFfT0tfeTF2S1RKbXpITWp5bE52OTA0UUgzMm5zemI4dlZPVkNoQlpsSXNzR0dYaWI2QWdNWWNVS2c4dWJWZ1p3NnIteGppY1JyUjdadTJkY1hhbkhISkUtQ0xxRVRPeThCMkJjbUdTZE5HazgzWTRoamtDdFczZ1FCTWtvd00?oc=5\" target=\"_blank\">目指すのは「現代集落」 能登の「限界集落」、被災後も続く挑戦 [写真特集1/8]</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">毎日新聞</font></li></ol>",
+      "link": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE1yd2hZMTdaMmlaRjRzSlBEY2t2Z3l1c0pqMHBqWGotT0lnYWZiTkNxS0ZpekgwR0RUNHhiOE5ub2ZBRmdlNWRDTHExamprZlRqMVB4RHMwNEtEd3Y4YnVWaDZWMm1Fdw?oc=5",
+      "published_at": "2026-12-31T20:00:00+00:00",
+      "age_hours": 5.19,
       "score_breakdown": {
-        "positive": 5.0,
-        "source_weight": 0.9,
+        "positive": 4.6,
+        "source_weight": 1.0,
         "freshness": 1.3,
-        "final": 5.85
+        "final": 5.98
       },
       "matched_tiers": {
         "core_parenting": [
-          "パパ",
-          "息子"
+          "家族"
         ],
-        "education": [
-          "小学校",
-          "高校",
-          "学校"
+        "disaster": [
+          "地震"
         ]
       }
     },
     {
       "source": "yahoo_life",
       "mode": "filter_required",
-      "title": "和食さと、茶碗蒸しやたこ焼きが来店ごとに1品もらえる「キッズお年玉クーポン」を元日から配布(グルメ Watch)",
-      "summary": "和食さと（サトフードサービス）は、茶碗蒸しやたこ焼きなどが無料でもらえる「キッズお年玉クーポン」を、来店した小学生以下の子どもに2027年1月1日から数量限定で配布する。【画像】和食さとの店舗 クーポ",
-      "link": "https://news.yahoo.co.jp/articles/b52982df00595a00f9c449cd06a5ea04aaf7d59b?source=rss",
-      "published_at": "2026-12-31T23:00:00+00:00",
-      "age_hours": 1.02,
+      "title": "【60代に聞いた】子どもを進学させたい「神奈川県の私立大学」ランキング！　2位は「聖マリアンナ医科大学」、1位は？(ねとらぼ)",
+      "summary": "東京都に隣接し、横浜や湘南など特色の異なる地域を持つ神奈川県。高い研究力や特色ある教育、卒業生の幅広い活躍などを背景に、子どもに進学してほしいと感じる私立大学も少なくありません。【画像：ランキング28",
+      "link": "https://news.yahoo.co.jp/articles/b6cdc015e7bf9a5dc06007ee3dec539ff119103e?source=rss",
+      "published_at": "2027-01-01T00:00:00+00:00",
+      "age_hours": 1.19,
       "score_breakdown": {
         "positive": 5.0,
         "source_weight": 0.9,
@@ -108,7 +134,32 @@
           "子ども"
         ],
         "education": [
-          "小学生"
+          "教育",
+          "卒業"
+        ]
+      }
+    },
+    {
+      "source": "yahoo_life",
+      "mode": "filter_required",
+      "title": "娘の誕生日→パパが仕事を早退して作ったのは……　「愛情2倍」「パパ、最高にカッコいい！」「こっちまで幸せになるわ」(ねとらぼ)",
+      "summary": "娘の誕生日にパパが仕事を早退して作ったものがThreadsで話題に。投稿は記事執筆時点で53万回以上表示され、2万8000件を超える「いいね！」を集めています。【画像】手作りの誕生日プレゼント Thr",
+      "link": "https://news.yahoo.co.jp/articles/cd8a66496eb05fb14734ee9b7219bfe3e125d964?source=rss",
+      "published_at": "2027-01-01T00:15:00+00:00",
+      "age_hours": 0.94,
+      "score_breakdown": {
+        "positive": 4.4,
+        "source_weight": 0.9,
+        "freshness": 1.3,
+        "final": 5.148
+      },
+      "matched_tiers": {
+        "core_parenting": [
+          "パパ",
+          "娘"
+        ],
+        "season": [
+          "誕生日"
         ]
       }
     },
@@ -119,7 +170,7 @@
       "summary": "年末年始や大型連休になると、実家に帰省する人も多いだろう。久しぶりに家族がそろうのは喜ばしいことだが、迎える側の親にとっては、楽しいことばかりではないようだ。帰る側が憂鬱になる“帰省うつ”はよく聞くが",
       "link": "https://news.yahoo.co.jp/articles/07752936b0f59987458781c569aeb9451af599b6?source=rss",
       "published_at": "2026-12-31T23:53:59+00:00",
-      "age_hours": 0.12,
+      "age_hours": 1.29,
       "score_breakdown": {
         "positive": 4.4,
         "source_weight": 0.9,
@@ -137,36 +188,13 @@
       }
     },
     {
-      "source": "yahoo_life",
-      "mode": "filter_required",
-      "title": "人生初の大ピンチ!?“鬼”と遭遇した1歳男の子の“全力拒否”に「可愛すぎて涙出ました」「一挙手一投足がモチモチ」【激かわキッズ奇跡の瞬間】(めざましmedia)",
-      "summary": "家族で旅行中の1歳の男の子が、こわ〜い“鬼”に遭遇!その様子が公開されると、118万回以上再生（2026年12月11日時点）され、「一挙手一投足がモチモチ」「アンパンマンは絶対に離さないスタイル」「可",
-      "link": "https://news.yahoo.co.jp/articles/2660bf3b7167fe3aacf641f62aaddf3bb60f86cf?source=rss",
-      "published_at": "2026-12-31T23:00:30+00:00",
-      "age_hours": 1.01,
-      "score_breakdown": {
-        "positive": 4.2,
-        "source_weight": 0.9,
-        "freshness": 1.3,
-        "final": 4.914
-      },
-      "matched_tiers": {
-        "core_parenting": [
-          "家族"
-        ],
-        "character_goods": [
-          "アンパンマン"
-        ]
-      }
-    },
-    {
       "source": "yahoo_domestic",
       "mode": "filter_required",
       "title": "寒波が襲来 日本海側は大雪や猛吹雪(ABEMA TIMES)",
       "summary": "元日は寒波が襲来し、日本海側を中心に冬の嵐に警戒が必要です。 冬型の気圧配置が強まり、きょうは北海道から西日本にかけて大雪や猛吹雪となる見込みです。特に北陸付近では発達した雪雲が流れ込み、積雪が急増す",
       "link": "https://news.yahoo.co.jp/articles/d178405c8030ce88d0a336f83a4d9c2bc57d51e2?source=rss",
       "published_at": "2026-12-31T23:57:16+00:00",
-      "age_hours": 0.06,
+      "age_hours": 1.24,
       "score_breakdown": {
         "positive": 4.1,
         "source_weight": 0.9,
@@ -190,7 +218,7 @@
       "summary": "今日1日(金:元日)は、日本付近は冬型の気圧配置が強まります。日本海側は広く雪が降り、全国的に風が強いでしょう。発達した雪雲が流れ込む北陸を中心に大雪となり、平地でも積雪が急増するおそれがあります。沿",
       "link": "https://news.yahoo.co.jp/articles/92c07e83cb5d9a96e51be1172d6599d810b6a1db?source=rss",
       "published_at": "2026-12-31T22:31:32+00:00",
-      "age_hours": 1.49,
+      "age_hours": 2.67,
       "score_breakdown": {
         "positive": 4.1,
         "source_weight": 0.9,
@@ -203,53 +231,6 @@
         ],
         "disaster": [
           "大雪"
-        ]
-      }
-    },
-    {
-      "source": "yahoo_domestic",
-      "mode": "filter_required",
-      "title": "寒波が襲来　日本海側は大雪や猛吹雪(テレビ朝日系（ANN）)",
-      "summary": "元日の1日は寒波が襲来し、日本海側を中心に冬の嵐に警戒が必要です。 冬型の気圧配置が強まり、1日は北海道から西日本にかけて大雪や猛吹雪となる見込みです。 特に北陸付近では発達した雪雲が流れ込み、積雪が",
-      "link": "https://news.yahoo.co.jp/articles/d6c10cad62d5e9ee83265d496f6cec5a2284feb2?source=rss",
-      "published_at": "2026-12-31T20:51:25+00:00",
-      "age_hours": 3.16,
-      "score_breakdown": {
-        "positive": 4.1,
-        "source_weight": 0.9,
-        "freshness": 1.3,
-        "final": 4.797
-      },
-      "matched_tiers": {
-        "child_daily": [
-          "発達"
-        ],
-        "disaster": [
-          "寒波",
-          "大雪"
-        ]
-      }
-    },
-    {
-      "source": "yahoo_domestic",
-      "mode": "filter_required",
-      "title": "名古屋・熱田神宮に多くの初詣客　ドラゴンズの躍進願う人も　正月三が日で約225万人の参拝者の見込み(メ〜テレ（名古屋テレビ）)",
-      "summary": "年が明け、元日の1日、名古屋の熱田神宮には多くの初詣客が訪れています。 正月三が日でおよそ225万人の参拝者が訪れる見込みの熱田神宮では、多くの家族連れなどが新たな年への祈りを捧げています。 「東京に",
-      "link": "https://news.yahoo.co.jp/articles/93f9288bcba7b65ec31b97cd3f0b603907071721?source=rss",
-      "published_at": "2026-12-31T17:20:02+00:00",
-      "age_hours": 6.68,
-      "score_breakdown": {
-        "positive": 4.4,
-        "source_weight": 0.9,
-        "freshness": 1.2,
-        "final": 4.752
-      },
-      "matched_tiers": {
-        "core_parenting": [
-          "家族"
-        ],
-        "season": [
-          "正月"
         ]
       }
     },
@@ -257,10 +238,10 @@
       "source": "google_news_topic",
       "mode": "filter_required",
       "title": "［新潟県の天気・気象情報］元日午後から大雪に注意 2日は上中越の山沿いで24時間最大100センチ予想 - 新潟日報",
-      "summary": "<ol><li><a href=\"https://news.google.com/rss/articles/CBMiXkFVX3lxTE5TXzRaS09PdFYzZk02d2hLalo4WmVXMExoWHZUdnFyc3hXOVZudjdzSWxpTTRZeGs1Ym92TkUyVUZUaTJ1Q3RYTTNFcHh4dXUxYlB5OVNzcHlQS3lLYkE?oc=5\" target=\"_blank\">［新潟県の天気・気象情報］元日午後から大雪に注意 2日は上中越の山沿いで24時間最大100センチ予想</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">新潟日報</font></li><li><a href=\"https://news.google.com/rss/articles/CBMiV0FVX3lxTE1tWEZOeFdIUVRLRVRMSWRxNWhCZElHMjlDNHJjOGVkTE5ZMC1abVRoQllHZ3pjbjRtWkRqRXB0MUl1Uk9aVkRDSFhzaTFPaDRlUjJKb01Dcw?oc=5\" target=\"_blank\">【 大雪の予想 】新潟県上・中越で2日は警報級大雪のおそれ 山沿いで24時間に最大100センチ 元日は特急いなほ、しらゆき 計16本運休【今後の大雪と雨のシミュレーション・31日午前11時半更新】</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">TBS NEWS DIG</font></li><li><a href=\"https://news.google.com/rss/articles/CBMiXkFVX3lxTE5LMHVCZW9yVURrNXI3OTV6RUJQQWpqVHdYQzNxV3ZGakU5WDFsV0lmOEM3YmlETWVvR0VXNTNUU1ZGNVRZS1FxOTFGYS1UTWY5Y2hTb0RzRWsyX1FGU0E?oc=5\" target=\"_blank\">新潟県、Uターン時に24時間で1メートルの降雪予想 正月三が日過ぎても警報級大雪の恐れ</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">福井新聞社</font></li><li><a href=\"https://news.google.com/rss/articles/CBMif0FVX3lxTFB4YVNQdzFFTHg4enQtVTFJc2RVMmlRY2drNDB5YXRrWDJLNGJETmR5UWgtZGJIdWZqUDhEODhycFMteF9NcWZGVGdfNWt1Y3RMbTA5QWJET1NLOTNDX013QlRtUG1DQm5VUF91ZkY5dXJVR19sTTQ5bnNvMk9zRTA?oc=5\" target=\"_blank\">正月に爆弾低気圧 元日から天候急変 最大瞬間風速35メートル、山沿いで最大100センチの大雪予想 交通障害に注意＜新潟＞</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">Yahoo!ニュース</font></li><li><a href=\"https://news.google.com/rss/articles/CBMiTkFVX3lxTE9KVklkeERsVTJNbG9idDZqZDZQVFE1VTVXMDNKNWV5eHgxSkZkaVpRVkFrUVp6SDM3NDFXRV9uTVlFMjZRTmJ2OGNiRC1Ydw?oc=5\" target=\"_blank\">【新潟県】1/1の天気予報</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">FNNプライムオンライン</font></li></ol>",
+      "summary": "<ol><li><a href=\"https://news.google.com/rss/articles/CBMiXkFVX3lxTE5TXzRaS09PdFYzZk02d2hLalo4WmVXMExoWHZUdnFyc3hXOVZudjdzSWxpTTRZeGs1Ym92TkUyVUZUaTJ1Q3RYTTNFcHh4dXUxYlB5OVNzcHlQS3lLYkE?oc=5\" target=\"_blank\">［新潟県の天気・気象情報］元日午後から大雪に注意 2日は上中越の山沿いで24時間最大100センチ予想</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">新潟日報</font></li><li><a href=\"https://news.google.com/rss/articles/CBMif0FVX3lxTE1CSFVBV01fRF9HWkJoSlB4ZTRHMGIzQnRRYlpEV0FFdFVvNGwwVzEyNEFwQktOcXF4dDhZa3VMSThhSXNDUXAtX2RWQXBJNXNsWHp1c2xFalQxQ0ZZN2Z3ZHlsTnduTjg1b1pSTG1SaTFUWGtJZFEwWkh5aDhKODA?oc=5\" target=\"_blank\">強風の影響で列車の運休相次ぐ 秋田（ABS秋田放送）</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">Yahoo!ニュース</font></li><li><a href=\"https://news.google.com/rss/articles/CBMiXkFVX3lxTE5LMHVCZW9yVURrNXI3OTV6RUJQQWpqVHdYQzNxV3ZGakU5WDFsV0lmOEM3YmlETWVvR0VXNTNUU1ZGNVRZS1FxOTFGYS1UTWY5Y2hTb0RzRWsyX1FGU0E?oc=5\" target=\"_blank\">新潟県、Uターン時に24時間で1メートルの降雪予想 正月三が日過ぎても警報級大雪の恐れ</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">福井新聞社</font></li><li><a href=\"https://news.google.com/rss/articles/CBMiV0FVX3lxTE1tWEZOeFdIUVRLRVRMSWRxNWhCZElHMjlDNHJjOGVkTE5ZMC1abVRoQllHZ3pjbjRtWkRqRXB0MUl1Uk9aVkRDSFhzaTFPaDRlUjJKb01Dcw?oc=5\" target=\"_blank\">【 大雪の予想 】新潟県上・中越で2日は警報級大雪のおそれ 山沿いで24時間に最大100センチ 元日は特急いなほ、しらゆき 計16本運休【今後の大雪と雨のシミュレーション・31日午前11時半更新】</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">TBS NEWS DIG</font></li><li><a href=\"https://news.google.com/rss/articles/CBMiTkFVX3lxTE5nV05QR3hKcENJQlRfdjQzd3l0R0ZVd05qUlhibE03U0Z5ejZ6Wm1jd2F5ei00Z1pYQ2RLVGZCcVk5ZVR6SzdaMVNKOVNyZw?oc=5\" target=\"_blank\">正月に爆弾低気圧 元日から天候急変 最大瞬間風速35メートル、山沿いで最大100センチの大雪予想 交通障害に注意＜新潟</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">FNNプライムオンライン</font></li></ol>",
       "link": "https://news.google.com/rss/articles/CBMiXkFVX3lxTE5TXzRaS09PdFYzZk02d2hLalo4WmVXMExoWHZUdnFyc3hXOVZudjdzSWxpTTRZeGs1Ym92TkUyVUZUaTJ1Q3RYTTNFcHh4dXUxYlB5OVNzcHlQS3lLYkE?oc=5",
       "published_at": "2026-12-31T13:30:00+00:00",
-      "age_hours": 10.52,
+      "age_hours": 11.69,
       "score_breakdown": {
         "positive": 3.0,
         "source_weight": 1.0,
@@ -276,67 +257,87 @@
           "正月"
         ]
       }
+    },
+    {
+      "source": "yahoo_domestic",
+      "mode": "filter_required",
+      "title": "「協調性を持ちなさい」「自分の意見を言いなさい」　子どもの頃から求められてきた「良い性格」に潜む矛盾(AERA DIGITAL)",
+      "summary": "やさしいこと、前向きであること、協調性があること。私たちは幼い頃から、こうした性格を「良いもの」と教えられてきた。だが、社会が求める「良い性格」は、本当に私たち自身を幸せにするのだろうか。小塩真司 『",
+      "link": "https://news.yahoo.co.jp/articles/3104be15d315d24d9d061ccecfd111699b0f820e?source=rss",
+      "published_at": "2026-12-31T22:00:25+00:00",
+      "age_hours": 3.19,
+      "score_breakdown": {
+        "positive": 3.0,
+        "source_weight": 0.9,
+        "freshness": 1.3,
+        "final": 3.51
+      },
+      "matched_tiers": {
+        "core_parenting": [
+          "子ども"
+        ]
+      }
     }
   ],
   "raw_trends": [
     {
       "source": "google_trends_new",
-      "title": "小池祐貴",
+      "title": "ビットコイン",
+      "traffic": "500+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "溝端 淳平",
       "traffic": "200+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "ペイペイ",
-      "traffic": "2000+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "首相",
+      "title": "神野大地",
       "traffic": "200+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "徳山競艇",
+      "title": "エハラマサヒロ",
       "traffic": "200+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "ららぽーと甲子園",
+      "title": "gate",
+      "traffic": "200+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "キャンメイク 福袋",
       "traffic": "100+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "年賀",
+      "title": "アンミカ",
+      "traffic": "500+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "瀬戸大橋線",
       "traffic": "100+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "j・j・ガブリエル",
-      "traffic": "200+",
+      "title": "apple 初売り",
+      "traffic": "500+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     },
     {
       "source": "google_trends_new",
-      "title": "海外 視察",
-      "traffic": "200+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "朝井 リョウ 紅白",
-      "traffic": "2000+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "三浦春馬",
-      "traffic": "2000+",
+      "title": "桐谷広人",
+      "traffic": "5000+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     }
   ]
