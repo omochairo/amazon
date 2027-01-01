@@ -200,17 +200,7 @@
       "evidence_type": "primary",
       "author": "メーカー公式",
       "conflict_of_interest": "possible",
-      "notes": "トミカプレミアムunlimited 10 よろしくメカドック セリカ XX のメーカー希望小売価格を確認"
-    },
-    {
-      "id": "src-5",
-      "name": "YouTube 関連動画",
-      "url": "https://www.youtube.com/watch?v=vQb6ixvewGQ",
-      "tier": "low",
-      "evidence_type": "secondary",
-      "author": "SNSユーザー",
-      "conflict_of_interest": "possible",
-      "notes": "ミニカーコレクションとしてセリカXXを楽しんでいる様子が伺える"
+      "notes": "メーカー希望小売価格と、リトラクタブルライトの展開・収納ができることを確認"
     }
   ],
   "claims": [
@@ -238,15 +228,14 @@
       "notes": "メーカー公式と販売ページで同一の商品名・モデルとして取り扱われている"
     },
     {
-      "claim": "大人のコレクションとして楽しまれている",
+      "claim": "リトラクタブルライトを展開・収納できる",
       "category": "quality",
-      "confidence": "low",
+      "confidence": "high",
       "supporting_source_ids": [
-        "src-1",
-        "src-5"
+        "src-4"
       ],
-      "cross_checked": true,
-      "notes": "販売ページの仕様情報とYouTubeのコレクション動画から確認"
+      "cross_checked": false,
+      "notes": "タカラトミー公式の新製品情報で確認"
     },
     {
       "claim": "トミカプレミアムunlimitedシリーズのラインナップである",
@@ -320,19 +309,19 @@
         ]
       },
       {
-        "text": "YouTubeなどの動画でコレクションの一部として紹介する",
+        "text": "リトラクタブルライトを開け閉めして動きを楽しむ",
         "supporting_source_ids": [
-          "src-5"
+          "src-4"
         ]
       }
     ],
     "segment_voices": [
       {
         "segment_label": "「よろしくメカドック」の原作ファン層",
-        "summary": "劇中のセリカXXの魅力を再現していると評価。大人のコレクション欲を満たしている傾向があります。",
+        "summary": "ライトの展開・収納まで楽しめるセリカXXで、作品の思い出と一緒に手元に飾りたい人に向いています。",
         "supporting_source_ids": [
           "src-1",
-          "src-5"
+          "src-4"
         ]
       }
     ]
