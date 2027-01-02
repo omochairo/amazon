@@ -86,6 +86,13 @@ def test_note_lists_rows_and_forbids_using_as_source(repo):
     assert "1 件は「〜という声もある」まで" in note
 
 
+@pytest.mark.parametrize("about,warned", [("", False), ("／シリーズ全体の声", True), ("／旧型・別の版の声", True),
+                                          ("／色違い・別サイズの声", True)])
+def test_note_asks_to_name_related_product_voices(repo, about, warned):
+    put(repo, voices(age=[{"text": "6 歳の子が一人で進められた", "count": 1, "where": f"ヨドバシのレビュー{about}"}]))
+    assert ("この商品そのものの声ではありません" in bjp._voices_note(ASIN, today=TODAY)) is warned
+
+
 def test_note_says_no_concerns_found_only_with_searched_posts(repo):
     put(repo, voices(concerns=[]))
     assert "20 件の投稿を確認して、不満の声は見つかっていない" in bjp._voices_note(ASIN, today=TODAY)

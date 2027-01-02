@@ -1363,6 +1363,21 @@ def ahead_split(status, today_d):
     return got, waiting
 
 
+def ahead_writable(env, asins, intent=None):
+    """先に頼んだ在庫のうち、順番が来れば書く見込みのある ASIN。
+
+    backlog_origins の決まりのうち、件数の多い 2 つ (書く価値・公開済み) だけを見る。
+
+    頼んだ後に書く相手の決まりが変わる (navi-brain#301) か、本の記事が公開されると、書かない商品が
+    STOCK_AHEAD の枠に待ちの期限まで残る。2027-01-02 は 60 件のうち 44 件がそうだった。
+    """
+    articles = {p.name for p in Path("data/articles").glob("*.json")}
+    clusters = open_cluster_asins(env)
+    return {a for a in asins
+            if (a in (intent or {}) or worth_effort(a, a in clusters))
+            and not any(n.endswith(f"-{a}.json") for n in articles)}
+
+
 def ahead_wait_over(entry, asin, origin, today_d):
     """先に頼んだ在庫が、在庫以外の候補 (ランキング・検索語など) に入ったとき、もう書いてよいか。
 
@@ -1385,6 +1400,10 @@ def stock_ahead(env, ledger, args, rows, status, exclude, today, stats, closed_p
     import build_jules_prompt as bjp
     today_d = dt.date.fromisoformat(today)
     got, waiting = ahead_split(status, today_d)
+    held = len(got) + len(waiting)
+    if held:
+        keep = ahead_writable(env, got | waiting, intent)
+        got, waiting = got & keep, waiting & keep
     want = args.stock_ahead - len(got) - len(waiting)
     if want <= 0:
         return
@@ -1416,7 +1435,8 @@ def stock_ahead(env, ledger, args, rows, status, exclude, today, stats, closed_p
         want -= 1
         stats["stock_ahead"] = stats.get("stock_ahead", 0) + 1
     ledger.add("stock_ahead", checked=checks, asked=stats.get("stock_ahead", 0),
-               arrived=len(got), waiting=len(waiting) + stats.get("stock_ahead", 0))
+               arrived=len(got), waiting=len(waiting) + stats.get("stock_ahead", 0),
+               stale=held - len(got) - len(waiting))
 
 
 def _same_product_checker():
