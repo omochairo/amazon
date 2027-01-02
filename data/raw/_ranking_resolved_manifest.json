@@ -1,24 +1,299 @@
 {
-  "jan_candidates_before_limit": 1,
-  "input_unmatched_jans": 1,
-  "resolved": [],
-  "unresolved": [],
+  "jan_candidates_before_limit": 86,
+  "input_unmatched_jans": 30,
+  "resolved": [
+    {
+      "jan": "4903680044820",
+      "asin": "B01IOA3HP2",
+      "rank": null,
+      "title": "はなびーず M お風呂 外遊び 知育玩具"
+    },
+    {
+      "jan": "4903680044813",
+      "asin": "B0DF7M6293",
+      "rank": null,
+      "title": "はなびーず S お風呂 外遊び 知育玩具"
+    },
+    {
+      "jan": "4903680044806",
+      "asin": "B01IOA3PWM",
+      "rank": null,
+      "title": "はなびーずXS お風呂 外遊び 知育玩具"
+    },
+    {
+      "jan": "4958556831639",
+      "asin": "B08ZCW3T5C",
+      "rank": null,
+      "title": "地巻ワイヤーグリーン袋入#24 40本 素材 図工 工作 クラフト ホビー"
+    },
+    {
+      "jan": "4521718931197",
+      "asin": "B08J3TR5T9",
+      "rank": null,
+      "title": "ダンボールクーラー工作キット ペーパークラフト 科学工作"
+    },
+    {
+      "jan": "4546694520012",
+      "asin": "B0CBMDQRTM",
+      "rank": null,
+      "title": "カラードタック 6色組 素材 図工 工作 クラフト ホビー"
+    },
+    {
+      "jan": "4521718751733",
+      "asin": "B0CGLH731N",
+      "rank": null,
+      "title": "ジャンプボール イエロー 室内あそび 一般玩具"
+    }
+  ],
+  "unresolved": [
+    {
+      "jan": "4589581116431",
+      "rank": null,
+      "title": "レイス Race サンリオ マイメロディ マイメロ ハンドクリーム"
+    },
+    {
+      "jan": "4550337390764",
+      "rank": null,
+      "title": "ハローキティ デンシキーボード 玩具 32鍵盤 録音再生機能付き 楽器玩具 知育玩具 音楽 おもちゃ 卓上サイズ サンリオ Sanrio Original"
+    }
+  ],
   "skipped_already_covered": [
     {
-      "jan": "4521718028095",
-      "asin": "B0DJP9XF6J",
+      "jan": "4521718217345",
+      "asin": "B0DQ14986G",
+      "rank": null
+    },
+    {
+      "jan": "4550624365659",
+      "asin": "B0DLP89S81",
+      "rank": null
+    },
+    {
+      "jan": "4589581114543",
+      "asin": "B0BPLMN2QC",
+      "rank": null
+    },
+    {
+      "jan": "4521718814803",
+      "asin": "B0DJNN32T7",
       "rank": null
     }
   ],
   "skipped_non_b0": [],
-  "new_asins": [],
+  "new_asins": [
+    "B01IOA3HP2",
+    "B0DF7M6293",
+    "B01IOA3PWM",
+    "B08ZCW3T5C",
+    "B08J3TR5T9",
+    "B0CBMDQRTM",
+    "B0CGLH731N",
+    "B0GFNC1NJS"
+  ],
   "title_fuzzy": {
-    "title_fuzzy_candidates_before_limit": 22,
-    "title_fuzzy_input": 22,
-    "title_fuzzy_resolved": [],
+    "title_fuzzy_candidates_before_limit": 23,
+    "title_fuzzy_input": 23,
+    "title_fuzzy_resolved": [
+      {
+        "rank": 22,
+        "title": "【楽天1位連続受賞】 ストライダー14x 14インチ 安心2年保証 キックバイク キッズバイク ブレーキ付き ペダル後付け 子供用 自転車 3歳 4歳 5歳 6歳 7歳 誕生日 クリスマス プレゼント 男の子 女の子 長く使える 入園 幼稚園",
+        "item_code": "mamegyorai:10046612",
+        "asin": "B0GFNC1NJS",
+        "match_method": "title_fuzzy",
+        "candidate_title": "ストライダー 14x (STRIDER 14x) 14インチ 車体 サンシャインオレンジ(ペダルキットなし) 日本正規品",
+        "brand_match": true,
+        "rakuten_brand": "ストライダー",
+        "candidate_brand": "ストライダー",
+        "model_token_match": false,
+        "common_tokens": [],
+        "spec_match": true,
+        "price_ok": true,
+        "rakuten_price": 29700.0,
+        "candidate_price": 29700.0,
+        "image_sim": null,
+        "vision_gate_mode": "shadow",
+        "vision_gate_passed": true
+      }
+    ],
     "title_fuzzy_rejected": [
       {
         "rank": 29,
+        "title": "＼MAX80％OFF／【新登場!マイラボたまごっち ケース】たまごっちパラダイス ケース クリア ラメ 透明 カバー クリアケース 保護フィルム フタあり 全面保護 ブルー ピンク 可愛い ストラップ たまごっち パラダイス ケース 透明ケース 通信に対応 耐衝撃 落下防止",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0HWZPYRJ2",
+            "candidate_title": "【羽根付き】Zfrivre For Tamagotchi Paradise - My Lab Tamagotch マイラボたまごっち 専用 ケース 透明ラメ 保護カバー メッセージカード付き PC 素材 耐衝撃・落下防止・キズ防止 紛失防止ストラップ付き（Glitter Angel Wings）",
+            "candidate_price": 2580.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0H877GPVN",
+            "candidate_title": "【2026新登場！耳付き】For Tamagotchi Paradise たまごっちパラダイス PCケース【tourmono】保護カバー 着脱式翼カバー 耐衝撃 すり傷防止 衝撃吸収 全面保護ケース 紛失防止ストラップ付き (ラメ Blue ear)",
+            "candidate_price": 1782.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0H5CK4WHZ",
+            "candidate_title": "Tamagotchi Paradise対応 ケース 透明 保護カバー PC製 ハードケース 開閉対応 耐衝撃 傷防止 キズ防止 着脱簡単",
+            "candidate_price": 999.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 28,
+        "title": "【楽天1位連続受賞】 ロッキングストライダー スポーツモデル 12インチ キックバイク キッズバイク 0歳 1歳 1歳半 2歳 誕生日 プレゼント クリスマス 男の子 女の子 赤ちゃん こども 子供用 自転車 三輪車 バランス おもちゃ",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0DMNK2FZL",
+            "candidate_title": "【米国グッドデザイン賞受賞】PYKES PEAK(パイクスピーク) ちびっこライダー 子供用四輪車 1歳以上 誕生日プレゼント ウシ | 誕生日プレゼント キッズバランスバイク 超軽量 コンパクト 乗り物 おもちゃ どうぶつ",
+            "candidate_price": 6480.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0GNZD4NST",
+            "candidate_title": "ストライダー スポーツモデル (STRIDER Sport) 12インチ 車体 モス 日本正規品",
+            "candidate_price": 16940.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B07CXM6NBK",
+            "candidate_title": "ストライダー スポーツモデル (STRIDER Sport) 12インチ 車体 レッド 日本正規品",
+            "candidate_price": 16940.0,
+            "brand_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 27,
+        "title": "クーポンあり！ 30th CELEBRATION BOX登場！ 20％以上が当たり！ 第18弾 ポケモンカード BOXくじ 全200口 未開封シュリンク付き BOX ポケカ ポケモンカードゲーム オリパ 福袋",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0HV1RKN61",
+            "candidate_title": "ポケカ オリパ 未開封BOX 1箱確定 シュリンク付き オリジナルパック",
+            "candidate_price": 13800.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HQX73Z5Q",
+            "candidate_title": "【お年玉プレゼント】【完全未開封 BOX】【国内正規品】MEGA 拡張パック 30th CELEBRATION BOX (シュリンク付き)",
+            "candidate_price": 23400.0,
+            "brand_match": false,
+            "model_token_match": true,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0HV343P21",
+            "candidate_title": "【シュリンク付き・完全未開封】 MEGA 拡張パック 30th CELEBRATION BOX 国内正規品 30th",
+            "candidate_price": 22980.0,
+            "brand_match": false,
+            "model_token_match": true,
+            "spec_match": false,
+            "price_ok": false
+          }
+        ]
+      },
+      {
+        "rank": 25,
+        "title": "【正規品＼楽天1位／】 かみかみチキン 歯固め 手にはめる歯がため シリコン 食品グレード おもちゃ 歯がため 安心素材 はがため 赤ちゃん ベビー BPAフリー 3ヶ月 0歳 1歳 おしゃぶり ファーストトイ かわいい プレゼント 出産祝い",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0D97QFJ3M",
+            "candidate_title": "かみかみチキン 【正規品】 歯固め シリコン おしゃぶり 歯固め バーピー 食品グレード おもちゃ 安心素材 はがため 赤ちゃん 新生児 ベビー BPAフリー 0歳 3ヵ月 1歳 (クッカストラップセット ベージュ)",
+            "candidate_price": 1980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0BFDVQBXD",
+            "candidate_title": "【正規品】 かみかみチキン 歯固め シリコン おしゃぶり 歯がため バーピー 食品グレード おもちゃ 歯固め 安心素材 はがため 赤ちゃん 新生児 ベビー BPAフリー 0歳 3ヵ月 1歳 (ベージュ)",
+            "candidate_price": 1300.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0BFDTNGZY",
+            "candidate_title": "【正規品】 かみかみチキン 歯固め シリコン おしゃぶり 歯がため バーピー 食品グレード おもちゃ 歯固め 安心素材 はがため 赤ちゃん 新生児 ベビー BPAフリー 0歳 3ヵ月 1歳 (ブルー)",
+            "candidate_price": 1300.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 24,
+        "title": "楽天連続1位★【選べる2タイプ】パキパキスクイーズ バタースクイーズ パリパリ スクイーズ ASMR パキパキバター おもちゃ かわいい 大きい もちもち クラッシュシェル ストレス解消 握る 癒しグッズ ふわふわ TPR ソフト 低反発 クリスマスプレゼント SNS動画撮影用",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0HFM8J11C",
+            "candidate_title": "バタースクイーズ スクイーズ バター 柔らかい感触 低反発もちもち 2本セット | ゆっくり戻る 握りやすい スクイーズおもちゃ 癒しグッズ ストレス解消 リラックスグッズ 繰り返し遊べる",
+            "candidate_price": 950.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HTBS2R2W",
+            "candidate_title": "aninako ミニパキパキスクイーズ バタースクイーズ 骨折音 ASMR 粘土素材 ロウコーティング ぷにぷに クリスピー ストレス解消 大人向け | 自由に変形 外カリ 中ふわ 二層構造 もちもち 触感 癒し グッズ 手のひらサイズ 持ち運び簡単 SNS動画撮影用 暇つぶし プレゼント",
+            "candidate_price": 999.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0GN32SHKJ",
+            "candidate_title": "【3個】バタースクイーズ パキパキ・骨折音 ゆっくり元に戻ります ぷにぷに もちもちストレス解消グッズ 低反発 握って ストレス発散 バタース スクイーズ 子供 おもちゃ 大人 誕生日 プレゼント ギフト",
+            "candidate_price": 2480.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          }
+        ]
+      },
+      {
+        "rank": 23,
+        "title": "【2027/1/3まで販売・受注上限に達し次第終了】【2027年1月中旬発送予定】【20,000円福袋】バトンストア厳選!! ボードゲーム福袋 2027年",
+        "reason": "no_guardrail_pass",
+        "candidates": []
+      },
+      {
+        "rank": 21,
         "title": "【レゴ 認定販売店】 レゴ NEW YEAR 2027 レゴ エディション Nike セット 【2026.12.26.0:00より販売開始】【福袋】【ハッピーバック】【正月】",
         "reason": "no_guardrail_pass",
         "candidates": [
@@ -41,236 +316,10 @@
             "price_ok": false
           },
           {
-            "asin": "B0GGSTTS1R",
-            "candidate_title": "レゴ(LEGO) シティ アドベントカレンダー 2026 60510 おもちゃ 男の子 女の子 | 玩具 誕生日 クリスマス プレゼント ギフト デコレーション 飾り クリスマスプレゼント クリスマスギフト オーナメント ブロック 知育 5歳 6歳 7歳 8歳 インテリア オシャレ フィギュア グッズ 子供 252ピース",
-            "candidate_price": 3000.0,
+            "asin": "B0BV793KD1",
+            "candidate_title": "レゴ(LEGO) シティ 旅客機 60367 おもちゃ 男の子 女の子 | 玩具 誕生日 プレゼント ブロック 7歳 8歳 9歳 小学生 乗り物 飛行機 子供 913ピース",
+            "candidate_price": 11921.0,
             "brand_match": false,
-            "model_token_match": true,
-            "spec_match": false,
-            "price_ok": false
-          }
-        ]
-      },
-      {
-        "rank": 28,
-        "title": "【クーポン利用で1個10%、2個15%OFF】磁石ブロック マインクラフト風 レゴ互換 マイクラ風 マグネットキューブ マイクラ風 知育玩具 誕生日プレゼント クリスマス 入園ギフト 卒業プレゼント マグネット 磁石 ブロック おもちゃ クリスマスプレゼント",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0FP26MR3C",
-            "candidate_title": "YOIKO マグネットブロック 180PCS テレポートテーマ マイクラ風 磁石ブロックセット | 2cm 発光ブロック15個付き 知育玩具 小学生 おもちゃ 誕生日 入園 卒園 ギフト クリスマスプレゼント",
-            "candidate_price": 6099.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0GZW9CGFV",
-            "candidate_title": "SUANES 210pcs マグネットブロック 磁石 積み木 ミニフィギュア10個 精巧な収納ボックス DIY 磁性構築ブロック 男の子 女の子 知育玩具 おもちゃ 誕生日 ブロック おもちゃ 子供用ギフト クリスマスプレゼント (210pcs ランダムブロック)",
-            "candidate_price": 5899.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0HSCD5PXP",
-            "candidate_title": "Vexolite マイクラ風 マグネットブロック 193ピース ベースプレート6枚 フィギュア3体 光るブロック8個付き 6歳以上 WZ193DB | 拡張できる専用ベースプレート DIY 組み立て 積み木 磁石ブロック 空間認識力 指先 集中力 室内遊び 知育玩具 小学生 おもちゃ 男の子 女の子 誕生日 入園 卒園 ギフト クリスマスプレゼント",
-            "candidate_price": 6399.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          }
-        ]
-      },
-      {
-        "rank": 27,
-        "title": "【結 ゆい 2027年分】【名入れ 刻印無料 命名書付き】 木製 雛人形 台座付き Wooden Hinadolls 雛人形 桃の節句 おひなさま 初節句 内裏雛様 コンパクト ひな祭り お雛様 おひな様 ひな人形 誕生日 出産祝い ギフト プレゼント",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0BTBLNZ3W",
-            "candidate_title": "ひなまつり用 立札 名入れ 立て札 日本製 名前旗 立札 木製 スタンド付き デザイン七宝：羽子板 和モダン 名前と生年月日を入れられる",
-            "candidate_price": 2480.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0GKYMDZJ9",
-            "candidate_title": "ひなまつり飾り 壁掛け・スタンド両用 ひな人形 ひな祭り 初節句 レターバナー",
-            "candidate_price": 4200.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0DPMK6RR2",
-            "candidate_title": "【名入れオーダー】 名前置物 ネームタグ 子供の日 端午の節句 兜 木製 名入り札 命名札 女の子 男の子 初節句 雛人形 (フォント２)",
-            "candidate_price": 1500.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          }
-        ]
-      },
-      {
-        "rank": 26,
-        "title": "【2027/1/3まで販売・受注上限に達し次第終了】【2027年1月中旬発送予定】【20,000円福袋】バトンストア厳選!! ボードゲーム福袋 2027年",
-        "reason": "no_guardrail_pass",
-        "candidates": []
-      },
-      {
-        "rank": 25,
-        "title": "【正規品＼楽天1位／】 かみかみチキン 歯固め 手にはめる歯がため シリコン 食品グレード おもちゃ 歯がため 安心素材 はがため 赤ちゃん ベビー BPAフリー 3ヶ月 0歳 1歳 おしゃぶり ファーストトイ かわいい プレゼント 出産祝い",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0BFDVQBXD",
-            "candidate_title": "【正規品】 かみかみチキン 歯固め シリコン おしゃぶり 歯がため バーピー 食品グレード おもちゃ 歯固め 安心素材 はがため 赤ちゃん 新生児 ベビー BPAフリー 0歳 3ヵ月 1歳 (ベージュ)",
-            "candidate_price": 1300.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0D97QFJ3M",
-            "candidate_title": "かみかみチキン 【正規品】 歯固め シリコン おしゃぶり 歯固め バーピー 食品グレード おもちゃ 安心素材 はがため 赤ちゃん 新生児 ベビー BPAフリー 0歳 3ヵ月 1歳 (クッカストラップセット ベージュ)",
-            "candidate_price": 1980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0BFDTNGZY",
-            "candidate_title": "【正規品】 かみかみチキン 歯固め シリコン おしゃぶり 歯がため バーピー 食品グレード おもちゃ 歯固め 安心素材 はがため 赤ちゃん 新生児 ベビー BPAフリー 0歳 3ヵ月 1歳 (ブルー)",
-            "candidate_price": 1300.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          }
-        ]
-      },
-      {
-        "rank": 24,
-        "title": "【当日発送・公式替え袋をプレゼント中！】 Mellojoy メロジョイ メロジョイ 贅沢スフレ プレーン ストロベリー シーソルト タロ芋 抹茶 ストロベリー チョコ Mサイズ Lサイズ かわいい メローJOY メロージョイ スクィーズ ストレス発散 子供 大人 プレゼント ギフト",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0HXYBFSLJ",
-            "candidate_title": "正規品 メロ ジョイ 贅沢スフレ チョコスフレ Ｍサイズ クリーミークリーム [並行輸入品] | 手作り もちもち触感",
-            "candidate_price": 9800.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          }
-        ]
-      },
-      {
-        "rank": 23,
-        "title": "ちいかわ ANA マスコット ぬいぐるみ ちいかわxANA 客室乗務員 パイロット 制服 全日空 うさぎ ハチワレ モモンガ くりまんじゅう ラッコ シーサー コラボ キーホルダー chiikawa ナガノ プレゼント ギフト 誕生日 お正月 新年 お年玉 冬 送料無料 500円OFFクーポン 当日発送",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0HW388V5N",
-            "candidate_title": "ちいかわクリニック われわれにおまかせください。マスコット ドクターなラッコ",
-            "candidate_price": 4980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0HW3293CG",
-            "candidate_title": "ちいかわクリニック おだいじにね。マスコット ナースなシーサー",
-            "candidate_price": 4980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0H8WLKCV7",
-            "candidate_title": "映画ちいかわ ちょっと大きなセイレーンぬいぐるみ",
-            "candidate_price": 12498.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": false
-          }
-        ]
-      },
-      {
-        "rank": 22,
-        "title": "【累計販売70,000台突破！】BTM三輪車 ギフト箱入り ロック付き 折りたたみ クリスマス 手押し棒付き 安全ストッパー かじとり サンシェード 三輪車カバー 軽量 おしゃれ 自転車 バランスバイク キックバイク 赤ちゃん プレゼント クリスマス 誕生日 6ヶ月~6歳【2年保証】",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0CK7ZD115",
-            "candidate_title": "BTM 子供用三輪車 折りたたみカバー 手押し棒付き 7in1 バイク 安全ベルト 三輪車のりもの 超軽量 座面回転 ハンドル調整可能 自転車 おもちゃ 乗用玩具 幼児用 赤ちゃん 組み立て簡単 誕生日プレゼント",
-            "candidate_price": 12580.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0DB4WQ3FF",
-            "candidate_title": "Bacany 子供用三輪車 7in1 三輪車 ステップ付き 折りたたみ 手押し棒 おしゃれ 1歳-6歳 子供バイク コンパクト 自転車 おもちゃ 乗用玩具 幼児用 キッズバイク プレゼント おもちゃ 調整可能 お祝い ギフト シートベルト付き (ホワイト)",
-            "candidate_price": 12980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0HCZS6TR7",
-            "candidate_title": "BTM 三輪車 子供用 5in1 手押し かじとり 7WAY 1歳 2歳 3歳 安全バー付き ランニングバイク おもちゃ 乗用玩具 幼児用 キッズバイク おしゃれ クリスマス 誕生日 プレゼント",
-            "candidate_price": 9180.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          }
-        ]
-      },
-      {
-        "rank": 21,
-        "title": "【全16色！80%OFF！楽天連続1位】たまごっちパラダイス ケース ラメ クリア 保護フィルム ストラップ カバー ブルー フィルム 透明ケース まめっち シリコン たまごっちパラダイス 透明 ケース for tamagotchi paradise 保護フィルム フルカバー 画面オープン 耐衝撃 PC素材",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0H5CK4WHZ",
-            "candidate_title": "Tamagotchi Paradise対応 ケース 透明 保護カバー PC製 ハードケース 開閉対応 耐衝撃 傷防止 キズ防止 着脱簡単",
-            "candidate_price": 999.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0HNRY2CPD",
-            "candidate_title": "Seltureone【2026年新登場】たまごっちパラダイス用保護ケース PETフィルム | 一体型開蓋 通信に対応 PC素材 可愛いストラップ飾り 紛失防止 衝撃吸収 耐久性 すり傷防止 ステッカー付き（ラメ入りキラキラクリア）",
-            "candidate_price": 1599.0,
-            "brand_match": true,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0H2D3KCYB",
-            "candidate_title": "たまごっちパラダイス ケース Tamagotchi Paradise 対応 保護ケース ズームダイヤルカバー付き 通信対応 PC素材 透明 ラメ入り たまパラ専用PET保護フィルム ストラップ ステッカー付き 傷防止 衝撃吸収 可愛い KIVON (②クリアラメ × ブルーチェーン) [並行輸入品]",
-            "candidate_price": 1780.0,
-            "brand_match": true,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
@@ -279,31 +328,31 @@
       },
       {
         "rank": 19,
-        "title": "【令和9年度新作】雛人形 コンパクト おしゃれ かわいい ひな人形「選べる5種類」【TOIRO〜十色〜】丸型アクリルケース飾り間口38cm 【送料無料】",
+        "title": "27年2月19日 発売予定 レビュー特典あり 予約 BOX MEGA×MEGAパレード ポケモンカード メガメガパレード ポケカ",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B09WLNDK7C",
-            "candidate_title": "親王畳 繧繝つき 雛人形用 2枚1組 (芥子) 間口20cm",
-            "candidate_price": 1540.0,
+            "asin": "B0G4DHPTVB",
+            "candidate_title": "ポケモンカードゲームMEGA M2a ハイクラスパック MEGAドリームex メガルカリオex RR (092/193) | ポケカ 闘 1進化",
+            "candidate_price": 135.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": false
           },
           {
-            "asin": "B0FPPYKJB1",
-            "candidate_title": "木製節句飾り 人と木 雛人形 木製 収納飾り 収納 コンパクト おしゃれ 親王 モダン お雛様 ひな人形 雛 飾り おひなさま 内裏様 お雛様 かわいい クムキ 色 ～いろ～ 収納台座五人雛飾り",
-            "candidate_price": 59800.0,
+            "asin": "B0G4DC7HZ5",
+            "candidate_title": "ポケモンカードゲームMEGA M2a ハイクラスパック MEGAドリームex メガカイリューex RR (126/193) | ポケカ 竜 2進化",
+            "candidate_price": 152.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": false
           },
           {
-            "asin": "B0G6KVS7S3",
-            "candidate_title": "OKBABY ひな道具 雛道具 ひな道具セット 雛人形用飾り 菱餅(一対) ひな飾り ひな祭り 木製 道具のみ 親王飾り 雛祭り ひな人形 桃の節句 日本文化 日本伝統 日本土産 ギフト プレゼント 和風インテリア コンパクト 玄関",
-            "candidate_price": 1199.0,
+            "asin": "B0G4D931S6",
+            "candidate_title": "ポケモンカードゲームMEGA M2a ハイクラスパック MEGAドリームex メガルカリオex MA (228/193) | ポケカ 闘 1進化",
+            "candidate_price": 725.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
@@ -313,6 +362,46 @@
       },
       {
         "rank": 18,
+        "title": "Mellojoy メロジョイ ミニランド 【公式替え袋付き・未開封品・正規品】スクイーズ ブラインドボックス 1箱 ランダム メロジョイミニランド",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0HXYGZVJW",
+            "candidate_title": "メロ ジョイ ミニランド 【公式替え袋付き・未開封品・正規品】スクイーズ ブラインドボックス 1箱 ランダム (ミニランド(公式替え袋付)) | 中身は選べません",
+            "candidate_price": 8980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HY7W5LNT",
+            "candidate_title": "メロ ジョイ オードーナツ ブラインドボックス 全12種のうち1個 スクイーズ 【未開封品・替え袋付・正規品】",
+            "candidate_price": 8980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HXP1ZV4D",
+            "candidate_title": "メロ ジョイ ミニランド シークレット確定1/60【公式替え袋付き・開封品・正規品】スクイーズ ブラインドボックス 1箱 ランダム | 中身は選べません",
+            "candidate_price": 12980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          }
+        ]
+      },
+      {
+        "rank": 17,
+        "title": "【2027/1/3まで販売・受注上限に達し次第終了】【2027年1月中旬発送予定】【10,000円福袋】バトンストア厳選!! ボードゲーム福袋 2027年",
+        "reason": "no_guardrail_pass",
+        "candidates": []
+      },
+      {
+        "rank": 16,
         "title": "【新色登場！MAX 50%OFF！】★4.6＼楽天連続1位！／ たまごっちパラダイス ケース ラメ クリア フルカバー カバー 透明ケース Tamagochi Paradise ラメ入り 画面オープン 耐衝撃 PC素材 ストラップ対応 保護カバー フタあり ハードケース クリスマス ネオンプラネッツ",
         "reason": "no_guardrail_pass",
         "candidates": [
@@ -335,9 +424,9 @@
             "price_ok": true
           },
           {
-            "asin": "B0F8GS281Q",
-            "candidate_title": "[バンダイ(BANDAI)] Tamagotchi Paradise - Purple Sky 対象年齢 6才以上 | 日本おもちゃ大賞2026ヒット・セールス賞　たまごっちパラダイス",
-            "candidate_price": 0.0,
+            "asin": "B0HN1NGVWW",
+            "candidate_title": "ベルモンド たまごっちパラダイス用 ケース カバー ぴたっちケース ハンドストラップ ダイヤルカバー シール B1833 [セット7] | TamagotchiParadise 専用設計｜つけたまま通信OK ビーズハンドストラップ 花型ダイヤルカバー 宇宙デコシール付き 5点セット カスタム 保護ケース ｜ラメ ブラック クリアケース オーロラ ブラック ストラップ",
+            "candidate_price": 1598.0,
             "brand_match": true,
             "model_token_match": false,
             "spec_match": false,
@@ -346,33 +435,33 @@
         ]
       },
       {
-        "rank": 16,
-        "title": "【大感謝祭限定ポイント10倍UP】【正規品】Mellojoy メロジョイ スクイーズ 贅沢スフレ クリーミークリーム 水感 いちごショートケーキ 選べる5種類 1個 2個 3個セット ピンク イエロー とろとろ ぷにぷに スイーツ ギフト",
+        "rank": 15,
+        "title": "【全16色！80%OFF！楽天連続1位】たまごっちパラダイス ケース ラメ クリア 保護フィルム ストラップ カバー ブルー フィルム 透明ケース まめっち シリコン たまごっちパラダイス 透明 ケース for tamagotchi paradise 保護フィルム フルカバー 画面オープン 耐衝撃 PC素材",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B0HY48VHP2",
-            "candidate_title": "メロ ジョイ 特濃牛乳アイスクリーム(新パッケージ) スクイーズ 【未開封品・替え袋付・正規品】",
-            "candidate_price": 7800.0,
-            "brand_match": false,
+            "asin": "B0GJYDJLG4",
+            "candidate_title": "【2026新登場！！通信に対応】For Tamagotchi Paradise たまごっちパラダイス 透明ケース【tourmono】保護カバー メッセージカード付き PC素材 耐衝撃 落下防止 すり傷防止 衝撃吸収 保護ケース 紛失防止ストラップ付き (キラキラと輝くBlingBling)",
+            "candidate_price": 1403.0,
+            "brand_match": true,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
           },
           {
-            "asin": "B0HV17MLQ2",
-            "candidate_title": "メロ ジョイ 特濃牛乳アイス スクイーズ ソフトクリーム アイスクリーム コーン ミルク ムースクリーム触感 もちもち 低反発 専門職人手作り 握る 癒しグッズ 大人 プレゼント [並行輸入品]",
-            "candidate_price": 6500.0,
-            "brand_match": false,
+            "asin": "B0H5CK4WHZ",
+            "candidate_title": "Tamagotchi Paradise対応 ケース 透明 保護カバー PC製 ハードケース 開閉対応 耐衝撃 傷防止 キズ防止 着脱簡単",
+            "candidate_price": 999.0,
+            "brand_match": true,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
           },
           {
-            "asin": "B0HY1MLHSB",
-            "candidate_title": "メロ ジョイ スクイーズ 贅沢スフレLプレーン クリーミークリーム 食品級シリコーン製 [並行輸入品]",
-            "candidate_price": 10480.0,
-            "brand_match": false,
+            "asin": "B0H2D3KCYB",
+            "candidate_title": "たまごっちパラダイス ケース Tamagotchi Paradise 対応 保護ケース ズームダイヤルカバー付き 通信対応 PC素材 透明 ラメ入り たまパラ専用PET保護フィルム ストラップ ステッカー付き 傷防止 衝撃吸収 可愛い KIVON (②クリアラメ × ブルーチェーン) [並行輸入品]",
+            "candidate_price": 1780.0,
+            "brand_match": true,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
@@ -380,33 +469,33 @@
         ]
       },
       {
-        "rank": 15,
-        "title": "【正規取扱店】【即納！】 はむにぎり マスコットチャーム キーホルダー ぬいぐるみキーホルダー バッグチャーム ボールチェーン おもち きなこ みたらし ごまきち りぶはあと 正規品 ハムにぎり ハムニギリ hamunigiri 虚無顔ハムスター ぬい活 クリスマスプレゼント ギフト",
+        "rank": 14,
+        "title": "BTM三輪車 ギフト箱入り ロック付き 折りたたみ クリスマス 手押し棒付き 安全ストッパー かじとり サンシェード 三輪車カバー 軽量 おしゃれ 自転車 バランスバイク キックバイク 赤ちゃん プレゼント クリスマス 誕生日 長く使える 6ヶ月~6歳【2年保証】",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B0HG15T6SS",
-            "candidate_title": "りぶはあと マスコットチャーム はむにぎり きなこ (全長約8cm) ハムスター キーホルダー もちもち 虚無 47911-13",
-            "candidate_price": 1681.0,
-            "brand_match": true,
+            "asin": "B0CK7ZD115",
+            "candidate_title": "BTM 子供用三輪車 折りたたみカバー 手押し棒付き 7in1 バイク 安全ベルト 三輪車のりもの 超軽量 座面回転 ハンドル調整可能 自転車 おもちゃ 乗用玩具 幼児用 赤ちゃん 組み立て簡単 誕生日プレゼント",
+            "candidate_price": 12580.0,
+            "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
           },
           {
-            "asin": "B0HFZYPCV3",
-            "candidate_title": "りぶはあと マスコットチャーム はむにぎり おもち (全長約8cm) ハムスター キーホルダー もちもち 虚無 47911-11",
-            "candidate_price": 1681.0,
-            "brand_match": true,
+            "asin": "B0HR8B7HDC",
+            "candidate_title": "BTM 子供用三輪車 折りたたみカバー 手押し棒付き 7in1 バイク 安全ベルト 三輪車のりもの 超軽量 座面回転 ハンドル調整可能 自転車 おもちゃ 乗用玩具 幼児用 赤ちゃん 組み立て簡単 誕生日プレゼント",
+            "candidate_price": 12980.0,
+            "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
           },
           {
-            "asin": "B0HG167W8G",
-            "candidate_title": "りぶはあと マスコットチャーム はむにぎり ごまきち (全長約8cm) ハムスター キーホルダー もちもち 虚無 47911-72",
-            "candidate_price": 1681.0,
-            "brand_match": true,
+            "asin": "B0D62KH5RJ",
+            "candidate_title": "BTM 子供用三輪車 折りたたみ カバー 手押し棒付き 7in1 バイク 安全ベルト 1歳 2歳 4歳 超軽量 座面回転 ハンドル調整可能 自転車 おもちゃ 乗用玩具 幼児用 赤ちゃん 組み立て簡単 誕生日プレゼント",
+            "candidate_price": 12980.0,
+            "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": true
@@ -415,107 +504,73 @@
       },
       {
         "rank": 13,
-        "title": "＼CICINELL【正規品】／ バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び おすすめ こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用　バランス フィットヨガボード おもちゃ 木育 プレゼント",
-        "reason": "no_guardrail_pass",
-        "candidates": [
-          {
-            "asin": "B0BH4TC54Q",
-            "candidate_title": "CICINELL バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 室内遊び 小学生 遊具 フィットネス 子供用 フィットヨガボード おもちゃ 木育 プレゼント (グレー)",
-            "candidate_price": 3980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0BH4VRD93",
-            "candidate_title": "CICINELL バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用 バランス フィットヨガボード おもちゃ 木育 プレゼント (ブルー)",
-            "candidate_price": 3980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          },
-          {
-            "asin": "B0BH4V4XRZ",
-            "candidate_title": "CICINELL バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用 バランス フィットヨガボード おもちゃ 木育 プレゼント (ピンク)",
-            "candidate_price": 3980.0,
-            "brand_match": false,
-            "model_token_match": false,
-            "spec_match": false,
-            "price_ok": true
-          }
-        ]
-      },
-      {
-        "rank": 12,
-        "title": "【2027/1/3まで販売・受注上限に達し次第終了】【2027年1月中旬発送予定】【10,000円福袋】バトンストア厳選!! ボードゲーム福袋 2027年",
+        "title": "絶対にメロジョイが入っている福袋 2027 Mellojoy",
         "reason": "no_guardrail_pass",
         "candidates": []
       },
       {
-        "rank": 11,
-        "title": "レビューでパックプレゼント ばら売り 5パック/10パック/15パック レビュー特典付き ポケモンカードゲーム MEGA 拡張パック 30th CELEBRATION BOX 30周年 セレブレーション BOX ボックス",
+        "rank": 12,
+        "title": "【レビューで1パックプレゼント！】 ポケモンカードゲーム MEGA×MEGAパレード BOX シュリンク付き 新品未開封 メガメガパレード",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B0GXCRBL5J",
-            "candidate_title": "ポケモンカードゲーム MEGA 拡張パック 30th CELEBRATION BOX",
-            "candidate_price": 7216.0,
+            "asin": "B0FLCWJ1VK",
+            "candidate_title": "ポケモンカードゲーム MEGA ハイクラスパック MEGAドリームex BOX",
+            "candidate_price": 5500.0,
             "brand_match": false,
-            "model_token_match": true,
+            "model_token_match": false,
             "spec_match": false,
             "price_ok": false
           },
           {
-            "asin": "B0HR943V2P",
-            "candidate_title": "【シュリンク付き未開封】 MEGA 拡張パック 30th CELEBRATION BOX 国内正規品",
-            "candidate_price": 23500.0,
+            "asin": "B0HX7TKFQS",
+            "candidate_title": "【未開封 BOX】MEGA 拡張パック メガブレイブ BOX 【国内正規品 シュリンク付き】",
+            "candidate_price": 11800.0,
             "brand_match": false,
-            "model_token_match": true,
+            "model_token_match": false,
             "spec_match": false,
-            "price_ok": false
+            "price_ok": true
           },
           {
-            "asin": "B0HQWHKR3Y",
-            "candidate_title": "【バラパック】MEGA 拡張パック 30th CELEBRATION 【ばら売り】 (10パック)",
-            "candidate_price": 7980.0,
+            "asin": "B0HQWZZP6Y",
+            "candidate_title": "【未開封 BOX】MEGA 拡張パック メガブレイブ BOX 【国内正規品 シュリンクなし】",
+            "candidate_price": 11480.0,
             "brand_match": false,
-            "model_token_match": true,
+            "model_token_match": false,
             "spec_match": false,
-            "price_ok": false
+            "price_ok": true
           }
         ]
       },
       {
         "rank": 10,
-        "title": "ポケモンカードゲーム 30th CELEBRATION BOX MEGA 拡張パック 新品未開封 シュリンク付き",
+        "title": "【在庫切れの子予約/納期要確認】あひる ひつじ 羊 犬のぬいぐるみ 洗える 子供 赤ちゃん ぬいぐるみ ファーストトイ 男の子 女の子 おもちゃ 犬 いぬ ソフトトイ 赤ちゃん ベビーギフト 出産祝い プレゼント 誕生日 羊 猿 くま",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B0GXCRBL5J",
-            "candidate_title": "ポケモンカードゲーム MEGA 拡張パック 30th CELEBRATION BOX",
-            "candidate_price": 7216.0,
-            "brand_match": false,
-            "model_token_match": true,
-            "spec_match": false,
-            "price_ok": false
-          },
-          {
-            "asin": "B0GP928YDZ",
-            "candidate_title": "ポケモンカードゲーム MEGA 拡張パック ストームエメラルダ BOX",
-            "candidate_price": 8383.0,
+            "asin": "B09PF2VCWQ",
+            "candidate_title": "MIHI ぬいぐるみ 【正規品 PSC基準適合・食品衛生法適合】 動物 アニマル ふわふわ もこもこ おもちゃ ファーストトイ 贈り物 ギフト 出産祝い ニューボンフォト こどもの日 バレンタイン ホワイトデー 母の日 約38㎝ いぬ イヌ 犬 DOG",
+            "candidate_price": 2200.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
-            "price_ok": false
+            "price_ok": true
           },
           {
-            "asin": "B0HQX73Z5Q",
-            "candidate_title": "【お年玉プレゼント】【完全未開封 BOX】【国内正規品】MEGA 拡張パック 30th CELEBRATION BOX (シュリンク付き)",
-            "candidate_price": 23900.0,
+            "asin": "B0HFSDSMQX",
+            "candidate_title": "ひつじ 羊 ぬいぐるみ ふわふわ 癒し系 かわいい 立ち姿 寝姿 2027年 干支 未 アニマル雑貨 贈り物 お祝い プレゼント（白ひつじ/寝姿） | ふわふわもちもちの優しい手触り、仕上げた愛らしい表情、デスクやベッドサイドに置ける癒しの羊ちゃん、お部屋を彩るインテリアぬいぐるみ、2027年干支「未」モチーフ",
+            "candidate_price": 2680.0,
             "brand_match": false,
-            "model_token_match": true,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B09PF1RSZZ",
+            "candidate_title": "MIHI ぬいぐるみ 【正規品 PSC基準適合・食品衛生法適合】 動物 アニマル ふわふわ もこもこ おもちゃ ファーストトイ 贈り物 ギフト 出産祝い ニューボンフォト こどもの日 バレンタイン ホワイトデー 母の日 約38㎝ くま クマ 熊 bear",
+            "candidate_price": 2200.0,
+            "brand_match": false,
+            "model_token_match": false,
             "spec_match": false,
             "price_ok": true
           }
@@ -523,13 +578,7 @@
       },
       {
         "rank": 9,
-        "title": "宝島社 全部ホンモノの宝石! ダイヤモンド ルビー エメラルド サファイア パール…輝く! 宝石コレクション BOOK 2 カガヤクホウセキコレクシヨンBOOK2 [カガヤクホウセキコレクシヨンBOOK2]",
-        "reason": "no_guardrail_pass",
-        "candidates": []
-      },
-      {
-        "rank": 8,
-        "title": "【12月30日限定！ほぼ全品ポイント5倍！！】【お取り寄せ予約商品】 はむにぎり マスコット くろまめ おそば おこめ こむぎ | ハムスター ハム もふもふ モフモフ はむにぎりマスコット 縫いぐるみ かわいい ペット 動物 小動物 可愛い 子供 キッズ 贈り物 ギフ",
+        "title": "【1日限定、ほぼ全品ポイント10倍！新春初売り2027！！】【お取り寄せ予約商品】 はむにぎり マスコット くろまめ おそば おこめ こむぎ | ハムスター ハム もふもふ モフモフ はむにぎりマスコット 縫いぐるみ かわいい ペット 動物 小動物 可愛い 子供 キッズ",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
@@ -562,32 +611,32 @@
         ]
       },
       {
-        "rank": 6,
-        "title": "【在庫切れの子予約/納期要確認】あひる ひつじ 羊 犬のぬいぐるみ 洗える 子供 赤ちゃん ぬいぐるみ ファーストトイ 男の子 女の子 おもちゃ 犬 いぬ ソフトトイ 赤ちゃん ベビーギフト 出産祝い プレゼント 誕生日 羊 猿 くま",
+        "rank": 8,
+        "title": "【結 ゆい 2027年分】【名入れ 刻印無料 命名書付き】 木製 雛人形 台座付き Wooden Hinadolls 雛人形 桃の節句 おひなさま 初節句 内裏雛様 コンパクト ひな祭り お雛様 おひな様 ひな人形 誕生日 出産祝い ギフト プレゼント",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B09PF2VCWQ",
-            "candidate_title": "MIHI ぬいぐるみ 【正規品 PSC基準適合・食品衛生法適合】 動物 アニマル ふわふわ もこもこ おもちゃ ファーストトイ 贈り物 ギフト 出産祝い ニューボンフォト こどもの日 バレンタイン ホワイトデー 母の日 約38㎝ いぬ イヌ 犬 DOG",
-            "candidate_price": 2200.0,
+            "asin": "B0BTBLNZ3W",
+            "candidate_title": "ひなまつり用 立札 名入れ 立て札 日本製 名前旗 立札 木製 スタンド付き デザイン七宝：羽子板 和モダン 名前と生年月日を入れられる",
+            "candidate_price": 2480.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
-            "price_ok": true
+            "price_ok": false
           },
           {
-            "asin": "B09PF1RSZZ",
-            "candidate_title": "MIHI ぬいぐるみ 【正規品 PSC基準適合・食品衛生法適合】 動物 アニマル ふわふわ もこもこ おもちゃ ファーストトイ 贈り物 ギフト 出産祝い ニューボンフォト こどもの日 バレンタイン ホワイトデー 母の日 約38㎝ くま クマ 熊 bear",
-            "candidate_price": 2200.0,
+            "asin": "B0DPMK6RR2",
+            "candidate_title": "【名入れオーダー】 名前置物 ネームタグ 子供の日 端午の節句 兜 木製 名入り札 命名札 女の子 男の子 初節句 雛人形 (フォント２)",
+            "candidate_price": 1500.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
-            "price_ok": true
+            "price_ok": false
           },
           {
-            "asin": "B0BC5J8PB5",
-            "candidate_title": "MIHI ぬいぐるみ 【正規品 PSC基準適合・食品衛生法適合】 動物 アニマル ふわふわ もこもこ おもちゃ ファーストトイ 贈り物 ギフト 出産祝い ニューボンフォト こどもの日 バレンタイン ホワイトデー 母の日 (いぬ＆くま)",
-            "candidate_price": 4300.0,
+            "asin": "B09WLNDK7C",
+            "candidate_title": "親王畳 繧繝つき 雛人形用 2枚1組 (芥子) 間口20cm",
+            "candidate_price": 1540.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
@@ -596,32 +645,66 @@
         ]
       },
       {
-        "rank": 5,
-        "title": "【福袋】 新春！はむにぎり福袋！ 豪華7点セット シール＆スクイーズ セット ランダム ボンボンドロップ ぷにぷに 立体シール 人気 かわいい お楽しみ袋 はむにぎり シール スクイーズ 福袋",
+        "rank": 7,
+        "title": "【大感謝祭限定ポイント10倍UP】【正規品】Mellojoy メロジョイ スクイーズ 贅沢スフレ クリーミークリーム 水感 いちごショートケーキ 選べる5種類 1個 2個 3個セット ピンク イエロー とろとろ ぷにぷに スイーツ ギフト",
         "reason": "no_guardrail_pass",
         "candidates": [
           {
-            "asin": "B0G71XTBFY",
-            "candidate_title": "【触りたくなる】4枚セット 重複なし おしり ぷにぷにシール ぷくぷく 3D 立体 ステッカー キャラクター風 マシュマロ感 スクイーズ風 シール帳 デコレーション",
-            "candidate_price": 698.0,
+            "asin": "B0HXYBFSLJ",
+            "candidate_title": "正規品 メロ ジョイ 贅沢スフレ チョコスフレ Ｍサイズ クリーミークリーム [並行輸入品] | 手作り もちもち触感",
+            "candidate_price": 9800.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HY48VHP2",
+            "candidate_title": "メロ ジョイ 特濃牛乳アイスクリーム(新パッケージ) スクイーズ 【未開封品・替え袋付・正規品】",
+            "candidate_price": 8500.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B0HN2V3VYH",
+            "candidate_title": "メロジョイ　スクイーズ　『特濃牛乳アイスクリーム 』ふわふわ やわらか触感 ASMR　もちもち　プレゼント　クリスマス　正月　ギフト [並行輸入品]",
+            "candidate_price": 8998.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
+      },
+      {
+        "rank": 6,
+        "title": "Mellojoy メロジョイ 公式 スクイーズ クリームまみれ大福 キングオブバーガー トーストつみつみシリーズ にぎにぎおにぎり ミニランド クリームまみれ大福 ピザのお届け もこもこ山の野菜＆フルーツパーティー 空色の鯉物語 いちごショートケーキ クリスマス スフレ",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0HWPM8YQH",
+            "candidate_title": "メロ ジョイ にぎにぎおにぎり 正規品 A032 スクイーズ ブラインドボックス ランダム1個 ムースクリーム もちもち ぷにぷに やわらかい おにぎり型 シリコン製 触感おもちゃ お正月 お年玉 プレゼント ギフト [並行輸入品]",
+            "candidate_price": 19700.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": false
           },
           {
-            "asin": "B09V897K6V",
-            "candidate_title": "TOUFEIYUAN スクイーズ玩具 30個セットストレス解消グッズ スクイーズ おもちゃ すくいーず 減圧グッズ 低反発 触感いい 無害 可愛い 柔らかい ふわふわ玩具 食物おもちゃ 面白い 誕生日 子供の日 プレゼント スギフト 子供 大人-推奨年齢: 6歳以上 (30のランダムなスタイル)",
-            "candidate_price": 2199.0,
+            "asin": "B0HW9N1X65",
+            "candidate_title": "Mello joy メロ ジョイ プレミアム抹茶アイス ムースクリーム スクイーズ ハンドメイド 1個替え袋1枚",
+            "candidate_price": 8600.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
             "price_ok": false
           },
           {
-            "asin": "B0HSYNRCGV",
-            "candidate_title": "福袋 2027 ストレス解消 スクイーズ 8個セット 握る ぷにぷに にぎにぎ クリスマス 新年 景品 プレゼン | 2027年 新春福袋 一年溜まったストレスを握って殴ってぶっ飛ばせ！",
-            "candidate_price": 2988.0,
+            "asin": "B015ID1K70",
+            "candidate_title": "アンパンマン あつめてトントン メロンパンナちゃんマカロン",
+            "candidate_price": 0.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
@@ -644,9 +727,9 @@
             "price_ok": false
           },
           {
-            "asin": "B0GC3H61ZX",
-            "candidate_title": "りぶはあと マスコット はむにぎり みたらし (全長約10cm) ハムスター かわいい ぬいどり モチモチ 47903-43",
-            "candidate_price": 2109.0,
+            "asin": "B0GC4MQL8N",
+            "candidate_title": "りぶはあと マスコット はむにぎり おもち (全長約10cm) ハムスター かわいい ぬいどり モチモチ 47903-11",
+            "candidate_price": 2108.0,
             "brand_match": false,
             "model_token_match": false,
             "spec_match": false,
@@ -662,32 +745,272 @@
             "price_ok": false
           }
         ]
+      },
+      {
+        "rank": 1,
+        "title": "りぶはあと正規品　　【3000円以上で送料無料】はむにぎり　マスコット　おもち　きなこ　みたらし　ごまきち　　ハムスター　 マスコット　ぬいぐるみマスコット　ぬい活　癒し　リラックス　605960",
+        "reason": "no_guardrail_pass",
+        "candidates": [
+          {
+            "asin": "B0H6NWDN4D",
+            "candidate_title": "シナダ もちふにゃ ハムスター マスコット ぬいぐるみ もっちり触感",
+            "candidate_price": 1980.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          },
+          {
+            "asin": "B005AREEDM",
+            "candidate_title": "三英貿易 オリジナル ぬいぐるみ ぶるぶるハムスター ジャンガリアンハムスター パールホワイト W6.5×D9.5×H7.5cm アニマル",
+            "candidate_price": 748.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": false
+          },
+          {
+            "asin": "B0FCLY4RVS",
+            "candidate_title": "パンパンくんの日常ぬいぐるみマスコット パンパンわーい",
+            "candidate_price": 1300.0,
+            "brand_match": false,
+            "model_token_match": false,
+            "spec_match": false,
+            "price_ok": true
+          }
+        ]
       }
     ],
-    "title_fuzzy_page_matches": []
+    "title_fuzzy_page_matches": [
+      {
+        "rank": 22,
+        "title": "【楽天1位連続受賞】 ストライダー14x 14インチ 安心2年保証 キックバイク キッズバイク ブレーキ付き ペダル後付け 子供用 自転車 3歳 4歳 5歳 6歳 7歳 誕生日 クリスマス プレゼント 男の子 女の子 長く使える 入園 幼稚園",
+        "item_code": "mamegyorai:10046612",
+        "asin": "B0GFNC1NJS",
+        "match_method": "title_fuzzy",
+        "candidate_title": "ストライダー 14x (STRIDER 14x) 14インチ 車体 サンシャインオレンジ(ペダルキットなし) 日本正規品",
+        "brand_match": true,
+        "rakuten_brand": "ストライダー",
+        "candidate_brand": "ストライダー",
+        "model_token_match": false,
+        "common_tokens": [],
+        "spec_match": true,
+        "price_ok": true,
+        "rakuten_price": 29700.0,
+        "candidate_price": 29700.0,
+        "image_sim": null,
+        "vision_gate_mode": "shadow",
+        "vision_gate_passed": true
+      }
+    ]
   },
   "genre_gate_enabled": true,
-  "genre_gate_dropped": 0,
-  "genre_gate_dropped_items": [],
+  "genre_gate_dropped": 17,
+  "genre_gate_dropped_items": [
+    {
+      "asin": "B0CFKLTHZN",
+      "rank": null,
+      "title": "レイス Race キャンディガーデン プチハンドバッグメイクアップセット 子供 ",
+      "roots": [
+        "ビューティー",
+        "ホーム＆キッチン"
+      ],
+      "match_method": "jan",
+      "jan": "4589581114628"
+    },
+    {
+      "asin": "B0C4KFYTVG",
+      "rank": null,
+      "title": "レイス Race ボーテアンファン チーク＆アイシャドウパレット くま 子供 メ",
+      "roots": [
+        "ビューティー",
+        "ホーム＆キッチン"
+      ],
+      "match_method": "jan",
+      "jan": "4589581113041"
+    },
+    {
+      "asin": "B0DDWM45LG",
+      "rank": null,
+      "title": "ウォッシャブルフェルトライトピンク 素材 図工 工作 クラフト ホビー",
+      "roots": [
+        "ホビー"
+      ],
+      "match_method": "jan",
+      "jan": "4902857092046"
+    },
+    {
+      "asin": "B0DDWVF9JL",
+      "rank": null,
+      "title": "ウォッシャブルフェルトピンクベージュ 素材 図工 工作 クラフト ホビー",
+      "roots": [
+        "ホビー"
+      ],
+      "match_method": "jan",
+      "jan": "4902857092169"
+    },
+    {
+      "asin": "B0024962J8",
+      "rank": null,
+      "title": "おりがみ27色100枚 ゲームブック 学習 おりが 知育玩具",
+      "roots": [
+        "ホビー",
+        "文房具・オフィス用品"
+      ],
+      "match_method": "jan",
+      "jan": "4901480244525"
+    },
+    {
+      "asin": "B0DDWPT7W7",
+      "rank": null,
+      "title": "シールフェルト A4ホワイト 素材 図工 工作 クラフト ホビー",
+      "roots": [
+        "ホビー"
+      ],
+      "match_method": "jan",
+      "jan": "4902857092701"
+    },
+    {
+      "asin": "B0DDWRDG29",
+      "rank": null,
+      "title": "シールフェルト A4イエロー 素材 図工 工作 クラフト ホビー",
+      "roots": [
+        "ホビー"
+      ],
+      "match_method": "jan",
+      "jan": "4902857092572"
+    },
+    {
+      "asin": "B0DDWJV1SF",
+      "rank": null,
+      "title": "シールフェルト A4ブラウン 素材 図工 工作 クラフト ホビー",
+      "roots": [
+        "ホビー"
+      ],
+      "match_method": "jan",
+      "jan": "4902857092671"
+    },
+    {
+      "asin": "B0DDWJWQ6K",
+      "rank": null,
+      "title": "シールフェルト A4ブラック 素材 図工 工作 クラフト ホビー",
+      "roots": [
+        "ホビー"
+      ],
+      "match_method": "jan",
+      "jan": "4902857092688"
+    },
+    {
+      "asin": "B0DDWLFCND",
+      "rank": null,
+      "title": "シールフェルト A4ピンクベージュ 素材 図工 工作 クラフト ホビー",
+      "roots": [
+        "ホビー"
+      ],
+      "match_method": "jan",
+      "jan": "4902857092664"
+    },
+    {
+      "asin": "B0055QI0BK",
+      "rank": null,
+      "title": "方眼カラードフォルム B4 5枚組 素材 図工 工作 クラフト ホビー",
+      "roots": [
+        "文房具・オフィス用品"
+      ],
+      "match_method": "jan",
+      "jan": "4546694200105"
+    },
+    {
+      "asin": "B0CBMDLSJK",
+      "rank": null,
+      "title": "シリコンモールド 箸置き 素材 図工 工作 クラフト ホビー",
+      "roots": [
+        "ホビー"
+      ],
+      "match_method": "jan",
+      "jan": "4540270230760"
+    },
+    {
+      "asin": "B08KXR9HZS",
+      "rank": null,
+      "title": "LEDハンディライト 21灯 レジン用 素材 図工 工作 クラフト ホビー",
+      "roots": [
+        "DIY・工具・ガーデン",
+        "スポーツ＆アウトドア"
+      ],
+      "match_method": "jan",
+      "jan": "4540270503826"
+    },
+    {
+      "asin": "B099ZF59QP",
+      "rank": null,
+      "title": "3Dシリコンゲル 100ml 素材 図工 工作 クラフト ホビー",
+      "roots": [
+        "ホビー",
+        "産業・研究開発用品"
+      ],
+      "match_method": "jan",
+      "jan": "4562369895049"
+    },
+    {
+      "asin": "B0DJNM5744",
+      "rank": null,
+      "title": "発泡スチロール 30x450x300 素材 図工 工作 クラフト ホビー",
+      "roots": [
+        "ホビー",
+        "文房具・オフィス用品"
+      ],
+      "match_method": "jan",
+      "jan": "4521718794808"
+    },
+    {
+      "asin": "B0CW4RVCZJ",
+      "rank": null,
+      "title": "MCA 240g 粘土 図工 工作 クラフト ホビー",
+      "roots": [
+        "ホビー",
+        "文房具・オフィス用品"
+      ],
+      "match_method": "jan",
+      "jan": "4521718832777"
+    },
+    {
+      "asin": "B0CGLJNBXG",
+      "rank": null,
+      "title": "マチ付連絡袋B5 ブルー 学童文具 文具",
+      "roots": [
+        "ファッション",
+        "文房具・オフィス用品"
+      ],
+      "match_method": "jan",
+      "jan": "4521718750828"
+    }
+  ],
   "yahoo_jan": {
-    "yahoo_jan_candidates_before_limit": 22,
-    "yahoo_jan_input": 22,
+    "yahoo_jan_candidates_before_limit": 23,
+    "yahoo_jan_input": 23,
     "yahoo_jan_adopted": 0,
     "yahoo_jan_entries": [
       {
         "rank": 29,
-        "title": "【レゴ 認定販売店】 レゴ NEW YEAR 2027 レゴ エディション Nike セット 【2026.12.26.0:00より販売開始】【福袋】【ハッピーバック】【正月】",
-        "query": "レゴ NEW YEAR 2027",
+        "title": "＼MAX80％OFF／【新登場!マイラボたまごっち ケース】たまごっちパラダイス ケース クリア ラメ 透明 カバー クリアケース 保護フィルム フタあり 全面保護 ブルー ピンク 可愛い ストラップ たまごっち パラダイス ケース 透明ケース 通信に対応 耐衝撃 落下防止",
+        "query": "たまごっちパラダイス ケース クリア ラメ",
         "jan": "",
-        "votes": {},
+        "votes": {
+          "4580822368978": 1,
+          "9852747778169": 1,
+          "4580822368879": 1,
+          "9852747770484": 1,
+          "9852747769433": 1
+        },
         "asin": "",
         "adopted": false,
-        "reason": "no_jan_in_hits"
+        "reason": "too_few_votes"
       },
       {
         "rank": 28,
-        "title": "【クーポン利用で1個10%、2個15%OFF】磁石ブロック マインクラフト風 レゴ互換 マイクラ風 マグネットキューブ マイクラ風 知育玩具 誕生日プレゼント クリスマス 入園ギフト 卒業プレゼント マグネット 磁石 ブロック おもちゃ クリスマスプレゼント",
-        "query": "磁石ブロック マインクラフト風 マグネットキューブ",
+        "title": "【楽天1位連続受賞】 ロッキングストライダー スポーツモデル 12インチ キックバイク キッズバイク 0歳 1歳 1歳半 2歳 誕生日 プレゼント クリスマス 男の子 女の子 赤ちゃん こども 子供用 自転車 三輪車 バランス おもちゃ",
+        "query": "ロッキングストライダー スポーツモデル 12インチ キックバイク",
         "jan": "",
         "votes": {},
         "asin": "",
@@ -696,23 +1019,25 @@
       },
       {
         "rank": 27,
-        "title": "【結 ゆい 2027年分】【名入れ 刻印無料 命名書付き】 木製 雛人形 台座付き Wooden Hinadolls 雛人形 桃の節句 おひなさま 初節句 内裏雛様 コンパクト ひな祭り お雛様 おひな様 ひな人形 誕生日 出産祝い ギフト プレゼント",
-        "query": "木製 雛人形 台座付き Wooden",
-        "jan": "",
-        "votes": {},
-        "asin": "",
+        "title": "クーポンあり！ 30th CELEBRATION BOX登場！ 20％以上が当たり！ 第18弾 ポケモンカード BOXくじ 全200口 未開封シュリンク付き BOX ポケカ ポケモンカードゲーム オリパ 福袋",
+        "query": "30th CELEBRATION ポケモンカードゲーム",
+        "jan": "4521329462424",
+        "votes": {
+          "4521329462424": 9,
+          "4521329462684": 2,
+          "4521329462189": 1,
+          "4521329462394": 1
+        },
+        "asin": "B0GXCRBL5J",
         "adopted": false,
-        "reason": "no_jan_in_hits"
-      },
-      {
-        "rank": 26,
-        "title": "【2027/1/3まで販売・受注上限に達し次第終了】【2027年1月中旬発送予定】【20,000円福袋】バトンストア厳選!! ボードゲーム福袋 2027年",
-        "query": "バトンストア厳選 ボードゲーム福袋 2027年",
-        "jan": "",
-        "votes": {},
-        "asin": "",
-        "adopted": false,
-        "reason": "no_jan_in_hits"
+        "reason": "edition_mismatch",
+        "item_code": "toysbox2nd:10013374",
+        "amazon_title": "ポケモンカードゲーム MEGA 拡張パック 30th CELEBRATION BOX",
+        "rakuten_brand": "",
+        "amazon_brand": "",
+        "common_codes": [],
+        "identity_ok": false,
+        "identity_reason": "edition_mismatch"
       },
       {
         "rank": 25,
@@ -728,12 +1053,11 @@
       },
       {
         "rank": 24,
-        "title": "【当日発送・公式替え袋をプレゼント中！】 Mellojoy メロジョイ メロジョイ 贅沢スフレ プレーン ストロベリー シーソルト タロ芋 抹茶 ストロベリー チョコ Mサイズ Lサイズ かわいい メローJOY メロージョイ スクィーズ ストレス発散 子供 大人 プレゼント ギフト",
-        "query": "Mellojoy メロジョイ 贅沢スフレ",
+        "title": "楽天連続1位★【選べる2タイプ】パキパキスクイーズ バタースクイーズ パリパリ スクイーズ ASMR パキパキバター おもちゃ かわいい 大きい もちもち クラッシュシェル ストレス解消 握る 癒しグッズ ふわふわ TPR ソフト 低反発 クリスマスプレゼント SNS動画撮影用",
+        "query": "★ パキパキスクイーズ バタースクイーズ",
         "jan": "",
         "votes": {
-          "4570266740065": 1,
-          "4570266740416": 1
+          "4582624773400": 1
         },
         "asin": "",
         "adopted": false,
@@ -741,8 +1065,8 @@
       },
       {
         "rank": 23,
-        "title": "ちいかわ ANA マスコット ぬいぐるみ ちいかわxANA 客室乗務員 パイロット 制服 全日空 うさぎ ハチワレ モモンガ くりまんじゅう ラッコ シーサー コラボ キーホルダー chiikawa ナガノ プレゼント ギフト 誕生日 お正月 新年 お年玉 冬 送料無料 500円OFFクーポン 当日発送",
-        "query": "ちいかわ ANA マスコット ぬいぐるみ",
+        "title": "【2027/1/3まで販売・受注上限に達し次第終了】【2027年1月中旬発送予定】【20,000円福袋】バトンストア厳選!! ボードゲーム福袋 2027年",
+        "query": "バトンストア厳選 ボードゲーム福袋 2027年",
         "jan": "",
         "votes": {},
         "asin": "",
@@ -751,8 +1075,8 @@
       },
       {
         "rank": 22,
-        "title": "【累計販売70,000台突破！】BTM三輪車 ギフト箱入り ロック付き 折りたたみ クリスマス 手押し棒付き 安全ストッパー かじとり サンシェード 三輪車カバー 軽量 おしゃれ 自転車 バランスバイク キックバイク 赤ちゃん プレゼント クリスマス 誕生日 6ヶ月~6歳【2年保証】",
-        "query": "BTM三輪車 ギフト箱入り ロック付き 折りたたみ",
+        "title": "【楽天1位連続受賞】 ストライダー14x 14インチ 安心2年保証 キックバイク キッズバイク ブレーキ付き ペダル後付け 子供用 自転車 3歳 4歳 5歳 6歳 7歳 誕生日 クリスマス プレゼント 男の子 女の子 長く使える 入園 幼稚園",
+        "query": "ストライダー 安心2年保証 キックバイク キッズバイク",
         "jan": "",
         "votes": {},
         "asin": "",
@@ -761,6 +1085,62 @@
       },
       {
         "rank": 21,
+        "title": "【レゴ 認定販売店】 レゴ NEW YEAR 2027 レゴ エディション Nike セット 【2026.12.26.0:00より販売開始】【福袋】【ハッピーバック】【正月】",
+        "query": "レゴ NEW YEAR 2027",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 19,
+        "title": "27年2月19日 発売予定 レビュー特典あり 予約 BOX MEGA×MEGAパレード ポケモンカード メガメガパレード ポケカ",
+        "query": "27年 発売予定 メガメガパレード",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 18,
+        "title": "Mellojoy メロジョイ ミニランド 【公式替え袋付き・未開封品・正規品】スクイーズ ブラインドボックス 1箱 ランダム メロジョイミニランド",
+        "query": "Mellojoy メロジョイ ブラインドボックス",
+        "jan": "",
+        "votes": {
+          "4570266740256": 2,
+          "2200000012593": 1,
+          "4570266741253": 1,
+          "4570266741826": 1,
+          "4570266741758": 1
+        },
+        "asin": "",
+        "adopted": false,
+        "reason": "too_few_votes"
+      },
+      {
+        "rank": 17,
+        "title": "【2027/1/3まで販売・受注上限に達し次第終了】【2027年1月中旬発送予定】【10,000円福袋】バトンストア厳選!! ボードゲーム福袋 2027年",
+        "query": "バトンストア厳選 ボードゲーム福袋 2027年",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 16,
+        "title": "【新色登場！MAX 50%OFF！】★4.6＼楽天連続1位！／ たまごっちパラダイス ケース ラメ クリア フルカバー カバー 透明ケース Tamagochi Paradise ラメ入り 画面オープン 耐衝撃 PC素材 ストラップ対応 保護カバー フタあり ハードケース クリスマス ネオンプラネッツ",
+        "query": "★4.6 たまごっちパラダイス ネオンプラネッツ",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 15,
         "title": "【全16色！80%OFF！楽天連続1位】たまごっちパラダイス ケース ラメ クリア 保護フィルム ストラップ カバー ブルー フィルム 透明ケース まめっち シリコン たまごっちパラダイス 透明 ケース for tamagotchi paradise 保護フィルム フルカバー 画面オープン 耐衝撃 PC素材",
         "query": "たまごっちパラダイス ケース ラメ クリア",
         "jan": "",
@@ -776,59 +1156,19 @@
         "reason": "too_few_votes"
       },
       {
-        "rank": 19,
-        "title": "【令和9年度新作】雛人形 コンパクト おしゃれ かわいい ひな人形「選べる5種類」【TOIRO〜十色〜】丸型アクリルケース飾り間口38cm 【送料無料】",
-        "query": "雛人形 コンパクト おしゃれ かわいい",
+        "rank": 14,
+        "title": "BTM三輪車 ギフト箱入り ロック付き 折りたたみ クリスマス 手押し棒付き 安全ストッパー かじとり サンシェード 三輪車カバー 軽量 おしゃれ 自転車 バランスバイク キックバイク 赤ちゃん プレゼント クリスマス 誕生日 長く使える 6ヶ月~6歳【2年保証】",
+        "query": "BTM三輪車 ギフト箱入り ロック付き 折りたたみ",
         "jan": "",
         "votes": {},
         "asin": "",
         "adopted": false,
         "reason": "no_jan_in_hits"
-      },
-      {
-        "rank": 18,
-        "title": "【新色登場！MAX 50%OFF！】★4.6＼楽天連続1位！／ たまごっちパラダイス ケース ラメ クリア フルカバー カバー 透明ケース Tamagochi Paradise ラメ入り 画面オープン 耐衝撃 PC素材 ストラップ対応 保護カバー フタあり ハードケース クリスマス ネオンプラネッツ",
-        "query": "★4.6 たまごっちパラダイス ネオンプラネッツ",
-        "jan": "",
-        "votes": {},
-        "asin": "",
-        "adopted": false,
-        "reason": "no_jan_in_hits"
-      },
-      {
-        "rank": 16,
-        "title": "【大感謝祭限定ポイント10倍UP】【正規品】Mellojoy メロジョイ スクイーズ 贅沢スフレ クリーミークリーム 水感 いちごショートケーキ 選べる5種類 1個 2個 3個セット ピンク イエロー とろとろ ぷにぷに スイーツ ギフト",
-        "query": "Mellojoy メロジョイ クリーミークリーム",
-        "jan": "",
-        "votes": {
-          "4570266740416": 1,
-          "4570266741710": 1,
-          "4570266740515": 1,
-          "4570266740478": 1
-        },
-        "asin": "",
-        "adopted": false,
-        "reason": "too_few_votes"
-      },
-      {
-        "rank": 15,
-        "title": "【正規取扱店】【即納！】 はむにぎり マスコットチャーム キーホルダー ぬいぐるみキーホルダー バッグチャーム ボールチェーン おもち きなこ みたらし ごまきち りぶはあと 正規品 ハムにぎり ハムニギリ hamunigiri 虚無顔ハムスター ぬい活 クリスマスプレゼント ギフト",
-        "query": "はむにぎり マスコットチャーム クリスマスプレゼント",
-        "jan": "",
-        "votes": {
-          "4523251108883": 2,
-          "4523251108876": 2,
-          "4523251108890": 2,
-          "4523251108906": 2
-        },
-        "asin": "",
-        "adopted": false,
-        "reason": "too_few_votes"
       },
       {
         "rank": 13,
-        "title": "＼CICINELL【正規品】／ バランスボード 木製 子供 大人 体幹 トレーニング アスレチック 軽量 大人 室内遊び おすすめ こども バランス ボード 小学生 遊具 フィットネス ヨガ ボード子供用　バランス フィットヨガボード おもちゃ 木育 プレゼント",
-        "query": "バランスボード 木製 フィットヨガボード",
+        "title": "絶対にメロジョイが入っている福袋 2027 Mellojoy",
+        "query": "絶対にメロジョイが入っている福袋 2027 Mellojoy",
         "jan": "",
         "votes": {},
         "asin": "",
@@ -837,18 +1177,8 @@
       },
       {
         "rank": 12,
-        "title": "【2027/1/3まで販売・受注上限に達し次第終了】【2027年1月中旬発送予定】【10,000円福袋】バトンストア厳選!! ボードゲーム福袋 2027年",
-        "query": "バトンストア厳選 ボードゲーム福袋 2027年",
-        "jan": "",
-        "votes": {},
-        "asin": "",
-        "adopted": false,
-        "reason": "no_jan_in_hits"
-      },
-      {
-        "rank": 11,
-        "title": "レビューでパックプレゼント ばら売り 5パック/10パック/15パック レビュー特典付き ポケモンカードゲーム MEGA 拡張パック 30th CELEBRATION BOX 30周年 セレブレーション BOX ボックス",
-        "query": "レビューでパックプレゼント ばら売り ポケモンカードゲーム",
+        "title": "【レビューで1パックプレゼント！】 ポケモンカードゲーム MEGA×MEGAパレード BOX シュリンク付き 新品未開封 メガメガパレード",
+        "query": "ポケモンカードゲーム MEGA×MEGAパレード メガメガパレード",
         "jan": "",
         "votes": {},
         "asin": "",
@@ -857,45 +1187,6 @@
       },
       {
         "rank": 10,
-        "title": "ポケモンカードゲーム 30th CELEBRATION BOX MEGA 拡張パック 新品未開封 シュリンク付き",
-        "query": "ポケモンカードゲーム 30th CELEBRATION BOX",
-        "jan": "4521329462424",
-        "votes": {
-          "4521329462424": 13
-        },
-        "asin": "B0GXCRBL5J",
-        "adopted": false,
-        "reason": "no_brand_or_model_match",
-        "item_code": "yum-yum:10002097",
-        "amazon_title": "ポケモンカードゲーム MEGA 拡張パック 30th CELEBRATION BOX",
-        "rakuten_brand": "",
-        "amazon_brand": "",
-        "common_codes": [],
-        "identity_ok": false,
-        "identity_reason": "no_brand_or_model_match"
-      },
-      {
-        "rank": 9,
-        "title": "宝島社 全部ホンモノの宝石! ダイヤモンド ルビー エメラルド サファイア パール…輝く! 宝石コレクション BOOK 2 カガヤクホウセキコレクシヨンBOOK2 [カガヤクホウセキコレクシヨンBOOK2]",
-        "query": "宝島社 全部ホンモノの宝石 ダイヤモンド ルビー",
-        "jan": "",
-        "votes": {},
-        "asin": "",
-        "adopted": false,
-        "reason": "no_jan_in_hits"
-      },
-      {
-        "rank": 8,
-        "title": "【12月30日限定！ほぼ全品ポイント5倍！！】【お取り寄せ予約商品】 はむにぎり マスコット くろまめ おそば おこめ こむぎ | ハムスター ハム もふもふ モフモフ はむにぎりマスコット 縫いぐるみ かわいい ペット 動物 小動物 可愛い 子供 キッズ 贈り物 ギフ",
-        "query": "はむにぎり マスコット くろまめ おそば",
-        "jan": "",
-        "votes": {},
-        "asin": "",
-        "adopted": false,
-        "reason": "no_jan_in_hits"
-      },
-      {
-        "rank": 6,
         "title": "【在庫切れの子予約/納期要確認】あひる ひつじ 羊 犬のぬいぐるみ 洗える 子供 赤ちゃん ぬいぐるみ ファーストトイ 男の子 女の子 おもちゃ 犬 いぬ ソフトトイ 赤ちゃん ベビーギフト 出産祝い プレゼント 誕生日 羊 猿 くま",
         "query": "あひる ひつじ 羊 犬のぬいぐるみ",
         "jan": "",
@@ -905,14 +1196,52 @@
         "reason": "no_jan_in_hits"
       },
       {
-        "rank": 5,
-        "title": "【福袋】 新春！はむにぎり福袋！ 豪華7点セット シール＆スクイーズ セット ランダム ボンボンドロップ ぷにぷに 立体シール 人気 かわいい お楽しみ袋 はむにぎり シール スクイーズ 福袋",
-        "query": "新春 はむにぎり福袋 ボンボンドロップ",
+        "rank": 9,
+        "title": "【1日限定、ほぼ全品ポイント10倍！新春初売り2027！！】【お取り寄せ予約商品】 はむにぎり マスコット くろまめ おそば おこめ こむぎ | ハムスター ハム もふもふ モフモフ はむにぎりマスコット 縫いぐるみ かわいい ペット 動物 小動物 可愛い 子供 キッズ",
+        "query": "はむにぎり マスコット くろまめ おそば",
         "jan": "",
         "votes": {},
         "asin": "",
         "adopted": false,
         "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 8,
+        "title": "【結 ゆい 2027年分】【名入れ 刻印無料 命名書付き】 木製 雛人形 台座付き Wooden Hinadolls 雛人形 桃の節句 おひなさま 初節句 内裏雛様 コンパクト ひな祭り お雛様 おひな様 ひな人形 誕生日 出産祝い ギフト プレゼント",
+        "query": "木製 雛人形 台座付き Wooden",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
+      },
+      {
+        "rank": 7,
+        "title": "【大感謝祭限定ポイント10倍UP】【正規品】Mellojoy メロジョイ スクイーズ 贅沢スフレ クリーミークリーム 水感 いちごショートケーキ 選べる5種類 1個 2個 3個セット ピンク イエロー とろとろ ぷにぷに スイーツ ギフト",
+        "query": "Mellojoy メロジョイ クリーミークリーム",
+        "jan": "",
+        "votes": {
+          "4570266740416": 1,
+          "4570266740515": 1,
+          "4570266741710": 1,
+          "4570266740478": 1
+        },
+        "asin": "",
+        "adopted": false,
+        "reason": "too_few_votes"
+      },
+      {
+        "rank": 6,
+        "title": "Mellojoy メロジョイ 公式 スクイーズ クリームまみれ大福 キングオブバーガー トーストつみつみシリーズ にぎにぎおにぎり ミニランド クリームまみれ大福 ピザのお届け もこもこ山の野菜＆フルーツパーティー 空色の鯉物語 いちごショートケーキ クリスマス スフレ",
+        "query": "Mellojoy メロジョイ キングオブバーガー",
+        "jan": "4570266740157",
+        "votes": {
+          "4570266740157": 4
+        },
+        "asin": "",
+        "adopted": false,
+        "reason": "amazon_no_jan_match",
+        "item_code": "newlife02:10004130"
       },
       {
         "rank": 4,
@@ -921,20 +1250,30 @@
         "jan": "",
         "votes": {
           "4523251108906": 3,
+          "4523251108944": 2,
           "4523251108883": 2,
           "4523251108876": 2,
-          "4523251108890": 2,
-          "4523251046215": 1
+          "4523251108890": 2
         },
         "asin": "",
         "adopted": false,
         "reason": "close_second",
         "tiebreak": []
+      },
+      {
+        "rank": 1,
+        "title": "りぶはあと正規品　　【3000円以上で送料無料】はむにぎり　マスコット　おもち　きなこ　みたらし　ごまきち　　ハムスター　 マスコット　ぬいぐるみマスコット　ぬい活　癒し　リラックス　605960",
+        "query": "りぶはあと はむにぎり マスコット おもち 605960",
+        "jan": "",
+        "votes": {},
+        "asin": "",
+        "adopted": false,
+        "reason": "no_jan_in_hits"
       }
     ],
     "mode": "enforce",
     "genre_gate_dropped_items": []
   },
-  "generated_at": "2027-01-01T00:00:26.980914+00:00",
-  "ranking_pool_size": 110
+  "generated_at": "2027-01-02T00:28:34.607246+00:00",
+  "ranking_pool_size": 117
 }
