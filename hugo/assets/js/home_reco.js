@@ -43,7 +43,7 @@
     try {
       var raw = _getRaw(KEY);
       if (raw == null && memStore != null) return _clone(memStore);
-      return raw ? JSON.parse(raw) : { sources: {} };
+      return _clone(raw ? JSON.parse(raw) : null);
     } catch (e) {
       return memStore ? _clone(memStore) : { sources: {} };
     }
@@ -59,8 +59,9 @@
     var out = { sources: {} };
     var src = (o && o.sources) || {};
     for (var k in src) {
-      if (!src.hasOwnProperty(k)) continue;
-      out.sources[k] = { ts: src[k].ts, items: (src[k].items || []).slice() };
+      // 保存の中身が想定外の形 (null など) のものは捨てる
+      if (!Object.prototype.hasOwnProperty.call(src, k) || !src[k] || !Array.isArray(src[k].items)) continue;
+      out.sources[k] = { ts: src[k].ts, items: src[k].items.slice() };
     }
     return out;
   }
@@ -68,7 +69,8 @@
   function _readRecent() {
     try {
       var raw = _getRaw(RECENT_KEY);
-      return raw ? JSON.parse(raw) : [];
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
     } catch (e) {
       return [];
     }

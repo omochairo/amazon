@@ -17,8 +17,11 @@
   function _q(sel, root) { return (root || document).querySelector(sel); }
 
   function _readFeedback() {
-    try { return JSON.parse(global.localStorage.getItem(FB_KEY) || "{}") || {}; }
-    catch (e) { return {}; }
+    try {
+      var map = JSON.parse(global.localStorage.getItem(FB_KEY) || "{}");
+      // 配列や文字列だと、入れた評価が保存されずに消える
+      return map && typeof map === "object" && !Array.isArray(map) ? map : {};
+    } catch (e) { return {}; }
   }
 
   function _saveFeedback(map) {
@@ -62,6 +65,9 @@
         _saveFeedback(m);
         this.classList.add("is-chosen");
         _renderVoted(widget);
+        // 押したボタンは無効になりフォーカスが消えるので、お礼の文へ移す (読み上げもされる)
+        var thanks = _q(".score-fb-thanks", widget);
+        if (thanks) thanks.focus({ preventScroll: true });
         _track(vote);
       });
     }
@@ -79,7 +85,7 @@
           '<button type="button" class="score-fb-btn" data-vote="up" aria-label="参考になった">👍 はい</button>' +
           '<button type="button" class="score-fb-btn" data-vote="down" aria-label="参考にならなかった">👎 いまいち</button>' +
         '</span>' +
-        '<span class="score-fb-thanks" hidden>ご回答ありがとうございました。</span>' +
+        '<span class="score-fb-thanks" tabindex="-1" hidden>ご回答ありがとうございました。</span>' +
       '</div>';
     // about-score リンクのクリックも軽く計測
     var link = _q(".score-explain-link", wrap);

@@ -1,0 +1,14 @@
+{{- /*
+  min_price_by_asin.html — 大文字の ASIN → 今の最安値 (円)。商品ページがあり、値段が分かる品だけ (amazon#14869)。
+
+  /deals/・/cospa/・/price/ の行の data-min-price に使う。行に出している値段は Amazon だけの値段や集計した
+  時点の値段のことがあり、♡ の記録に使うと「値下げ」を誤って出す。値下げの判定 (index.json) と同じ
+  cheapest_price.html の値をここから渡す。全記事を 1 回なめるので、partialCached で呼ぶこと。
+*/ -}}
+{{- $s := newScratch -}}
+{{- $s.Set "map" dict -}}
+{{- range where site.RegularPages "Type" "posts" -}}
+  {{- $price := partial "cheapest_price.html" . -}}
+  {{- if gt $price 0 }}{{ $s.SetInMap "map" (upper (path.Base .RelPermalink)) $price }}{{ end -}}
+{{- end -}}
+{{- return ($s.Get "map") -}}

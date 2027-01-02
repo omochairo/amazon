@@ -227,8 +227,9 @@ test("主ボタンが最安でない行き先 (商品ページ / 検索) なら�
 });
 
 // カートの合図 (_setupNudge): 冒頭の購入ボタンが画面に無く、バーが出ているときだけ、1 ページで 3 回まで
-function bootNudge({ reduced = false } = {}) {
+function bootNudge({ reduced = false, narrow = true } = {}) {
   let tick = null;
+  const width = { matches: narrow, addEventListener: (_type, fn) => { width.change = fn; } };
   let nudges = 0;
   const names = new Set();
   const observers = [];
@@ -259,7 +260,7 @@ function bootNudge({ reduced = false } = {}) {
     querySelectorAll: () => [],
     addEventListener() {},
   };
-  const window = { IntersectionObserver: IO, matchMedia: () => ({ matches: reduced }) };
+  const window = { IntersectionObserver: IO, matchMedia: (q) => (q.includes("max-width") ? width : { matches: reduced }) };
   vm.runInNewContext(SRC, {
     document, window, IntersectionObserver: IO, setTimeout() {},
     setInterval: (fn) => { tick = fn; return 1; }, clearInterval: () => { tick = null; },
@@ -267,7 +268,7 @@ function bootNudge({ reduced = false } = {}) {
   const seeMain = (isIntersecting) => observers.filter((o) => o.targets.includes(main))
     .forEach((o) => o.cb([{ target: main, isIntersecting }]));
   const seconds = (n) => { for (let i = 0; i < n; i++) if (tick) tick(); };
-  return { state, buy, document, seeMain, seconds, clicks, count: () => nudges };
+  return { state, buy, document, seeMain, seconds, clicks, width, running: () => !!tick, count: () => nudges };
 }
 
 test("カートの合図は、冒頭の購入ボタンが見えている間とバーが隠れている間は出ない", () => {
@@ -308,4 +309,23 @@ test("動きを減らす設定ではカートの合図を出さない", () => {
   n.state.hidden = false;
   n.seconds(300);
   assert.equal(n.count(), 0);
+});
+
+test("カートの合図: PC の幅では確認を回さず、幅が変わったら始めて止める。3 回出したら始め直さない (amazon#14869)", () => {
+  const n = bootNudge({ narrow: false });
+  n.state.hidden = false;
+  assert.equal(n.running(), false);
+  n.width.matches = true;
+  n.width.change();
+  n.seconds(1);
+  assert.equal(n.count(), 1);
+  n.width.matches = false;
+  n.width.change();
+  assert.equal(n.running(), false);
+  n.width.matches = true;
+  n.width.change();
+  n.seconds(300);
+  assert.equal(n.count(), 3);
+  n.width.change();
+  assert.equal(n.running(), false);
 });

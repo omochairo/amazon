@@ -21,7 +21,7 @@
   </header>
   <div class="age-timeline-track" role="list">
     {{- range $i, $b := $bands }}
-    <a class="age-timeline-card" role="listitem" data-nav-slot="age-tl:{{ $b.v }}" href="{{ "diagnosis/" | relURL }}?age={{ $b.v }}" aria-label="{{ $b.label }}のベスト10を見る">
+    <a class="age-timeline-card" role="listitem" data-nav-slot="age-tl:{{ $b.v }}" href="{{ "diagnosis/" | relURL }}?age={{ $b.v }}" aria-label="{{ $b.label }}（{{ $b.sub }}）のベスト10を見る">
       <span class="age-timeline-step" aria-hidden="true">{{ add $i 1 }}</span>
       <span class="age-timeline-emoji" aria-hidden="true">{{ $b.emoji }}</span>
       <span class="age-timeline-label">{{ $b.label }}</span>

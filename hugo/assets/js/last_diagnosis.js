@@ -117,6 +117,9 @@
     // top スナップショットがあればサムネ + 商品名を添える (任意)
     var top = saved.top;
     var topEl = mount.querySelector(".last-diagnosis-top");
+    // 保存の中身が想定外の形のときは出さない (文字列でないと下の replace で止まる)
+    var str = function (v) { return typeof v === "string" ? v : ""; };
+    if (top) top = { image: str(top.image), title: str(top.title), permalink: str(top.permalink) };
     if (topEl && top && (top.image || top.title) && top.permalink) {
       var img = top.image
         ? '<img src="' + top.image.replace(/"/g, "&quot;") + '" alt="" loading="lazy">'

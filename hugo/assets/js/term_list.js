@@ -23,6 +23,7 @@ document.addEventListener("DOMContentLoaded", function() {
   let ageFilterMode = "match"; // "match" または "all"
   let currentPage = 1;
   const ITEMS_PER_PAGE = 20;
+  // 年齢のボタンの月齢 (partials/age_filter.html)。「ぴったり」は、押したボタンから次のボタンの手前まで
   const AGE_STEPS = [0, 3, 6, 10, 12, 18, 24, 36, 48, 60, 72, 84, 108, 144, 180];
 
   // カード描画は window.OmochaUtils.renderProductCard に集約済
@@ -34,6 +35,7 @@ document.addEventListener("DOMContentLoaded", function() {
     if (allItems.length > 0) return true;
     try {
       const res = await fetch("/index.json");
+      if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       allItems = data.filter(item => {
         if (taxonomy === "brands") {
@@ -47,11 +49,31 @@ document.addEventListener("DOMContentLoaded", function() {
         }
         return !taxonomy;
       });
+      showLoadError(false);
       return true;
     } catch (err) {
       console.error("Failed to load index.json", err);
+      showLoadError(true);
       return false;
     }
+  }
+
+  // 索引が取れないとボタンの色だけ変わって一覧が動かないので、そのことと、やり直すボタンを出す
+  let loadError = null;
+  function showLoadError(on) {
+    if (!loadError) {
+      if (!on) return;
+      loadError = document.createElement("div");
+      loadError.className = "index-load-error";
+      loadError.innerHTML = '<p role="alert"></p><button type="button" class="sort-btn index-load-retry">もう一度読み込む</button>';
+      loadError.querySelector(".index-load-retry").addEventListener("click", async () => {
+        if (await ensureItemsLoaded()) updateList();
+      });
+      grid.parentNode.insertBefore(loadError, grid);
+    }
+    loadError.hidden = !on;
+    // 文だけを入れ直す。また失敗したときも読み上げられ、ボタンのフォーカスは残る
+    loadError.querySelector("p").textContent = on ? "一覧を読み込めなかったため、並び替えと絞り込みができませんでした。通信状況を確かめて、もう一度お試しください。" : "";
   }
 
   // フィルターとソートを適用して再描画
@@ -68,9 +90,10 @@ document.addEventListener("DOMContentLoaded", function() {
           // 個別年齢ボタン選択時
           const targetAge = activeAgeFilter;
           if (ageFilterMode === "match") {
-            const idx = AGE_STEPS.indexOf(targetAge);
-            const prevAge = idx > 0 ? AGE_STEPS[idx - 1] : 0;
-            return minMonths >= prevAge && minMonths <= targetAge;
+            // 前は「1 つ前のボタン以上・このボタン以下」で、両端の品が隣のボタンにも出ていた。
+            // 2027-01-02 の全記事で「4歳〜」は 1,438 品のうち 1,275 品が 3 歳からの品だった (amazon#14869)
+            const next = AGE_STEPS[AGE_STEPS.indexOf(targetAge) + 1];
+            return minMonths >= targetAge && (next === undefined || minMonths < next);
           } else {
             return minMonths <= targetAge;
           }

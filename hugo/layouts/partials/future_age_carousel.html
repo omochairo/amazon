@@ -34,7 +34,7 @@
     <div class="carousel-track">
       {{- range $top }}
         {{- $p := .page -}}
-        <a class="carousel-card" data-nav-slot="product:next-age" href="{{ $p.Permalink }}" aria-label="{{ $p.Params.product_name | default $p.Title }} の比較レビューを読む">
+        <a class="carousel-card" data-nav-slot="product:next-age" href="{{ $p.Permalink }}" aria-label="{{ partial "card_aria_label.html" (dict "name" ($p.Params.product_name | default $p.Title) "score" $p.Params.ivs_score_100 "fun" $p.Params.book_fun "price" (partial "cheapest_price.html" $p) "age" (partial "age_label.html" .candAge)) }}">
           <div class="carousel-card-image">
             {{- if $p.Params.product_image }}
               <img src="{{ $p.Params.product_image }}" alt="{{ $p.Params.product_name | default $p.Title }}" loading="lazy" referrerpolicy="no-referrer" width="200" height="200">

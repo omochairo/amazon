@@ -331,7 +331,8 @@
     }
     var wait = 1;
     var left = 3;
-    var timer = setInterval(function () {
+    var timer = null;
+    function check() {
       // offsetWidth が 0 = PC 幅でバー自体が出ていない
       if (mainVisible || bar.hasAttribute("hidden") || document.hidden || !buy.offsetWidth) return;
       if (--wait > 0) return;
@@ -339,9 +340,18 @@
       buy.classList.remove("is-nudge");
       void buy.offsetWidth; // 付け直しで最初から動かす
       buy.classList.add("is-nudge");
-      if (--left <= 0) clearInterval(timer);
-    }, 1000);
-    buy.addEventListener("click", function () { clearInterval(timer); });
+      if (--left <= 0) stop();
+    }
+    function stop() { clearInterval(timer); timer = null; }
+    // バーが出る幅 (custom.css の .mobile-sticky-cta と同じ) のときだけ回す。PC では 1 度も回さない
+    var narrow = global.matchMedia ? global.matchMedia("(max-width: 720px)") : { matches: true };
+    function sync() {
+      if (!narrow.matches || left <= 0) stop();
+      else if (!timer) timer = setInterval(check, 1000);
+    }
+    if (narrow.addEventListener) narrow.addEventListener("change", sync);
+    sync();
+    buy.addEventListener("click", function () { left = 0; stop(); });
   }
 
   function boot() {
