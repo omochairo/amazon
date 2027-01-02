@@ -671,6 +671,20 @@ def test_next_skips_seed_words_measured_by_screen_api(tmp_path, capsys):
     assert out == ["新記事", "出張", "数字なし", "まだ"]
 
 
+def test_next_skips_seed_words_measured_in_another_spelling(tmp_path, capsys):
+    """種の予約に積まれるのは測った綴り (`measured_as`)。月ごとの数が無ければ測る。"""
+    day = _days_ago(1)
+    api = _api(tmp_path, [
+        {"keyword": "子供 靴", "measured_as": "キッズ 靴", "screened_at": day, "sv": 70,
+         "monthly_searches": MONTHS},
+        {"keyword": "子供 帽子", "measured_as": "こども 帽子", "screened_at": day, "sv": 0,
+         "state": "unknown", "monthly_searches": []}])
+    out = _next_with_desk(
+        tmp_path, capsys, {"070-seed-x.txt": ["キッズ　靴", "こども 帽子", "こども 靴"]},
+        [], "--screen-api", api)
+    assert out == ["こども 帽子", "こども 靴"]
+
+
 def test_next_keeps_seed_word_reserved_elsewhere_after_seed(tmp_path, capsys):
     """種より後ろの名前の予約にもある語は、そちらのために測る。"""
     api = _api(tmp_path, [{"keyword": "両方", "screened_at": _days_ago(1), "sv": 70,

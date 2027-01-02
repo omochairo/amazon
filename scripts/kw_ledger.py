@@ -640,10 +640,14 @@ def load_desk_measured(path: pathlib.Path, since: str | None = None,
     幅 (`band`) しか無い語と数字が出なかった語は入れない。窓口に数字が無くても
     Ubersuggest には有ることがある。窓口は日本・日本語だけなので、呼ぶ側が地域を確かめる。
     `since` (取り直しの境) より前に測った語も入れない。
+    綴りを替えて測った行 (`measured_as`。「子供 靴」を「キッズ 靴」で測った等) は、測った綴りも
+    入れる。種の予約に積まれるのはその綴りのほう (omcha-ops#1921)。
     """
-    return {r.get("norm") or normalize_key(r.get("keyword")) for r in read_jsonl(path)
+    rows = [r for r in read_jsonl(path)
             if r.get("sv") is not None and r.get("monthly_searches")
-            and (not since or (r.get(date_field) or "") >= since)} - {""}
+            and (not since or (r.get(date_field) or "") >= since)]
+    return ({r.get("norm") or normalize_key(r.get("keyword")) for r in rows}
+            | {normalize_key(r.get("measured_as") or "") for r in rows}) - {""}
 
 
 def drop_measured(reserved: list, done: set[str], queue_dir: pathlib.Path,
