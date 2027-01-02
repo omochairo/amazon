@@ -1,5 +1,5 @@
 {
-  "fetched_at": "2027-01-02T09:00:51.560840+09:00",
+  "fetched_at": "2027-01-02T10:04:35.823952+09:00",
   "date_jst": "2027-01-02",
   "fetch_summary": {
     "asahi_edu": {
@@ -19,16 +19,16 @@
       "kept": 2
     },
     "google_news_topic": {
-      "entries": 70,
-      "kept": 11
+      "entries": 0,
+      "kept": 0
     },
     "yahoo_domestic": {
       "entries": 50,
-      "kept": 17
+      "kept": 11
     },
     "yahoo_life": {
       "entries": 50,
-      "kept": 11
+      "kept": 15
     },
     "google_trends_new": {
       "entries": 10,
@@ -47,7 +47,7 @@
       "summary": "「みんなの学校情報（大学版）」は、全国の保育園、幼稚園、小学校、中学校、高校、専門学校、大学等の学校選びに役立つ情報を総合的に得ることのできるポータルサイトです。実際の生徒等本人や保護者からの口コミ情",
       "link": "https://news.yahoo.co.jp/articles/1179da902458d357e057b8371d2a9aaf6ff5df0d?source=rss",
       "published_at": "2027-01-01T23:50:00+00:00",
-      "age_hours": 0.18,
+      "age_hours": 1.24,
       "score_breakdown": {
         "positive": 7.5,
         "source_weight": 0.9,
@@ -71,13 +71,39 @@
       }
     },
     {
+      "source": "yahoo_life",
+      "mode": "filter_required",
+      "title": "ベビーカーで眠る一卵性の3つ子赤ちゃん→1年後……　現在の姿に「やめて、泣いちゃう」と170万再生【海外】(ねとらぼ)",
+      "summary": "3つ子の赤ちゃんが1年後……。成長をとらえた動画がInstagramで話題です。投稿は記事執筆時点で約170万回再生され、4万8000件以上の“いいね”を獲得しています。【画像】現在の姿 動画を投稿し",
+      "link": "https://news.yahoo.co.jp/articles/5e956e993c5d21c90bd1a7c510b74cdfe9a56c57?source=rss",
+      "published_at": "2027-01-02T00:45:00+00:00",
+      "age_hours": 0.33,
+      "score_breakdown": {
+        "positive": 6.7,
+        "source_weight": 0.9,
+        "freshness": 1.3,
+        "final": 7.839
+      },
+      "matched_tiers": {
+        "core_parenting": [
+          "赤ちゃん"
+        ],
+        "child_daily": [
+          "成長"
+        ],
+        "character_goods": [
+          "ベビーカー"
+        ]
+      }
+    },
+    {
       "source": "yahoo_domestic",
       "mode": "filter_required",
       "title": "日本の少子化、何が原因？「女性が家事を担う」「老親を扶養」…出産と子育てを阻む「変わらない結婚観」(ダイヤモンド・オンライン)",
       "summary": "結婚前に妊娠していることが明らかになると、「できちゃった結婚」と言われることがある。ところが英語圏では、日本の「できちゃった結婚」にあたる言葉は、今や死語に近いという。日本人にとってはごく自然なこの感",
       "link": "https://news.yahoo.co.jp/articles/a5af74438385a1c7649783cf8d172ecb64f2ae11?source=rss",
       "published_at": "2027-01-01T21:00:36+00:00",
-      "age_hours": 3.0,
+      "age_hours": 4.07,
       "score_breakdown": {
         "positive": 5.5,
         "source_weight": 0.9,
@@ -97,34 +123,11 @@
     {
       "source": "yahoo_life",
       "mode": "filter_required",
-      "title": "生後5日の赤ちゃんが着た“ぶかぶかドレス”→81日後……　目を疑う“現在の姿”に「とんでもない天使が爆誕」「呼吸の仕方を忘れました」(ねとらぼ)",
-      "summary": "出産前に購入しておいた、セレモニードレスを着た赤ちゃんの生後5日と生後86日の姿が、あまりにも尊いとThreadsで話題になっています。投稿は記事執筆時点で13万回以上表示され、6600件を超える“い",
-      "link": "https://news.yahoo.co.jp/articles/274963a994515e5c465d05cf830df8b4abfac8d0?source=rss",
-      "published_at": "2027-01-01T23:30:00+00:00",
-      "age_hours": 0.51,
-      "score_breakdown": {
-        "positive": 5.5,
-        "source_weight": 0.9,
-        "freshness": 1.3,
-        "final": 6.435
-      },
-      "matched_tiers": {
-        "core_parenting": [
-          "赤ちゃん"
-        ],
-        "child_daily": [
-          "出産"
-        ]
-      }
-    },
-    {
-      "source": "yahoo_life",
-      "mode": "filter_required",
-      "title": "【50代に聞いた】子どもを進学させたい「神奈川県の私立大学」ランキング！　2位は「聖マリアンナ医科大学」、1位は？(ねとらぼ)",
-      "summary": "首都圏の一角を形成し、都市部から自然豊かな地域まで多様な特色を持つ神奈川県。県内には教育内容やキャンパスの環境、卒業後の進路などを魅力とする私立大学が数多く設置されています。【画像：ランキング24位～",
-      "link": "https://news.yahoo.co.jp/articles/b4fbfbae4926905d9c2247d610f51fbb10a891da?source=rss",
-      "published_at": "2027-01-01T23:00:00+00:00",
-      "age_hours": 1.01,
+      "title": "【50代に聞いた】子どもを進学させたい「東京都の私立大学」ランキング！　2位は「慶應義塾大学」、1位は？(ねとらぼ)",
+      "summary": "多くの大学が集積し、幅広い分野で教育や研究が進められている東京都。都内の私立大学にはそれぞれ異なる特色があり、教育方針やキャンパスの環境、卒業後の進路などから、将来子どもを通わせたいと思われるような大",
+      "link": "https://news.yahoo.co.jp/articles/d1ca61f7953e409cc639bebbcd9fd11991775707?source=rss",
+      "published_at": "2027-01-02T00:10:00+00:00",
+      "age_hours": 0.91,
       "score_breakdown": {
         "positive": 5.0,
         "source_weight": 0.9,
@@ -137,6 +140,7 @@
         ],
         "education": [
           "教育",
+          "塾",
           "卒業"
         ]
       }
@@ -144,34 +148,11 @@
     {
       "source": "yahoo_life",
       "mode": "filter_required",
-      "title": "40代、気持ちがざわつく12月に…寝る前に手放せない「お守りアロマ」(webマガジン mi-mollet)",
-      "summary": "忙しい師走。仕事の締め切りに加え、人と会う機会も増え、子どもの冬休みや年末年始の準備……。【画像】アロマオイルはどこに塗る?数分で心がほぐれるセルフマッサージ法イベント盛りだくさんのこの季節、楽しい予",
-      "link": "https://news.yahoo.co.jp/articles/9c715a4b02a5c2857caf335f4344e83c3cd60cb0?source=rss",
-      "published_at": "2027-01-01T23:06:17+00:00",
-      "age_hours": 0.91,
-      "score_breakdown": {
-        "positive": 4.4,
-        "source_weight": 0.9,
-        "freshness": 1.3,
-        "final": 5.148
-      },
-      "matched_tiers": {
-        "core_parenting": [
-          "子ども"
-        ],
-        "season": [
-          "冬休み"
-        ]
-      }
-    },
-    {
-      "source": "yahoo_life",
-      "mode": "filter_required",
-      "title": "「こんなお正月は耐えられない！」義実家では駅伝を見るだけ…〈年収550万円〉42歳共働き妻が、家族そろっての帰省にこだわる夫に反旗。「セパレート帰省」を強行したワケ(THE GOLD ONLINE（ゴールドオンライン）)",
-      "summary": "夫婦がそれぞれの実家に帰る「セパレート帰省」。2026年12月に公表された民間調査では、子どもがいる既婚女性の約4人に1人が、この年末年始にセパレート帰省を予定していることがわかりました。一方、国立社",
-      "link": "https://news.yahoo.co.jp/articles/eaa0b9f5a0491b1ec7770700a347dd725c56dd19?source=rss",
-      "published_at": "2027-01-01T23:00:38+00:00",
-      "age_hours": 1.0,
+      "title": "「お母さんの分は頼んでないよ」〈年金月16万円・76歳女性〉元日に息子宅を訪れた祖母…食卓に並んだ4人分の寿司を目に、切ない帰宅(THE GOLD ONLINE（ゴールドオンライン）)",
+      "summary": "正月は普段離れて暮らす家族が顔を合わせる貴重な機会です。子どもや孫と食卓を囲むことを楽しみに、手土産を選んだりお年玉を用意したりする人も多いでしょう。一方、子どもが独立して家庭を持つと、家族行事に対す",
+      "link": "https://news.yahoo.co.jp/articles/25169f14fd28e895df63641072bdfc5c7bee3566?source=rss",
+      "published_at": "2027-01-02T01:00:38+00:00",
+      "age_hours": 0.07,
       "score_breakdown": {
         "positive": 4.4,
         "source_weight": 0.9,
@@ -181,8 +162,34 @@
       "matched_tiers": {
         "core_parenting": [
           "子ども",
-          "家族",
-          "夫婦"
+          "息子",
+          "家族"
+        ],
+        "season": [
+          "正月"
+        ]
+      }
+    },
+    {
+      "source": "yahoo_life",
+      "mode": "filter_required",
+      "title": "「帰りの新幹線、変更できないの？」〈年金月18万円・71歳女性〉正月を娘宅で過ごした祖母…延泊を頼まれて断ったワケ(THE GOLD ONLINE（ゴールドオンライン）)",
+      "summary": "年末年始には、離れて暮らす子どもや孫に会うため、遠方まで出かける人もいるでしょう。普段は電話やメッセージで近況を知るだけの家族と、数日間一緒に過ごせることは大きな楽しみです。ただ、久しぶりの訪問を育児",
+      "link": "https://news.yahoo.co.jp/articles/8c0e23879bcdfc5e056e9ff4f680e75d0b607910?source=rss",
+      "published_at": "2027-01-02T00:00:34+00:00",
+      "age_hours": 1.07,
+      "score_breakdown": {
+        "positive": 4.4,
+        "source_weight": 0.9,
+        "freshness": 1.3,
+        "final": 5.148
+      },
+      "matched_tiers": {
+        "core_parenting": [
+          "育児",
+          "子ども",
+          "娘",
+          "家族"
         ],
         "season": [
           "正月"
@@ -196,7 +203,7 @@
       "summary": "きょう2日(土)も日本海側では雪が続きます。特に台風並みに発達する低気圧に近い北海道北部では、数年に一度の猛ふぶきとなるおそれがあります。さらに、線状降水帯の雪バージョンとも言われるJPCZの影響を受",
       "link": "https://news.yahoo.co.jp/articles/b60c92692152431f9065da239d549692f5561864?source=rss",
       "published_at": "2027-01-01T22:27:32+00:00",
-      "age_hours": 1.56,
+      "age_hours": 2.62,
       "score_breakdown": {
         "positive": 4.1,
         "source_weight": 0.9,
@@ -213,60 +220,13 @@
       }
     },
     {
-      "source": "yahoo_domestic",
-      "mode": "filter_required",
-      "title": "「ここに家族の日常があった」　地震の現場訪れ亡き人を思う(共同通信)",
-      "summary": "能登半島地震の被災地では1日、家族が犠牲となった建物の跡地を遺族が訪れた。亡き人を思い出し、3年間を振り返って手を合わせた。「ここには家族の日常があったけれど、今は何もない」。建物が撤去された現場を、",
-      "link": "https://news.yahoo.co.jp/articles/3f5a3d671e1f815ec0cc41766c523bbac3458515?source=rss",
-      "published_at": "2027-01-01T11:06:41+00:00",
-      "age_hours": 12.9,
-      "score_breakdown": {
-        "positive": 4.6,
-        "source_weight": 0.9,
-        "freshness": 1.0,
-        "final": 4.14
-      },
-      "matched_tiers": {
-        "core_parenting": [
-          "家族"
-        ],
-        "disaster": [
-          "地震"
-        ]
-      }
-    },
-    {
-      "source": "google_news_topic",
-      "mode": "filter_required",
-      "title": "暴風雪に警戒 宗谷で吹雪、主要道路が一部通行止め JR北海道387本運休 - 北海道新聞デジタル",
-      "summary": "<ol><li><a href=\"https://news.google.com/rss/articles/CBMiWkFVX3lxTE1tM1dhdVNpclRKcEFUVk4xTDc4Y3FlYmtVeUVseUp6Sk1MUWExY1BwV280Q19TVjNwYXp5X1JKSG5lTnFOTGh1RllESmZvZFdUWW9lVlpCeGh3QQ?oc=5\" target=\"_blank\">暴風雪に警戒 宗谷で吹雪、主要道路が一部通行止め JR北海道387本運休</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">北海道新聞デジタル</font></li><li><a href=\"https://news.google.com/rss/articles/CBMiUEFVX3lxTFBJWXc4NWk5MFV6MXAwSmZfQzNsLThGT1BrWW1xYzR2OVlYMk5TdlRGWkk2NmwtWDF1S2dhQXItQWplZldpbnZSLXNBOEpYQWhE?oc=5\" target=\"_blank\">3日にかけ日本海側中心に大雪警戒</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">Yahoo!ニュース</font></li><li><a href=\"https://news.google.com/rss/articles/CBMiakFVX3lxTE5DYnRBT2c4M29XbFY2aXBHWU15X3V2bnlJQXlqZnJMTHBOSXJueFg4bTVwVkNxMXpCM3MwUktNQUFmLWdFSVlEZDUtWHBnMjhMRGsya3ZlLU9BN3hCdk5DY2xsOWRGZW1nd1E?oc=5\" target=\"_blank\">3日頃まで雪による交通障害に警戒 北海道は猛吹雪 東海など太平洋側の平地で積雪も(気象予報士 戸田 よしか)</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">tenki.jp</font></li><li><a href=\"https://news.google.com/rss/articles/CBMiX0FVX3lxTFBpX1dQcWk4RktZUlp4aWwxMWE5WGJnQWxrN1Z0WS1NQnQ3WXhrOTlIaFV6cXc2YWhNZ1BjT0lxVXlzTUtSbC1IeHh6bFIxaFBjdW4yRVBpRlFqYzJlRUlB?oc=5\" target=\"_blank\">ＪＲは2日宗谷線や石北線が終日運転見合わせ ほかの路線も影響</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">NHKニュース</font></li><li><a href=\"https://news.google.com/rss/articles/CBMickFVX3lxTFBCMzhwMHd6a0I0bG9kcTZBeEF3VUFDR1ZpTEtQNWs3SjdOYV9rWW44THNFUGdOSmdFa3NOZndrU1pLeW5GZklJMkg2N2ZZV3BmNGpUbk96TnhrOVBvbzRyV1R0Y05DMmhMZEVWOVNhRmZ0UQ?oc=5\" target=\"_blank\">雪や強風により空の便で欠航相次ぐ 鉄道にも影響</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">テレ朝NEWS</font></li></ol>",
-      "link": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE1tM1dhdVNpclRKcEFUVk4xTDc4Y3FlYmtVeUVseUp6Sk1MUWExY1BwV280Q19TVjNwYXp5X1JKSG5lTnFOTGh1RllESmZvZFdUWW9lVlpCeGh3QQ?oc=5",
-      "published_at": "2027-01-01T23:52:29+00:00",
-      "age_hours": 0.14,
-      "score_breakdown": {
-        "positive": 3.0,
-        "source_weight": 1.0,
-        "freshness": 1.3,
-        "final": 3.9
-      },
-      "matched_tiers": {
-        "disaster": [
-          "暴風",
-          "大雪"
-        ],
-        "season": [
-          "GW"
-        ]
-      }
-    },
-    {
       "source": "yahoo_life",
       "mode": "filter_required",
-      "title": "耳毛が立派な子猫→そのパパ猫を見てみると……200万表示された姿が「かわいいいいいい!!!!」と話題　話を聞いた(ねとらぼ)",
-      "summary": "投稿した「コロネとモフモフにゃんず」（@corone_ragdoll）さんは11匹の猫ちゃんと暮らす、ペルシャ猫専門のブリーダー。SNSでは、かわいらしい猫ちゃんたちの穏やかな日常の様子を公開中。20",
-      "link": "https://news.yahoo.co.jp/articles/602fafcd99e20b15eb2ecc79b2809925ea0b490d?source=rss",
-      "published_at": "2027-01-01T23:00:00+00:00",
-      "age_hours": 1.01,
+      "title": "赤ちゃんの初めてのパスポート撮影に挑んだら……「なんてことなの！」　130万再生の仕上がりに「めちゃ笑った」「史上最高ｗ」【海外】(ねとらぼ)",
+      "summary": "「難易度が高い」と言われることも多い、赤ちゃんの初めてのパスポート用写真撮影。一体どんな仕上がりになるのでしょうか。米国の一家が2026年4月2日にInstagramに投稿した撮影風景は、記事執筆時点",
+      "link": "https://news.yahoo.co.jp/articles/8823af1051987d5be5954ce4e0eb817d56d4eb4f?source=rss",
+      "published_at": "2027-01-02T01:00:00+00:00",
+      "age_hours": 0.08,
       "score_breakdown": {
         "positive": 3.0,
         "source_weight": 0.9,
@@ -275,7 +235,48 @@
       },
       "matched_tiers": {
         "core_parenting": [
-          "パパ"
+          "赤ちゃん"
+        ]
+      }
+    },
+    {
+      "source": "yahoo_life",
+      "mode": "filter_required",
+      "title": "「無理してまで作れなんて誰が頼んだよ」母の弁当を残し続けた反抗期の息子…それが母との最後の会話になった(ウォーカープラス)",
+      "summary": "朝早く起きて作ってくれた弁当を、いつも当たり前のように残していた日々。反抗期の息子が母にぶつけた「無理してまで作れなんて誰が頼んだよ」という言葉が、母との最後の会話になってしまう――。SNSで「過去一",
+      "link": "https://news.yahoo.co.jp/articles/33a22e900933bf885065534902621888eb2c9f5d?source=rss",
+      "published_at": "2027-01-02T01:00:00+00:00",
+      "age_hours": 0.08,
+      "score_breakdown": {
+        "positive": 3.0,
+        "source_weight": 0.9,
+        "freshness": 1.3,
+        "final": 3.51
+      },
+      "matched_tiers": {
+        "core_parenting": [
+          "息子"
+        ]
+      }
+    },
+    {
+      "source": "yahoo_life",
+      "mode": "filter_required",
+      "title": "小2娘「あおい」が自分の名前を漢字で書いたら……　まさかの光景にママ爆笑「無理矢理感がまたwww」「惜しい」(ねとらぼ)",
+      "summary": "小学2年生の娘が書いた名前を見たママが思わず爆笑したという投稿が、Threadsで話題です。まさかの事態に「クスッとしちゃいました」「今外なのに笑かさんといてください」と同じく笑っちゃった人が続出。投",
+      "link": "https://news.yahoo.co.jp/articles/5e471f3e9f16a50ab5aa5f8a8d6a4780b1c33931?source=rss",
+      "published_at": "2027-01-02T00:30:00+00:00",
+      "age_hours": 0.58,
+      "score_breakdown": {
+        "positive": 3.0,
+        "source_weight": 0.9,
+        "freshness": 1.3,
+        "final": 3.51
+      },
+      "matched_tiers": {
+        "core_parenting": [
+          "ママ",
+          "娘"
         ]
       }
     }
@@ -283,62 +284,62 @@
   "raw_trends": [
     {
       "source": "google_trends_new",
-      "title": "萩野公介",
+      "title": "浜口京子",
+      "traffic": "200+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "tz",
+      "traffic": "200+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "バックス 対 シクサーズ",
+      "traffic": "200+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "徹子",
+      "traffic": "200+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "東洋大学 駅伝",
+      "traffic": "100+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "妻夫木聡",
+      "traffic": "200+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "ロサンゼルス・ドジャース",
+      "traffic": "500+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "the alfee",
+      "traffic": "100+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "ja'kobi gillespie",
+      "traffic": "100+",
+      "link": "https://trends.google.com/trending/rss?geo=JP"
+    },
+    {
+      "source": "google_trends_new",
+      "title": "箱根駅伝 レクサス",
       "traffic": "5000+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "続編",
-      "traffic": "200+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "徳山競艇",
-      "traffic": "200+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "wizards vs spurs",
-      "traffic": "100+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "箱根駅伝 交通規制 2027",
-      "traffic": "100+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "園田彩乃",
-      "traffic": "200+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "cnn",
-      "traffic": "200+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "前常念岳",
-      "traffic": "100+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "yoh",
-      "traffic": "100+",
-      "link": "https://trends.google.com/trending/rss?geo=JP"
-    },
-    {
-      "source": "google_trends_new",
-      "title": "こまち",
-      "traffic": "100+",
       "link": "https://trends.google.com/trending/rss?geo=JP"
     }
   ]
