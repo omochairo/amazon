@@ -257,6 +257,15 @@ class ReaderJunkTests(unittest.TestCase):
         ])
         self.assertEqual([h["host"] for h in hl], ["a.example.jp"])
 
+    def test_kids_camera_quote_about_another_model_is_dropped(self):
+        # navi-brain#309: 「キッズカメラ」だけが当たり、別の機種の画素数や対象年齢が出ていた
+        got = self._attach("恐竜型キッズカメラ トイカメラ", [
+            {"url": "https://goopass.example/kids-camera", "title": "キッズカメラのおすすめ",
+             "host": "goopass.example",
+             "snippet": "Vanavaのキッズカメラは、前後2600万画素のレンズで写真も動画も美しく撮影できるインスタントカメラです。"},
+        ])
+        self.assertEqual(got, [])
+
     def test_word_order_and_script_boundaries_still_match(self):
         hl = self._attach("パンどろぼう着脱式ぬいぐるみ", [
             {"title": "パンどろぼう ぬいぐるみ着脱式", "url": "https://c.example.jp/3", "host": "c.example.jp",
