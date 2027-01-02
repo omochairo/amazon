@@ -19,6 +19,8 @@ WEIGHTS = {
     "cluster": 2, "cluster_urgent": 3,
 }
 HIGH_PRICE = 5000
+# 対応する商品の名前を題に載せた他社の品。格付けが有名メーカーのものになるので、先に回さない
+THIRD_PARTY_FIT_RE = re.compile(r"互換|(?:ミニカー|トミカ|プラレール)(?:用)?\s*(?:収納|ケース)|コレクションケース")
 DEFAULT_CHARACTER_PATH = pathlib.Path(__file__).resolve().parent.parent / "data" / "character_terms.yaml"
 
 
@@ -75,7 +77,9 @@ def price_first(asin, per_dir="data/raw/per_asin") -> bool:
     try:
         data = json.loads((pathlib.Path(per_dir) / asin / "amazon.json").read_text(encoding="utf-8"))
         item = data.get("item")
-        return is_high_price(item) and brand_tier(item.get("brand") or item.get("title")) in ("S", "A", "B", "C")
+        title = unicodedata.normalize("NFKC", str(item.get("title") or ""))
+        return (is_high_price(item) and not THIRD_PARTY_FIT_RE.search(title)
+                and brand_tier(item.get("brand") or title) in ("S", "A", "B", "C"))
     except (OSError, ValueError, AttributeError):
         return False
 

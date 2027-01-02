@@ -124,3 +124,22 @@ def test_compatible_knockoff_is_not_character(tmp_path):
     assert cp.match_character({"title": "アンパンマン ブロックラボ"}, terms) == "アンパンマン"
     # 「デュプロ・アンパンマン互換」の基礎板はキャラクター商品ではない
     assert cp.match_character({"title": "ブロック 基礎板 デュプロ アンパンマン 互換"}, terms) is None
+
+
+def test_price_first_known_maker_and_high_price_only(tmp_path):
+    def put(asin, item):
+        (tmp_path / asin).mkdir()
+        (tmp_path / asin / "amazon.json").write_text(json.dumps({"item": item}), encoding="utf-8")
+        return cp.price_first(asin, str(tmp_path))
+
+    assert put("A1", {"title": "タカラトミー トミカ 大きな街", "price": 5000})
+    assert not put("A2", {"title": "タカラトミー トミカ 大きな街", "price": 4999})
+    assert not put("A3", {"title": "zzqx ダンスマット", "price": 9800})
+    assert not put("A4", {"title": "壁掛け ミニカー収納 木製 トミカ タカラトミー", "price": 9800})
+    assert not put("A5", {"title": "レゴ互換 ブロック", "price": 9800})
+    assert not put("A6", {"title": "タカラトミー トミカ", "price": None})
+    assert not put("A7", None)
+    (tmp_path / "A8").mkdir()
+    (tmp_path / "A8" / "amazon.json").write_text("{", encoding="utf-8")
+    assert not cp.price_first("A8", str(tmp_path))
+    assert not cp.price_first("missing", str(tmp_path))
