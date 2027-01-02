@@ -7,6 +7,7 @@
 //      (エッジに残った古い HTML でも欠測にしない)
 //   C. アフィリエイト外のリンクでは何も送らない
 //   D. gtag が無い環境 (広告ブロッカー等) で例外を投げない
+//   E. 中クリックは affiliate_click に混ぜず affiliate_click_middle で送る (#14869)
 //
 // 実行: node --test tests/js/
 import { test } from "node:test";
@@ -46,7 +47,7 @@ function makeAnchor({ href, className = "", slot = null, parent = null }) {
 
 function run(anchor) {
   const events = [];
-  let listener = null;
+  const listeners = {};
   const sandbox = {
     window: {
       location: { href: "https://navi.omcha.jp" + PAGE_PATH, pathname: PAGE_PATH },
@@ -55,7 +56,7 @@ function run(anchor) {
     document: {
       body: {},
       addEventListener: (type, fn) => {
-        if (type === "click") listener = fn;
+        listeners[type] = fn;
       },
     },
     URL,
@@ -63,9 +64,10 @@ function run(anchor) {
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(SRC, sandbox);
+  const listener = listeners.click;
   assert.ok(listener, "click listener was not registered");
   if (anchor !== undefined) listener({ target: anchor });
-  return { events, sandbox, listener };
+  return { events, sandbox, listener, listeners };
 }
 
 test("A: Amazon / 楽天 / Yahoo を network で撃ち分ける", () => {
@@ -226,4 +228,19 @@ test("B: テンプレートが新しい slot を出している", () => {
     const html = readFileSync(path.join(LAYOUT_DIR, file), "utf8");
     for (const needle of needles) assert.ok(html.includes(needle), `${file}: ${needle}`);
   }
+});
+
+test("E: 中クリックは別名で、同じ項目を送る", () => {
+  const a = makeAnchor({ href: "https://www.amazon.co.jp/dp/B0BSH34YR8/?tag=chk01-22", slot: "price-card" });
+  const { events, listeners } = run(a);
+  listeners.auxclick({ target: a, button: 1 });
+  assert.deepEqual(events.map((e) => e.name), ["affiliate_click", "affiliate_click_middle"]);
+  assert.deepEqual(events[1].params, events[0].params);
+});
+
+test("E: 右クリックと、販売店以外への中クリックでは送らない", () => {
+  const { events, listeners } = run();
+  listeners.auxclick({ target: makeAnchor({ href: "https://www.amazon.co.jp/dp/B0BSH34YR8/" }), button: 2 });
+  listeners.auxclick({ target: makeAnchor({ href: "/products/b0bsh34yr8/" }), button: 1 });
+  assert.equal(events.length, 0);
 });
