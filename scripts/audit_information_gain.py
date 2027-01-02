@@ -1234,7 +1234,7 @@ def run(
     now = datetime.now(timezone.utc)
     week_label = iso_week_label(now)
     since = since or (now - timedelta(days=7)).strftime("%Y-%m-%d")
-    until = until or now.strftime("%Y-%m-%dT%H:%M:%S")
+    until = until or now.strftime("%Y-%m-%dT%H:%M:%SZ")  # Z が無いと git が手元の時刻と読む
 
     session = session or requests.Session()
     cache = ResultCache(cache_path, model)

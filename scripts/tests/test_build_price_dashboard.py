@@ -473,8 +473,15 @@ class TestRunGraceful:
             price_watch_dir=price_watch_dir,
             price_history_dir=price_history_dir,
             out_path=out_path,
+            now=NOW,
         )
         assert payload["count"] == 1
+        stale = bpd.run(
+            articles_dir=articles_dir, price_watch_dir=price_watch_dir,
+            price_history_dir=price_history_dir, out_path=tmp_path / "stale.json",
+            now=NOW + timedelta(days=bpd._MAX_GAP_DAYS + 1),
+        )
+        assert stale["count"] == 0  # 観測が止まった商品の古い価格は出さない
         assert payload["source_updated"] == _iso(NOW)
         item = payload["items"][0]
         assert item["asin"] == asin

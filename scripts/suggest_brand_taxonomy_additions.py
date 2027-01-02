@@ -256,7 +256,7 @@ def suggest(gsc: dict[str, Any], taxonomy_terms: set[str], *,
             })
             continue
         for token in new_in_query:
-            entry = candidates.setdefault(token, {
+            entry = candidates.setdefault(token.lower(), {
                 "token": token,
                 "impressions_sum": 0,
                 "query_count": 0,

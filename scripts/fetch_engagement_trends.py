@@ -191,11 +191,15 @@ def collect_candidates(now: datetime) -> dict[str, Any]:
             fetch_summary[source]["kept"] = len(raw_trends)
             continue
 
-        for entry in entries:
-            cand = candidate_for(source, mode, entry, now)
-            if cand:
-                candidates.append(cand)
-                fetch_summary[source]["kept"] += 1
+        if mode == "variety_inject" and now.weekday() != 1:
+            time.sleep(0.3)
+            continue  # 変わり種は火曜だけ (docstring の週 1 件)
+
+        kept = [c for entry in entries if (c := candidate_for(source, mode, entry, now))]
+        if mode == "variety_inject":
+            kept = sorted(kept, key=lambda c: -c["score_breakdown"]["final"])[:1]
+        candidates.extend(kept)
+        fetch_summary[source]["kept"] = len(kept)
         time.sleep(0.3)  # rate-limit courtesy
 
     # dedup by title (after all sources collected)

@@ -231,6 +231,15 @@ class RedirectRecordingTest(unittest.TestCase):
         self.assertTrue(rec.redirected)
         self.assertEqual(rec.final_url, "https://test.example/new/")
 
+    def test_redirect_and_canonical_to_other_host_are_kept(self):
+        url = "https://test.example/old/"
+        fr = A.FetchResult(
+            status=200, final_url="https://other.example/", content_type="text/html",
+            text='<link rel="canonical" href="https://other.example/x/">')
+        rec = A.process_fetch(url, fr, HOST)
+        self.assertTrue(rec.redirected)
+        self.assertEqual(rec.canonical, "https://other.example/x/")
+
     def test_no_redirect_when_same_url(self):
         url = "https://test.example/old/"
         fr = A.FetchResult(status=200, final_url=url, text="")

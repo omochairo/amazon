@@ -1205,6 +1205,43 @@ def check_claims_discipline(data: dict) -> CheckResult:
     return _v5_soft("claims_discipline", issues)
 
 
+# 出典の名前に「競合品」「類似品」「参考互換商品」と自分で書いてある物 (navi-brain#307)。
+# 「類似品と比較」「〜類似品ならこれ一択」のような記事の題は、この商品を見た記事なので当てない。
+_OTHER_PRODUCT_SOURCE_RE = re.compile(
+    r"競合(?:商品|製品|品|比較用)|(?:参考|類似)互換|旧モデル|別(?:年齢|サイズ|の?型|の?商品)モデル?"
+    r"|類似(?!(?:商品|製品|品)?(?:と(?:の)?(?:違い|比較)|なら|の比較))")
+_OTHER_PRODUCT_CLAIM_CATEGORIES = ("safety", "quality", "durability")
+_OTHER_PRODUCT_SOURCE_ENFORCE_FROM = "2027-01-03"
+
+
+def check_claims_not_from_other_product(data: dict) -> CheckResult:
+    """安全・仕様の主張の根拠に、別の商品のページを使っていないか (navi-brain#307)。
+
+    2026-12-31 の全件照合で、別のセットや他社品のページだけを根拠に「安全基準を満たす」
+    「触っても熱くない」などと書いた記事が 13 本あった。比べるための主張
+    (comparative_advantage) では別の商品の出典が要るので見ない。
+    名前に印の無い別商品の出典は、この検査では見つからない。
+    """
+    other = {
+        s.get("id"): str(s.get("name") or "") for s in data.get("sources") or []
+        if isinstance(s, dict)
+        and _OTHER_PRODUCT_SOURCE_RE.search(unicodedata.normalize("NFKC", str(s.get("name") or "")))
+    }
+    hits = [
+        (str(c.get("claim") or ""), other[i])
+        for c in data.get("claims") or []
+        if isinstance(c, dict) and c.get("category") in _OTHER_PRODUCT_CLAIM_CATEGORIES
+        for i in c.get("supporting_source_ids") or [] if i in other
+    ]
+    issues = [] if not hits else [
+        "安全・仕様の主張の根拠が別の商品のページ",
+        f"計 {len(hits)} 件。例: 「{hits[0][0][:30]}」← {hits[0][1][:40]}",
+        "この商品のページか公式の出典に替え、見つからなければ主張を消す",
+    ]
+    return _v5_enforced(
+        "claims_not_from_other_product", issues, data, _OTHER_PRODUCT_SOURCE_ENFORCE_FROM)
+
+
 def check_persona_fit_counts(data: dict) -> CheckResult:
     """§5.C: persona_fit.not_recommended_for は 2〜3 件。
 
@@ -2506,6 +2543,7 @@ def evaluate_article(
     report.checks.append(check_review_signals(data))
     report.checks.append(check_verdict_headline(data))
     report.checks.append(check_claims_discipline(data))
+    report.checks.append(check_claims_not_from_other_product(data))
     report.checks.append(check_persona_fit_counts(data))
     report.checks.append(check_source_uniqueness(data))
     report.checks.append(check_sources_v5(data))

@@ -281,10 +281,13 @@ def judge_query(
             parsed = json.loads(raw)
             if not isinstance(parsed, dict):
                 raise JudgeError("judge response is not a JSON object")
+            if not isinstance(parsed.get("answered"), bool):
+                raise JudgeError("judge response has no boolean 'answered'")
             missing = parsed.get("missing_aspects")
+            coverage = parsed.get("coverage")
             return {
-                "answered": bool(parsed.get("answered")),
-                "coverage": float(parsed.get("coverage")) if isinstance(parsed.get("coverage"), (int, float)) else None,
+                "answered": parsed["answered"],
+                "coverage": float(coverage) if isinstance(coverage, (int, float)) and not isinstance(coverage, bool) else None,
                 "missing_aspects": [str(m) for m in missing] if isinstance(missing, list) else [],
                 "note": str(parsed.get("note")) if parsed.get("note") is not None else "",
                 "error": None,

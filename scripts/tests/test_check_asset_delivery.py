@@ -135,6 +135,8 @@ def test_probe_url_works_without_any_known_asset():
     ("public, max-age=300, immutable", 300),
     ("no-store", 0),
     ("no-cache, max-age=31536000", 0),  # no-cache が勝つ
+    ("public, max-age=300, s-maxage=31536000", 31536000),  # エッジのほうが長い
+    ("s-maxage=600", 600),
     ("", None),
     ("public", None),
 ])
@@ -164,6 +166,12 @@ def test_404_without_cache_control_does_not_fire():
     row = check_negative_ttl("https://navi.omcha.jp/assets/css/nope.css",
                              fetcher({}, default=probe), DEFAULT_MAX_NEGATIVE_TTL)
     assert row["status"] == "ok"
+
+
+def test_probe_url_returning_5xx_is_not_ok():
+    row = check_negative_ttl("https://navi.omcha.jp/assets/css/nope.css",
+                             fetcher({}, default=Probe(503, {}, "")), DEFAULT_MAX_NEGATIVE_TTL)
+    assert row["status"] == "unreachable"
 
 
 def test_probe_url_returning_200_is_abnormal():

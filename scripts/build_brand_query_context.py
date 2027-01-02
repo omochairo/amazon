@@ -43,6 +43,7 @@ logger = logging.getLogger("build_brand_query_context")
 
 DEFAULT_HISTORY_DIR = "data/analytics/gsc_history"
 DEFAULT_TAXONOMY = "data/brand_taxonomy.yaml"
+DEFAULT_SLUGS = "data/term_slugs.yaml"
 DEFAULT_WEEKS = 4
 DEFAULT_MIN_IMPRESSIONS_SUM = 3
 DEFAULT_MAX_QUERIES = 8
@@ -96,6 +97,16 @@ def load_brand_terms(taxonomy_path: pathlib.Path, brand: str) -> tuple[str, set[
     return canonical, {t for t in terms if t}
 
 
+def brand_page_segments(slugs_path: pathlib.Path, canonical: str, terms: set[str]) -> set[str]:
+    """/brands/<segment>/ に現れる名前。英字の slug は data/term_slugs.yaml から引く。"""
+    try:
+        slugs = yaml.safe_load(slugs_path.read_text(encoding="utf-8")) or {}
+    except FileNotFoundError:
+        return set(terms)
+    return set(terms) | {str(s).lower() for name, s in slugs.items()
+                         if name == canonical or normalize(name) in terms}
+
+
 def load_snapshots(history_dir: pathlib.Path, weeks: int) -> list[tuple[str, dict[str, Any]]]:
     """gsc_history/*.json を週ラベル昇順で読み、直近 weeks 件を返す。
     ファイル名 (例 2026-W23) は ISO 週で辞書順 == 時系列順。"""
@@ -125,6 +136,7 @@ def _brand_page_match(norm_path: str, terms: set[str]) -> bool:
 
 def build_context(snapshots: list[tuple[str, dict[str, Any]]], canonical: str,
                   terms: set[str], *,
+                  page_segments: set[str] | None = None,
                   min_impressions_sum: int = DEFAULT_MIN_IMPRESSIONS_SUM,
                   max_queries: int = DEFAULT_MAX_QUERIES) -> dict[str, Any]:
     # query -> {impressions_sum, clicks_sum, weeks_seen, sources}
@@ -147,7 +159,7 @@ def build_context(snapshots: list[tuple[str, dict[str, Any]]], canonical: str,
         # 2. page_path match via by_combo (/brands/<brand>/...)
         for row in gsc.get("by_combo") or []:
             np = normalize_page_path(row.get("page", ""))
-            if not _brand_page_match(np, terms):
+            if not _brand_page_match(np, page_segments or terms):
                 continue
             pages.add(np)
             q = row.get("query", "")
@@ -230,6 +242,7 @@ def main() -> int:
     p.add_argument("--brand", required=True, help="canonical ブランド名 (14-brand-narrative の select 結果)")
     p.add_argument("--history-dir", default=DEFAULT_HISTORY_DIR)
     p.add_argument("--taxonomy", default=DEFAULT_TAXONOMY)
+    p.add_argument("--slugs", default=DEFAULT_SLUGS, help="ブランドページの英字 slug の表")
     p.add_argument("--weeks", type=int, default=DEFAULT_WEEKS, help="直近何週分を読むか (0 で全件)")
     p.add_argument("--min-impressions-sum", type=int, default=DEFAULT_MIN_IMPRESSIONS_SUM)
     p.add_argument("--max-queries", type=int, default=DEFAULT_MAX_QUERIES)
@@ -242,6 +255,7 @@ def main() -> int:
 
     result = build_context(
         snapshots, canonical, terms,
+        page_segments=brand_page_segments(pathlib.Path(args.slugs), canonical, terms),
         min_impressions_sum=args.min_impressions_sum,
         max_queries=args.max_queries,
     )

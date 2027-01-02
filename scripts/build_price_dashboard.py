@@ -410,6 +410,7 @@ def build_items(
     *,
     top_n_cap: int = _TOP_N_CAP,
     page_score_map: dict[str, dict] | None = None,
+    now: datetime | None = None,
 ) -> list[dict[str, Any]]:
     items_in = latest.get("items") or {}
     if not isinstance(items_in, dict):
@@ -434,6 +435,9 @@ def build_items(
 
         current_ts = _parse_iso8601(rec.get("ts"))
         if current_ts is None:
+            continue
+        # 観測が止まった商品の古い価格を「いまの値下げ」として出さない (now が無ければ見ない)
+        if now is not None and now - current_ts > timedelta(days=_MAX_GAP_DAYS):
             continue
 
         history_points = load_merged_history(asin, price_watch_dir, price_history_dir)
@@ -502,11 +506,13 @@ def run(
     price_watch_dir: pathlib.Path,
     price_history_dir: pathlib.Path,
     out_path: pathlib.Path,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     latest = load_latest(price_watch_dir)
     article_meta = load_article_meta(articles_dir)
     items = build_items(latest, article_meta, price_watch_dir, price_history_dir,
-                        page_score_map=page_scores.load_for(articles_dir))
+                        page_score_map=page_scores.load_for(articles_dir),
+                        now=now or datetime.now(timezone.utc))
 
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

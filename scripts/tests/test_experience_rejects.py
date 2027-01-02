@@ -107,3 +107,11 @@ def test_shipped_ledger_shape():
     for asin, rows in data["rejected"].items():
         assert len(asin) == 10 and rows
         assert all(len(r["key"]) == 16 and r["head"] for r in rows)
+
+
+def test_marked_snippet_is_dropped_without_ledger_entry(ledger):
+    """掘るときに付いた「別の商品」の印も、台帳と同じく外す。"""
+    data = {"snippets": [{"text": GOOD}, {"text": "別の物の話", "about_other": "別のおもちゃ"}]}
+    assert er.rejected_positions("B000000001", data) == [1]
+    assert er.drop_rejected("B000000001", data)["snippets"] == [{"text": GOOD}]
+    assert len(data["snippets"]) == 2

@@ -165,7 +165,7 @@ def _compact_for_model_match(s: str) -> str:
 # (入り数)・`P16%` を拾わないため
 _PIECE_UNIT = r"(?:ピース|pcs|pieces|p(?=$|[\s【】()\[\]〜~/,、]))"
 _PIECE_COUNT_RE = re.compile(
-    r"(\d{1,4}(?:\s*/\s*\d{1,4})*)\s*" + _PIECE_UNIT, re.IGNORECASE
+    r"(?<!\d)(\d{1,5}(?:\s*/\s*\d{1,5})*)\s*" + _PIECE_UNIT, re.IGNORECASE
 )
 # `102~960pcs` のような範囲表記は、バリエーションを選ぶ出品ページなので判定しない。
 # 区切りに `-` を含めない (`25-284 ピース` のような品番 + ピース数を範囲と誤認する)
@@ -470,7 +470,8 @@ def bundle_or_accessory_conflict(amazon_title: str, shop_title: str) -> bool:
     if not shop_hits:
         return False
     amazon_norm = _norm(amazon_title)
-    return any(h not in amazon_norm for h in shop_hits)
+    # 「2個セット」が「12個セット」の一部に当たらないよう、数字の途中からは数えない
+    return any(not re.search((r"(?<!\d)" if h[0].isdigit() else "") + re.escape(h), amazon_norm) for h in shop_hits)
 
 
 # 本体だけの商品に、2〜3 個のまとめ売りや AC アダプター・ペン付きの出品が当たったときの語 (navi-brain#309)。

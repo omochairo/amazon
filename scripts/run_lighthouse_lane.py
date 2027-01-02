@@ -1351,6 +1351,8 @@ def get_targets(
             pages = data.get("by_page", []) or []
             pages = sorted(pages, key=lambda r: r.get("impressions", 0), reverse=True)
             for p in pages:
+                if len(targets) > top_urls:
+                    break
                 path = p.get("page")
                 if not path:
                     continue
@@ -1360,8 +1362,6 @@ def get_targets(
                     continue
                 if url not in targets:
                     targets.append(url)
-                if len(targets) > top_urls:
-                    break
         except (OSError, ValueError) as e:
             logger.warning("failed to read %s: %s — origin only", gsc_path, e)
     else:

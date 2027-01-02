@@ -164,3 +164,16 @@ def test_aggregate_output_json_roundtrip(tmp_path: pathlib.Path):
     loaded = json.loads(out.read_text(encoding="utf-8"))
     assert loaded["flagged"][0]["asin"] == "B0083AHXT0"
     assert "B0083AHXT0|rakuten" in loaded["counts_by_asin_ec"]
+
+
+def test_github_output_has_asins_for_the_dispatch(tmp_path, monkeypatch):
+    """再検索に通報の商品だけを渡せるように、ASIN を出力する (navi-brain#303)。"""
+    import aggregate_link_reports as mod
+    out = tmp_path / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    mod.emit_github_output({"flagged": [
+        {"asin": "B0BBBBBBBB", "researchable": True, "issue_numbers": [2]},
+        {"asin": "B0AAAAAAAA", "researchable": True, "issue_numbers": [1]},
+        {"asin": "B0CCCCCCCC", "researchable": False, "issue_numbers": [3]},
+    ]})
+    assert "researchable_asins=B0AAAAAAAA,B0BBBBBBBB\n" in out.read_text(encoding="utf-8")

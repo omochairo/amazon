@@ -336,6 +336,45 @@ snippet を抽出してください (該当する観点が無ければ省略し�
 {{"entailed": true または false, "snippets": [{{"aspect": "体験談|比較|安全|シーン|不満", "text": "60〜160字の日本語要約", "confidence": "high|medium|low"}}]}}
 """
 
+# navi-brain#308: 抽出の段は「この商品への言及があるか」しか見ないので、比較記事や同じ
+# メーカーの別の型の感想がそのまま残る。書く前に、全文をまとめて 1 回だけ見直す。
+OTHER_PRODUCT_PROMPT_TEMPLATE = """次の文は、ある商品の口コミ・体験談として集めた要約です。
+別の商品の話が混ざっていないかを調べてください。
+
+# この商品
+{title}
+
+# 文
+{numbered}
+
+各文について、この商品の話として読めるなら same、別の商品の話だと文の中身からはっきり分かるなら other とします。
+
+other にするのは次のどちらかだけです:
+- 文に出てくる商品名・型・キャラクター・セット名が、この商品と食い違う
+- 書かれている遊び方・機能・部品が、この商品ではありえない
+
+次は same です:
+- 商品名が出てこない、一般的な感想
+- この商品と別の商品を比べていて、この商品の話も入っている文
+- 同じ商品の色違い・呼び方の違い、判断に迷う文
+
+次の JSON だけを出力してください。other の文だけを並べ、無ければ空にします:
+{{"other": [{{"no": 文の番号, "product": "その文が話している商品"}}]}}
+"""
+
+# 1 回目の印には「この商品の別名」「比べているだけの文」も混ざる。印が付いた文だけを
+# 1 件ずつ聞き直す (2027-01-02 の試しでは、誤った印 23 件のうち 6 件が外れ、正しい印は 24 件中 21 件残った)。
+OTHER_PRODUCT_CONFIRM_TEMPLATE = """ある商品の口コミとして集めた要約が、本当にその商品の話かを確かめます。
+
+この商品: {title}
+要約: {text}
+
+この要約は「{other}」という別の商品の話ではないか、という疑いがあります。要約の中身を読み、次のどちらかを選んでください。
+- different: 要約が話しているのは、この商品とは別の物だと中身からはっきり言える
+- same: この商品の話として読める。この商品の別名・略称・色違いを指している。一般的な感想で、どちらとも言えない
+JSON だけを出力: {{"verdict": "different または same"}}
+"""
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1573,6 +1612,57 @@ def extract_snippets(
     return out
 
 
+def mark_other_product(
+    snippets: list[dict], title: str, *,
+    ollama_url: str, model: str, session: requests.Session,
+    num_ctx: int = DEFAULT_NUM_CTX, timing: TimingTracker | None = None,
+) -> list[dict]:
+    """別の商品の話だけをした snippet に `about_other` を付けた写しを返す (navi-brain#308)。
+
+    消さずに印だけ付け、読む側 (experience_rejects) が外す。誤って付いた印を後から
+    見直せるようにするため。呼び出しに失敗したら印を付けない (素材を減らさない)。"""
+    if not snippets:
+        return snippets
+
+    def _ask(prompt: str) -> dict:
+        with _timed(timing, "gemma"):
+            resp = session.post(f"{ollama_url.rstrip('/')}/api/generate", timeout=GEMMA_REQUEST_TIMEOUT, json={
+                "model": model, "prompt": prompt, "stream": False, "think": False, "format": "json",
+                "keep_alive": "30m", "options": {"temperature": 0, "num_ctx": num_ctx},
+            })
+            resp.raise_for_status()
+            payload = resp.json()
+        if timing is not None:
+            timing.record_gemma_response(payload)
+        return json.loads(payload["response"])
+
+    try:
+        rows = _ask(OTHER_PRODUCT_PROMPT_TEMPLATE.format(
+            title=title, numbered="\n".join(f"{i}. {s['text']}" for i, s in enumerate(snippets, 1)),
+        )).get("other") or []  # 該当なしは {} で返ることがある
+        suspects = {
+            int(r["no"]): str(r.get("product") or "").strip() or "別の商品"
+            for r in rows if isinstance(r, dict) and str(r.get("no")).isdigit()
+        }
+    except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as e:
+        logger.warning("別の商品の話の見直しに失敗。印なしで続ける: %s", e)
+        return snippets
+
+    out = []
+    for i, s in enumerate(snippets, 1):
+        if i in suspects:
+            try:
+                verdict = _ask(OTHER_PRODUCT_CONFIRM_TEMPLATE.format(
+                    title=title, text=s["text"], other=suspects[i])).get("verdict")
+            except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as e:
+                logger.warning("別の商品の話の確認に失敗。この文は印なし: %s", e)
+                verdict = None
+            if verdict == "different":
+                s = {**s, "about_other": suspects[i]}
+        out.append(s)
+    return out
+
+
 # --------------------------------------------------------------------------
 # 実行本体
 # --------------------------------------------------------------------------
@@ -1627,6 +1717,10 @@ def mine_asin(
 
     if not snippets:
         return None
+    snippets = mark_other_product(
+        snippets, title, ollama_url=ollama_url, model=model, session=session,
+        num_ctx=num_ctx, timing=timing,
+    )
 
     return {
         "asin": asin,
@@ -1862,7 +1956,7 @@ def run(
                 # 区別するため not_needed のまま (下で kept になる)
                 agy = "unavailable"
         loop_elapsed_s += time.monotonic() - asin_start
-        n = len(payload["snippets"]) if payload else 0
+        n = len(drop_rejected(asin, payload)["snippets"]) if payload else 0
         # 期限切れの掘り直しも、agy を呼ばなかったせいで素材が減るなら既存を残す
         keep_existing = retry or (had_exp and agy == AGY_NOT_NEEDED)
         if keep_existing and payload is not None and n < _snippet_count(exp_path):

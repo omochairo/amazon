@@ -90,7 +90,7 @@ import os
 import pathlib
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import requests
@@ -117,6 +117,7 @@ DEFAULT_OLLAMA_URL = "http://localhost:11434"
 DEFAULT_NUM_CTX = 8192
 DEFAULT_MODEL = "gemma4:26b-a4b-it-qat"
 DEFAULT_LIMIT = 30
+NO_LINKS_RECHECK_DAYS = 60  # リンクを付けられなかった記事を見直すまでの日数
 DEFAULT_MIN_SCORE = 0.85
 DEFAULT_MAX_INBOUND = 20
 DEFAULT_MAX_AGE_HOURS = 24.0
@@ -612,7 +613,7 @@ def validate_link_suggestions(
         if section not in ALLOWED_SECTIONS or section in used_sections:
             dropped += 1
             continue
-        if not isinstance(paragraph_index_raw, int):
+        if not isinstance(paragraph_index_raw, int) or isinstance(paragraph_index_raw, bool):
             dropped += 1
             continue
         paragraph_index = paragraph_index_raw
@@ -783,6 +784,16 @@ def run(
         priority_targets = priority_targets - unavailable_targets
 
     source_order = build_source_priority(article_index, by_page, not_indexed_asins)
+    # リンクを付けられなかった記事は sidecar に何も残らない。記録しないと、次の回も同じ記事が
+    # 先頭に来て件数の枠を使い切る (2026-12 の実績は 1 回 15 本のうち 10〜15 本がこれ)
+    today = datetime.now(timezone.utc).date()
+    previous = _load_json_or_none(manifest_path)
+    no_links = {
+        a: d for a, d in ((previous if isinstance(previous, dict) else {}).get("no_links") or {}).items()
+        if str(d) > (today - timedelta(days=NO_LINKS_RECHECK_DAYS)).isoformat()
+    }
+    if not force:
+        source_order = [a for a in source_order if a not in no_links]
     allocated = allocate_link_targets(
         source_order, semantic_neighbors, priority_targets,
         min_score=min_score, max_inbound=max_inbound,
@@ -828,6 +839,8 @@ def run(
         summary["processed"] += 1
 
         if not section_paragraphs:
+            if not dry_run:
+                no_links[source_asin] = today.isoformat()
             continue
 
         target_summaries: dict[str, str] = {}
@@ -852,7 +865,10 @@ def run(
         summary["links_dropped"] += dropped_count
 
         if not validated:
+            if not dry_run:
+                no_links[source_asin] = today.isoformat()
             continue
+        no_links.pop(source_asin, None)
 
         summary["links_written"] += len(validated)
         summary["articles_with_links"] += 1
@@ -876,6 +892,7 @@ def run(
         "processed": summary["processed"],
         "dry_run": dry_run,
         "links": manifest_entries,
+        "no_links": dict(sorted(no_links.items())),
     }
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

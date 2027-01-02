@@ -282,7 +282,8 @@ def _extract_canonical(soup: BeautifulSoup, page_url: str, host: str) -> str | N
         if any((r or "").strip().lower() == "canonical" for r in rel_values):
             href = link.get("href")
             if href:
-                return normalize_url(href, page_url, host)
+                # 別ホストの canonical も不一致として数えるため、正規化できないときは絶対 URL のまま返す
+                return normalize_url(href, page_url, host) or urljoin(page_url, href.strip())
     return None
 
 
@@ -291,7 +292,8 @@ def process_fetch(url: str, result: FetchResult, host: str) -> PageRecord:
     if result.status == 0:
         final_norm = url
     else:
-        final_norm = normalize_url(result.final_url, result.final_url, host) or url
+        # サイト外への転送は正規化が None になる。元の URL に戻すと転送が見えなくなる
+        final_norm = normalize_url(result.final_url, result.final_url, host) or result.final_url or url
     redirected = result.status != 0 and final_norm != url
 
     noindex = "noindex" in _header_value(result.headers, "X-Robots-Tag").lower()

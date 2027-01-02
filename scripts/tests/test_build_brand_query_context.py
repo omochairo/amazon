@@ -12,6 +12,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from build_brand_query_context import (  # noqa: E402
+    brand_page_segments,
     build_context,
     global_seo_hints,
     normalize,
@@ -64,6 +65,22 @@ class TestMatchHelpers(unittest.TestCase):
         self.assertFalse(_brand_page_match("/products/b000/", terms))
         # /brands 配下でも別 brand は False
         self.assertFalse(_brand_page_match("/brands/レゴ/", terms))
+
+
+class TestBrandPageSegments(unittest.TestCase):
+    def test_romanized_slug_matches_japanese_brand(self):
+        import pathlib
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp) / "slugs.yaml"
+            p.write_text("くもん出版: kumon\nレゴ: lego\n", encoding="utf-8")
+            segs = brand_page_segments(p, "くもん出版", {"くもん出版"})
+            self.assertEqual(segs, {"くもん出版", "kumon"})
+            self.assertEqual(brand_page_segments(pathlib.Path(tmp) / "x", "a", {"a"}), {"a"})
+        snaps = [("2026-W20", _snap(by_combo=[
+            {"query": "すうじ盤", "page": "https://navi.omcha.jp/brands/kumon/", "impressions": 5, "clicks": 0}]))]
+        r = build_context(snaps, "くもん出版", {"くもん出版"}, page_segments=segs)
+        self.assertEqual([q["query"] for q in r["queries"]], ["すうじ盤"])
 
 
 class TestBuildContext(unittest.TestCase):
