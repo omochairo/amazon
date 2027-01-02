@@ -1370,25 +1370,29 @@ def test_explicit_agy_degraded_runs_as_retry(tmp_path, monkeypatch):
     """手で指定しても agy 抜きの分は取り直しとして run に渡る (amazon-home-ops#459)。"""
     base = tmp_path / "per_asin"
     _exp(base, "B0DEGRADE1", days_ago=20)
+    _exp(base, "B0DEGRADE2", days_ago=2)  # 7 日の待ちの途中
     _exp(base, "B0EXPLICI1", days_ago=20)
     ledger = {
         "B0DEGRADE1": {"last_attempt": _iso(20), "written": True, "agy": "failed"},
+        "B0DEGRADE2": {"last_attempt": _iso(2), "written": True, "agy": "failed"},
         "B0EXPLICI1": {"last_attempt": _iso(20), "written": True, "agy": "ok"},
     }
+    asins = ["B0DEGRADE1", "B0DEGRADE2", "B0EXPLICI1"]
     _, report = mine_experience.select_mining_targets(
-        limit=2, asins=["B0DEGRADE1", "B0EXPLICI1"], base=base, ledger=ledger, now=_NOW,
+        limit=3, asins=asins, base=base, ledger=ledger, now=_NOW,
         **_pool(tmp_path, []))
     assert report["selected"] == [
         {"asin": "B0DEGRADE1", "reason": "explicit", "retry_as": "agy_degraded"},
+        {"asin": "B0DEGRADE2", "reason": "explicit", "retry_as": "agy_degraded"},
         {"asin": "B0EXPLICI1", "reason": "explicit"},
     ]
 
     seen = {}
-    monkeypatch.setattr(mine_experience, "select_mining_targets", lambda **kw: (["B0DEGRADE1", "B0EXPLICI1"], report))
+    monkeypatch.setattr(mine_experience, "select_mining_targets", lambda **kw: (asins, report))
     monkeypatch.setattr(mine_experience, "run", lambda targets, **kw: seen.update(kw["reasons"]))
     monkeypatch.setattr(sys, "argv", ["mine_experience", "--base", str(base), "--ledger", str(tmp_path / "l.json")])
     assert mine_experience.main() == 0
-    assert seen == {"B0DEGRADE1": "agy_degraded", "B0EXPLICI1": "explicit"}
+    assert seen == {"B0DEGRADE1": "agy_degraded", "B0DEGRADE2": "agy_degraded", "B0EXPLICI1": "explicit"}
 
 
 def test_mining_selection_warns_on_explicit_asins_it_drops(tmp_path, caplog):
