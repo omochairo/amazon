@@ -17,6 +17,9 @@
  *     「属性が無いから計測されない」という無言の欠測を作らないため
  *   - gtag が無い (広告ブロッカー等) 場合は黙って何もしない。購入導線は
  *     素の <a> なので計測が死んでも遷移は必ず起きる
+ *   - 中クリック (新しいタブで開く) は click ではなく auxclick で届く。affiliate_click に
+ *     混ぜると前後の比較に段差が出るので、affiliate_click_middle という別の名前で送る
+ *     (K の決定 2027-01-02・#14869)。中身の項目は同じ
  */
 (function () {
   'use strict';
@@ -97,7 +100,7 @@
     return '';
   }
 
-  document.addEventListener('click', function (ev) {
+  function send(name, ev) {
     if (typeof window.gtag !== 'function') return;
     var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
     if (!a) return;
@@ -105,7 +108,7 @@
     var network = networkOf(href);
     if (!network) return;
     try {
-      window.gtag('event', 'affiliate_click', {
+      window.gtag('event', name, {
         network: network,
         slot: slotOf(a),
         asin: asinOf(a, href),
@@ -114,5 +117,11 @@
     } catch (e) {
       /* 計測の失敗で遷移を妨げない */
     }
+  }
+
+  document.addEventListener('click', function (ev) { send('affiliate_click', ev); }, true);
+  /* auxclick は右クリックでも起きる。中ボタン (1) だけを数える */
+  document.addEventListener('auxclick', function (ev) {
+    if (ev.button === 1) send('affiliate_click_middle', ev);
   }, true);
 })();
