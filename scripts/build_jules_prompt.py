@@ -206,6 +206,7 @@ def _experience_note(asin, from_file=False):
 # 記事がまだ無い商品の声の置き場 (amazon-home-ops の muse_voices.py が書く)。記事ができると
 # 同じ中身が hugo/data/voices/<ASIN>.json に移り、商品ページの「購入者の声」欄に出る
 VOICES_MATERIAL = "muse_voices.json"
+_RELATED_VOICE_RE = re.compile(r"／(?:色違い・別サイズ|旧型・別の版|シリーズ全体)の声$")   # home-ops muse_voices.ABOUT_OTHERS
 VOICES_MARK = "【購入者の声 (Muse の調査) の使い方】"
 _VOICE_GROUPS = (("good", "良い点"), ("concerns", "気になる点"), ("age", "年齢の実感"))
 
@@ -256,6 +257,10 @@ def _voices_note(asin, today=None):
         "- この一覧は出典になりません (URL がありません)。`sources` に足さない・`supporting_source_ids` の根拠にしないでください。`review_signals` の各要素は今までどおり `sources` にある出典で裏付け、一覧にしか無い声は `review_signals` に入れないでください。",
         "- 価格・値引きの話は一覧から書かないでください。",
     ]
+    if any(_RELATED_VOICE_RE.search(str(r.get("where") or "").strip()) for key, _ in _VOICE_GROUPS
+           for r in d.get(key) or [] if isinstance(r, dict)):
+        # Muse の PROP-005: 色違い・旧型・シリーズの声が増えた。断り無しに書くと、この商品の評価に読める
+        lines.append("- 場所の後ろに「／色違い・別サイズの声」「／旧型・別の版の声」「／シリーズ全体の声」と付いた行は、この商品そのものの声ではありません。どの欄で触れるときも、その文の中で「シリーズ全体の声では」「旧型の購入者の声では」のように必ず断ってください。この商品の大きさ・音・不具合・対象年齢を、この行だけを根拠に言い切らないでください。")
     if d.get("subject"):
         lines.append(f"- 声の対象: {d['subject']}")
     for key, label in _VOICE_GROUPS:

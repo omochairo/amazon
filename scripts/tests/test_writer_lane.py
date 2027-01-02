@@ -1482,6 +1482,33 @@ def test_stock_ahead_asks_for_material_without_writing(lane, monkeypatch):
     wl.stock_ahead(None, None, argparse.Namespace(stock_ahead=2), [], st, set(), TODAY, {})
 
 
+def test_stock_ahead_does_not_count_stock_that_will_not_be_written(lane, monkeypatch):
+    """書かなくなった古い商品と、記事が公開された本は枠に数えない (2027-01-02 は 60 件中 44 件)。"""
+    _stock(monkeypatch, ["B0HNEW0001", "B0HNEW0002"])
+    monkeypatch.setattr(wl, "worth_effort", lambda a, cluster=False: cluster or a.startswith("B0H"))
+    monkeypatch.setattr(wl, "open_cluster_asins", lambda env, exclude=(): {"B0BCLUST01": "k"})
+    book = "4834002721"
+    Path("data/articles").mkdir(parents=True, exist_ok=True)
+    Path(f"data/articles/2026-12-26-{book}.json").write_text("{}", encoding="utf-8")
+    waits = ["B0AOLD0001", "B0BCLUST01", "B0AINTENT1", "B0HWAIT001", book]
+    status = {a: _wait_row(material_ahead=True) for a in waits}
+    env = wl.Env(runner=lane.world, writer=Writer([]), python="py", clock=lambda: NOW)
+    intent = {"B0AINTENT1": {"pool": "demand"}, book: {"pool": "demand"}}
+    assert wl.ahead_writable(env, waits, intent) == {"B0BCLUST01", "B0AINTENT1", "B0HWAIT001"}
+    seen = []
+    monkeypatch.setattr(wl, "backlog_origins", lambda *a, **k: seen.append(1) or [])
+
+    class Log:
+        def add(self, event, **kw):
+            seen.append((event, kw))
+    args = argparse.Namespace(stock_ahead=3)
+    wl.stock_ahead(env, Log(), args, [], status, set(), TODAY, {}, intent=intent)
+    assert seen == []  # 書く 3 件で足りている
+    args.stock_ahead = 4
+    wl.stock_ahead(env, Log(), args, [], status, set(), TODAY, {}, intent=intent)
+    assert seen == [1, ("stock_ahead", {"checked": 0, "asked": 0, "arrived": 0, "waiting": 3, "stale": 2})]
+
+
 def test_stock_ahead_failure_does_not_stop_the_run(lane, monkeypatch):
     def boom(*a, **k):
         raise OSError("disk")
