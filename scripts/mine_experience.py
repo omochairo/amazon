@@ -860,6 +860,14 @@ def select_mining_targets(
     eligible.sort(key=_rank)
 
     chosen = [(a, "explicit") for a in dict.fromkeys(explicit)]
+    # 明示指定でも、agy 抜きで書いた分は取り直しとして回す (run が agy を先に呼ぶ)。ただの
+    # explicit だと、他の素材で足りて agy を呼ばないまま取り直しの対象から外れる (amazon-home-ops#459)。
+    # 7 日の待ちの途中でも同じなので、待ちが明けた時点の区分で見る
+    after_wait = now + timedelta(days=AGY_DEGRADED_REFRESH_DAYS)
+    explicit_degraded = {
+        a for a, _ in chosen
+        if classify_target(a, base=base, ledger=ledger, now=after_wait)[0] == "agy_degraded"
+    }
     retries = 0
     for a, r, _ in eligible:
         if r in AGY_RETRY_REASONS:
@@ -876,7 +884,11 @@ def select_mining_targets(
     report = {
         "candidates": len(pool),
         "counts": counts,
-        "selected": [{"asin": a, "reason": r} for a, r in chosen],
+        "selected": [
+            {"asin": a, "reason": r, "retry_as": "agy_degraded"} if a in explicit_degraded
+            else {"asin": a, "reason": r}
+            for a, r in chosen
+        ],
         "ledger_entries": len(ledger),
         # #4841 B: 記事レーンの素材待ちのうち今回掘る数
         "writer_waiting_selected": sum(1 for a, _ in chosen if a in writer_waiting),
@@ -2094,7 +2106,7 @@ def main() -> int:
         num_ctx=args.num_ctx,
         ledger_path=None if args.dry_run else ledger_path,
         ledger=ledger,
-        reasons={s["asin"]: s["reason"] for s in report["selected"]},
+        reasons={s["asin"]: s.get("retry_as", s["reason"]) for s in report["selected"]},
     )
     return 0
 
