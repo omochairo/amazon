@@ -18,6 +18,7 @@ WEIGHTS = {
     # 公開の目標日が近い (cluster_plan.URGENT_DAYS 以内) ものは 1 足す
     "cluster": 2, "cluster_urgent": 3,
 }
+HIGH_PRICE = 5000
 DEFAULT_CHARACTER_PATH = pathlib.Path(__file__).resolve().parent.parent / "data" / "character_terms.yaml"
 
 
@@ -55,6 +56,28 @@ def brand_tier(brand):
         return brand_normalizer.normalize(brand).tier
     except Exception:
         return "D"
+
+
+def is_high_price(item) -> bool:
+    """Amazon の値段が HIGH_PRICE 以上か。値段が無い・読めないものは False。"""
+    try:
+        return float((item or {}).get("price") or 0) >= HIGH_PRICE
+    except (TypeError, ValueError, AttributeError):
+        return False
+
+
+def price_first(asin, per_dir="data/raw/per_asin") -> bool:
+    """同じ条件の候補の中で先に回す商品か (navi-brain#301・K 2027-01-02)。
+
+    HIGH_PRICE 以上で、メーカーの格付けがある (D でない) もの。格付けの無い品は、高くても公開後の
+    検索のクリックが多くならなかった (navi-brain#301)。データが無い・壊れていれば False。
+    """
+    try:
+        data = json.loads((pathlib.Path(per_dir) / asin / "amazon.json").read_text(encoding="utf-8"))
+        item = data.get("item")
+        return is_high_price(item) and brand_tier(item.get("brand") or item.get("title")) in ("S", "A", "B", "C")
+    except (OSError, ValueError, AttributeError):
+        return False
 
 
 def browse_class(item):
@@ -102,16 +125,12 @@ def score_candidate(item, *, existing_class_counts=None, character_terms=None,
     # amazon.json には brand 欄が無い取得形式もあるため、既存 taxonomy の fuzzy
     # lookup に商品名も渡してブランド表記を拾う。
     tier = brand_tier(item.get("brand") or item.get("title"))
-    try:
-        price = float(item.get("price") or 0)
-    except (TypeError, ValueError):
-        price = 0
     breakdown = {
         "asin_prefix": WEIGHTS["asin_b0h"] if asin.startswith("B0H") else (WEIGHTS["asin_b0g"] if asin.startswith("B0G") else 0),
         "character": WEIGHTS["character"] if character else 0,
         "origin_demand": WEIGHTS["demand"] if lane == "demand" else 0,
         "brand_tier": WEIGHTS["brand_tier_sa"] if tier in ("S", "A") else 0,
-        "price": WEIGHTS["price_5000"] if price >= 5000 else 0,
+        "price": WEIGHTS["price_5000"] if is_high_price(item) else 0,
         "similarity": 0,
         "cluster": cluster_points(item, clusters, today),
     }
