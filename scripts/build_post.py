@@ -2818,6 +2818,8 @@ _HIGHLIGHT_GENERIC_TOKENS = frozenset({
     "baby", "the", "and", "for", "with", "large", "small", "mini", "sound",
     "color", "colors", "wood", "wooden", "キューブ", "ボール", "シール", "カラー",
     "ピース", "歳以上", "才以上", "ヶ月", "はじめての", "みんなで",
+    # どの機種の引用にも当たる (navi-brain#309: 別のカメラの画素数・対象年齢が出ていた)
+    "キッズカメラ", "トイカメラ", "デジタルカメラ", "カメラ",
 })
 
 # Contact-info detectors (#4150 / Refs #2995): third-party snippets sometimes
