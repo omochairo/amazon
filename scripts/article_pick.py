@@ -289,7 +289,8 @@ def select_candidates(items, existing, ranking_pool, first_party_all,
     rng.shuffle(remaining_kw)
     # navi-brain#301: ランキングの中は新しい商品が先 (同じ組の中は上の無作為の順のまま)。検索のクリックは
     # 新しい商品に集まり、古い商品は売れ筋から選んでも無作為に選んだ商品と変わらない
-    remaining_ranking.sort(key=lambda a: not is_new_product(a))
+    # その中は 5,000 円以上で格付けのあるメーカーの品が先 (K 2027-01-02)。並びだけで、外しはしない
+    remaining_ranking.sort(key=lambda a: (not is_new_product(a), not candidate_priority.price_first(a)))
     # keyword 枠のみ優先スコア順。同点は上の seed shuffle 順を保つ。
     remaining_kw = list(dict.fromkeys(remaining_kw))  # 同じ ASIN が重複していても 1 件に
     _zero = (0, {"asin_prefix": 0, "character": 0, "origin_demand": 0,

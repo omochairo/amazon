@@ -133,3 +133,12 @@ def test_third_party_collection_reads_the_window(tmp_path, monkeypatch):
     _window(tmp_path, [(NEW1, "demand"), (OLD1, "demand")], [NEW2])
     monkeypatch.chdir(tmp_path)
     assert tps._intent_new_asins() == {NEW1, NEW2}
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_ranking_high_price_first_within_new_and_old(seed, monkeypatch):
+    """新しさが先、その中で 5,000 円以上が先 (K 2027-01-02)。"""
+    monkeypatch.setattr(article_pick.candidate_priority, "price_first", lambda a: a in {NEW2, OLD2})
+    got = article_pick.select_candidates([], set(), [OLD1, NEW1, OLD2, NEW2], [], [], str(seed),
+                                         recent_character_counts={})
+    assert [o["asin"] for o in got] == [NEW2, NEW1, OLD2, OLD1]

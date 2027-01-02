@@ -18,7 +18,7 @@ K 2026-12-30)。古い商品は公開しても検索のクリックがほとん�
 
 並びは、まだ一度も記事レーンが見ていない商品 (出典の状態にも台帳にも無い) を先に、その中は
 題と要約に商品の名前が出る第三者候補のサイトが多い順 (named_sites)、同じなら
-per_asin の商品データの新しい順 (古い価格の商品を先に書かないため)。商品データが新しい
+5,000 円以上で格付けのあるメーカーの商品が先 (navi-brain#301・K 2027-01-02)、それも同じなら per_asin の商品データの新しい順 (古い価格の商品を先に書かないため)。商品データが新しい
 商品ほど通常の候補で試し済みのことが多く、新しい順だけだと試し済みが先頭を占める
 (2026-12-03 の実データで上位 30 件中 6 件)。
 """
@@ -157,6 +157,7 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
     """
     if cap <= 0:
         return []
+    import candidate_priority
     try:
         names = os.listdir(per_dir)
     except OSError:
@@ -187,7 +188,8 @@ def candidates(exclude, cap, per_dir="data/raw/per_asin", blocked=(), genre_flag
                 score = named(per_dir, asin)
             except Exception:  # noqa: BLE001,S112 — 点が付けられなくても候補には残す
                 pass
-        found.append((asin in ready, want, asin in prefer, asin not in checked, -prefer.get(asin, 0), score, ts, asin))
+        found.append((asin in ready, want, asin in prefer, asin not in checked, -prefer.get(asin, 0), score,
+                      candidate_priority.price_first(asin, per_dir), ts, asin))
     found.sort(reverse=True)
     out = []
     for *_, asin in found:

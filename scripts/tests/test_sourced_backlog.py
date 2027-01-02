@@ -271,3 +271,18 @@ def test_backlog_cluster_order_and_origin(lane, monkeypatch):
     lane.run(Writer([wresult(article("B0AAAAAAA1"))]), "--max-articles", "1", "--stock-ahead", "0")
     assert seen == {"B0AAAAAAA2": 0, "B0AAAAAAA4": 1, "B0AAAAAAA5": 0}
     assert [o.get("cluster") for o in got] == ["urgent", None]
+
+
+def test_candidates_high_price_breaks_ties_only(tmp_path):
+    per = tmp_path / "per"
+    new, old = "2026-11-30T00:00:00+00:00", "2026-07-01T00:00:00+00:00"
+    put(per, "B0AAAAAAA1", TWO, fetched=new, item={"price": 4999, "brand": "タカラトミー"})
+    put(per, "B0AAAAAAA2", TWO, fetched=old, item={"price": 5000, "brand": "タカラトミー"})
+    put(per, "B0AAAAAAA3", TWO, fetched=old, item={"price": 9800, "brand": "zzqx"})  # 格付けの無い品
+    got = sb.candidates(set(), 3, per_dir=str(per))
+    assert got == ["B0AAAAAAA2", "B0AAAAAAA1", "B0AAAAAAA3"]
+    # 売れ筋・需要の商品と、出典に商品の名前が出る商品は、安くても先のまま
+    assert sb.candidates(set(), 3, per_dir=str(per),
+                         wanted=lambda a: 1 if a == "B0AAAAAAA3" else 0)[0] == "B0AAAAAAA3"
+    assert sb.candidates(set(), 3, per_dir=str(per),
+                         named=lambda d, a: 2 if a == "B0AAAAAAA1" else 0)[0] == "B0AAAAAAA1"
