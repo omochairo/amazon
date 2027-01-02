@@ -94,7 +94,7 @@ function run({ taxonomy, term, indexData, omochaCompare, omochaFavorites, stages
       OmochaCompare: omochaCompare,
       OmochaFavorites: omochaFavorites,
     },
-    fetch: async () => ({ json: async () => indexData }),
+    fetch: async () => ({ ok: true, json: async () => indexData }),
     console,
   };
   sandbox.globalThis = sandbox;
@@ -204,11 +204,11 @@ test("年齢で絞ると、対象年齢が不明 (null) な物は 0 か月扱い
     taxonomy: "tags",
     term: "知育玩具",
     indexData: [
-      { tags: ["知育玩具"], age_min_months: 0, ivs_score_100: 80 },     // 0〜3か月に一致
+      { tags: ["知育玩具"], age_min_months: 0, ivs_score_100: 80 },     // 「0か月〜」に一致
       { tags: ["知育玩具"], age_min_months: null, ivs_score_100: 90 },  // 不明: 出さない
       { tags: ["知育玩具"], ivs_score_100: 70 },                        // 欠落も不明扱い
     ],
-    stages: [{ min: 0, max: 3, ageValues: [3] }],
+    stages: [{ min: 0, max: 3, ageValues: [0] }],
   });
   const { trigger, ageBtnEls } = stages[0];
   await trigger._listeners.click.call(trigger);
@@ -227,4 +227,25 @@ test("OmochaCompare / OmochaFavorites が無い (未ロード) ページでも�
   });
   await assert.doesNotReject(sortBtn._listeners.click.call(sortBtn));
   assert.equal(appended.length, 1);
+});
+
+test("「ぴったり」は押したボタンから次のボタンの手前まで。どの品も 1 つのボタンにだけ出る (amazon#14869)", async () => {
+  const STEPS = [0, 3, 6, 10, 12, 18, 24, 36, 48, 60, 72, 84, 108, 144, 180];
+  const months = [0, 2, 3, 9, 10, 11, 12, 17, 18, 24, 35, 36, 42, 48, 60, 72, 84, 96, 108, 120, 144, 180, 216];
+  const { appended, grid, stages } = run({
+    indexData: months.map((m) => ({ age_min_months: m })),
+    stages: [{ min: 0, max: 999, ageValues: STEPS }],
+  });
+  const shown = {};
+  for (const [i, step] of STEPS.entries()) {
+    appended.length = 0;
+    await stages[0].ageBtnEls[i]._listeners.click.call(stages[0].ageBtnEls[i], { stopPropagation() {} });
+    shown[step] = appended.map((n) => n.__item.age_min_months);
+  }
+  assert.ok(grid);
+  assert.deepEqual(shown[36], [36, 42]);
+  assert.deepEqual(shown[48], [48]);      // 前は 3 歳からの品も出ていた
+  assert.deepEqual(shown[84], [84, 96]);  // 「7〜8歳〜」
+  assert.deepEqual(shown[180], [180, 216]);
+  assert.deepEqual(Object.values(shown).flat().sort((a, b) => a - b), months);
 });

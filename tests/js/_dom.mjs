@@ -152,6 +152,7 @@ function parseInto(root, html) {
 
 function matchOne(e, s, scope) {
   if (s === ":scope") return e === scope;
+  if (s === ":focus-visible") return e.ownerDocument.activeElement === e && !!e.ownerDocument.keyboard;   // テストが doc.keyboard を立てる
   const rest = s.replace(/\[([\w-]+)(?:([\^*]?=)["']?([^"'\]]*)["']?)?\]|:not\(([^)]*)\)|([.#]?)([\w-]+)/g, (all, attr, op, val, not, kind, name) => {
     let ok;
     if (attr) {

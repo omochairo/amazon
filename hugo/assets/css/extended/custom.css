@@ -9221,3 +9221,49 @@ a.sale-notice-main::after {
   .post-content .decide-box:has(> .decide-box-main > .decide-box-image):has(> .dp-panels) .decide-box-image { grid-row: 1 / 4; }
   .post-content .decide-box:has(> .decide-box-main > .decide-box-image) > .dp-panels { grid-column: 1 / -1; }
 }
+
+/* ==========================================
+   押せる範囲を 44px 以上にする (amazon#14869)
+   ========================================== */
+/* 小さい丸・錠剤形のボタン: 見た目は変えず、透明な ::after だけを 44px まで広げる */
+.compare-remove, .compare-floating-bar-clear, .compare-floating-bar-cta, .theme-switch button,
+.favorites-toast-undo, .pc-switch label, .post-content .score-fb-btn, .post-content .article-fb-btn { position: relative; }
+.fav-toggle::after, .compare-toggle::after, .compare-remove::after, .favorites-card-remove::after,
+.compare-floating-bar-clear::after, .compare-floating-bar-cta::after, .theme-switch button::after, .favorites-toast-undo::after,
+.pc-switch label::after, .post-content .score-fb-btn::after, .post-content .article-fb-btn::after,
+.post-content .product-slideshow .slide-prev::after, .post-content .product-slideshow .slide-next::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+.product-card .compare-toggle::after { margin-top: 2px; }   /* カードの上端で切れる分だけ下げる */
+.compare-remove { display: block; margin-top: 13px; }        /* 商品名のリンクに重ならない分だけ離す */
+/* 「最近見た商品」の × は、マウスでは載せたときだけ出る。指で使う画面でだけ広げる */
+@media (hover: none) {
+  .recently-viewed-remove::after { content: ""; position: absolute; inset: -10px; }
+}
+@media (max-width: 345px) { .theme-switch button { min-width: 44px; } }
+/* 隙間なく並ぶもの・開閉の見出し: 広げると隣に重なるので、スマホの幅で高さそのものを 44px にする */
+@media (max-width: 720px) {
+  .cospa-age-filters button, .games-chip, .post-content .xmas-filter .games-chip, .rk-page .rk-sort-btn, .rk-page .rk-more > summary,
+  .post-content details.fold-more > summary { min-height: 44px; }
+  .post-content .price-history-table > summary, .post-content .pc-more > summary, .post-content .claims-details > summary { padding-top: 10px; padding-bottom: 10px; }
+  .pc-ranges label { padding-top: 13px; padding-bottom: 13px; }
+  .post-content .competitor-card .competitor-cta { padding-top: 10px; padding-bottom: 10px; }
+  .lightbox-nav { width: 44px; }
+}
+
+/* 画像の拡大をキーボードで開くときの枠 (lightbox.js) */
+.post-content img.lightbox-trigger:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+/* 見えていない画像に Tab で止まらないように。消えるときは薄くなり終わってから隠す */
+.post-content .product-slideshow .slide { visibility: hidden; transition: opacity 0.4s ease, visibility 0s 0.4s; }
+.post-content .product-slideshow .slide.active { visibility: visible; transition: opacity 0.4s ease; }
+
+/* 索引 (index.json) を読み込めなかったときの案内 (term_list.js・favorites.js) */
+.index-load-error { grid-column: 1 / -1; margin: 1rem 0; padding: 1rem; text-align: center; border: 1px dashed rgba(148, 163, 184, 0.7); border-radius: 12px; }
+.index-load-error[hidden] { display: none; }
+.index-load-error p { margin: 0 0 0.6rem; }

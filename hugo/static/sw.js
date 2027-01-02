@@ -7,7 +7,7 @@
 //   - App shell (static page の HTML)      : cache-first + 裏で revalidate
 //   - 静的アセット (JS/CSS/font, fingerprint): cache-first (URL が指紋付きで不変)
 //   - 商品ページ (/products/<asin>/)         : stale-while-revalidate
-//   - 画像                                   : cache-first + LRU 上限
+//   - 画像                                   : cache-first + LRU 上限 (別オリジンの中身の見えない応答は保存しない)
 //   - JSON / data                            : network-first (失敗時 cache fallback)
 //   - 鮮度必須ページ (ranking/cospa/deals/search): network-first (stale を出さない)
 //   - GA / gtag / 解析 beacon                : 素通し (intercept しない)
@@ -25,8 +25,10 @@
 var CACHE_VERSION = "v3-2026-08-09";
 var SHELL_CACHE = "omcha-shell-" + CACHE_VERSION;
 var PAGE_CACHE = "omcha-pages-" + CACHE_VERSION;
-var ASSET_CACHE = "omcha-assets-" + CACHE_VERSION;
-var IMAGE_CACHE = "omcha-images-" + CACHE_VERSION;
+// 画像とアセットだけ v4 (2027-01-02・#14869): 前の版が保存した「中身の見えない応答 (opaque)」を捨てる。
+// 保存済みのページ (オフラインで読む分) は v3 のまま残す。
+var ASSET_CACHE = "omcha-assets-v4-2027-01-02";
+var IMAGE_CACHE = "omcha-images-v4-2027-01-02";
 var IMAGE_MAX_ENTRIES = 120; // ~画像のみ。超過分は古い順に trim (擬似 LRU)
 
 // install 時に precache する app shell。指紋なしの安定 URL のみ列挙する
@@ -89,12 +91,17 @@ self.addEventListener("activate", function (event) {
 
 // ---- strategy helpers --------------------------------------------------
 
+// 別オリジンの画像 (m.media-amazon.com など) の応答は opaque で、404 や 503 でも見分けが付かない。
+// 保存すると失敗を返し続けるので、成功と分かる応答 (res.ok) だけを保存する。opaque の分はブラウザの
+// HTTP キャッシュに任せる (Amazon の画像は max-age が 20 年なので、速さもオフラインの表示も変わらない)。
+// 別オリジンの CSS (custom.css の Google Fonts) も同じ。こちらは max-age が 1 日で、オフラインで切れていれば
+// 端末の書体で出る。失敗した応答が残って書体が戻らなくなるより良い。
 function cacheFirst(req, cacheName) {
   return caches.open(cacheName).then(function (cache) {
     return cache.match(req).then(function (hit) {
       if (hit) return hit;
       return fetch(req).then(function (res) {
-        if (res && (res.ok || res.type === "opaque")) cache.put(req, res.clone());
+        if (res && res.ok) cache.put(req, res.clone());
         return res;
       });
     });

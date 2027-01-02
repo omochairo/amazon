@@ -31,7 +31,8 @@ const ORIGIN = "https://navi.omcha.jp";
 
 const CACHE_VERSION = /var CACHE_VERSION = "([^"]+)"/.exec(SW_SRC)[1];
 const PAGE_CACHE = "omcha-pages-" + CACHE_VERSION;
-const ASSET_CACHE = "omcha-assets-" + CACHE_VERSION;
+const ASSET_CACHE = /var ASSET_CACHE = "([^"]+)"/.exec(SW_SRC)[1];
+const IMAGE_CACHE = /var IMAGE_CACHE = "([^"]+)"/.exec(SW_SRC)[1];
 const MAX_STALE_MS = 6 * 60 * 60 * 1000;
 
 function keyOf(req) {
@@ -138,7 +139,7 @@ function loadSW({ network }) {
     async asset(pathname, destination = "style") {
       const req = {
         method: "GET",
-        url: ORIGIN + pathname,
+        url: new URL(pathname, ORIGIN).href,
         mode: "no-cors",
         destination,
         headers: new Headers()
@@ -458,4 +459,29 @@ test("install はシェルを保存し、activate は古い版の cache だけ�
   await sw.lifecycle("activate");
   assert.equal(await (await sw.cacheStore("omcha-pages-old")).match("/"), undefined);
   assert.ok(await (await sw.store()).match("/"));
+});
+
+test("別オリジンの中身の見えない応答 (opaque) は保存せず、次に取り直す。成功と分かる画像は保存する (amazon#14869)", async () => {
+  // 404 でも opaque は type "opaque"・status 0・ok false。前は保存していて、失敗を返し続けた
+  const opaque = { type: "opaque", ok: false, status: 0, clone() { return this; } };
+  const sw = loadSW({ network: async (url) => (url.startsWith(ORIGIN) ? new Response("png") : opaque) });
+  const img = "https://m.media-amazon.com/images/I/x.jpg";
+  assert.equal(await sw.asset(img, "image"), opaque);
+  assert.equal(await sw.asset(img, "image"), opaque);
+  assert.equal(sw.fetchCalls.length, 2);
+  await sw.asset("/logo.png", "image");
+  await sw.asset("/logo.png", "image");
+  assert.equal(sw.fetchCalls.length, 3);
+  assert.deepEqual((await (await sw.cacheStore(IMAGE_CACHE)).keys()).map((k) => k.url), [ORIGIN + "/logo.png"]);
+});
+
+test("画像とアセットの古い版は捨て、保存済みのページは残す (amazon#14869)", async () => {
+  const sw = loadSW({ network: netOk("x") });
+  for (const name of ["omcha-images-v3-2026-08-09", "omcha-assets-v3-2026-08-09", "omcha-pages-v3-2026-08-09"]) {
+    await (await sw.cacheStore(name)).put("/a", new Response(name));
+  }
+  await sw.lifecycle("activate");
+  assert.equal(await (await sw.cacheStore("omcha-images-v3-2026-08-09")).match("/a"), undefined);
+  assert.equal(await (await sw.cacheStore("omcha-assets-v3-2026-08-09")).match("/a"), undefined);
+  assert.ok(await (await sw.cacheStore("omcha-pages-v3-2026-08-09")).match("/a"));
 });

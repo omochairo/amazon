@@ -174,7 +174,13 @@
     var a = document.createElement("a");
     a.className = "product-card";
     a.href = item.permalink || "#";
-    a.setAttribute("aria-label", displayName + " の比較レビューを読む");
+    // aria-label は中の文字を読み上げから隠すので、選ぶのに要るものを入れる (partials/card_aria_label.html と同じ)
+    var facts = [
+      score100 ? "知育スコア " + score100 + "点" : (item.book_fun || ""),
+      minPrice > 0 ? "最安 " + formatYen(minPrice) + "円" : "",
+      ageStr ? "対象年齢 " + ageStr : ""
+    ].filter(Boolean).join("・");
+    a.setAttribute("aria-label", displayName + " の比較レビューを読む" + (facts ? "（" + facts + "）" : ""));
     a.setAttribute("data-ivs", score5 || 0);
     a.setAttribute("data-ivs100", score100 || 0);
     // 不明 (null) は空にする。0 は「0か月〜」の意味だけに使う (#9186)

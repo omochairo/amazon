@@ -30,7 +30,7 @@
         try { raw = sessionStorage.getItem(KEY); } catch (e) { /* ignore */ }
       }
       if (raw == null && memStore != null) return _clone(memStore);
-      return raw ? JSON.parse(raw) : { asins: [], snapshots: {} };
+      return _clone(raw ? JSON.parse(raw) : null);
     } catch (e) {
       return memStore ? _clone(memStore) : { asins: [], snapshots: {} };
     }
@@ -42,8 +42,14 @@
       try { localStorage.setItem(KEY, s); } catch (e) { sessionStorage.setItem(KEY, s); }
     } catch (e) { /* memory only */ }
   }
+  // 保存の中身が想定外の形 (null・配列・文字列など) でも、使える分だけにして返す
   function _clone(o) {
-    return { asins: (o.asins || []).slice(), snapshots: Object.assign({}, o.snapshots || {}) };
+    o = o || {};
+    var asins = Array.isArray(o.asins) ? o.asins : [];
+    return {
+      asins: asins.filter(function (a) { return a && typeof a === "string"; }),
+      snapshots: o.snapshots && typeof o.snapshots === "object" && !Array.isArray(o.snapshots) ? Object.assign({}, o.snapshots) : {}
+    };
   }
 
   function list() { return _read().asins; }
@@ -108,8 +114,14 @@
     }
     var nameEl = card.querySelector && card.querySelector(".product-card-title, .ranking-title");
     if (nameEl) meta.title = (nameEl.textContent || "").trim();
+    // /deals/・/cospa/・/price/ などの行は、画面の値段が商品ページの最安と違うことがある (Amazon だけの値段・
+    // 集計した時点の値段)。それを記録すると、値下がりしていないのに「値下げ」と出るので、
+    // 値下げの判定 (index.json) と同じ最安値をテンプレートが data-min-price に入れている
+    var attrPrice = card.getAttribute ? parseInt(card.getAttribute("data-min-price"), 10) : 0;
     var priceEl = card.querySelector && card.querySelector(".product-card-score-price");
-    if (priceEl) {
+    if (attrPrice > 0) {
+      meta.min_price = attrPrice;
+    } else if (priceEl) {
       var pm = (priceEl.textContent || "").replace(/[^0-9]/g, "");
       if (pm) meta.min_price = parseInt(pm, 10);
     }
@@ -166,7 +178,6 @@
   function mountToggles(root) {
     root = root || document;
     var selectors = [".product-card", ".feature-item", ".ranking-item"];
-    var seen = {};
     for (var s = 0; s < selectors.length; s++) {
       var nodes = root.querySelectorAll(selectors[s]);
       for (var i = 0; i < nodes.length; i++) {
@@ -174,8 +185,6 @@
         if (card.querySelector(":scope > .fav-toggle")) continue;
         var asin = _extractAsin(card);
         if (!asin) continue;
-        if (seen[asin]) continue;
-        seen[asin] = true;
         var btn = _makeToggle(asin, card);
         if (card.firstChild) card.insertBefore(btn, card.firstChild);
         else card.appendChild(btn);
@@ -409,6 +418,13 @@
 
     _loadCatalogEntries().then(function (map) {
       sharedList.innerHTML = "";
+      if (!Object.keys(map).length) {
+        var note = document.createElement("p");
+        note.className = "index-load-error";
+        note.setAttribute("role", "status");
+        note.textContent = "商品名や値段を読み込めませんでした。通信状況を確かめて、ページを読み込み直してください。";
+        sharedList.appendChild(note);
+      }
       asins.forEach(function (asin) {
         sharedList.appendChild(_buildSharedCard(asin, map[asin]));
       });

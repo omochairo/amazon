@@ -20,8 +20,11 @@
   function _q(sel, root) { return (root || document).querySelector(sel); }
 
   function _readFeedback() {
-    try { return JSON.parse(global.localStorage.getItem(FB_KEY) || "{}") || {}; }
-    catch (e) { return {}; }
+    try {
+      var map = JSON.parse(global.localStorage.getItem(FB_KEY) || "{}");
+      // 配列や文字列だと、入れた評価が保存されずに消える
+      return map && typeof map === "object" && !Array.isArray(map) ? map : {};
+    } catch (e) { return {}; }
   }
 
   function _saveFeedback(map) {
@@ -65,6 +68,9 @@
         _saveFeedback(m);
         this.classList.add("is-chosen");
         _renderVoted(widget);
+        // 押したボタンは無効になりフォーカスが消えるので、お礼の文へ移す (読み上げもされる)
+        var thanks = _q(".article-fb-thanks", widget);
+        if (thanks) thanks.focus({ preventScroll: true });
         _track(vote);
       });
     }
@@ -87,7 +93,7 @@
     }
     html +=
       '</span>' +
-      '<span class="article-fb-thanks" hidden>フィードバックありがとうございました。今後の改善に役立てます。</span>';
+      '<span class="article-fb-thanks" tabindex="-1" hidden>フィードバックありがとうございました。今後の改善に役立てます。</span>';
     wrap.innerHTML = html;
     _wire(wrap, pathKey);
     return wrap;

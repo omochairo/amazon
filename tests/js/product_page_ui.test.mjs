@@ -201,10 +201,12 @@ for (const [name, html, btn, thanks, key, ev] of [
     p.$(btn).click();
     assert.equal(p.calls.gtag.filter((c) => c[1] === ev).length, 1);
     assert.equal(p.$(thanks).hidden, false);
+    assert.equal(p.doc.activeElement, p.$(thanks));   // 押したボタンは無効になるので、フォーカスはお礼へ
     assert.ok(JSON.parse(p.local.getItem(key))["/products/b0aaaaaaaa/"].v);
     const again = page(html, { url: URL_, local: p.local, scripts: [name] });
     assert.equal(again.$(btn).disabled, true);
     assert.equal(again.$(btn).classList.contains("is-chosen"), true);
+    assert.equal(again.doc.activeElement, again.body);   // 開いただけではフォーカスを動かさない
     const other = page(html, { url: "https://navi.omcha.jp/products/b0bbbbbbbb/", local: p.local, scripts: [name] });
     assert.equal(other.$(btn).disabled, false);
   });
@@ -348,4 +350,34 @@ test("値段の図: Keepa に記録が無い品 (幅 500 の画像) は、Keepa 
   const only = openChart("pc--keepa");
   only.$(".pc-keepa img").dispatchEvent(event("error"));
   assert.equal(only.$(".price-history-block").hidden, true);
+});
+
+// ---------------------------------------------------------------- 保存の中身が想定外の形 (amazon#14869)
+const ODD = ["null", "[]", "{}", "1", '"x"', "[null]", '{"asins":null,"snapshots":null}', '{"asins":{},"snapshots":["x"]}', '{"sources":{"A":null}}', "{"];
+
+test("保存の中身がどんな形でも、♡・比較・最近見た商品・おすすめは止まらず、次の記録も残る", () => {
+  for (const raw of ODD) {
+    const keys = ["omcha:favorites:v1", "omcha:compare:asins", "omcha:recent:v1", "omcha:reco:v1"];
+    const p = page('<ul id="menu"></ul>', { local: storage(Object.fromEntries(keys.map((k) => [k, raw]))),
+      scripts: ["favorites.js", "compare.js", "recently_viewed.js", "home_reco.js"] });
+    const { OmochaFavorites: f, OmochaCompare: c, OmochaRecent: r, OmochaReco: o } = p.win;
+    assert.deepEqual([f.count(), c.count(), r.list().length, o.list().length], [0, 0, 0, 0], raw);
+    assert.equal(p.$(".fav-menu-count").textContent, "0", raw);
+    f.add("B0AAAAAAAA", { title: "つみき" });
+    c.add("B0AAAAAAAA");
+    r.push({ asin: "B0AAAAAAAA" });
+    assert.equal(f.snapshot("B0AAAAAAAA").title, "つみき", raw);
+    assert.deepEqual([f.count(), c.count(), r.list().length], [1, 1, 1], raw);
+  }
+});
+
+test("感想: 保存が配列や文字列になっていても、押した評価が残る", () => {
+  for (const raw of ["[]", '"x"', "null", "1"]) {
+    for (const [name, html, btn, key] of [["article_feedback.js", '<div class="post-content"></div>', ".article-fb-btn", "omcha_article_feedback"],
+      ["score_explain.js", '<div><div class="score-breakdown-doc"></div></div>', ".score-fb-btn", "omcha_score_feedback"]]) {
+      const p = page(html, { url: URL_, local: storage({ [key]: raw }), scripts: [name] });
+      p.$(btn).click();
+      assert.ok(JSON.parse(p.local.getItem(key))["/products/b0aaaaaaaa/"].v, name + raw);
+    }
+  }
 });

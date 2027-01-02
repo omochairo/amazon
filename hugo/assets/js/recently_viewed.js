@@ -30,7 +30,9 @@
         try { raw = sessionStorage.getItem(KEY); } catch (e) { /* ignore */ }
       }
       if (raw == null && memStore != null) return memStore.slice();
-      return raw ? JSON.parse(raw) : [];
+      var arr = raw ? JSON.parse(raw) : [];
+      // 保存の中身が想定外の形 (null など) でも止まらないように、使える分だけにする
+      return Array.isArray(arr) ? arr.filter(function (r) { return r && typeof r.asin === "string" && r.asin; }) : [];
     } catch (e) {
       return memStore ? memStore.slice() : [];
     }

@@ -12,7 +12,10 @@
   <div class="carousel-wrapper"><div class="carousel-track">
     {{- range . }}
     {{- $item := . -}}
-    <a class="carousel-card" href="{{ .url_internal }}" aria-label="{{ .name }} の比較レビューを読む">
+    {{- $age := index . "age_min_months" -}}
+    {{- $ageStr := "" -}}
+    {{- if ne (printf "%v" $age) "<nil>" }}{{ $ageStr = partial "age_label.html" $age }}{{ end }}
+    <a class="carousel-card" href="{{ .url_internal }}" aria-label="{{ partial "card_aria_label.html" (dict "name" .name "score" .ivs_100 "price" .best_price "age" $ageStr) }}">
       <div class="carousel-card-image">
         {{- with .image }}<img src="{{ . }}" alt="{{ $item.name }}" loading="lazy" referrerpolicy="no-referrer" width="200" height="200">
         {{- else }}<div class="carousel-card-image-fallback">🧸</div>{{- end }}
@@ -24,8 +27,7 @@
         <div class="carousel-card-badges">
           <span class="carousel-card-badge cc-badge-new">✨ {{ .first_seen_label }} 売れ筋入り</span>
           {{- with .release_label }}<span class="carousel-card-badge cc-badge-release">📅 {{ . }} {{ if $item.release_upcoming }}発売予定{{ else }}発売{{ end }}</span>{{- end }}
-          {{- $age := index . "age_min_months" -}}
-          {{- if ne (printf "%v" $age) "<nil>" }}<span class="carousel-card-badge cc-badge-age">👶 {{ partial "age_label.html" $age }}</span>{{- end }}
+          {{- with $ageStr }}<span class="carousel-card-badge cc-badge-age">👶 {{ . }}</span>{{- end }}
           {{- with .best_price }}<span class="carousel-card-badge cc-badge-price">💰 ¥{{ lang.FormatNumber 0 . }}〜</span>{{- end }}
         </div>
       </div>

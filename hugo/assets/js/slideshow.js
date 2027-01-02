@@ -13,6 +13,7 @@
     var autoplay = parseInt(root.getAttribute('data-autoplay') || '0', 10);
     var timer = null;
     var hover = false;
+    var keyboard = false;                  // キーボードのフォーカスが中にある
     if(slides.length < 2){                 // 1 枚だけなら送るものが無い
       autoplay = 0;
       if(prev) prev.hidden = true;
@@ -31,8 +32,11 @@
     }
     function restart(){
       if(timer) clearInterval(timer);
-      if(!autoplay || hover) return;       // 見ている間は、矢印を押したあとも勝手に送らない
-      timer = setInterval(function(){ show(idx + 1); }, autoplay);
+      if(!autoplay || hover || keyboard) return;  // 見ている間は、矢印を押したあとも勝手に送らない
+      timer = setInterval(function(){
+        // 拡大 (lightbox.js) を開いている間は送らない。閉じたときに戻る先の画像が消えてしまう
+        if(!document.body.classList.contains('lightbox-lock')) show(idx + 1);
+      }, autoplay);
     }
     if(prev) prev.addEventListener('click', function(){ show(idx - 1); restart(); });
     if(next) next.addEventListener('click', function(){ show(idx + 1); restart(); });
@@ -44,6 +48,12 @@
     });
     root.addEventListener('mouseenter', function(){ hover = true; if(timer) clearInterval(timer); });
     root.addEventListener('mouseleave', function(){ hover = false; restart(); });
+    // 指やマウスで押したときもフォーカスは入るので、キーボードのとき (:focus-visible) だけ止める
+    root.addEventListener('focusin', function(e){
+      keyboard = e.target.matches(':focus-visible');
+      restart();
+    });
+    root.addEventListener('focusout', function(){ keyboard = false; restart(); });
     restart();
   }
   function boot(){

@@ -1,0 +1,18 @@
+{{- /*
+  card_aria_label.html — カード全体を包むリンクの aria-label (amazon#14869)。
+
+  aria-label は中の文字を読み上げから隠す。商品名だけを入れると点も値段も読まれないので、
+  選ぶのに要るもの (点か絵本の楽しみ方・最安値・対象年齢) を商品名のあとに添える。
+  aria-label を外さないのは、カードの中の図や、あとから入る ♡・比較のボタンまで続けて読まれるため。
+  JS で描くカード (assets/js/utils/product-card.js) も同じ文にする。
+
+  入力: dict "name" 商品名 / "score" 点 / "fun" 絵本の楽しみ方 / "price" 最安値 (円) / "age" 対象年齢の文字
+*/ -}}
+{{- $facts := slice -}}
+{{- if .score }}{{ $facts = $facts | append (printf "知育スコア %v点" .score) }}
+{{- else if .fun }}{{ $facts = $facts | append .fun }}{{ end -}}
+{{- with .price }}{{ if gt (int .) 0 }}{{ $facts = $facts | append (printf "最安 %s円" (lang.FormatNumber 0 .)) }}{{ end }}{{ end -}}
+{{- with .age }}{{ $facts = $facts | append (printf "対象年齢 %s" .) }}{{ end -}}
+{{- $label := printf "%s の比較レビューを読む" .name -}}
+{{- with $facts }}{{ $label = printf "%s（%s）" $label (delimit . "・") }}{{ end -}}
+{{- return $label -}}

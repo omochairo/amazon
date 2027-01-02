@@ -214,3 +214,47 @@ test("関連商品: 画面に入っている間だけ動く", () => {
   seen(false); p.time.tick(20000);
   assert.equal(p.w.scrollLeft, 300);
 });
+
+// ---------------------------------------------------------------- キーボード (amazon#14869)
+test("拡大: 画像に Tab で止まれて、Enter と Space で開く。ほかのキーでは開かない", () => {
+  for (const key of ["Enter", " "]) {
+    const p = page(show(2), { scripts: ["lightbox.js"] });
+    const img = p.$(".slide");
+    assert.deepEqual([img.getAttribute("role"), img.getAttribute("tabindex"), img.getAttribute("aria-label")], ["button", "0", "画像1を拡大する"]);
+    img.focus();
+    assert.equal(p.key("a").defaultPrevented, false);
+    assert.equal(p.$(".lightbox-overlay"), null);
+    assert.equal(p.key(key).defaultPrevented, true);
+    assert.equal(p.$(".lightbox-overlay").classList.contains("is-open"), true);
+    p.key("Escape");
+    assert.equal(p.doc.activeElement, img);
+  }
+});
+
+test("画像の送り: キーボードで中にいる間は進まず、出たらまた進む。指で押したときは止めない", () => {
+  const p = page(show(3), { scripts: ["slideshow.js"] });
+  const next = p.$(".slide-next");
+  const enter = (keyboard) => { p.doc.keyboard = keyboard; next.focus(); next.dispatchEvent(event("focusin")); };
+  enter(true);
+  p.time.tick(20000);
+  assert.equal(now(p), "1");
+  next.click();
+  p.time.tick(20000);
+  assert.equal(now(p), "2");
+  next.dispatchEvent(event("focusout"));
+  p.time.tick(5000);
+  assert.equal(now(p), "3");
+  enter(false);
+  p.time.tick(5000);
+  assert.equal(now(p), "1");
+});
+
+test("画像の送り: 拡大している間は後ろで進まない", () => {
+  const p = page(show(3), { scripts: ["slideshow.js", "lightbox.js"] });
+  p.$(".slide").click();
+  p.time.tick(20000);
+  assert.equal(now(p), "1");
+  p.key("Escape");
+  p.time.tick(5000);
+  assert.equal(now(p), "2");
+});

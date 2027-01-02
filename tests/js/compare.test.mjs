@@ -99,7 +99,7 @@ function boot({ initialSearch, storage, index }) {
     // (実行後に差し替えると、初回フェッチと競合してどちらの結果が最終的に
     // 描画されるか非決定的になる)。
     __index: index || [],
-    fetch: async function () { return { json: async function () { return sandbox.__index; } }; },
+    fetch: async function () { return { ok: true, json: async function () { return sandbox.__index; } }; },
     URLSearchParams,
     console,
   };

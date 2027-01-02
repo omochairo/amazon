@@ -29,7 +29,9 @@
         try { raw = sessionStorage.getItem(KEY); } catch (e) { /* ignore */ }
       }
       if (raw == null && memStore != null) return memStore.slice();
-      return raw ? JSON.parse(raw) : [];
+      var arr = raw ? JSON.parse(raw) : [];
+      // 保存の中身が想定外の形 (null など) でも止まらないように、使える分だけにする
+      return Array.isArray(arr) ? arr.filter(function (a) { return a && typeof a === "string"; }) : [];
     } catch (e) {
       return memStore ? memStore.slice() : [];
     }
@@ -152,7 +154,6 @@
   function mountToggles(root) {
     root = root || document;
     var selectors = [".product-card", ".feature-item", ".ranking-item"];
-    var seen = {};
     for (var s = 0; s < selectors.length; s++) {
       var nodes = root.querySelectorAll(selectors[s]);
       for (var i = 0; i < nodes.length; i++) {
@@ -160,8 +161,6 @@
         if (card.querySelector(":scope > .compare-toggle")) continue;
         var asin = _extractAsin(card);
         if (!asin) continue;
-        if (seen[asin]) continue;
-        seen[asin] = true;
         var btn = _makeToggle(asin);
         // 先頭に挿入 (画像/タイトルより前) → カードヘッダ右上に absolute 配置
         if (card.firstChild) card.insertBefore(btn, card.firstChild);
@@ -359,7 +358,15 @@
   function _fetchIndex() {
     if (_indexPromise) return _indexPromise;
     _indexPromise = fetch("/index.json", { credentials: "same-origin" })
-      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (rows) {
+        // 配列でないものを通すと「商品が選ばれていません」と出てしまう
+        if (!Array.isArray(rows)) throw new Error("index.json が配列でない");
+        return rows;
+      })
       .catch(function (err) { _indexPromise = null; throw err; });
     return _indexPromise;
   }

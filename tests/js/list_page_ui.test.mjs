@@ -191,6 +191,18 @@ test("/posts/ は 20 件ずつ足し、足した分にも ♡ が付く。索引
   bad.win.console = { error() {} };
   await bad.press('[data-sort="score"]');
   assert.equal(bad.$("#posts-grid").textContent, "最初の並び");
+  // 案内を出し、やり直すと選んだ並びになって案内は消える (amazon#14869)
+  assert.match(bad.$(".index-load-error").textContent, /読み込めなかった/);
+  bad.win.fetch = async () => ({ ok: false, status: 503, json: async () => [] });
+  const retry = bad.$(".index-load-retry");
+  await bad.press(".index-load-retry");
+  assert.equal(bad.$(".index-load-retry"), retry);   // 作り直すとフォーカスが消える
+  assert.equal(bad.$$(".index-load-error").length, 1);
+  assert.equal(bad.$(".index-load-error").hidden, false);
+  bad.win.fetch = net(three).fetch;
+  await bad.press(".index-load-retry");
+  assert.deepEqual(bad.names(), [B, C, A]);
+  assert.equal(bad.$(".index-load-error").hidden, true);
 });
 
 test("posts/list.html は並び替えの処理を自分で持たず term_list.js を読む", () => {
@@ -389,4 +401,67 @@ test("対象年齢の書き方: 0 と不明を分け、age_label.html と同じ�
   const f = page("", { scripts: ["utils/age.js"] }).win.OmochaUtils.formatAgeMin;
   const want = [[null, ""], [undefined, ""], ["", ""], ["x", ""], [0, "0歳〜"], [6, "6ヶ月〜"], [12, "1歳〜"], [18, "1.5歳〜"], [20, "1.7歳〜"], ["36", "3歳〜"], [216, "大人向け"]];
   for (const [m, s] of want) assert.equal(f(m), s, String(m));
+});
+
+// ---------------------------------------------------------------- amazon#14869
+test("一覧の ♡: /deals/ などの行は、画面の値段でなく data-min-price (商品ページと同じ最安) を記録する", () => {
+  const p = page(`<li class="ranking-item feature-item" data-asin="${A}" data-price="5000" data-ivs100="82" data-min-price="4200"><h2 class="ranking-title">パズル</h2><p class="ranking-price">¥5,000</p></li>
+<li class="ranking-item feature-item" data-asin="${B}" data-price="5000"><h2 class="ranking-title">つみき</h2><p class="ranking-price">¥5,000</p></li>`, { scripts: ["favorites.js"] });
+  p.$$(".fav-toggle").forEach((b) => b.click());
+  const { snapshots } = JSON.parse(p.local.getItem(FAV));
+  assert.deepEqual([snapshots[A].score, snapshots[A].min_price], [82, 4200]);
+  assert.equal(snapshots[B].min_price, null);   // 最安が分からない品は、違う値段を記録しない
+});
+
+test("一覧のテンプレートは、♡ の記録に要る点と最安値を行に出す", () => {
+  for (const f of ["feature-item.html", "price_dashboard_item.html"]) {
+    const t = read("layouts/partials/" + f);
+    assert.match(t, /<li class="ranking-item[^\n]* data-ivs100="[^\n]*min_price_by_asin\.html[^\n]* data-min-price="/, f);
+  }
+  // 値下げの判定 (index.json) と同じ最安値であること
+  assert.match(read("layouts/partials/min_price_by_asin.html"), /partial "cheapest_price\.html"/);
+});
+
+test("同じ商品のカードが 2 枚あれば両方に ♡・比較が付き、片方を押すと両方が変わる。呼び直しても増えない", () => {
+  const card = `<a class="product-card" href="/products/b0aaaaaaaa/" data-asin="${A}"><h3 class="product-card-title">つみき</h3></a>`;
+  const p = page(card + card, { scripts: ["favorites.js", "compare.js"] });
+  p.win.OmochaFavorites.mountToggles();
+  p.win.OmochaCompare.mountToggles();
+  assert.deepEqual([p.$$(".fav-toggle").length, p.$$(".compare-toggle").length], [2, 2]);
+  p.$$(".fav-toggle")[1].click();
+  p.$$(".compare-toggle")[1].click();
+  assert.deepEqual(p.$$(".fav-toggle").map((b) => b.getAttribute("aria-pressed")), ["true", "true"]);
+  assert.deepEqual(p.$$(".compare-toggle").map((b) => b.getAttribute("aria-pressed")), ["true", "true"]);
+});
+
+test("カードの読み上げの名前に、点・最安値・対象年齢が入る。無いものは書かない", () => {
+  const p = page("", { scripts: ["utils/age.js", "utils/product-card.js"], globals: { fetch: async () => ({ ok: false }) } });
+  const label = (o) => p.win.OmochaUtils.renderProductCard(row(A, { product_name: "つみき", ...o })).getAttribute("aria-label");
+  assert.equal(label({ ivs_score_100: 82, price_amazon: 1980, age_min_months: 36 }), "つみき の比較レビューを読む（知育スコア 82点・最安 1,980円・対象年齢 3歳〜）");
+  assert.equal(label({ book_fun: "しかけを楽しむ", age_min_months: 0 }), "つみき の比較レビューを読む（しかけを楽しむ・対象年齢 0歳〜）");
+  assert.equal(label({}), "つみき の比較レビューを読む");
+  for (const f of ["product_card", "related_carousel", "future_age_carousel", "new_arrivals"]) {
+    assert.match(read(`layouts/partials/${f}.html`), /aria-label="{{ partial "card_aria_label\.html"/, f);
+  }
+});
+
+test("比較のページ: 索引が取れない・壊れているときは、選ばれていないとは言わず、読み込めなかったと出す", async () => {
+  for (const res of [{ ok: false, status: 503, json: async () => [] }, { ok: true, json: async () => ({}) }]) {
+    const p = page('<div id="compare-root"></div>', { url: `https://navi.omcha.jp/compare/?asins=${A},${B}`, scripts: ["compare.js"], globals: { fetch: async () => res } });
+    await settle();
+    assert.match(p.$("#compare-root").textContent, /読み込みに失敗/);
+  }
+});
+
+test("前回の診断: 画像や題が文字列でなくても止まらない", () => {
+  const p = page('<section data-last-diagnosis hidden><p class="last-diagnosis-summary"></p><div class="last-diagnosis-top" hidden></div></section>', {
+    local: storage({ omcha_last_diagnosis: { v: 2, answers: { who: "child", age: "3y" }, top: { image: 1, title: {}, permalink: 2 } } }), scripts: ["last_diagnosis.js"] });
+  assert.equal(p.$("[data-last-diagnosis]").hidden, false);
+  assert.equal(p.$(".last-diagnosis-top").hidden, true);
+});
+
+test("年齢のボタンの月齢は、term_list.js の段と同じ", () => {
+  const buttons = [...read("layouts/partials/age_filter.html").matchAll(/data-age="([0-9]+)"/g)].map((m) => Number(m[1]));
+  const steps = JSON.parse(/AGE_STEPS = ([^;]+);/.exec(read("assets/js/term_list.js"))[1]);
+  assert.deepEqual(buttons, steps);
 });

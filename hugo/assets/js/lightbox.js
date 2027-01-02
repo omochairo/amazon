@@ -170,7 +170,15 @@
 
   function trigger(im, grpFn, i) {
     im.classList.add('lightbox-trigger');
+    im.setAttribute('role', 'button');
+    im.setAttribute('tabindex', '0');
+    im.setAttribute('aria-label', (im.alt || '商品画像') + 'を拡大する');
     im.addEventListener('click', function () { open(grpFn(), i); });
+    im.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();                // Space でページが送られないように
+      open(grpFn(), i);
+    });
   }
 
   function collect() {

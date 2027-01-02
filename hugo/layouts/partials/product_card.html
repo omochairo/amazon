@@ -33,7 +33,12 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-<a class="product-card" href="{{ .Permalink }}" aria-label="{{ $name }} の比較レビューを読む" data-asin="{{ $asin }}" data-ivs="{{ $score | default 0 }}" data-ivs100="{{ $score100 | default 0 }}" data-age-min="{{ if isset .Params "age_min_months" }}{{ .Params.age_min_months }}{{ end }}">
+{{- $minPrice := partial "cheapest_price.html" . -}}
+{{- $ageStr := "" -}}
+{{- if isset .Params "age_min_months" -}}
+  {{- $ageStr = partial "age_label.html" .Params.age_min_months -}}
+{{- end }}
+<a class="product-card" href="{{ .Permalink }}" aria-label="{{ partial "card_aria_label.html" (dict "name" $name "score" $score100 "fun" .Params.book_fun "price" $minPrice "age" $ageStr) }}" data-asin="{{ $asin }}" data-ivs="{{ $score | default 0 }}" data-ivs100="{{ $score100 | default 0 }}" data-age-min="{{ if isset .Params "age_min_months" }}{{ .Params.age_min_months }}{{ end }}">
   <div class="product-card-image">
     {{- if $img }}
       <img src="{{ $img }}" alt="{{ $name }}" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="200" height="200">
@@ -48,14 +53,6 @@
     {{- /* Score tier CSS class */ -}}
     {{- $tierClass := "score-bronze" -}}
     {{- if ge $score100 90 }}{{ $tierClass = "score-gold" }}{{ else if ge $score100 75 }}{{ $tierClass = "score-silver" }}{{ end -}}
-
-    {{- /* Cheapest price */ -}}
-    {{- $minPrice := partial "cheapest_price.html" . -}}
-
-    {{- $ageStr := "" -}}
-    {{- if isset .Params "age_min_months" -}}
-      {{- $ageStr = partial "age_label.html" .Params.age_min_months -}}
-    {{- end -}}
 
     {{- /* #3332 割引バッジ: 4隅 (compare-toggle top-left / fav-toggle top-right /
            product-card-age bottom-right) と top-center (editor-pick) は既存要素で
