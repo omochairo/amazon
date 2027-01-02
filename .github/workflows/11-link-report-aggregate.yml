@@ -92,10 +92,13 @@ jobs:
         if: ${{ env.DRY_RUN != 'true' && steps.aggregate.outputs.researchable_count != '0' && steps.aggregate.outputs.researchable_count != '' }}
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ASINS: ${{ steps.aggregate.outputs.researchable_asins }}
         run: |
           set -e
           echo "Dispatching 10-re-search-low-confidence (researchable_count=${{ steps.aggregate.outputs.researchable_count }})"
-          gh workflow run 10-re-search-low-confidence.yml --ref main
+          # 通報のあった商品だけを渡す。渡さないと 10 は低信頼の一覧を頭から調べ、通報の商品に
+          # 届かないまま下の close が走る (navi-brain#303)。集計の PR のマージは待たなくてよい
+          gh workflow run 10-re-search-low-confidence.yml --ref main -f asins="$ASINS"
 
       - name: Close + label processed Issues
         if: ${{ env.DRY_RUN != 'true' && steps.aggregate.outputs.processed_issue_numbers != '' }}

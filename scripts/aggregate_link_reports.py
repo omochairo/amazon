@@ -208,6 +208,7 @@ def emit_github_output(result: dict) -> None:
         processed_numbers.extend(int(n) for n in f["issue_numbers"] if isinstance(n, int))
     with open(gh_out, "a", encoding="utf-8") as fh:
         fh.write(f"flagged_count={len(result['flagged'])}\n")
+        fh.write(f"researchable_asins={','.join(sorted({f['asin'] for f in researchable}))}\n")
         fh.write(f"researchable_count={len(researchable)}\n")
         fh.write(f"processed_issue_numbers={','.join(str(n) for n in sorted(set(processed_numbers)))}\n")
 

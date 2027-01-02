@@ -315,6 +315,18 @@ class SelectCandidatesTest(unittest.TestCase):
                 genre_flagged=boom, blocked={_asin(2)})
         self.assertEqual([o["asin"] for o in out], [_asin(1)])
 
+    def test_waiting_first_party_does_not_shut_out_the_same_product(self):
+        # 待ちの 60 と同じ商品の 1 は、60 が選ばれないこの回に書いてよい (navi-brain#303)
+        claimed = set()
+        def same(a):
+            return _asin(60) if a == _asin(1) and _asin(60) in claimed else None
+        same.claim = claimed.add
+        with contextlib.redirect_stdout(open(os.devnull, "w", encoding="utf-8")):
+            out = article_pick.select_candidates(
+                [], set(), [_asin(1), _asin(1)], [_asin(60)], None, "s",
+                has_amazon_item=lambda a: a != _asin(60), same_product=same)
+        self.assertEqual([o["asin"] for o in out], [_asin(1)])
+
     def test_blocklisted_first_party_is_not_reported_as_waiting(self):
         # blocklist 済みは商品データも消してあるので、「データ待ち」には数えない
         # (待っても取得されない。除外の行に出す)。

@@ -943,7 +943,8 @@ def test_mine_asin_builds_expected_schema(tmp_path, monkeypatch):
         "snippets": [{"aspect": "体験談", "text": "使い心地が良いという要約テキストです", "confidence": "high"}],
     })
     gemma_resp = _FakeResponse({"response": inner})
-    session = _FakeSession([fetch_resp, gemma_resp])
+    check_resp = _FakeResponse({"response": "{}"})  # 別の商品の話が混ざっていないかの見直し
+    session = _FakeSession([fetch_resp, gemma_resp, check_resp])
 
     payload = mine_asin("B0WITHBLOG1", base=base, session=session)
     assert payload is not None
@@ -2425,3 +2426,50 @@ def test_call_agy_asks_with_the_title_when_the_short_name_is_ambiguous(tmp_path,
         mod._call_agy("B0NAME0001", base=tmp_path, session=None, breaker=mine_experience.AgyCircuitBreaker(),
                       timing=TimingTracker(), catalog=catalog)
     assert asked == [_FRENZY, "壽屋 トランスフォーマー"]
+
+
+# --- 別の商品の話に印を付ける (navi-brain#308) ---
+
+def _mark(responses, snippets):
+    from scripts.mine_experience import mark_other_product
+    return mark_other_product(
+        snippets, "はじめての積み木", ollama_url="http://x", model="m", session=_FakeSession(responses))
+
+
+def _gemma(obj):
+    return _FakeResponse({"response": obj if isinstance(obj, str) else json.dumps(obj)})
+
+
+def test_mark_other_product_marks_only_listed_snippets_and_keeps_text():
+    sn = [{"text": "よく積める"}, {"text": "ラジコンが速い"}]
+    out = _mark([_gemma({"other": [{"no": 2, "product": "ラジコン"}]}), _gemma({"verdict": "different"})], sn)
+    assert out == [{"text": "よく積める"}, {"text": "ラジコンが速い", "about_other": "ラジコン"}]
+    assert "about_other" not in sn[1]
+
+
+@pytest.mark.parametrize("inner", ["{}", '{"other": []}', '{"other": [{"no": 9}]}', "壊れた JSON",
+                                   '{"other": ["2"]}', '[]', '{"other": [{"product": "x"}]}'])
+def test_mark_other_product_keeps_all_when_nothing_or_broken(inner):
+    sn = [{"text": "a"}, {"text": "b"}]
+    assert _mark([_gemma(inner)], sn) == sn
+
+
+@pytest.mark.parametrize("second", ['{"verdict": "same"}', "{}", "壊れた JSON"])
+def test_mark_other_product_needs_confirmation(second):
+    sn = [{"text": "a"}]
+    assert _mark([_gemma({"other": [{"no": 1, "product": "x"}]}), _gemma(second)], sn) == sn
+
+
+def test_mark_other_product_survives_a_bad_row_and_one_failed_confirmation():
+    sn = [{"text": "a"}, {"text": "b"}]
+    out = _mark([_gemma({"other": ["x", {"product": "y"}, {"no": "1"}, {"no": 2, "product": "z"}]}),
+                 _FakeResponse(status=500, text="x"), _gemma({"verdict": "different"})], sn)
+    assert out == [{"text": "a"}, {"text": "b", "about_other": "z"}]
+
+
+def test_mark_other_product_keeps_all_on_http_error():
+    assert _mark([_FakeResponse(status=500, text="x")], [{"text": "a"}]) == [{"text": "a"}]
+
+
+def test_mark_other_product_skips_call_when_empty():
+    assert _mark([], []) == []

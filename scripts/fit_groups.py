@@ -257,7 +257,7 @@ def _names(value: Any, source: str, limit: int, longest: int, cue: Callable[[str
 def _in_box(name: str, box: list[str]) -> bool:
     """箱の中身にもう入っているか。「ランチャー」は「ワインダーランチャー」が入っていれば要らない。
     「ランチャーグリップ」「プラスドライバー」のような別の物では、入っていると見なさない。"""
-    return name in box or any(re.search(k, name) and any(re.search(rf"(?<!プラス){k}(?![ァ-ヴー])", b) for b in box)
+    return name in box or any(re.search(rf"{k}(?![ァ-ヴー])", name) and any(re.search(rf"(?<!プラス){k}(?![ァ-ヴー])", b) for b in box)
                               for k in ("ランチャー", "スタジアム", "ドライバー"))
 
 

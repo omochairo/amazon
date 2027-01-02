@@ -61,7 +61,7 @@ def _resolve_range(*, days: int, end_date: str | None, month: str | None) -> tup
     if month:
         return _month_range(month)
     end = date.fromisoformat(end_date) if end_date else date.today()
-    start = end - timedelta(days=days)
+    start = end - timedelta(days=days - 1)  # GA4 の期間は両端を含む
     return start.isoformat(), end.isoformat()
 
 

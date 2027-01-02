@@ -155,7 +155,7 @@ def missing_asset_url(assets: Sequence[str], base_url: str) -> str:
 
 
 def parse_max_age(cache_control: str) -> Optional[int]:
-    """Cache-Control から max-age 秒を読む。無ければ None。
+    """Cache-Control から、ブラウザかエッジが持ち続ける長いほうの秒数を読む。無ければ None。
 
     `no-store` / `no-cache` は「キャッシュするな」なので 0 として扱う
     (max-age が併記されていても、そちらが勝つ)。
@@ -165,8 +165,8 @@ def parse_max_age(cache_control: str) -> Optional[int]:
     lowered = cache_control.lower()
     if "no-store" in lowered or "no-cache" in lowered:
         return 0
-    match = re.search(r"\bmax-age\s*=\s*(\d+)", lowered)
-    return int(match.group(1)) if match else None
+    ages = [int(n) for n in re.findall(r"\b(?:s-maxage|max-age)\s*=\s*(\d+)", lowered)]
+    return max(ages, default=None)
 
 
 def _is_html(probe: Probe) -> bool:
@@ -223,6 +223,10 @@ def check_negative_ttl(url: str, fetch: Callable[[str], Probe],
     if ttl is not None and ttl > max_ttl:
         return {"url": url, "status": "sticky_404", "ttl": ttl, "max_ttl": max_ttl,
                 "detail": f"HTTP {probe.status} / Cache-Control: {cache_control}"}
+    if probe.status not in (404, 410):
+        # 404 を見られていないので、404 のキャッシュ設定が正しいとは言えない
+        return {"url": url, "status": "unreachable", "ttl": ttl, "max_ttl": max_ttl,
+                "detail": f"HTTP {probe.status} (404 を確かめられない)"}
     return {"url": url, "status": "ok", "ttl": ttl, "max_ttl": max_ttl,
             "detail": f"HTTP {probe.status} / Cache-Control: {cache_control or '(無し)'}"}
 

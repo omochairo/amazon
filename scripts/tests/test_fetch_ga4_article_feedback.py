@@ -32,4 +32,4 @@ def test_resolve_range_prefers_month_over_days():
 def test_resolve_range_uses_days_and_end_date_when_no_month():
     start, end = _resolve_range(days=30, end_date="2026-06-30", month=None)
     assert end == "2026-06-30"
-    assert start == "2026-05-31"
+    assert start == "2026-06-01"  # 両端を含めて 30 日

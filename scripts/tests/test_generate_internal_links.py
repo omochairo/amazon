@@ -730,6 +730,20 @@ class RunEndToEndTest(unittest.TestCase):
         manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
         self.assertTrue(manifest["dry_run"])
 
+    def test_article_without_links_is_not_asked_again_next_run(self):
+        # navi-brain#303: 記録が無いと、同じ記事が毎回先頭に来て件数の枠を使い切る
+        empty = lambda: _FakeSession([_FakeResponse({"response": json.dumps({"links": []})})])
+        self.assertEqual(self._run(empty())["processed"], 1)
+        manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        self.assertIn("AAAAAAAAAA", manifest["no_links"])
+        self.assertEqual(self._run(_FakeSession([]))["processed"], 0)
+        # 記録は次の回へ引き継ぎ、古くなったら見直す
+        manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        self.assertIn("AAAAAAAAAA", manifest["no_links"])
+        manifest["no_links"]["AAAAAAAAAA"] = "2020-01-01"
+        _write_json(self.manifest_path, manifest)
+        self.assertEqual(self._run(empty())["processed"], 1)
+
     def test_zero_links_does_not_write_sidecar_key(self):
         inner = json.dumps({"links": []})
         session = _FakeSession([_FakeResponse({"response": inner})])

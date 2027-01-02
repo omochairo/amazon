@@ -413,7 +413,7 @@ def aggregate(
 
         # representative = 最高 IVS、同点は best_price 安い方
         def _rep_key(it: dict) -> tuple[float, float]:
-            score = -float(it["ivs_100"]) if it["ivs_100"] is not None else 0.0
+            score = -float(it["ivs_100"]) if it["ivs_100"] is not None else float("inf")
             price = float(it["best_price"]) if isinstance(it["best_price"], int) and it["best_price"] > 0 else float("inf")
             return (score, price)
 

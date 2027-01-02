@@ -6,6 +6,9 @@
 読む側で外す。掘り直して同じ文がまた取れても外れる。
 
 判断できない物は台帳に載せない (外すと正しい素材まで減る)。
+
+新しく掘った文は、`scripts/mine_experience.py` が書く前に見直し、別の商品の話だけをした文に
+`about_other` (その商品の名前) を付ける。文は消さず、台帳と同じくここで外す。
 """
 from __future__ import annotations
 
@@ -44,20 +47,24 @@ def load(path: str | Path | None = None) -> dict[str, frozenset[str]]:
     }
 
 
+def _is_rejected(snippet: Any, keys: frozenset[str]) -> bool:
+    return isinstance(snippet, dict) and (
+        bool(snippet.get("about_other")) or text_key(snippet.get("text")) in keys)
+
+
 def drop_rejected(asin: str, data: Any, path: str | Path | None = None) -> Any:
-    """experience.json の中身から、台帳にある文を除いた写しを返す (元の dict は変えない)。"""
-    keys = load(path).get(asin)
-    snippets = data.get("snippets") if isinstance(data, dict) else None
-    if not keys or not isinstance(snippets, list):
+    """experience.json の中身から、台帳にある文と別の商品の印が付いた文を除いた写しを返す
+    (元の dict は変えない)。"""
+    bad = set(rejected_positions(asin, data, path))
+    if not bad:
         return data
-    return {**data, "snippets": [
-        s for s in snippets if not (isinstance(s, dict) and text_key(s.get("text")) in keys)]}
+    return {**data, "snippets": [s for i, s in enumerate(data["snippets"]) if i not in bad]}
 
 
 def rejected_positions(asin: str, data: Any, path: str | Path | None = None) -> list[int]:
-    """台帳にある文が snippets の何番目か (0 から)。ファイルを直接読む書き手に伝えるため。"""
-    keys = load(path).get(asin)
+    """書き手に渡さない文が snippets の何番目か (0 から)。ファイルを直接読む書き手に伝えるため。"""
     snippets = data.get("snippets") if isinstance(data, dict) else None
-    if not keys or not isinstance(snippets, list):
+    if not isinstance(snippets, list):
         return []
-    return [i for i, s in enumerate(snippets) if isinstance(s, dict) and text_key(s.get("text")) in keys]
+    keys = load(path).get(asin) or frozenset()
+    return [i for i, s in enumerate(snippets) if _is_rejected(s, keys)]

@@ -669,6 +669,11 @@ class JanMatchSkipsTitleChecksTest(unittest.TestCase):
             "ボーネルンド マグ・フォーマー 追加パーツ", "マグフォーマー 追加パーツ 五角形"))
         self.assertTrue(market_prices.bundle_or_accessory_conflict(
             "スクイーズ 30個セット", "スクイーズ玩具 １０個セット"))
+        # 「2個セット」は「12個セット」の一部ではない
+        self.assertTrue(market_prices.bundle_or_accessory_conflict("ブロック 12個セット", "ブロック 2個セット"))
+
+    def test_piece_counts_do_not_cut_long_numbers(self):
+        self.assertEqual({10000}, market_prices.piece_counts("パズル 10000ピース"))
 
     def test_jan_still_checks_other_asin_url_and_used(self):
         other = self._m("jan_ichiba", url="https://www.amazon.co.jp/dp/B000000000")

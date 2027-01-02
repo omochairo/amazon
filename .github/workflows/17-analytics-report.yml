@@ -160,7 +160,13 @@ jobs:
           # by_page を実ページ数超の 5000 にしても、by_combo は「実際に impression
           # のあった query×page の組」なので不当に爆発はしない (by_page 件数への
           # 比例が今の実測比 171/100 ≈ 1.7 倍程度と見て、上限 5000 は十分な余裕)。
-          python scripts/fetch_gsc.py --days "$DAYS" --top-page 5000 --top-combo 5000
+          # by_query も同じ理由で 100 件の既定を上げる (navi-brain#303。毎週上限に張り付き、
+          # 上位だけで打ち切られていた)。--days は両端を含まない数え方で 1 日多く
+          # 取れるので、始まりの日を渡してちょうど DAYS 日間にする (GA4 側と同じ)。
+          END=$(date -u -d "3 days ago" +%F)
+          START=$(date -u -d "$END - $((DAYS - 1)) days" +%F)
+          python scripts/fetch_gsc.py --days "$DAYS" --start-date "$START" --end-date "$END" \
+            --top-query 5000 --top-page 5000 --top-combo 5000
           rc=$?
           if [ $rc -ne 0 ]; then
             echo "::warning::GSC fetch failed (rc=$rc) — continuing with GA4-only report"

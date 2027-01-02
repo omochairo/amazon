@@ -188,24 +188,31 @@ def select_candidates(items, existing, ranking_pool, first_party_all,
     same_hits: dict = {}
     claim = getattr(same_product, "claim", None)
 
-    def not_same_product(a):
-        """既存記事 (と、この回で先に残した候補) と同じ商品なら False。残すものは claim する。"""
+    def not_same_product(a, take=True):
+        """既存記事 (と、この回で先に残した候補) と同じ商品なら False。残すものは claim する。
+
+        take=False は見るだけ。まだ待たせるかもしれない候補に claim すると、待ちの ASIN が
+        同じ商品の別の ASIN を締め出す。"""
         if same_product is None:
             return True
         if a not in same_hits:
             try:
-                same_hits[a] = same_product(a)
-                if same_hits[a] is None and claim is not None:
+                hit = same_product(a)
+                if hit is None and not take:
+                    return True
+                same_hits[a] = hit
+                if hit is None and claim is not None:
                     claim(a)
             except Exception:  # 判定の失敗で pick を止めない (fail-open)
                 same_hits[a] = None
         return same_hits[a] is None
 
-    fp_remaining = [a for a in first_party_all if a not in existing]
+    fp_remaining = [a for a in dict.fromkeys(first_party_all) if a not in existing]
     # #9155: ジャンル不一致・blocklist 済みは上限で切る**前に**外す (枠を占有させない)。
     # 「データ待ち」より先に外す: blocklist 済みは商品データも消してあるので、後で
     # 外すと取得されることのない ASIN が「待ち」として毎回ログに出続ける。
-    fp_remaining = [a for a in fp_remaining if excluded_reason(a) is None and not_same_product(a)]
+    fp_remaining = [a for a in fp_remaining
+                    if excluded_reason(a) is None and not_same_product(a, take=False)]
     # #9155: 商品データの無い first-party は取得されるまで待たせる (03 と同じ)。
     # 上限で切る前に外す: 後で外すとデータの無い ASIN が枠を占有し続ける。
     if has_amazon_item is not None:
@@ -233,13 +240,15 @@ def select_candidates(items, existing, ranking_pool, first_party_all,
                 fp_remaining = [a for a in fp_remaining if a not in set(fp_src_waiting)]
         except Exception as e:  # スコア計算失敗は pick を止めない (従来どおり通す)
             _warn(f"first-party source check skipped: {e}")
+    # 残った候補どうしの同じ商品は、待ちを外したここで 1 本にする
+    fp_remaining = [a for a in fp_remaining if not_same_product(a)]
     first_party_pool = fp_remaining[:max(first_party_cap, 0)]
     if first_party_pool:
         print(f"first-party-ready (omcha-ops#264): {len(fp_remaining)} remaining "
               f"(pool {len(first_party_all)}) -> picking {len(first_party_pool)} {first_party_pool}")
     first_party_set = set(first_party_pool)
     ranking_set = set(ranking_pool)
-    remaining_ranking = [a for a in ranking_pool
+    remaining_ranking = [a for a in dict.fromkeys(ranking_pool)
                          if a not in existing and a not in first_party_set
                          and excluded_reason(a) is None and not_same_product(a)]
     remaining_kw = [a for a in candidates
@@ -287,7 +296,9 @@ def select_candidates(items, existing, ranking_pool, first_party_all,
                  "brand_tier": 0, "price": 0, "similarity": 0, "cluster": 0}, None)
     priority = {}
     # navi-brain#218 C3: まとめの予定表に当たる商品を先に選ぶ (点は candidate_priority の cluster)
-    today = (now or _dt.datetime.now(_dt.timezone.utc)).date()
+    # 予定表の期間は日本の日付。記事レーンは 02:30 に動くので、UTC のままだと前日になる
+    today = (now or _dt.datetime.now(_dt.timezone.utc)).astimezone(
+        _dt.timezone(_dt.timedelta(hours=9))).date()
     try:
         import cluster_plan
         plan = cluster_plan.load(cluster_plan_path or cluster_plan.DEFAULT_PATH)
